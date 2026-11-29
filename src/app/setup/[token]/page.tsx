@@ -18,7 +18,7 @@ function getErrorMessage(error: unknown): string {
     if (axios.isAxiosError(error)) {
         const status = error.response?.status
         if (status === 404 || status === 410) {
-            return "This setup link is invalid or has expired. Please contact your coach."
+            return "This setup link is invalid or has expired. Choose \"Forgot password\" on the sign-in page to set your password."
         }
         if (status === 409) {
             return "This account has already been set up."
