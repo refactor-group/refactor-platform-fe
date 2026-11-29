@@ -4,11 +4,10 @@ import { useCoachingRelationshipStateStore } from "@/lib/providers/coaching-rela
 import { useOrganizationStateStore } from "@/lib/providers/organization-state-store-provider";
 import { useWeekGridStore } from "@/lib/providers/week-grid-store-provider";
 import { EntityApi } from "@/lib/api/entity-api";
-import { useRouter } from "next/navigation";
+import { hardNavigate } from "@/lib/hard-navigate";
 import { logoutCleanupRegistry } from "./logout-cleanup-registry";
 
 export function useLogoutUser() {
-  const router = useRouter();
   const authStoreApi = useAuthStoreApi();
   const { logout } = useAuthStore((action) => action);
   const { userSession } = useAuthStore((state) => ({
@@ -37,7 +36,7 @@ export function useLogoutUser() {
     // the sign-in screen and disables its only button until it does, so
     // returning without navigating strands that page permanently.
     if (!authStoreApi.getState().isLoggedIn) {
-      router.replace("/");
+      hardNavigate("/");
       return;
     }
 
@@ -79,7 +78,7 @@ export function useLogoutUser() {
     } catch (err) {
       console.error('Logout process failed:', err);
     } finally {
-      router.replace("/");
+      hardNavigate("/");
     }
   };
 }
