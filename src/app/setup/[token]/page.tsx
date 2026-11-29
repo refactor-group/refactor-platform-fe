@@ -197,12 +197,14 @@ export default function SetupPage() {
                             <p className="text-center text-sm text-muted-foreground">
                                 {pageState.message}
                             </p>
-                            <Link
-                                href="/"
-                                className={cn(buttonVariants({ variant: "outline" }))}
+                            {/* Signs out first: a signed-in visitor would otherwise land on their dashboard. */}
+                            <Button
+                                variant="outline"
+                                onClick={handleSignIn}
+                                disabled={isSigningOut}
                             >
                                 Go to Sign In
-                            </Link>
+                            </Button>
                         </div>
                     )}
                 </div>

@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   resetOrganizationState: vi.fn(),
   resetWeekGrid: vi.fn(),
   clearCache: vi.fn(),
-  replace: vi.fn(),
+  hardNavigate: vi.fn(),
   executeAll: vi.fn().mockResolvedValue(undefined),
   // Backs useAuthStoreApi().getState().isLoggedIn -- the reentrancy guard's
   // live (not-a-render-behind) read. `logout()` flips this to false, exactly
@@ -16,8 +16,8 @@ const mocks = vi.hoisted(() => ({
   isLoggedIn: true,
 }));
 
-vi.mock("next/navigation", () => ({
-  useRouter: () => ({ replace: mocks.replace }),
+vi.mock("@/lib/hard-navigate", () => ({
+  hardNavigate: mocks.hardNavigate,
 }));
 
 vi.mock("@/lib/hooks/logout-cleanup-registry", () => ({
@@ -97,7 +97,7 @@ describe("useLogoutUser", () => {
     await result.current();
 
     expect(mocks.resetOrganizationState).toHaveBeenCalledTimes(1);
-    expect(mocks.replace).toHaveBeenCalledWith("/");
+    expect(mocks.hardNavigate).toHaveBeenCalledWith("/");
   });
 
   it("resets the other client-side stores alongside it", async () => {
@@ -125,7 +125,7 @@ describe("useLogoutUser", () => {
 
     expect(mocks.resetOrganizationState).toHaveBeenCalledTimes(1);
     expect(mocks.clearCache).toHaveBeenCalledTimes(1);
-    expect(mocks.replace).toHaveBeenCalledWith("/");
+    expect(mocks.hardNavigate).toHaveBeenCalledWith("/");
   });
 
   it("still navigates away when the cache clear throws", async () => {
@@ -138,7 +138,7 @@ describe("useLogoutUser", () => {
     await result.current();
 
     expect(mocks.resetOrganizationState).toHaveBeenCalledTimes(1);
-    expect(mocks.replace).toHaveBeenCalledWith("/");
+    expect(mocks.hardNavigate).toHaveBeenCalledWith("/");
   });
 
   // Teardown must not be sequenced behind the backend round trip. If it is, a
@@ -180,7 +180,7 @@ describe("useLogoutUser", () => {
     await result.current();
 
     expect(mocks.resetOrganizationState).toHaveBeenCalledTimes(1);
-    expect(mocks.replace).toHaveBeenCalledWith("/");
+    expect(mocks.hardNavigate).toHaveBeenCalledWith("/");
   });
 
   // The 401 auto-cleanup handler (session-guard.ts) and a manual "Log out"
@@ -214,6 +214,6 @@ describe("useLogoutUser", () => {
 
     expect(mocks.deleteUserSession).not.toHaveBeenCalled();
     expect(mocks.resetOrganizationState).not.toHaveBeenCalled();
-    expect(mocks.replace).toHaveBeenCalledWith("/");
+    expect(mocks.hardNavigate).toHaveBeenCalledWith("/");
   });
 });

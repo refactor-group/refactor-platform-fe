@@ -6,19 +6,17 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 
 interface ForgotPasswordFormProps {
-    initialEmail?: string
     onSubmit: (email: string) => Promise<void>
     isSubmitting: boolean
     error?: string
 }
 
 export function ForgotPasswordForm({
-    initialEmail,
     onSubmit,
     isSubmitting,
     error,
 }: ForgotPasswordFormProps) {
-    const [email, setEmail] = useState(initialEmail ?? "")
+    const [email, setEmail] = useState("")
     const [fieldError, setFieldError] = useState("")
 
     const handleChange = (e: ChangeEvent<HTMLInputElement>) => {

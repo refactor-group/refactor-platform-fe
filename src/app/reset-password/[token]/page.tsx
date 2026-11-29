@@ -9,7 +9,6 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Icons } from "@/components/ui/icons"
 import { ResetPasswordForm } from "@/components/ui/password-reset/reset-password-form"
 import { PasswordResetApi } from "@/lib/api/password-reset"
-import { useAuthStore } from "@/lib/providers/auth-store-provider"
 import { useLogoutUser } from "@/lib/hooks/use-logout-user"
 import { siteConfig } from "@/site.config"
 import {
@@ -56,7 +55,6 @@ function getCompleteErrorMessage(error: unknown): string {
 export default function ResetPasswordPage() {
     const params = useParams<{ token: string }>()
     const token = typeof params.token === "string" ? params.token : ""
-    const isLoggedIn = useAuthStore((state) => state.isLoggedIn)
     const logoutUser = useLogoutUser()
 
     // Initial state is derived synchronously from the route param — a missing
@@ -122,16 +120,11 @@ export default function ResetPasswordPage() {
         }
     }
 
-    // Sign-In click on the success card. If the user was logged in (their own
-    // account or a shared device), force-logout to clear local state + BE
-    // session cookie. logoutUser() handles the router.replace("/").
+    // Signs out first: a signed-in visitor would otherwise land on their
+    // dashboard. logoutUser() navigates to "/" either way.
     const handleSignIn = async () => {
-        if (isLoggedIn) {
-            setIsSigningOut(true)
-            await logoutUser()
-            return
-        }
-        // Logged-out path: plain navigation, handled by the <Link>.
+        setIsSigningOut(true)
+        await logoutUser()
     }
 
     const greeting =
@@ -225,29 +218,20 @@ export default function ResetPasswordPage() {
                             <p className="text-center text-sm text-muted-foreground">
                                 Your password has been updated. Please sign in with your new password.
                             </p>
-                            {isLoggedIn ? (
-                                <Button
-                                    className="w-full"
-                                    onClick={handleSignIn}
-                                    disabled={isSigningOut}
-                                >
-                                    {isSigningOut ? (
-                                        <>
-                                            <span className="mr-2">Sign In</span>
-                                            <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                                        </>
-                                    ) : (
-                                        "Go to Sign In"
-                                    )}
-                                </Button>
-                            ) : (
-                                <Link
-                                    href="/"
-                                    className={cn(buttonVariants({ variant: "outline" }), "w-full")}
-                                >
-                                    Go to Sign In
-                                </Link>
-                            )}
+                            <Button
+                                className="w-full"
+                                onClick={handleSignIn}
+                                disabled={isSigningOut}
+                            >
+                                {isSigningOut ? (
+                                    <>
+                                        <span className="mr-2">Sign In</span>
+                                        <div className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                                    </>
+                                ) : (
+                                    "Go to Sign In"
+                                )}
+                            </Button>
                         </div>
                     )}
 
@@ -267,12 +251,14 @@ export default function ResetPasswordPage() {
                             >
                                 Request a new reset link
                             </Link>
-                            <Link
-                                href="/"
+                            <button
+                                type="button"
+                                onClick={handleSignIn}
+                                disabled={isSigningOut}
                                 className="text-sm text-muted-foreground underline hover:text-foreground"
                             >
                                 Back to sign in
-                            </Link>
+                            </button>
                         </div>
                     )}
                 </div>
