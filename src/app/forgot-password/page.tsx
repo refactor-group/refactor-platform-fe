@@ -8,7 +8,6 @@ import { buttonVariants } from "@/components/ui/button"
 import { Icons } from "@/components/ui/icons"
 import { ForgotPasswordForm } from "@/components/ui/password-reset/forgot-password-form"
 import { PasswordResetApi } from "@/lib/api/password-reset"
-import { useAuthStore } from "@/lib/providers/auth-store-provider"
 import { siteConfig } from "@/site.config"
 import {
     isPasswordResetRateLimitedError,
@@ -36,13 +35,6 @@ function getErrorMessage(error: unknown): string {
 }
 
 export default function ForgotPasswordPage() {
-    // Prefill email only when the user is actually signed in. Reading
-    // userSession.email unconditionally would surface the empty-string
-    // default for logged-out users — a falsy sentinel masquerading as data.
-    const isLoggedIn = useAuthStore((state) => state.isLoggedIn)
-    const sessionEmail = useAuthStore((state) => state.userSession.email)
-    const initialEmail = isLoggedIn ? sessionEmail : undefined
-
     const [pageState, setPageState] = useState<ForgotPasswordState>({ kind: "idle" })
     const [formError, setFormError] = useState("")
 
@@ -118,7 +110,6 @@ export default function ForgotPasswordPage() {
                                 Enter your email and we&apos;ll send you a reset link.
                             </p>
                             <ForgotPasswordForm
-                                initialEmail={initialEmail}
                                 onSubmit={handleSubmit}
                                 isSubmitting={pageState.kind === "submitting"}
                                 error={formError}
