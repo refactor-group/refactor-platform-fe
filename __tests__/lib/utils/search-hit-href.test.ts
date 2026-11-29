@@ -92,4 +92,16 @@ describe("searchHitHref", () => {
     );
     expect(searchHitHref({ ...hit, coaching_session_id: None }).none).toBe(true);
   });
+
+  it("links a transcript hit to its session with the transcript open", () => {
+    const hit: SearchHit = {
+      ...base,
+      id: "seg-9",
+      type: SearchHitType.Transcript,
+      coaching_session_id: "sess-1",
+      session_date: "2026-01-01T00:00:00",
+      start_ms: 84200,
+    };
+    expect(searchHitHref(hit)).toEqual(Some("/coaching-sessions/sess-1?transcript=1"));
+  });
 });

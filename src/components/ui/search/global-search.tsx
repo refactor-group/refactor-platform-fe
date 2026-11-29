@@ -15,6 +15,7 @@ import {
   Calendar,
   CheckSquare,
   ChevronDown,
+  FileText,
   Handshake,
   MessageSquare,
   Search,
@@ -51,6 +52,7 @@ import { useCoachingRelationshipStateStore } from "@/lib/providers/coaching-rela
 import { useOrganizationStateStore } from "@/lib/providers/organization-state-store-provider";
 import { prefersReducedMotion } from "@/lib/utils/motion";
 import { searchHitHref } from "@/lib/utils/search-hit-href";
+import { formatTimestamp } from "@/lib/utils/transcript-format-timestamp";
 import {
   type CoachingRelationshipWithUserNames,
   getRelationshipsForUser,
@@ -71,6 +73,7 @@ const TYPE_LABELS: Record<SearchHitType, string> = {
   [SearchHitType.Agreement]: "Agreement",
   [SearchHitType.Topic]: "Topic",
   [SearchHitType.TranscriptSuggestion]: "Suggestion",
+  [SearchHitType.Transcript]: "Transcript",
 };
 
 function HitIcon({ type, className }: { type: SearchHitType; className?: string }) {
@@ -87,6 +90,8 @@ function HitIcon({ type, className }: { type: SearchHitType; className?: string 
       return <MessageSquare className={className} aria-hidden />;
     case SearchHitType.TranscriptSuggestion:
       return <Sparkles className={className} aria-hidden />;
+    case SearchHitType.Transcript:
+      return <FileText className={className} aria-hidden />;
     default: {
       const _exhaustive: never = type;
       throw new Error(`Unhandled search hit type: ${_exhaustive}`);
@@ -121,6 +126,9 @@ function hitMeta(hit: SearchHit): Option<string> {
       break;
     case SearchHitType.TranscriptSuggestion:
       parts.push("Pending review", hit.session_title);
+      break;
+    case SearchHitType.Transcript:
+      parts.push(formatDate(hit.session_date), `at ${formatTimestamp(hit.start_ms)}`);
       break;
     default: {
       const _exhaustive: never = hit;
@@ -169,6 +177,7 @@ const GROUP_ORDER: ReadonlyArray<{ type: SearchHitType; heading: string }> = [
   { type: SearchHitType.Agreement, heading: "Agreements" },
   { type: SearchHitType.Topic, heading: "Topics" },
   { type: SearchHitType.TranscriptSuggestion, heading: "Suggestions" },
+  { type: SearchHitType.Transcript, heading: "Transcripts" },
 ];
 
 /** Groups hits by kind, Sessions first; empty kinds are omitted. */
@@ -262,8 +271,8 @@ interface GlobalSearchProps {
 
 /**
  * Header search: a magnifier that expands into a debounced keyword search
- * across sessions, goals, actions, agreements, topics and pending transcript
- * suggestions, with grouped
+ * across sessions, goals, actions, agreements, topics, pending transcript
+ * suggestions and transcripts, with grouped
  * results beneath. Cmd/Ctrl+K or "/" opens it from outside a text input.
  */
 export function GlobalSearch({ className }: GlobalSearchProps) {

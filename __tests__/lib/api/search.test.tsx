@@ -84,6 +84,7 @@ describe("buildSearchQuery", () => {
       "goals",
       "topics",
       "transcript_suggestions",
+      "transcripts",
     ];
     expect(typesOf()).toEqual(expected);
     expect(typesOf([])).toEqual(expected);
@@ -134,7 +135,7 @@ describe("SearchApi.search", () => {
     expect(result.isOk()).toBe(true);
     const [url, config] = vi.mocked(EntityApi.getFn).mock.calls[0] as [string, AxiosRequestConfig];
     expect(url).toBe(
-      "http://localhost:3000/search?q=weekly+plan&types=coaching_sessions%2Cgoals%2Cactions%2Cagreements%2Ctopics%2Ctranscript_suggestions"
+      "http://localhost:3000/search?q=weekly+plan&types=coaching_sessions%2Cgoals%2Cactions%2Cagreements%2Ctopics%2Ctranscript_suggestions%2Ctranscripts"
     );
     expect(config.signal).toBe(controller.signal);
   });

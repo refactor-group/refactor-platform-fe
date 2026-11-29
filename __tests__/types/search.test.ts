@@ -100,7 +100,7 @@ describe("parseSearchHit", () => {
 
   it("parses a hit for every type it asks for", () => {
     // The fields each type needs beyond the base; a new hit type must add its own here.
-    const required: Record<SearchHitType, Record<string, string>> = {
+    const required: Record<SearchHitType, Record<string, string | number>> = {
       [SearchHitType.CoachingSession]: { date: "2026-09-01T09:00:00" },
       [SearchHitType.Goal]: {},
       [SearchHitType.Action]: {},
@@ -110,6 +110,11 @@ describe("parseSearchHit", () => {
         session_date: "2026-09-01T09:00:00",
         session_title: "Weekly sync",
       },
+      [SearchHitType.Transcript]: {
+        coaching_session_id: "sess-1",
+        session_date: "2026-09-01T09:00:00",
+        start_ms: 84200,
+      },
     };
     const types = Object.values(SearchHitType);
     for (const type of types) {
@@ -118,9 +123,42 @@ describe("parseSearchHit", () => {
     expect(PARSEABLE_TYPES).toHaveLength(types.length);
   });
 
+  it("parses a transcript hit, whose updated_at is always null", () => {
+    const hit = parseSearchHit({
+      ...base,
+      id: "seg-9",
+      type: "transcript",
+      title: "Career growth",
+      updated_at: null,
+      transcription_id: "tx-1",
+      coaching_session_id: "sess-1",
+      session_date: "2026-07-02T13:00:00",
+      start_ms: 84200,
+      end_ms: 91500,
+      speaker_label: "Speaker A",
+    });
+    if (!hit.some || hit.val.type !== SearchHitType.Transcript) {
+      throw new Error("expected transcript");
+    }
+    expect(hit.val.coaching_session_id).toBe("sess-1");
+    expect(hit.val.start_ms).toBe(84200);
+  });
+
+  it("still requires updated_at on every other hit type", () => {
+    const goal = { ...base, type: "goal", status: "InProgress", created_in_session_id: null };
+    expect(parseSearchHit(goal).some).toBe(true);
+    expect(() => parseSearchHit({ ...goal, updated_at: null })).toThrow();
+  });
+
+  it("throws on a transcript hit with no session or start", () => {
+    const transcript = { ...base, type: "transcript", session_date: "2026-07-02T13:00:00" };
+    expect(() => parseSearchHit({ ...transcript, start_ms: 84200 })).toThrow();
+    expect(() => parseSearchHit({ ...transcript, coaching_session_id: "sess-1" })).toThrow();
+  });
+
   it("returns None for hit types this client does not know", () => {
     expect(parseSearchHit({ ...base, type: "note" }).none).toBe(true);
-    expect(parseSearchHit({ ...base, type: "transcript" }).none).toBe(true);
+    expect(parseSearchHit({ ...base, type: "user" }).none).toBe(true);
   });
 
   it("throws on a hit missing required fields", () => {
