@@ -260,7 +260,11 @@ describe("AddMemberDialog – creating a member", () => {
       "This organization is archived · It can't be changed",
     ],
     ["the permission-denied message on a 403", { status: 403, body: { error: "forbidden" } }, "You don't have permission to do that"],
-    ["the generic message for other errors", { status: 500, body: { error: "boom" } }, "Couldn't add the member"],
+    [
+      "a retry-or-contact-support message on a server error",
+      { status: 500, body: { error: "boom" } },
+      "Couldn't add Ada. Please try again, and if it keeps happening, contact support.",
+    ],
   ])("shows %s, and stays open", async (_name, fail, message) => {
     captureAdds(fail);
     const user = userEvent.setup();
