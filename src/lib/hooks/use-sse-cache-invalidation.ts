@@ -123,6 +123,8 @@ export function removeAgreementFromList(
   return list.filter((a) => a.id !== agreementId);
 }
 
+const RESYNC_JITTER_MAX_MS = 2000;
+
 // Every endpoint family an event handler below invalidates.
 const SSE_BACKED_ENDPOINTS = [
   '/actions',
@@ -148,17 +150,27 @@ function useResyncOnReconnect(
     if (!eventSource) return;
     // The stream may have opened before this listener attached.
     let opened = eventSource.readyState === eventSource.OPEN;
+    let pending: Option<ReturnType<typeof setTimeout>> = None;
+    const resync = () => {
+      pending = None;
+      void revalidateWhere(mutate, (url) =>
+        SSE_BACKED_ENDPOINTS.some((path) => matchesEndpoint(url, baseUrl, path))
+      );
+      console.log('[SSE] Revalidated SSE-backed caches after reconnect');
+    };
     const onOpen = () => {
-      if (opened) {
-        void revalidateWhere(mutate, (url) =>
-          SSE_BACKED_ENDPOINTS.some((path) => matchesEndpoint(url, baseUrl, path))
-        );
-        console.log('[SSE] Revalidated SSE-backed caches after reconnect');
+      // Jitter spreads the refetch after a restart. A pending one covers this reopen;
+      // restarting it would let a flapping stream postpone it forever.
+      if (opened && pending.none) {
+        pending = Some(setTimeout(resync, Math.random() * RESYNC_JITTER_MAX_MS));
       }
       opened = true;
     };
     eventSource.addEventListener('open', onOpen);
-    return () => eventSource.removeEventListener('open', onOpen);
+    return () => {
+      eventSource.removeEventListener('open', onOpen);
+      if (pending.some) clearTimeout(pending.val);
+    };
   }, [eventSource, mutate, baseUrl]);
 }
 
