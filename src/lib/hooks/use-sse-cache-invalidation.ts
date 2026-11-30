@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useSWRConfig, type ScopedMutator } from 'swr';
 import { siteConfig } from '@/site.config';
 import type { Agreement } from '@/types/agreement';
@@ -138,43 +138,40 @@ const SSE_BACKED_ENDPOINTS = [
 ] as const;
 
 /**
- * Refetches the SSE-backed caches when the stream reopens after a drop. The
- * server doesn't replay events, so anything sent while disconnected is lost.
+ * Refetches the SSE-backed caches each time `reconnects` rises. The server
+ * doesn't replay events, so anything sent while disconnected is lost.
  */
-function useResyncOnReconnect(
-  eventSource: EventSource | null,
-  mutate: ScopedMutator,
-  baseUrl: string,
-) {
+function useResyncOnReconnect(reconnects: number, mutate: ScopedMutator, baseUrl: string) {
+  const pending = useRef<Option<ReturnType<typeof setTimeout>>>(None);
+  const handled = useRef(0);
+
   useEffect(() => {
-    if (!eventSource) return;
-    // The stream may have opened before this listener attached.
-    let opened = eventSource.readyState === eventSource.OPEN;
-    let pending: Option<ReturnType<typeof setTimeout>> = None;
-    const resync = () => {
-      pending = None;
-      void revalidateWhere(mutate, (url) =>
-        SSE_BACKED_ENDPOINTS.some((path) => matchesEndpoint(url, baseUrl, path))
-      );
-      console.log('[SSE] Revalidated SSE-backed caches after reconnect');
-    };
-    const onOpen = () => {
-      // Jitter spreads the refetch after a restart. A pending one covers this reopen;
-      // restarting it would let a flapping stream postpone it forever.
-      if (opened && pending.none) {
-        pending = Some(setTimeout(resync, Math.random() * RESYNC_JITTER_MAX_MS));
-      }
-      opened = true;
-    };
-    eventSource.addEventListener('open', onOpen);
-    return () => {
-      eventSource.removeEventListener('open', onOpen);
-      if (pending.some) clearTimeout(pending.val);
-    };
-  }, [eventSource, mutate, baseUrl]);
+    // Jitter spreads the refetch after a restart. A pending one covers this reopen;
+    // restarting it would let a flapping stream postpone it forever.
+    if (reconnects === handled.current) return;
+    handled.current = reconnects;
+    if (pending.current.some) return;
+    pending.current = Some(
+      setTimeout(() => {
+        pending.current = None;
+        void revalidateWhere(mutate, (url) =>
+          SSE_BACKED_ENDPOINTS.some((path) => matchesEndpoint(url, baseUrl, path))
+        );
+        console.log('[SSE] Revalidated SSE-backed caches after reconnect');
+      }, Math.random() * RESYNC_JITTER_MAX_MS)
+    );
+  }, [reconnects, mutate, baseUrl]);
+
+  useEffect(
+    () => () => {
+      if (pending.current.some) clearTimeout(pending.current.val);
+      pending.current = None;
+    },
+    []
+  );
 }
 
-export function useSSECacheInvalidation(eventSource: EventSource | null) {
+export function useSSECacheInvalidation(eventSource: EventSource | null, reconnects: number) {
   const { mutate } = useSWRConfig();
   const baseUrl = siteConfig.env.backendServiceURL;
 
@@ -350,7 +347,7 @@ export function useSSECacheInvalidation(eventSource: EventSource | null) {
     void revalidateGoalProgressCaches(mutate, baseUrl);
   });
 
-  useResyncOnReconnect(eventSource, mutate, baseUrl);
+  useResyncOnReconnect(reconnects, mutate, baseUrl);
 
   // TRANSCRIPT SUGGESTION EVENTS - Coarse: refetch the session's suggestion lists.
   useSSEEventHandler(eventSource, 'transcript_suggestions_changed', (event) => {
