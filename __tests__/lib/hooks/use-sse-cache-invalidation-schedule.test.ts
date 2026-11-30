@@ -54,7 +54,10 @@ describe("reconnect", () => {
   }
 
   beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
 
   it("refreshes the SSE-backed caches within 2s of the stream reopening, but not on the first open", () => {
     const source = fakeSource(0);
@@ -81,16 +84,19 @@ describe("reconnect", () => {
     expect(mutate).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(revalidated(sseBacked)).toEqual(sseBacked);
-    vi.mocked(Math.random).mockRestore();
   });
 
-  it("refreshes once when the stream reopens twice inside the delay", () => {
+  it("refreshes once, on the first reopen's schedule, when the stream reopens again inside the delay", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     const source = fakeSource(1);
     renderHook(() => useSSECacheInvalidation(source));
     mutate.mockClear();
 
     source.dispatchEvent(new Event("open"));
+    vi.advanceTimersByTime(800);
     source.dispatchEvent(new Event("open"));
+    vi.advanceTimersByTime(200);
+    expect(mutate).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(2000);
     expect(mutate).toHaveBeenCalledTimes(1);
   });

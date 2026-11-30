@@ -151,10 +151,6 @@ function useResyncOnReconnect(
     // The stream may have opened before this listener attached.
     let opened = eventSource.readyState === eventSource.OPEN;
     let pending: Option<ReturnType<typeof setTimeout>> = None;
-    const cancelPending = () => {
-      if (pending.some) clearTimeout(pending.val);
-      pending = None;
-    };
     const resync = () => {
       pending = None;
       void revalidateWhere(mutate, (url) =>
@@ -163,9 +159,9 @@ function useResyncOnReconnect(
       console.log('[SSE] Revalidated SSE-backed caches after reconnect');
     };
     const onOpen = () => {
-      if (opened) {
-        cancelPending();
-        // Spread the refetch so clients reconnecting after a restart don't all hit the backend at once.
+      // Jitter spreads the refetch after a restart. A pending one covers this reopen;
+      // restarting it would let a flapping stream postpone it forever.
+      if (opened && pending.none) {
         pending = Some(setTimeout(resync, Math.random() * RESYNC_JITTER_MAX_MS));
       }
       opened = true;
@@ -173,7 +169,7 @@ function useResyncOnReconnect(
     eventSource.addEventListener('open', onOpen);
     return () => {
       eventSource.removeEventListener('open', onOpen);
-      cancelPending();
+      if (pending.some) clearTimeout(pending.val);
     };
   }, [eventSource, mutate, baseUrl]);
 }
