@@ -289,7 +289,7 @@ export function ToastPill({
       {...handlers}
     >
       <LeadingIcon kind={kind} />
-      <span className="min-w-0 line-clamp-2 sm:line-clamp-1">{message}</span>
+      <span className="min-w-0 line-clamp-2">{message}</span>
       {actionButton(action)}
       {actionButton(cancel)}
       {durationMs.some && (

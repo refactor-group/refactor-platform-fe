@@ -40,7 +40,7 @@ function announceResendResult(
   ctx: ResendContext
 ): void {
   if (result.isOk()) {
-    sonnerToast.success(`Invite sent to you and ${ctx.participantName}`);
+    sonnerToast.success(`Invite on its way to you and ${ctx.participantName}`);
     return;
   }
   const failure = result.error;
@@ -65,11 +65,13 @@ function announceResendResult(
           : "This session has already happened"
       );
       return;
-    case ResendInviteRefusal.SeriesMember:
-    case "not_delivered":
+    case "unavailable":
     case "network":
-    case "unexpected":
       sonnerToast.error("Couldn't resend the invite · Try again in a moment");
+      return;
+    case ResendInviteRefusal.SeriesMember:
+    case "unexpected":
+      sonnerToast.error("Couldn't resend the invite");
       return;
     default: {
       const _exhaustive: never = cause;

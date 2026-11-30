@@ -65,7 +65,7 @@ test.describe('Resend calendar invite', () => {
       .getByRole('button', { name: 'Resend invite' })
       .dblclick()
 
-    await expect(page.getByText('Invite sent to you and Jane Smith')).toBeVisible()
+    await expect(page.getByText('Invite on its way to you and Jane Smith')).toBeVisible()
     expect(resendPosts).toEqual(['POST /coaching_session_series/series-1/resend_invite'])
   })
 

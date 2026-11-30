@@ -265,6 +265,7 @@ describe("AddMemberDialog – creating a member", () => {
       { status: 500, body: { error: "boom" } },
       "Couldn't add Ada. Please try again, and if it keeps happening, contact support.",
     ],
+    ["a retry-soon message when the service is unavailable", { status: 503, body: { error: "boom" } }, "Couldn't add Ada. Try again in a moment."],
   ])("shows %s, and stays open", async (_name, fail, message) => {
     captureAdds(fail);
     const user = userEvent.setup();

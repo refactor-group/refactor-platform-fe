@@ -14,7 +14,7 @@ export enum ResendInviteRefusal {
 export type ResendInviteFailure =
   | { kind: "refused"; reason: ResendInviteRefusal }
   | { kind: "not_a_member"; refusal: NotAMemberRefusal }
-  | { kind: "not_delivered" } // 502
+  | { kind: "unavailable" } // 503
   | { kind: "network" } // no response
   | { kind: "unexpected"; status: Option<number> };
 
@@ -37,7 +37,7 @@ export function toResendInviteFailure(error: unknown): ResendInviteFailure {
       ? { kind: "refused", reason: reason.val }
       : { kind: "unexpected", status: Some(409) };
   }
-  if (status === 502) return { kind: "not_delivered" };
+  if (status === 503) return { kind: "unavailable" };
   return { kind: "unexpected", status: Some(status) };
 }
 
