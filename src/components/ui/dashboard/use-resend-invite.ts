@@ -40,7 +40,7 @@ function announceResendResult(
   ctx: ResendContext
 ): void {
   if (result.isOk()) {
-    sonnerToast.success(`Invite sent to you and ${ctx.participantName}`);
+    sonnerToast.success(`Invite on its way to you and ${ctx.participantName}`);
     return;
   }
   const failure = result.error;
