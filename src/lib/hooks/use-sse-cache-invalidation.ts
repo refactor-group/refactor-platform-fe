@@ -143,11 +143,14 @@ const SSE_BACKED_ENDPOINTS = [
  */
 function useResyncOnReconnect(reconnects: number, mutate: ScopedMutator, baseUrl: string) {
   const pending = useRef<Option<ReturnType<typeof setTimeout>>>(None);
+  const handled = useRef(0);
 
   useEffect(() => {
     // Jitter spreads the refetch after a restart. A pending one covers this reopen;
     // restarting it would let a flapping stream postpone it forever.
-    if (reconnects === 0 || pending.current.some) return;
+    if (reconnects === handled.current) return;
+    handled.current = reconnects;
+    if (pending.current.some) return;
     pending.current = Some(
       setTimeout(() => {
         pending.current = None;
@@ -162,6 +165,7 @@ function useResyncOnReconnect(reconnects: number, mutate: ScopedMutator, baseUrl
   useEffect(
     () => () => {
       if (pending.current.some) clearTimeout(pending.current.val);
+      pending.current = None;
     },
     []
   );

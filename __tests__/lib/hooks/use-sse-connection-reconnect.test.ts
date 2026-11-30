@@ -2,6 +2,7 @@ import { act, renderHook } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { reconnectDelay, useSSEConnection } from "@/lib/hooks/use-sse-connection";
+import { EntityApiError } from "@/types/entity-api-error";
 
 const store = {
   setConnecting: vi.fn(),
@@ -19,14 +20,19 @@ vi.mock("@/lib/api/users", () => ({ UserApi: { get: (id: string) => getUser(id) 
 
 type MockSource = EventSource & { emitOpen(): void; emitError(e: Event): void };
 
+// What UserApi.get really rejects with: EntityApi wraps the axios error.
 const unauthorized = () =>
-  new AxiosError("Unauthorized", "ERR_BAD_REQUEST", undefined, undefined, {
-    status: 401,
-    statusText: "Unauthorized",
-    headers: {},
-    config: { headers: new AxiosHeaders() },
-    data: {},
-  });
+  new EntityApiError(
+    "get",
+    "/users/u-1",
+    new AxiosError("Unauthorized", "ERR_BAD_REQUEST", undefined, undefined, {
+      status: 401,
+      statusText: "Unauthorized",
+      headers: {},
+      config: { headers: new AxiosHeaders() },
+      data: {},
+    })
+  );
 
 // An HTTP error: the browser closes the stream. Flushes the login check.
 async function failHttp(source: EventSource | null) {
@@ -110,17 +116,33 @@ describe("useSSEConnection after an HTTP error", () => {
     expect(result.current.eventSource).not.toBe(first);
   });
 
-  it("starts the backoff over once a stream opens", async () => {
+  it("starts the backoff over once a stream has stayed open 30s", async () => {
     const { result } = render();
     await failHttp(result.current.eventSource);
     wait(1000);
     open(result.current.eventSource);
     expect(store.setConnected).toHaveBeenCalled();
+    wait(30_000);
 
     const reopened = result.current.eventSource;
     await failHttp(reopened);
     wait(1000);
     expect(result.current.eventSource).not.toBe(reopened);
+  });
+
+  it("keeps backing off when a stream opens and fails again quickly", async () => {
+    const { result } = render();
+    await failHttp(result.current.eventSource);
+    wait(1000);
+    open(result.current.eventSource);
+    wait(5000);
+
+    const flapping = result.current.eventSource;
+    await failHttp(flapping);
+    wait(1999);
+    expect(result.current.eventSource).toBe(flapping);
+    wait(1);
+    expect(result.current.eventSource).not.toBe(flapping);
   });
 
   it("stops retrying on logout", async () => {

@@ -106,6 +106,15 @@ describe("reconnect", () => {
     expect(mutate).toHaveBeenCalledTimes(2);
   });
 
+  it("doesn't refresh again when the hook re-renders with the same count", () => {
+    const { rerender } = renderWithReconnects();
+    rerender({ reconnects: 1 });
+    vi.advanceTimersByTime(2000);
+    rerender({ reconnects: 1 });
+    vi.advanceTimersByTime(2000);
+    expect(mutate).toHaveBeenCalledTimes(1);
+  });
+
   it("drops a pending refresh on unmount", () => {
     const { rerender, unmount } = renderWithReconnects();
     rerender({ reconnects: 1 });

@@ -1,16 +1,18 @@
 "use client";
 
 import { useEffect, useState } from 'react';
-import { isAxiosError } from 'axios';
 import { siteConfig } from '@/site.config';
 import { useSSEConnectionStore } from '@/lib/contexts/sse-connection-context';
 import { logoutCleanupRegistry } from '@/lib/hooks/logout-cleanup-registry';
 import { UserApi } from '@/lib/api/users';
+import { EntityApiError } from '@/types/entity-api-error';
 import type { Id } from '@/types/general';
 import { None, Some, type Option } from '@/types/option';
 
 const RECONNECT_BASE_MS = 1000;
 const RECONNECT_MAX_MS = 30_000;
+// An open that lasts this long counts as recovered, so backoff starts over.
+const STABLE_OPEN_MS = 30_000;
 
 /** Exponential backoff with jitter: half fixed, half random, capped. */
 export function reconnectDelay(attempt: number): number {
@@ -49,6 +51,7 @@ export function useSSEConnection(isLoggedIn: boolean, userId: Id): SSEConnection
     let source: Option<EventSource> = None;
     let retry: Option<ReturnType<typeof setTimeout>> = None;
     let attempt = 0;
+    let openedAt: Option<number> = None;
     let disrupted = false;
     let stopped = false;
 
@@ -57,7 +60,7 @@ export function useSSEConnection(isLoggedIn: boolean, userId: Id): SSEConnection
     const reconnectUnlessSignedOut = async () => {
       const signedOut = await UserApi.get(userId).then(
         () => false,
-        (err) => isAxiosError(err) && err.response?.status === 401
+        (err) => EntityApiError.isEntityApiError(err) && err.status === 401
       );
       if (stopped || signedOut) return;
       const delay = reconnectDelay(attempt++);
@@ -78,7 +81,7 @@ export function useSSEConnection(isLoggedIn: boolean, userId: Id): SSEConnection
 
       next.onopen = () => {
         console.log('[SSE] Connection established');
-        attempt = 0;
+        openedAt = Some(Date.now());
         store.setConnected();
         if (disrupted) setReconnects((n) => n + 1);
       };
@@ -93,7 +96,9 @@ export function useSSEConnection(isLoggedIn: boolean, userId: Id): SSEConnection
         }
         // HTTP error (401, 5xx during a deploy): the browser has given up.
         next.close();
-        store.setError('Connection failed - retrying', attempt);
+        if (openedAt.some && Date.now() - openedAt.val >= STABLE_OPEN_MS) attempt = 0;
+        openedAt = None;
+        store.setError('Connection failed', attempt);
         void reconnectUnlessSignedOut();
       };
 
