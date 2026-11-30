@@ -29,7 +29,7 @@ beforeEach(() => mutate.mockClear());
 
 describe("coaching_sessions_changed", () => {
   it("refreshes sessions, series and goal progress, and nothing else", () => {
-    renderHook(() => useSSECacheInvalidation(null));
+    renderHook(() => useSSECacheInvalidation(null, 0));
     mutate.mockClear();
     handlers.get("coaching_sessions_changed")!();
     const week = [`${base}/users/u-1/coaching_sessions`, { from_date: "2026-08-17" }];
@@ -49,8 +49,12 @@ describe("reconnect", () => {
   const sseBacked = [`${base}/coaching_sessions/s-1`, [`${base}/users/u-1/actions`, {}], [`${base}/agreements`, {}]];
   const notSseBacked = [`${base}/jwt/generate_collab_token?coaching_session_id=s-1`, `${base}/oauth_connections`, "https://elsewhere.example/thing"];
 
-  function fakeSource(readyState: number): EventSource {
-    return Object.assign(new EventTarget(), { readyState, OPEN: 1 }) as unknown as EventSource;
+  function renderWithReconnects() {
+    const view = renderHook(({ reconnects }) => useSSECacheInvalidation(null, reconnects), {
+      initialProps: { reconnects: 0 },
+    });
+    mutate.mockClear();
+    return view;
   }
 
   beforeEach(() => vi.useFakeTimers());
@@ -59,54 +63,52 @@ describe("reconnect", () => {
     vi.restoreAllMocks();
   });
 
-  it("refreshes the SSE-backed caches within 2s of the stream reopening, but not on the first open", () => {
-    const source = fakeSource(0);
-    renderHook(() => useSSECacheInvalidation(source));
-    mutate.mockClear();
-
-    source.dispatchEvent(new Event("open"));
+  it("refreshes the SSE-backed caches within 2s of a reconnect, and not before one", () => {
+    const { rerender } = renderWithReconnects();
     vi.advanceTimersByTime(2000);
     expect(mutate).not.toHaveBeenCalled();
 
-    source.dispatchEvent(new Event("open"));
+    rerender({ reconnects: 1 });
     vi.advanceTimersByTime(2000);
     expect(revalidated([...sseBacked, ...notSseBacked])).toEqual(sseBacked);
   });
 
   it("waits a random delay before refreshing", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
-    const source = fakeSource(1);
-    renderHook(() => useSSECacheInvalidation(source));
-    mutate.mockClear();
+    const { rerender } = renderWithReconnects();
 
-    source.dispatchEvent(new Event("open"));
+    rerender({ reconnects: 1 });
     vi.advanceTimersByTime(999);
     expect(mutate).not.toHaveBeenCalled();
     vi.advanceTimersByTime(1);
     expect(revalidated(sseBacked)).toEqual(sseBacked);
   });
 
-  it("refreshes once, on the first reopen's schedule, when the stream reopens again inside the delay", () => {
+  it("refreshes once, on the first reconnect's schedule, when another lands inside the delay", () => {
     vi.spyOn(Math, "random").mockReturnValue(0.5);
-    const source = fakeSource(1);
-    renderHook(() => useSSECacheInvalidation(source));
-    mutate.mockClear();
+    const { rerender } = renderWithReconnects();
 
-    source.dispatchEvent(new Event("open"));
+    rerender({ reconnects: 1 });
     vi.advanceTimersByTime(800);
-    source.dispatchEvent(new Event("open"));
+    rerender({ reconnects: 2 });
     vi.advanceTimersByTime(200);
     expect(mutate).toHaveBeenCalledTimes(1);
     vi.advanceTimersByTime(2000);
     expect(mutate).toHaveBeenCalledTimes(1);
   });
 
-  it("drops a pending refresh on unmount", () => {
-    const source = fakeSource(1);
-    const { unmount } = renderHook(() => useSSECacheInvalidation(source));
-    mutate.mockClear();
+  it("refreshes again for a reconnect after the last refresh ran", () => {
+    const { rerender } = renderWithReconnects();
+    rerender({ reconnects: 1 });
+    vi.advanceTimersByTime(2000);
+    rerender({ reconnects: 2 });
+    vi.advanceTimersByTime(2000);
+    expect(mutate).toHaveBeenCalledTimes(2);
+  });
 
-    source.dispatchEvent(new Event("open"));
+  it("drops a pending refresh on unmount", () => {
+    const { rerender, unmount } = renderWithReconnects();
+    rerender({ reconnects: 1 });
     unmount();
     vi.advanceTimersByTime(2000);
     expect(mutate).not.toHaveBeenCalled();
