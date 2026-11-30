@@ -1,5 +1,5 @@
 import { renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { siteConfig } from "@/site.config";
 import { useSSECacheInvalidation } from "@/lib/hooks/use-sse-cache-invalidation";
 
@@ -53,24 +53,56 @@ describe("reconnect", () => {
     return Object.assign(new EventTarget(), { readyState, OPEN: 1 }) as unknown as EventSource;
   }
 
-  it("refreshes the SSE-backed caches when the stream reopens, but not on the first open", () => {
+  beforeEach(() => vi.useFakeTimers());
+  afterEach(() => vi.useRealTimers());
+
+  it("refreshes the SSE-backed caches within 2s of the stream reopening, but not on the first open", () => {
     const source = fakeSource(0);
     renderHook(() => useSSECacheInvalidation(source));
     mutate.mockClear();
 
     source.dispatchEvent(new Event("open"));
+    vi.advanceTimersByTime(2000);
     expect(mutate).not.toHaveBeenCalled();
 
     source.dispatchEvent(new Event("open"));
+    vi.advanceTimersByTime(2000);
     expect(revalidated([...sseBacked, ...notSseBacked])).toEqual(sseBacked);
   });
 
-  it("resyncs on the first open it sees when the stream was already open at mount", () => {
+  it("waits a random delay before refreshing", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0.5);
     const source = fakeSource(1);
     renderHook(() => useSSECacheInvalidation(source));
     mutate.mockClear();
 
     source.dispatchEvent(new Event("open"));
+    vi.advanceTimersByTime(999);
+    expect(mutate).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
     expect(revalidated(sseBacked)).toEqual(sseBacked);
+    vi.mocked(Math.random).mockRestore();
+  });
+
+  it("refreshes once when the stream reopens twice inside the delay", () => {
+    const source = fakeSource(1);
+    renderHook(() => useSSECacheInvalidation(source));
+    mutate.mockClear();
+
+    source.dispatchEvent(new Event("open"));
+    source.dispatchEvent(new Event("open"));
+    vi.advanceTimersByTime(2000);
+    expect(mutate).toHaveBeenCalledTimes(1);
+  });
+
+  it("drops a pending refresh on unmount", () => {
+    const source = fakeSource(1);
+    const { unmount } = renderHook(() => useSSECacheInvalidation(source));
+    mutate.mockClear();
+
+    source.dispatchEvent(new Event("open"));
+    unmount();
+    vi.advanceTimersByTime(2000);
+    expect(mutate).not.toHaveBeenCalled();
   });
 });
