@@ -124,10 +124,12 @@ async function addErrorMessage(
   return userAlreadyInOrganizationMessage(error) ?? organizationArchivedMessage(error) ?? failedAddMessage(error, joiner);
 }
 
-// A 5xx may be transient or our fault, so don't promise a retry will work.
+// Only a 503 means a retry can succeed; a 500 will fail the same way.
 function failedAddMessage(error: unknown, joiner: Joiner): string {
   if (isForbiddenError(error)) return PERMISSION_DENIED_MESSAGE;
-  return error instanceof EntityApiError && error.isServerError()
+  if (!(error instanceof EntityApiError)) return "Couldn't add the member";
+  if (error.isServiceUnavailable()) return `Couldn't add ${joiner.firstName}. Try again in a moment.`;
+  return error.isServerError()
     ? `Couldn't add ${joiner.firstName}. Please try again, and if it keeps happening, contact support.`
     : "Couldn't add the member";
 }

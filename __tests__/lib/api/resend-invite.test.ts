@@ -37,7 +37,8 @@ describe("resendInvite", () => {
     ["409 no_upcoming_sessions", refusal("no_upcoming_sessions"), { kind: "refused", reason: ResendInviteRefusal.NoUpcomingSessions }],
     ["409 series_member", refusal("series_member"), { kind: "refused", reason: ResendInviteRefusal.SeriesMember }],
     ["409 without a reason", axiosError({ status: 409, data: { status_code: 409 } }), { kind: "unexpected", status: Some(409) }],
-    ["502", axiosError({ status: 502, data: {} }), { kind: "not_delivered" }],
+    ["503", axiosError({ status: 503, data: {} }), { kind: "unavailable" }],
+    ["500", axiosError({ status: 500, data: {} }), { kind: "unexpected", status: Some(500) }],
     ["403", axiosError({ status: 403, data: {} }), { kind: "unexpected", status: Some(403) }],
     ["no response", axiosError(), { kind: "network" }],
   ])("maps %s", async (_, error, expected) => {
