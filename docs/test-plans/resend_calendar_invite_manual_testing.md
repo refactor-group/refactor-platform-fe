@@ -53,7 +53,7 @@ Open "Resend series invite" again and double-click Resend invite.
 **Pass:**
 - Exactly one `POST /coaching_session_series/:id/resend_invite`, answered 204.
 - While the request is in flight, the action shows "Sending…" and Cancel is disabled.
-- The toast reads "Invite sent to you and <coachee's name>".
+- The toast reads "Invite on its way to you and <coachee's name>".
 - Both inboxes get the "recurring sessions scheduled" email with an `invite.ics` attachment titled "James / Jim".
 - After accepting in Google Calendar, there is one series. Occurrence 3 is at its moved time and occurrence 4 is gone.
 
