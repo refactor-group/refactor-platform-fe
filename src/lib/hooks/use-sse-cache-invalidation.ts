@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback } from 'react';
+import { useCallback, useEffect } from 'react';
 import { useSWRConfig, type ScopedMutator } from 'swr';
 import { siteConfig } from '@/site.config';
 import type { Agreement } from '@/types/agreement';
@@ -103,6 +103,37 @@ export function removeAgreementFromList(
   agreementId: Id,
 ): Agreement[] {
   return list.filter((a) => a.id !== agreementId);
+}
+
+/**
+ * Refetches every backend cache when the stream reopens after a drop. The
+ * server doesn't replay events, so anything sent while disconnected is lost.
+ */
+function useResyncOnReconnect(
+  eventSource: EventSource | null,
+  mutate: ScopedMutator,
+  baseUrl: string,
+) {
+  useEffect(() => {
+    if (!eventSource) return;
+    let opened = false;
+    const onOpen = () => {
+      if (opened) {
+        void mutate(
+          (key) => {
+            const url = typeof key === 'string' ? key : Array.isArray(key) ? key[0] : null;
+            return typeof url === 'string' && url.startsWith(baseUrl);
+          },
+          undefined,
+          { revalidate: true, populateCache: false }
+        );
+        console.log('[SSE] Revalidated all caches after reconnect');
+      }
+      opened = true;
+    };
+    eventSource.addEventListener('open', onOpen);
+    return () => eventSource.removeEventListener('open', onOpen);
+  }, [eventSource, mutate, baseUrl]);
 }
 
 export function useSSECacheInvalidation(eventSource: EventSource | null) {
@@ -290,6 +321,17 @@ export function useSSECacheInvalidation(eventSource: EventSource | null) {
     invalidateEndpoint('/coaching_sessions', 'coaching_relationship_kind_changed');
     invalidateEndpoint('/actions', 'coaching_relationship_kind_changed');
   });
+
+  // SCHEDULE EVENTS - Coarse: a session or series was scheduled, moved or cancelled.
+  // Goal progress carries each goal's linked session count and last session date.
+  useSSEEventHandler(eventSource, 'coaching_sessions_changed', () => {
+    invalidateEndpoint('/coaching_sessions', 'coaching_sessions_changed');
+    invalidateEndpoint('/coaching_session_series', 'coaching_sessions_changed');
+    invalidateEndpoint('/goals/[^/]+/progress', 'coaching_sessions_changed');
+    invalidateEndpoint('/goal_progress', 'coaching_sessions_changed');
+  });
+
+  useResyncOnReconnect(eventSource, mutate, baseUrl);
 
   // TRANSCRIPT SUGGESTION EVENTS - Coarse: refetch the session's suggestion lists.
   useSSEEventHandler(eventSource, 'transcript_suggestions_changed', (event) => {
