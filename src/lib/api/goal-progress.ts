@@ -14,7 +14,7 @@ import {
 import { type Option, None } from "@/types/option";
 import { type AssigneeScope } from "@/types/assigned-actions";
 import { EntityApi } from "./entity-api";
-import { revalidateEndpointCaches } from "@/lib/hooks/use-sse-cache-invalidation";
+import { revalidateGoalProgressCaches } from "@/lib/hooks/use-sse-cache-invalidation";
 
 /**
  * Deterministic serialization of a params record for use in an SWR cache
@@ -194,11 +194,7 @@ export const useGoalProgressList = (
 export const useRevalidateGoalProgress = () => {
   const { mutate } = useSWRConfig();
   return useCallback(
-    () =>
-      Promise.all([
-        revalidateEndpointCaches(mutate, siteConfig.env.backendServiceURL, "/goals/[^/]+/progress"),
-        revalidateEndpointCaches(mutate, siteConfig.env.backendServiceURL, "/goal_progress"),
-      ]),
+    () => revalidateGoalProgressCaches(mutate, siteConfig.env.backendServiceURL),
     [mutate]
   );
 };

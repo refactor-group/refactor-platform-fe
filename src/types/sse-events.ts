@@ -164,6 +164,19 @@ export type CoachingSessionTitleUpdatedEvent = BaseSSEEvent<
   }
 >;
 
+// ==================== COACHING SESSION SCHEDULE EVENTS (relationship-scoped) ====================
+
+// Coarse: a session or series was scheduled, moved or cancelled. The id lists are
+// always present, possibly empty. On receipt, refetch; the status tells moved from gone.
+export type CoachingSessionsChangedEvent = BaseSSEEvent<
+  'coaching_sessions_changed',
+  {
+    coaching_relationship_id: Id;
+    coaching_session_ids: Id[];
+    coaching_session_series_ids: Id[];
+  }
+>;
+
 // ==================== TOPIC EVENTS (session-scoped) ====================
 
 // Coarse, like meeting_recording/transcription: carries only the session id.
@@ -210,4 +223,5 @@ export type SSEEvent =
   | TranscriptionUpdatedEvent
   | TopicsChangedEvent
   | CoachingSessionTitleUpdatedEvent
+  | CoachingSessionsChangedEvent
   | TranscriptSuggestionsChangedEvent;

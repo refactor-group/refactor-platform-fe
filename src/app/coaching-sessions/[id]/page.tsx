@@ -291,7 +291,7 @@ export default function CoachingSessionsPage() {
     return (
       <NotFoundError
         title="Coaching Session Not Found"
-        message="This coaching session doesn't exist or was cancelled."
+        message="We couldn't find this coaching session."
       />
     );
   }
