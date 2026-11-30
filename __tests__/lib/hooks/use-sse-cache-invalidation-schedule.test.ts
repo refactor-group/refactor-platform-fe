@@ -11,9 +11,11 @@ vi.mock("@/lib/hooks/use-sse-event-handler", () => ({
 }));
 
 const mutate = vi.fn();
+// What useSWRConfig hands out; a test can swap in a new identity.
+let boundMutate: (...args: unknown[]) => unknown = mutate;
 vi.mock("swr", async (importOriginal) => ({
   ...(await importOriginal<typeof import("swr")>()),
-  useSWRConfig: () => ({ mutate }),
+  useSWRConfig: () => ({ mutate: boundMutate }),
 }));
 
 // Every cache key the mutate calls would revalidate, out of the given keys.
@@ -106,11 +108,13 @@ describe("reconnect", () => {
     expect(mutate).toHaveBeenCalledTimes(2);
   });
 
-  it("doesn't refresh again when the hook re-renders with the same count", () => {
+  it("doesn't refresh again when mutate changes identity but the count doesn't", () => {
     const { rerender } = renderWithReconnects();
     rerender({ reconnects: 1 });
     vi.advanceTimersByTime(2000);
+    boundMutate = (...args) => mutate(...args);
     rerender({ reconnects: 1 });
+    boundMutate = mutate;
     vi.advanceTimersByTime(2000);
     expect(mutate).toHaveBeenCalledTimes(1);
   });

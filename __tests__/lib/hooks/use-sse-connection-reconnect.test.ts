@@ -145,6 +145,23 @@ describe("useSSEConnection after an HTTP error", () => {
     expect(result.current.eventSource).not.toBe(flapping);
   });
 
+  it("doesn't count time spent dropped as stable", async () => {
+    const { result } = render();
+    await failHttp(result.current.eventSource);
+    wait(1000);
+    open(result.current.eventSource);
+    wait(2000);
+    dropNetwork(result.current.eventSource);
+    wait(30_000);
+
+    const dropped = result.current.eventSource;
+    await failHttp(dropped);
+    wait(1999);
+    expect(result.current.eventSource).toBe(dropped);
+    wait(1);
+    expect(result.current.eventSource).not.toBe(dropped);
+  });
+
   it("stops retrying on logout", async () => {
     const { result, rerender } = renderHook(({ loggedIn }) => useSSEConnection(loggedIn, "u-1"), {
       initialProps: { loggedIn: true },
