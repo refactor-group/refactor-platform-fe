@@ -93,7 +93,7 @@ describe("searchHitHref", () => {
     expect(searchHitHref({ ...hit, coaching_session_id: None }).none).toBe(true);
   });
 
-  it("links a transcript hit to its session with the transcript open", () => {
+  it("links a transcript hit to its segment in the open transcript", () => {
     const hit: SearchHit = {
       ...base,
       id: "seg-9",
@@ -102,6 +102,6 @@ describe("searchHitHref", () => {
       session_date: "2026-01-01T00:00:00",
       start_ms: 84200,
     };
-    expect(searchHitHref(hit)).toEqual(Some("/coaching-sessions/sess-1?transcript=1"));
+    expect(searchHitHref(hit)).toEqual(Some("/coaching-sessions/sess-1?transcript=1&segment=seg-9"));
   });
 });

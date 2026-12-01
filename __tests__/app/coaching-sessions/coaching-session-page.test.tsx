@@ -8,7 +8,7 @@ import { useCurrentCoachingSession } from '@/lib/hooks/use-current-coaching-sess
 import { useCurrentCoachingRelationship } from '@/lib/hooks/use-current-coaching-relationship'
 import { useCurrentRelationshipRole } from '@/lib/hooks/use-current-relationship-role'
 import { createMockCoachingSession } from '../../factories/coaching-session.factory'
-import { Some } from '@/types/option'
+import { None, Some } from '@/types/option'
 import { RelationshipRole } from '@/types/relationship-role'
 import { EntityApiError } from '@/types/entity-api-error'
 
@@ -54,10 +54,10 @@ vi.mock('@/lib/hooks/use-transcription-toasts', () => ({
 vi.mock('@/lib/api/meeting-recordings', () => ({
   useMeetingRecording: () => ({ recording: null }),
 }))
-const transcript = vi.hoisted(() => ({ transcription: null as unknown }))
+const transcript = vi.hoisted(() => ({ transcription: null as unknown, segments: [] as unknown[] }))
 vi.mock('@/lib/api/transcriptions', () => ({
   useTranscription: () => ({ transcription: transcript.transcription }),
-  useTranscriptionSegments: () => ({ segments: [], isLoading: false, isError: undefined }),
+  useTranscriptionSegments: () => ({ segments: transcript.segments, isLoading: false, isError: undefined }),
 }))
 
 // Mock other components
@@ -607,6 +607,33 @@ describe('CoachingSessionsPage - Panel visibility across URL states', () => {
 
     afterEach(() => {
       transcript.transcription = null
+      transcript.segments = []
+    })
+
+    it('jumps to a linked segment and drops the param', async () => {
+      const replace = vi.fn()
+      ;(useRouter as any).mockReturnValue({ push: vi.fn(), replace })
+      transcript.segments = ['seg-1', 'seg-2'].map((id, i) => ({
+        id,
+        transcription_id: 'tx-1',
+        speaker_label: 'Jim Hodapp',
+        speaker_user_id: None,
+        speaker_role: None,
+        text: `Line ${id}`,
+        start_ms: i * 1000,
+        end_ms: i * 1000 + 500,
+        created_at: '2026-10-11T15:00:00Z',
+      }))
+      ;(useSearchParams as any).mockReturnValue(new URLSearchParams('transcript=1&segment=seg-2'))
+      render(
+        <TestProviders>
+          <CoachingSessionsPage />
+        </TestProviders>
+      )
+      expect(await screen.findByTestId('transcript-jump-mark')).toHaveTextContent('Line seg-2')
+      expect(replace).toHaveBeenCalledWith('/coaching-sessions/session-123?transcript=1', {
+        scroll: false,
+      })
     })
 
     it('marks the transcript viewed when the page loads with it open', async () => {

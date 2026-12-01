@@ -52,7 +52,7 @@ import {
   NO_AFTER_SESSION_LOCK,
   type AfterSessionLock,
 } from "@/types/after-session-lock";
-import { FocusedPanel } from "@/types/coaching-session-layout";
+import { FocusedPanel, TRANSCRIPT_SEGMENT_PARAM } from "@/types/coaching-session-layout";
 
 import { DateTime } from "ts-luxon";
 
@@ -229,16 +229,28 @@ export default function CoachingSessionsPage() {
   // transcript never replays it. The count keeps each request's nonce unique.
   const [transcriptJump, setTranscriptJump] = useState<Option<TranscriptJump>>(None);
   const jumpCount = useRef(0);
+  const requestTranscriptJump = useCallback((segmentId: Id) => {
+    jumpCount.current += 1;
+    setTranscriptJump(Some({ segmentId, nonce: jumpCount.current }));
+  }, []);
   const handleShowInTranscript = (segmentId: Id) => {
     if (!layout.isTranscriptOpen || layout.isGoalsCollapsed) {
       layout.openTranscriptKeepingPanel();
     }
-    jumpCount.current += 1;
-    setTranscriptJump(Some({ segmentId, nonce: jumpCount.current }));
+    requestTranscriptJump(segmentId);
   };
   const handleJumpHandled = useCallback((nonce: number) => {
     setTranscriptJump((prev) => (prev.some && prev.val.nonce === nonce ? None : prev));
   }, []);
+
+  // A linked segment (e.g. from a search hit) becomes a jump; dropping the param keeps a reload from
+  // replaying it and lets the same link jump again. The jump waits until the segments load.
+  const linkedSegmentId = searchParams.get(TRANSCRIPT_SEGMENT_PARAM);
+  useEffect(() => {
+    if (!linkedSegmentId) return;
+    requestTranscriptJump(linkedSegmentId);
+    replaceSearchParams((p) => p.delete(TRANSCRIPT_SEGMENT_PARAM));
+  }, [linkedSegmentId, requestTranscriptJump, replaceSearchParams]);
 
   useTranscriptionToasts({
     sessionId: currentCoachingSessionId ?? null,
