@@ -58,7 +58,7 @@ describe("httpStatusOf", () => {
 });
 
 describe("useFailFastRetry", () => {
-  it.each([401, 403, 404])("stops retrying on %i", (status) => {
+  it.each([401, 403, 404, 410])("stops retrying on %i", (status) => {
     const defaultRetry = vi.fn();
     const { result } = renderFailFastRetry(defaultRetry);
 

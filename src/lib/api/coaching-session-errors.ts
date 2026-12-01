@@ -5,8 +5,11 @@ import {
   EntityApiError,
   PERMISSION_DENIED_MESSAGE,
   conflictReasonOf,
+  httpStatusOf,
   isForbiddenError,
+  responseBodyOf,
 } from "@/types/entity-api-error";
+import { None, Some, type Option } from "@/types/option";
 
 export enum SessionWrite {
   Create = "create",
@@ -80,4 +83,20 @@ export function sessionWriteFailure(error: unknown, write: SessionWrite): Sessio
   const archivedMessage = organizationArchivedMessage(error);
   if (archivedMessage !== null) return { kind: "toast", message: archivedMessage };
   return { kind: "toast", message: toastMessage(error, write) };
+}
+
+/** Why a session answers 410 Gone. */
+export enum CancelReason {
+  Cancelled = "cancelled",
+  SeriesCancelled = "series_cancelled",
+  RescheduledAway = "rescheduled_away",
+}
+
+/** Why a session read answered 410 Gone; a reason the client doesn't know reads as Cancelled. */
+export function cancelReasonOf(error: unknown): Option<CancelReason> {
+  const status = httpStatusOf(error);
+  if (status.none || status.val !== 410) return None;
+  const details = (responseBodyOf(error) as { details?: { reason?: unknown } } | undefined)?.details;
+  const reason = Object.values(CancelReason).find((r) => r === details?.reason);
+  return Some(reason ?? CancelReason.Cancelled);
 }

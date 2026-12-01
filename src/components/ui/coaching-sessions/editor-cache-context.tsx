@@ -34,6 +34,9 @@ import {
   createDisconnectedPresence,
 } from "@/types/presence";
 import { useCurrentRelationshipRole } from "@/lib/hooks/use-current-relationship-role";
+import { useSWRConfig } from "swr";
+import { coachingSessionKey } from "@/lib/api/coaching-sessions";
+import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { useLogoutCleanup } from "@/lib/hooks/use-logout-cleanup";
 import { generateCollaborativeUserColor } from "@/lib/tiptap-utils";
 
@@ -221,6 +224,7 @@ function updatePresenceOnProvider(
 }
 
 const TOKEN_FETCH_FAILURE_PREFIX = "Failed to get token";
+const DOCUMENT_DELETED_REASON = "document deleted";
 
 function authFailureMessage(reason: string): string {
   return reason.startsWith(TOKEN_FETCH_FAILURE_PREFIX)
@@ -274,6 +278,8 @@ export const EditorCacheProvider: FC<EditorCacheProviderProps> = ({
   } = useCollaborationToken(sessionId);
 
   const { relationship_role: userRole } = useCurrentRelationshipRole();
+  const isCancelled = useIsCoachingSessionCancelled();
+  const { mutate } = useSWRConfig();
 
   // Store provider ref to prevent recreation
   const providerRef = useRef<TiptapCollabProvider | null>(null);
@@ -448,6 +454,18 @@ export const EditorCacheProvider: FC<EditorCacheProviderProps> = ({
         console.warn(`TipTap collaboration authentication failed: ${reason}`);
         teardownProvider(provider, None);
         providerRef.current = null;
+        // The session was cancelled: keep the notes on screen, read-only, and refetch the
+        // session so its 410 shows why even if the live-update event never arrives.
+        if (reason === DOCUMENT_DELETED_REASON) {
+          setCache((prev) => ({
+            ...prev,
+            collaborationProvider: null,
+            isReady: false,
+            presenceState: createInitialCacheState().presenceState,
+          }));
+          void mutate(coachingSessionKey(sessionId));
+          return;
+        }
         setCache((prev) => ({
           ...prev,
           collaborationProvider: null,
@@ -591,10 +609,12 @@ export const EditorCacheProvider: FC<EditorCacheProviderProps> = ({
     imageUploadContext,
     getOrCreateYDoc,
     clearSyncTimeout,
+    mutate,
   ]);
 
   // Provider lifecycle: manages connection state across session/token changes
   useEffect(() => {
+    if (isCancelled) return;
     setCache((prev) => {
       if (prev.isLoading === tokenLoading) return prev;
       return { ...prev, isLoading: tokenLoading };
@@ -670,6 +690,7 @@ export const EditorCacheProvider: FC<EditorCacheProviderProps> = ({
       }
     };
   }, [
+    isCancelled,
     sessionId,
     initEpoch,
     jwt,
@@ -699,6 +720,21 @@ export const EditorCacheProvider: FC<EditorCacheProviderProps> = ({
       });
     }
   }, [userRole, userSession, userColor, cache.isReady]);
+
+  // A cancelled session's notes are deleted; disconnect so this editor can't write them back.
+  useEffect(() => {
+    if (!isCancelled) return;
+    clearSyncTimeout();
+    if (providerRef.current) {
+      teardownProvider(providerRef.current, currentPresence());
+      providerRef.current = null;
+    }
+    setCache((prev) => ({
+      ...prev,
+      collaborationProvider: null,
+      presenceState: createInitialCacheState().presenceState,
+    }));
+  }, [isCancelled, clearSyncTimeout, currentPresence]);
 
   // Unmount cleanup: broadcast disconnected presence when leaving the session
   useEffect(() => {
@@ -744,7 +780,7 @@ export const EditorCacheProvider: FC<EditorCacheProviderProps> = ({
   const insertTextIntoNotes = useCallback((text: string): boolean => {
     const editor = editorRef.current;
     const trimmed = text.trim();
-    if (!editor || editor.isDestroyed || !trimmed) return false;
+    if (!editor || editor.isDestroyed || !editor.isEditable || !trimmed) return false;
     // Plain text insert: inherits the formatting of the block at the cursor
     // rather than forcing a node type.
     editor.chain().focus().insertContent(trimmed).run();

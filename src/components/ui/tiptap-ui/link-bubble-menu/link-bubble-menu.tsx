@@ -107,7 +107,7 @@ export function LinkBubbleMenu({ editor: providedEditor }: LinkBubbleMenuProps) 
   } as const
 
   const shouldShow: NonNullable<BubbleMenuProps['shouldShow']> = ({ editor }) => {
-    return editor.isActive("link")
+    return editor.isEditable && editor.isActive("link")
   }
 
   return (

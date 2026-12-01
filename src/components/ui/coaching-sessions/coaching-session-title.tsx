@@ -23,6 +23,7 @@ import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { getCoachName, getCoacheeName } from "@/lib/utils/relationship";
 import { toast as sonnerToast } from "@/lib/toast";
 import { useEditorCache } from "./editor-cache-context";
+import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { EditableSessionTitle } from "./editable-session-title";
 import { PresenceIndicator } from "@/components/ui/presence-indicator";
 import { UserPresence } from "@/types/presence";
@@ -37,6 +38,7 @@ const CoachingSessionTitle: FC = () => {
   const { goals } = useGoalsBySession(sessionId || null);
   const { topics } = useCoachingSessionTopicList(sessionId);
   const { presenceState } = useEditorCache();
+  const isCancelled = useIsCoachingSessionCancelled();
 
   const session = currentCoachingSession;
   const relationship = currentCoachingRelationship;
@@ -94,6 +96,7 @@ const CoachingSessionTitle: FC = () => {
         title={effectiveTitle}
         fallbackTitle={fallback}
         onSave={handleSave}
+        readOnly={isCancelled}
       />
       <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
         <span className="inline-flex items-center gap-1.5">

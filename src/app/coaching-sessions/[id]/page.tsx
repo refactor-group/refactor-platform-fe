@@ -26,6 +26,10 @@ import { useTranscriptionToasts } from "@/lib/hooks/use-transcription-toasts";
 import { useUiPreferencesStore } from "@/lib/providers/ui-preferences-state-store-provider";
 import { TranscriptionStatus } from "@/types/transcription";
 import { EditorCacheProvider } from "@/components/ui/coaching-sessions/editor-cache-context";
+import { CancelledSessionBanner } from "@/components/ui/coaching-sessions/cancelled-session-banner";
+import { CancelledSessionPage } from "@/components/ui/coaching-sessions/cancelled-session-page";
+import { CoachingSessionCancelledContext } from "@/lib/contexts/coaching-session-cancelled-context";
+import { useCancelledCoachingSession } from "@/lib/hooks/use-cancelled-coaching-session";
 
 import { useParams, useSearchParams } from "next/navigation";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
@@ -145,7 +149,13 @@ export default function CoachingSessionsPage() {
   const timezone = useUserTimezone();
 
   // Get current coaching session from URL
-  const { currentCoachingSession, currentCoachingSessionId, isError } = useCurrentCoachingSession();
+  const { currentCoachingSession, currentCoachingSessionId, loadedCoachingSession, isError } =
+    useCurrentCoachingSession();
+  const cancelReason = useCancelledCoachingSession(
+    currentCoachingSessionId ? Some(currentCoachingSessionId) : None,
+    isError
+  );
+  const isCancelled = cancelReason.some;
 
   // A session in another organization selects it, so its relationship reads resolve.
   useSyncOrganizationFromSession(currentCoachingSession ? Some(currentCoachingSession) : None);
@@ -286,6 +296,10 @@ export default function CoachingSessionsPage() {
     );
   }
 
+  if (cancelReason.some && loadedCoachingSession.none) {
+    return <CancelledSessionPage reason={cancelReason.val} />;
+  }
+
   // Returning before the editor mounts also stops its collab-token retries.
   if (isNotFoundError(isError)) {
     return (
@@ -315,16 +329,19 @@ export default function CoachingSessionsPage() {
   return (
     // Never grow wider than the site-header
     <div className="max-w-screen-2xl flex-1 flex flex-col min-h-0 md:overflow-hidden">
+      <CoachingSessionCancelledContext.Provider value={isCancelled}>
       <EditorCacheProvider sessionId={currentCoachingSessionId || ""}>
         <div className="flex-col pl-4 md:flex">
           <div className="flex flex-col items-start justify-between space-y-2 py-5 px-4 sm:flex-row sm:items-center sm:space-y-0 md:min-h-16">
             <CoachingSessionTitle />
             <div className="ml-auto flex items-center gap-3 sm:justify-end md:justify-start">
-              <JoinMeetingButton
-                sessionId={currentCoachingSessionId ?? null}
-                meetingUrl={currentCoachingSession?.meeting_url}
-                controlsRecording={controlsRecording}
-              />
+              {!isCancelled && (
+                <JoinMeetingButton
+                  sessionId={currentCoachingSessionId ?? null}
+                  meetingUrl={currentCoachingSession?.meeting_url}
+                  controlsRecording={controlsRecording}
+                />
+              )}
               <TranscriptToggleButton
                 isOpen={layout.isTranscriptOpen}
                 onToggle={handleToggleTranscript}
@@ -337,6 +354,8 @@ export default function CoachingSessionsPage() {
             </div>
           </div>
         </div>
+
+        {cancelReason.some && <CancelledSessionBanner reason={cancelReason.val} />}
 
         <div className="px-3">
           <Separator />
@@ -388,6 +407,7 @@ export default function CoachingSessionsPage() {
           )}
         </div>
       </EditorCacheProvider>
+      </CoachingSessionCancelledContext.Provider>
     </div>
   );
 }

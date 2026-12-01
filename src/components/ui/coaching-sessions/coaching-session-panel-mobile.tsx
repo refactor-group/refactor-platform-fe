@@ -28,6 +28,7 @@ export function CoachingSessionPanelMobile({
   onUpdateGoal,
   sectionsLocked = false,
   newTopicLocked = false,
+  readOnly = false,
   activeSection,
   onSectionChange,
   topics,
@@ -89,7 +90,8 @@ export function CoachingSessionPanelMobile({
   };
 
   const { flow } = goalFlow;
-  const isInGoalFlow = activeSection === PanelSection.Goals && flow.step !== GoalFlowStep.Idle;
+  const isInGoalFlow =
+    activeSection === PanelSection.Goals && !sectionsLocked && flow.step !== GoalFlowStep.Idle;
   const headerTitle = computeHeaderTitle(activeSection, flow.step);
   const counts = computePanelCounts(
     linkedGoals,
@@ -214,7 +216,7 @@ export function CoachingSessionPanelMobile({
                 onEdit={onTopicEdit}
                 onDelete={onTopicDelete}
                 onReorder={onTopicReorder}
-                readOnly={false}
+                readOnly={readOnly}
                 addDisabled={newTopicLocked}
                 canDeleteAny={canDeleteAnyTopic}
                 onStatus={onTopicStatus}
@@ -271,7 +273,8 @@ export function CoachingSessionPanelMobile({
                 goals={linkedGoals}
                 onActionCreate={onActionCreate}
                 onActionDelete={onActionDelete}
-                readOnly={sectionsLocked}
+                deleteLocked={sectionsLocked}
+                editsLocked={readOnly}
                 onActiveTabChange={onActiveActionTabChange}
               />
             ) : null}

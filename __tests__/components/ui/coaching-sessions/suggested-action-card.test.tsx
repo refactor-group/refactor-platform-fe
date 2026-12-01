@@ -70,10 +70,16 @@ function makeSuggestion(
 
 const ACTION_BUTTONS = ["Accept", "Dismiss", "Edit"];
 
-function renderCard(suggestion: ActionSuggestion, viewerRole: RelationshipRole) {
+function renderCard(suggestion: ActionSuggestion, viewerRole: RelationshipRole, writable = true) {
+  const handlers = writable ? { onAccept: vi.fn(), onDismiss: vi.fn() } : {};
   return render(
     <Wrapper>
-      <SuggestedActionCard suggestion={suggestion} viewer={viewerFor(viewerRole)} {...people} />
+      <SuggestedActionCard
+        suggestion={suggestion}
+        viewer={viewerFor(viewerRole)}
+        {...people}
+        {...handlers}
+      />
     </Wrapper>
   );
 }
@@ -163,11 +169,22 @@ describe("SuggestedActionCard", () => {
   });
 });
 
+describe("SuggestedActionCard without accept or dismiss (cancelled session)", () => {
+  it("shows the suggestion with no controls", () => {
+    renderCard(makeSuggestion(), RelationshipRole.Coach, false);
+    expect(screen.getByTestId("suggested-action-card")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Accept" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Dismiss" })).not.toBeInTheDocument();
+  });
+});
+
 function sectionProps(suggestions: ActionSuggestion[], viewerRole = RelationshipRole.Coach) {
   return {
     reviewActions: [],
     sessionActions: [createMockAction({ id: "session-action-1", body: "Existing session action" })],
     actionSuggestions: suggestions,
+    onSuggestionAccept: vi.fn(),
+    onSuggestionDismiss: vi.fn(),
     viewer: viewerFor(viewerRole),
     locale: "en-US",
     coachId: COACH_ID,
@@ -231,7 +248,7 @@ describe("ActionSectionContent with suggestions", () => {
   it("still shows suggestions when the session's sections are locked", () => {
     render(
       <Wrapper>
-        <ActionSectionContent {...{ ...sectionProps([makeSuggestion()]), readOnly: true }} />
+        <ActionSectionContent {...{ ...sectionProps([makeSuggestion()]), deleteLocked: true }} />
       </Wrapper>
     );
     expect(screen.getByTestId("suggested-action-card")).toBeInTheDocument();

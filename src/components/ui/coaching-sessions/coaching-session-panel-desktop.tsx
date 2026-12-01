@@ -41,6 +41,7 @@ export function CoachingSessionPanelDesktop({
   onUpdateGoal,
   sectionsLocked = false,
   newTopicLocked = false,
+  readOnly = false,
   collapsed = false,
   onToggleCollapsed,
   activeSection,
@@ -167,7 +168,8 @@ export function CoachingSessionPanelDesktop({
     );
   }
 
-  const isInGoalFlow = activeSection === PanelSection.Goals && flow.step !== GoalFlowStep.Idle;
+  const isInGoalFlow =
+    activeSection === PanelSection.Goals && !sectionsLocked && flow.step !== GoalFlowStep.Idle;
   const headerTitle = computeHeaderTitle(activeSection, flow.step);
 
   return (
@@ -253,7 +255,7 @@ export function CoachingSessionPanelDesktop({
               onEdit={onTopicEdit}
               onDelete={onTopicDelete}
               onReorder={onTopicReorder}
-              readOnly={false}
+              readOnly={readOnly}
               addDisabled={newTopicLocked}
               canDeleteAny={canDeleteAnyTopic}
               onStatus={onTopicStatus}
@@ -310,7 +312,8 @@ export function CoachingSessionPanelDesktop({
               goals={linkedGoals}
               onActionCreate={onActionCreate}
               onActionDelete={onActionDelete}
-              readOnly={sectionsLocked}
+              deleteLocked={sectionsLocked}
+              editsLocked={readOnly}
               onActiveTabChange={onActiveActionTabChange}
             />
           ) : null}

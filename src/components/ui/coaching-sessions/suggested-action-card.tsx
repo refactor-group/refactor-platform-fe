@@ -178,7 +178,7 @@ function SuggestionView({
         <SuggestionDueLabel suggestion={suggestion} locale={locale} />
       </div>
 
-      {mayAct &&
+      {mayAct && (onAccept || onDismiss) &&
         (confirming && duplicateOf.some ? (
           <DuplicateConfirm
             body={duplicateOf.val.body}
