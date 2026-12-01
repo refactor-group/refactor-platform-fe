@@ -4,7 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { ReadonlyURLSearchParams } from "next/navigation";
 
-import { FocusedPanel, isFocusedPanel } from "@/types/coaching-session-layout";
+import {
+  FocusedPanel,
+  TRANSCRIPT_OPEN,
+  TRANSCRIPT_PARAM,
+  isFocusedPanel,
+} from "@/types/coaching-session-layout";
 import { useReplaceSearchParams } from "@/lib/hooks/use-replace-search-params";
 
 // ── Coaching session layout state machine ──────────────────────────────
@@ -185,8 +190,6 @@ export interface CoachingSessionLayout {
 
 // ── Hook ──────────────────────────────────────────────────────────────
 
-export const TRANSCRIPT_PARAM = "transcript";
-export const TRANSCRIPT_OPEN = "1";
 const FOCUS_PARAM = "focus";
 
 export function useCoachingSessionLayout(): CoachingSessionLayout {

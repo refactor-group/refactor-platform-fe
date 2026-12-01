@@ -1,5 +1,5 @@
 import { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
-import { TRANSCRIPT_OPEN, TRANSCRIPT_PARAM } from "@/lib/hooks/use-coaching-session-layout";
+import { TRANSCRIPT_OPEN, TRANSCRIPT_PARAM } from "@/types/coaching-session-layout";
 import { type Option, Some, None } from "@/types/option";
 import { SearchHitType, type SearchHit } from "@/types/search";
 
