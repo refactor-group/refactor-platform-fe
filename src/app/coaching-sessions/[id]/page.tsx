@@ -243,14 +243,31 @@ export default function CoachingSessionsPage() {
     setTranscriptJump((prev) => (prev.some && prev.val.nonce === nonce ? None : prev));
   }, []);
 
-  // A linked segment (e.g. from a search hit) becomes a jump; dropping the param keeps a reload from
-  // replaying it and lets the same link jump again. The jump waits until the segments load.
+  // Closing the transcript drops a jump it never carried out.
+  const [wasTranscriptShown, setWasTranscriptShown] = useState(isTranscriptShown);
+  if (wasTranscriptShown !== isTranscriptShown) {
+    setWasTranscriptShown(isTranscriptShown);
+    if (!isTranscriptShown) setTranscriptJump(None);
+  }
+
+  // A linked segment (e.g. from a search hit) jumps once if the transcript is showing. The param is
+  // always dropped so a reload doesn't replay it; the ref stops a rerun before the drop lands from
+  // jumping again, and clears once it lands so the same link can jump again.
   const linkedSegmentId = searchParams.get(TRANSCRIPT_SEGMENT_PARAM);
+  const jumpedSegmentParam = useRef<Option<string>>(None);
   useEffect(() => {
-    if (!linkedSegmentId) return;
-    requestTranscriptJump(linkedSegmentId);
+    if (linkedSegmentId === null) {
+      jumpedSegmentParam.current = None;
+      return;
+    }
+    const alreadyJumped =
+      jumpedSegmentParam.current.some && jumpedSegmentParam.current.val === linkedSegmentId;
+    if (!alreadyJumped && linkedSegmentId && isTranscriptShown) {
+      jumpedSegmentParam.current = Some(linkedSegmentId);
+      requestTranscriptJump(linkedSegmentId);
+    }
     replaceSearchParams((p) => p.delete(TRANSCRIPT_SEGMENT_PARAM));
-  }, [linkedSegmentId, requestTranscriptJump, replaceSearchParams]);
+  }, [linkedSegmentId, isTranscriptShown, requestTranscriptJump, replaceSearchParams]);
 
   useTranscriptionToasts({
     sessionId: currentCoachingSessionId ?? null,

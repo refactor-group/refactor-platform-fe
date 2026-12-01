@@ -54,6 +54,9 @@ vi.mock('@/lib/hooks/use-transcription-toasts', () => ({
 vi.mock('@/lib/api/meeting-recordings', () => ({
   useMeetingRecording: () => ({ recording: null }),
 }))
+const centerInContainer = vi.hoisted(() => vi.fn())
+vi.mock('@/lib/utils/center-in-container', () => ({ centerInContainer }))
+
 const transcript = vi.hoisted(() => ({ transcription: null as unknown, segments: [] as unknown[] }))
 vi.mock('@/lib/api/transcriptions', () => ({
   useTranscription: () => ({ transcription: transcript.transcription }),
@@ -610,30 +613,90 @@ describe('CoachingSessionsPage - Panel visibility across URL states', () => {
       transcript.segments = []
     })
 
-    it('jumps to a linked segment and drops the param', async () => {
+    const SEGMENTS = ['seg-1', 'seg-2'].map((id, i) => ({
+      id,
+      transcription_id: 'tx-1',
+      speaker_label: 'Jim Hodapp',
+      speaker_user_id: None,
+      speaker_role: None,
+      text: `Line ${id}`,
+      start_ms: i * 1000,
+      end_ms: i * 1000 + 500,
+      created_at: '2026-10-11T15:00:00Z',
+    }))
+    const page = () => (
+      <TestProviders>
+        <CoachingSessionsPage />
+      </TestProviders>
+    )
+    const atUrl = (query: string) =>
+      (useSearchParams as any).mockReturnValue(new URLSearchParams(query))
+    const routerReplace = () => {
       const replace = vi.fn()
       ;(useRouter as any).mockReturnValue({ push: vi.fn(), replace })
-      transcript.segments = ['seg-1', 'seg-2'].map((id, i) => ({
-        id,
-        transcription_id: 'tx-1',
-        speaker_label: 'Jim Hodapp',
-        speaker_user_id: None,
-        speaker_role: None,
-        text: `Line ${id}`,
-        start_ms: i * 1000,
-        end_ms: i * 1000 + 500,
-        created_at: '2026-10-11T15:00:00Z',
-      }))
-      ;(useSearchParams as any).mockReturnValue(new URLSearchParams('transcript=1&segment=seg-2'))
-      render(
-        <TestProviders>
-          <CoachingSessionsPage />
-        </TestProviders>
-      )
+      return replace
+    }
+
+    it('jumps to a linked segment and drops the param', async () => {
+      const replace = routerReplace()
+      transcript.segments = SEGMENTS
+      atUrl('transcript=1&segment=seg-2')
+      render(page())
       expect(await screen.findByTestId('transcript-jump-mark')).toHaveTextContent('Line seg-2')
+      expect(centerInContainer).toHaveBeenCalledTimes(1)
       expect(replace).toHaveBeenCalledWith('/coaching-sessions/session-123?transcript=1', {
         scroll: false,
       })
+    })
+
+    it('jumps once when the URL changes again before the param is dropped', async () => {
+      routerReplace()
+      transcript.segments = SEGMENTS
+      atUrl('transcript=1&segment=seg-2')
+      const { rerender } = render(page())
+      await screen.findByTestId('transcript-jump-mark')
+      atUrl('transcript=1&segment=seg-2&panel=goals')
+      rerender(page())
+      await waitFor(() => expect(screen.getByTestId('transcript-jump-mark')).toBeInTheDocument())
+      expect(centerInContainer).toHaveBeenCalledTimes(1)
+    })
+
+    it('drops a linked segment without jumping when the transcript is closed', async () => {
+      const replace = routerReplace()
+      transcript.segments = SEGMENTS
+      atUrl('segment=seg-2')
+      const { rerender } = render(page())
+      await waitFor(() =>
+        expect(replace).toHaveBeenCalledWith('/coaching-sessions/session-123', { scroll: false })
+      )
+      atUrl('transcript=1')
+      rerender(page())
+      await screen.findByText('Line seg-2')
+      expect(screen.queryByTestId('transcript-jump-mark')).not.toBeInTheDocument()
+    })
+
+    it('drops a jump the transcript was closed before carrying out', async () => {
+      routerReplace()
+      atUrl('transcript=1&segment=seg-2')
+      const { rerender } = render(page())
+      atUrl('')
+      rerender(page())
+      transcript.segments = SEGMENTS
+      atUrl('transcript=1')
+      rerender(page())
+      await screen.findByText('Line seg-2')
+      expect(screen.queryByTestId('transcript-jump-mark')).not.toBeInTheDocument()
+    })
+
+    it('drops an empty segment param', async () => {
+      const replace = routerReplace()
+      atUrl('transcript=1&segment=')
+      render(page())
+      await waitFor(() =>
+        expect(replace).toHaveBeenCalledWith('/coaching-sessions/session-123?transcript=1', {
+          scroll: false,
+        })
+      )
     })
 
     it('marks the transcript viewed when the page loads with it open', async () => {
