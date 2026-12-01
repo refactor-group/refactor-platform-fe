@@ -5,6 +5,7 @@ import { toast } from "@/lib/toast";
 import type { MenuPerson } from "@/components/ui/join-session/types";
 import { DeleteSeriesDialog } from "@/components/ui/dashboard/delete-series-dialog";
 import { SeriesDetailDialog } from "@/components/ui/dashboard/series-detail-dialog";
+import { cancelReasonOf } from "@/lib/api/coaching-session-errors";
 import {
   useCoachingSessionSeries,
   useCoachingSessionSeriesMutation,
@@ -12,7 +13,7 @@ import {
 import { otherParticipant } from "@/lib/people";
 import { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import type { CoachingSessionSeries } from "@/types/coaching-session-series";
-import { Id, isNotFoundError } from "@/types/general";
+import { Id } from "@/types/general";
 import { None, type Option, Some } from "@/types/option";
 
 export type SeriesAction =
@@ -95,7 +96,7 @@ function SeriesActionDialogsInner({
   // returns a default series with an empty id on error).
   useEffect(() => {
     if (!isError) return;
-    if (isNotFoundError(isError)) toast.info("This series was cancelled");
+    if (cancelReasonOf(isError).some) toast.info("This series was cancelled");
     else toast.error("Couldn't load the series · Try again");
     onClose();
   }, [isError, onClose]);
