@@ -128,7 +128,7 @@ export interface TranscriptSuggestionHit extends EditableHitBase {
   session_title: string;
 }
 
-/** One segment of a session's transcript; `title` is the session's. Segments are never edited, so `updated_at` is always null. */
+/** One segment of a session's transcript. `title` names the session: its title, else its first topic or goal. Segments are never edited, so there is no `updated_at`. */
 export interface TranscriptHit extends SearchHitBase {
   type: SearchHitType.Transcript;
   coaching_session_id: Id;
