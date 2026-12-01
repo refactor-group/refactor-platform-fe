@@ -792,3 +792,21 @@ describe("CompactActionCard read-only", () => {
     expect(screen.getByRole("button", { name: "Unlink goal" })).toBeInTheDocument();
   });
 });
+
+describe("CompactActionCard locking while editing", () => {
+  it("closes an open edit form when the card turns read-only", () => {
+    const props = baseProps({ initialEditing: true });
+    const { rerender } = render(
+      <Wrapper>
+        <CompactActionCard {...props} />
+      </Wrapper>
+    );
+    expect(screen.getByRole("textbox")).toBeInTheDocument();
+    rerender(
+      <Wrapper>
+        <CompactActionCard {...props} readOnly />
+      </Wrapper>
+    );
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+  });
+});

@@ -197,7 +197,7 @@ export function CompactActionCard({
         <ActionFooter resolvedAssignees={resolvedAssignees} action={action} locale={locale} />
       )}
       renderBack={({ onDone, isEditing, onEditStart, onEditEnd }) =>
-        isEditing ? (
+        isEditing && !readOnly ? (
           <ActionEditForm
             action={displayedAction}
             locale={locale}

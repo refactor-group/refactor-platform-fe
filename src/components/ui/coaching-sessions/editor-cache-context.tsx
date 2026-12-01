@@ -34,6 +34,8 @@ import {
   createDisconnectedPresence,
 } from "@/types/presence";
 import { useCurrentRelationshipRole } from "@/lib/hooks/use-current-relationship-role";
+import { useSWRConfig } from "swr";
+import { coachingSessionKey } from "@/lib/api/coaching-sessions";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { useLogoutCleanup } from "@/lib/hooks/use-logout-cleanup";
 import { generateCollaborativeUserColor } from "@/lib/tiptap-utils";
@@ -277,6 +279,7 @@ export const EditorCacheProvider: FC<EditorCacheProviderProps> = ({
 
   const { relationship_role: userRole } = useCurrentRelationshipRole();
   const isCancelled = useIsCoachingSessionCancelled();
+  const { mutate } = useSWRConfig();
 
   // Store provider ref to prevent recreation
   const providerRef = useRef<TiptapCollabProvider | null>(null);
@@ -451,9 +454,16 @@ export const EditorCacheProvider: FC<EditorCacheProviderProps> = ({
         console.warn(`TipTap collaboration authentication failed: ${reason}`);
         teardownProvider(provider, None);
         providerRef.current = null;
-        // The session was cancelled: keep what's on screen, read-only, until the page shows why.
+        // The session was cancelled: keep the notes on screen, read-only, and refetch the
+        // session so its 410 shows why even if the live-update event never arrives.
         if (reason === DOCUMENT_DELETED_REASON) {
-          setCache((prev) => ({ ...prev, collaborationProvider: null, isReady: false }));
+          setCache((prev) => ({
+            ...prev,
+            collaborationProvider: null,
+            isReady: false,
+            presenceState: createInitialCacheState().presenceState,
+          }));
+          void mutate(coachingSessionKey(sessionId));
           return;
         }
         setCache((prev) => ({
@@ -599,6 +609,7 @@ export const EditorCacheProvider: FC<EditorCacheProviderProps> = ({
     imageUploadContext,
     getOrCreateYDoc,
     clearSyncTimeout,
+    mutate,
   ]);
 
   // Provider lifecycle: manages connection state across session/token changes
@@ -718,7 +729,11 @@ export const EditorCacheProvider: FC<EditorCacheProviderProps> = ({
       teardownProvider(providerRef.current, currentPresence());
       providerRef.current = null;
     }
-    setCache((prev) => ({ ...prev, collaborationProvider: null }));
+    setCache((prev) => ({
+      ...prev,
+      collaborationProvider: null,
+      presenceState: createInitialCacheState().presenceState,
+    }));
   }, [isCancelled, clearSyncTimeout, currentPresence]);
 
   // Unmount cleanup: broadcast disconnected presence when leaving the session

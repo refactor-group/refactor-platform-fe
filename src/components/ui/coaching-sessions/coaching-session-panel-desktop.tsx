@@ -168,7 +168,8 @@ export function CoachingSessionPanelDesktop({
     );
   }
 
-  const isInGoalFlow = activeSection === PanelSection.Goals && flow.step !== GoalFlowStep.Idle;
+  const isInGoalFlow =
+    activeSection === PanelSection.Goals && !sectionsLocked && flow.step !== GoalFlowStep.Idle;
   const headerTitle = computeHeaderTitle(activeSection, flow.step);
 
   return (
@@ -311,7 +312,7 @@ export function CoachingSessionPanelDesktop({
               goals={linkedGoals}
               onActionCreate={onActionCreate}
               onActionDelete={onActionDelete}
-              readOnly={sectionsLocked}
+              deleteLocked={sectionsLocked}
               editsLocked={readOnly}
               onActiveTabChange={onActiveActionTabChange}
             />

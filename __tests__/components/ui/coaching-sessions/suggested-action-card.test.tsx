@@ -248,7 +248,7 @@ describe("ActionSectionContent with suggestions", () => {
   it("still shows suggestions when the session's sections are locked", () => {
     render(
       <Wrapper>
-        <ActionSectionContent {...{ ...sectionProps([makeSuggestion()]), readOnly: true }} />
+        <ActionSectionContent {...{ ...sectionProps([makeSuggestion()]), deleteLocked: true }} />
       </Wrapper>
     );
     expect(screen.getByTestId("suggested-action-card")).toBeInTheDocument();

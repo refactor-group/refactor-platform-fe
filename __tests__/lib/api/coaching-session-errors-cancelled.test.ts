@@ -40,11 +40,14 @@ describe("cancelReasonOf", () => {
     );
   });
 
-  it("ignores a 404, a 403, a 5xx and a 410 for something else", () => {
+  it("reads any 410, even one without a body, as cancelled", () => {
+    expect(cancelReasonOf(apiError(410, undefined))).toEqual(Some(CancelReason.Cancelled));
+  });
+
+  it("ignores a 404, a 403, a 5xx and non-HTTP errors", () => {
     expect(cancelReasonOf(apiError(404, {}))).toEqual(None);
     expect(cancelReasonOf(apiError(403, {}))).toEqual(None);
     expect(cancelReasonOf(apiError(503, {}))).toEqual(None);
-    expect(cancelReasonOf(gone("upload_expired", "cancelled"))).toEqual(None);
     expect(cancelReasonOf(new Error("boom"))).toEqual(None);
   });
 });

@@ -257,29 +257,33 @@ export function GoalFlowPages({
   titlePrefill?: Option<NoteField>;
 }) {
   const { flow } = goalFlow;
+  const idleList = (
+    <div className="space-y-3">
+      {linkedGoals.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-border/50 py-6 px-4 text-center">
+          <p className="text-sm text-muted-foreground/50 italic">
+            No goals added yet
+          </p>
+        </div>
+      ) : (
+        linkedGoals.map((goal) => (
+          <CompactGoalCard
+            key={goal.id}
+            goal={goal}
+            onRemove={readOnly ? undefined : () => onUnlink(goal.id)}
+            onUpdate={readOnly ? undefined : onUpdateGoal}
+          />
+        ))
+      )}
+    </div>
+  );
+
+  // A flow left open when the section locks shows the list, not its forms.
+  if (readOnly) return idleList;
 
   switch (flow.step) {
     case GoalFlowStep.Idle:
-      return (
-        <div className="space-y-3">
-          {linkedGoals.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border/50 py-6 px-4 text-center">
-              <p className="text-sm text-muted-foreground/50 italic">
-                No goals added yet
-              </p>
-            </div>
-          ) : (
-            linkedGoals.map((goal) => (
-              <CompactGoalCard
-                key={goal.id}
-                goal={goal}
-                onRemove={readOnly ? undefined : () => onUnlink(goal.id)}
-                onUpdate={readOnly ? undefined : onUpdateGoal}
-              />
-            ))
-          )}
-        </div>
-      );
+      return idleList;
 
     case GoalFlowStep.SelectingSwap: {
       const isLinkRecovery = flow.pendingLinkGoalId !== undefined;

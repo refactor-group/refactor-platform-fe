@@ -7,6 +7,7 @@ import {
   conflictReasonOf,
   httpStatusOf,
   isForbiddenError,
+  responseBodyOf,
 } from "@/types/entity-api-error";
 import { None, Some, type Option } from "@/types/option";
 
@@ -91,14 +92,11 @@ export enum CancelReason {
   RescheduledAway = "rescheduled_away",
 }
 
-const GONE_ERRORS = ["coaching_session_cancelled", "coaching_session_series_cancelled"];
-
-/** The cancel reason when `error` is the backend's 410 for a cancelled session or series. */
+/** Why a session read answered 410 Gone; a reason the client doesn't know reads as Cancelled. */
 export function cancelReasonOf(error: unknown): Option<CancelReason> {
   const status = httpStatusOf(error);
-  if (status.none || status.val !== 410 || !(error instanceof EntityApiError)) return None;
-  const body = error.data as { error?: unknown; details?: { reason?: unknown } } | undefined;
-  if (!GONE_ERRORS.includes(String(body?.error))) return None;
-  const reason = Object.values(CancelReason).find((r) => r === body?.details?.reason);
+  if (status.none || status.val !== 410) return None;
+  const details = (responseBodyOf(error) as { details?: { reason?: unknown } } | undefined)?.details;
+  const reason = Object.values(CancelReason).find((r) => r === details?.reason);
   return Some(reason ?? CancelReason.Cancelled);
 }

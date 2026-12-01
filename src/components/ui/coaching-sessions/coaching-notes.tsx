@@ -159,7 +159,7 @@ const renderReadyEditorContent = (
         </div>
       }
     >
-      <NotesEditorRegistrar />
+      <NotesEditorRegistrar editable={editable} />
       <LinkBubbleMenu />
       {onAddAs && <SelectionBubbleMenu onAddAs={onAddAs} />}
     </EditorProvider>
@@ -174,15 +174,14 @@ const NotesToolbar = () => {
 
 // Bridges the live editor instance up to the shared EditorCacheContext so
 // non-editor descendants (the Topics panel) can insert content into the notes.
-const NotesEditorRegistrar = () => {
+const NotesEditorRegistrar = ({ editable }: { editable: boolean }) => {
   const { editor } = useCurrentEditor();
   const { registerEditor } = useEditorCache();
-  const isCancelled = useIsCoachingSessionCancelled();
 
   // editorProps alone doesn't re-render the toolbar; setEditable emits an update that does.
   useEffect(() => {
-    if (editor && isCancelled) editor.setEditable(false);
-  }, [editor, isCancelled]);
+    editor?.setEditable(editable);
+  }, [editor, editable]);
 
   useEffect(() => {
     registerEditor(editor ?? null);
