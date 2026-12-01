@@ -54,8 +54,9 @@ vi.mock('@/lib/hooks/use-transcription-toasts', () => ({
 vi.mock('@/lib/api/meeting-recordings', () => ({
   useMeetingRecording: () => ({ recording: null }),
 }))
+const transcript = vi.hoisted(() => ({ transcription: null as unknown }))
 vi.mock('@/lib/api/transcriptions', () => ({
-  useTranscription: () => ({ transcription: null }),
+  useTranscription: () => ({ transcription: transcript.transcription }),
   useTranscriptionSegments: () => ({ segments: [], isLoading: false, isError: undefined }),
 }))
 
@@ -593,6 +594,50 @@ describe('CoachingSessionsPage - Panel visibility across URL states', () => {
       </TestProviders>
     )
     expect(screen.getByRole('heading', { name: 'Transcript' })).toBeInTheDocument()
+  })
+
+  describe('with a completed transcript', () => {
+    const viewedTranscripts = () =>
+      JSON.parse(localStorage.getItem('ui-preferences-store') ?? '{}').state?.viewedTranscripts
+
+    beforeEach(() => {
+      localStorage.clear()
+      transcript.transcription = { id: 'tx-1', status: 'completed' }
+    })
+
+    afterEach(() => {
+      transcript.transcription = null
+    })
+
+    it('marks the transcript viewed when the page loads with it open', async () => {
+      ;(useSearchParams as any).mockReturnValue(new URLSearchParams('transcript=1'))
+      render(
+        <TestProviders>
+          <CoachingSessionsPage />
+        </TestProviders>
+      )
+      await waitFor(() => expect(viewedTranscripts()).toEqual({ 'session-123': 'tx-1' }))
+    })
+
+    it('leaves it unviewed while Notes is maximized over it', () => {
+      ;(useSearchParams as any).mockReturnValue(new URLSearchParams('transcript=1&focus=notes'))
+      render(
+        <TestProviders>
+          <CoachingSessionsPage />
+        </TestProviders>
+      )
+      expect(viewedTranscripts()?.['session-123']).toBeUndefined()
+    })
+
+    it('leaves it unviewed while the transcript is closed', () => {
+      ;(useSearchParams as any).mockReturnValue(new URLSearchParams())
+      render(
+        <TestProviders>
+          <CoachingSessionsPage />
+        </TestProviders>
+      )
+      expect(viewedTranscripts()?.['session-123']).toBeUndefined()
+    })
   })
 
   it('hides Notes when the transcript is maximized', () => {
