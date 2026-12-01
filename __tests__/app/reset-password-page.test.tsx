@@ -102,8 +102,7 @@ describe('ResetPasswordPage — complete step', () => {
     expect(
       await screen.findByText(/Your password has been updated\. Please sign in with your new password/i)
     ).toBeInTheDocument()
-    // Logged-out: renders a Link, NOT a button-click-logout path.
-    expect(screen.getByRole('link', { name: /Go to Sign In/i })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /Go to Sign In/i })).toBeInTheDocument()
     expect(mockLogout).not.toHaveBeenCalled()
   })
 

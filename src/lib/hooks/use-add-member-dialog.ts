@@ -36,6 +36,7 @@ import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { getBrowserTimezone } from "@/lib/timezone-utils";
 import { toast } from "@/lib/toast";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
+import { EntityApiError } from "@/types/entity-api-error";
 import { type Id, isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 import { Role, type User, type UserLookupResult } from "@/types/user";
@@ -120,11 +121,17 @@ async function addErrorMessage(
   if (partner.some && isPairAlreadyRelated(error)) {
     return pairAlreadyRelatedMessage(await existingRelationshipOf(error, organizationId), joiner.fullName, partner.val.fullName);
   }
-  return (
-    userAlreadyInOrganizationMessage(error) ??
-    organizationArchivedMessage(error) ??
-    (isForbiddenError(error) ? PERMISSION_DENIED_MESSAGE : "Couldn't add the member")
-  );
+  return userAlreadyInOrganizationMessage(error) ?? organizationArchivedMessage(error) ?? failedAddMessage(error, joiner);
+}
+
+// Only a 503 means a retry can succeed; a 500 will fail the same way.
+function failedAddMessage(error: unknown, joiner: Joiner): string {
+  if (isForbiddenError(error)) return PERMISSION_DENIED_MESSAGE;
+  if (!(error instanceof EntityApiError)) return "Couldn't add the member";
+  if (error.isServiceUnavailable()) return `Couldn't add ${joiner.firstName}. Try again in a moment.`;
+  return error.isServerError()
+    ? `Couldn't add ${joiner.firstName}. Please try again, and if it keeps happening, contact support.`
+    : "Couldn't add the member";
 }
 
 // The throttle first: the generic fallback blames the address, when the limit is

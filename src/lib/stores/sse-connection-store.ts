@@ -26,7 +26,7 @@ interface SSEConnectionActions {
   setConnecting: () => void;
   setConnected: () => void;
   setReconnecting: () => void;
-  setError: (error: string) => void;
+  setError: (error: string, attemptNumber: number) => void;
   setDisconnected: () => void;
   recordEvent: () => void;
 }
@@ -62,13 +62,13 @@ export const createSSEConnectionStore = () => {
           set({ state: SSEConnectionState.Reconnecting });
         },
 
-        setError: (message: string) => {
+        setError: (message: string, attemptNumber: number) => {
           set({
             state: SSEConnectionState.Error,
             lastError: {
               message,
               timestamp: new Date(),
-              attemptNumber: 0,
+              attemptNumber,
             },
           });
         },

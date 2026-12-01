@@ -25,7 +25,7 @@ function revalidated(keys: unknown[]): unknown[] {
 
 describe("topics_changed", () => {
   it("refreshes the session lists that carry topic counts, as well as the topic lists", () => {
-    renderHook(() => useSSECacheInvalidation(null));
+    renderHook(() => useSSECacheInvalidation(null, 0));
     mutate.mockClear();
     handlers.get("topics_changed")!();
     const base = siteConfig.env.backendServiceURL;
@@ -38,7 +38,7 @@ describe("topics_changed", () => {
 
 describe("coaching_relationship_kind_changed", () => {
   it("refreshes relationships, sessions, suggestions and actions, and nothing else", () => {
-    renderHook(() => useSSECacheInvalidation(null));
+    renderHook(() => useSSECacheInvalidation(null, 0));
     mutate.mockClear();
     handlers.get("coaching_relationship_kind_changed")!();
     const base = siteConfig.env.backendServiceURL;
@@ -58,7 +58,7 @@ describe("coaching_relationship_kind_changed", () => {
 
 describe("meeting_recording_updated", () => {
   it("refreshes the session's recording, so the other participant's button shows it started", () => {
-    renderHook(() => useSSECacheInvalidation(null));
+    renderHook(() => useSSECacheInvalidation(null, 0));
     mutate.mockClear();
     handlers.get("meeting_recording_updated")!();
     const base = siteConfig.env.backendServiceURL;

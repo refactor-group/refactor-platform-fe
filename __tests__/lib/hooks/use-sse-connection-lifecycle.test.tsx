@@ -6,6 +6,8 @@ import { SSEConnectionStoreContext } from '@/lib/contexts/sse-connection-context
 import { sources } from 'eventsourcemock'
 import { siteConfig } from '@/site.config'
 
+vi.mock('@/lib/api/users', () => ({ UserApi: { get: vi.fn(() => Promise.resolve({})) } }))
+
 // Helper to create test wrapper with store
 function createWrapper() {
   const store = createSSEConnectionStore()
@@ -41,7 +43,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should create EventSource when isLoggedIn=true', () => {
     const { wrapper } = createWrapper()
     const { result } = renderHook(
-      () => useSSEConnection(true),
+      () => useSSEConnection(true, 'u-1').eventSource,
       { wrapper }
     )
 
@@ -54,7 +56,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should NOT create EventSource when isLoggedIn=false', () => {
     const { wrapper } = createWrapper()
     const { result } = renderHook(
-      () => useSSEConnection(false),
+      () => useSSEConnection(false, 'u-1').eventSource,
       { wrapper }
     )
 
@@ -65,7 +67,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should maintain single instance across re-renders', () => {
     const { wrapper } = createWrapper()
     const { result, rerender } = renderHook(
-      ({ isLoggedIn }) => useSSEConnection(isLoggedIn),
+      ({ isLoggedIn }) => useSSEConnection(isLoggedIn, 'u-1').eventSource,
       {
         wrapper,
         initialProps: { isLoggedIn: true }
@@ -85,7 +87,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should close EventSource when isLoggedIn changes from true to false', async () => {
     const { wrapper } = createWrapper()
     const { result, rerender } = renderHook(
-      ({ isLoggedIn }) => useSSEConnection(isLoggedIn),
+      ({ isLoggedIn }) => useSSEConnection(isLoggedIn, 'u-1').eventSource,
       {
         wrapper,
         initialProps: { isLoggedIn: true }
@@ -108,7 +110,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should create new EventSource instance when isLoggedIn changes from false to true', async () => {
     const { wrapper } = createWrapper()
     const { result, rerender } = renderHook(
-      ({ isLoggedIn }) => useSSEConnection(isLoggedIn),
+      ({ isLoggedIn }) => useSSEConnection(isLoggedIn, 'u-1').eventSource,
       {
         wrapper,
         initialProps: { isLoggedIn: false }
@@ -130,7 +132,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should close and recreate EventSource when logging out and back in', async () => {
     const { wrapper } = createWrapper()
     const { result, rerender } = renderHook(
-      ({ isLoggedIn }) => useSSEConnection(isLoggedIn),
+      ({ isLoggedIn }) => useSSEConnection(isLoggedIn, 'u-1').eventSource,
       {
         wrapper,
         initialProps: { isLoggedIn: true }
@@ -164,7 +166,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should set Connecting state when connection is created', async () => {
     const { wrapper, store } = createWrapper()
 
-    renderHook(() => useSSEConnection(true), { wrapper })
+    renderHook(() => useSSEConnection(true, 'u-1').eventSource, { wrapper })
 
     await waitFor(() => {
       expect(store.getState().state).toBe(SSEConnectionState.Connecting)
@@ -174,7 +176,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should call onopen handler and transition to Connected state', async () => {
     const { wrapper, store } = createWrapper()
     renderHook(
-      () => useSSEConnection(true),
+      () => useSSEConnection(true, 'u-1').eventSource,
       { wrapper }
     )
 
@@ -192,7 +194,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should call onerror handler and transition to Reconnecting on network error', async () => {
     const { wrapper, store } = createWrapper()
     renderHook(
-      () => useSSEConnection(true),
+      () => useSSEConnection(true, 'u-1').eventSource,
       { wrapper }
     )
 
@@ -218,10 +220,10 @@ describe('useSSEConnection - Lifecycle', () => {
     })
   })
 
-  it('should call onerror handler and transition to Error on permanent failure', async () => {
+  it('should call onerror handler and transition to Error on an HTTP error', async () => {
     const { wrapper, store } = createWrapper()
     renderHook(
-      () => useSSEConnection(true),
+      () => useSSEConnection(true, 'u-1').eventSource,
       { wrapper }
     )
 
@@ -250,7 +252,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should close connection and set Disconnected state on unmount', async () => {
     const { wrapper, store } = createWrapper()
     const { unmount } = renderHook(
-      () => useSSEConnection(true),
+      () => useSSEConnection(true, 'u-1').eventSource,
       { wrapper }
     )
 
@@ -268,7 +270,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should register cleanup with logout registry', async () => {
     const { wrapper } = createWrapper()
     renderHook(
-      () => useSSEConnection(true),
+      () => useSSEConnection(true, 'u-1').eventSource,
       { wrapper }
     )
 
@@ -285,7 +287,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should unregister cleanup on unmount', async () => {
     const { wrapper } = createWrapper()
     const { unmount } = renderHook(
-      () => useSSEConnection(true),
+      () => useSSEConnection(true, 'u-1').eventSource,
       { wrapper }
     )
 
@@ -300,7 +302,7 @@ describe('useSSEConnection - Lifecycle', () => {
 
     // Create a new connection
     renderHook(
-      () => useSSEConnection(true),
+      () => useSSEConnection(true, 'u-1').eventSource,
       { wrapper }
     )
 
@@ -318,7 +320,7 @@ describe('useSSEConnection - Lifecycle', () => {
   it('should handle rapid login/logout cycles without memory leaks', async () => {
     const { wrapper } = createWrapper()
     const { rerender } = renderHook(
-      ({ isLoggedIn }) => useSSEConnection(isLoggedIn),
+      ({ isLoggedIn }) => useSSEConnection(isLoggedIn, 'u-1').eventSource,
       {
         wrapper,
         initialProps: { isLoggedIn: false }

@@ -373,7 +373,7 @@ with a `text-brand` check on the current status.
 
 `src/components/ui/toast-pill.tsx`, `sonner.tsx`, `src/lib/toast`.
 
-A single-line pill: `rounded-full bg-inverse text-inverse-foreground shadow-toast px-4
+A pill that wraps to at most two lines: `rounded-full bg-inverse text-inverse-foreground shadow-toast px-4
 py-2.5 text-[13px]`, at most `min(100vw - 32px, 560px)` wide, centred from `sm` up. Leading
 icon by kind: success check `text-toast-check`, warning triangle `text-toast-warning`, error
 circle-alert `text-destructive`, loading spinner; neutral and info have none. A trailing

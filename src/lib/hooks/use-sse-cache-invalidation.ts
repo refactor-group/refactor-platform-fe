@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useSWRConfig, type ScopedMutator } from 'swr';
 import { siteConfig } from '@/site.config';
 import type { Agreement } from '@/types/agreement';
 import type { Id } from '@/types/general';
+import { None, Some, type Option } from '@/types/option';
 import { useSSEEventHandler } from './use-sse-event-handler';
 
 /**
@@ -36,26 +37,43 @@ export function matchesEndpoint(
   return pattern.test(url);
 }
 
+/** The URL an SWR key was built from: the key itself, or a tuple key's first element. */
+function keyUrl(key: unknown): Option<string> {
+  const url = Array.isArray(key) ? key[0] : key;
+  return typeof url === 'string' ? Some(url) : None;
+}
+
 /**
- * Revalidates every SWR cache entry whose URL matches `endpointPath` at any
- * depth (see {@link matchesEndpoint}), keeping current data on screen while
- * the refetch runs. Writing `undefined` (SWR's default) would empty lists for
- * a beat and remount their subtrees, a visible flash.
+ * Revalidates every SWR cache entry whose URL satisfies `matches`, keeping
+ * current data on screen while the refetch runs. Writing `undefined` (SWR's
+ * default) would empty lists for a beat and remount their subtrees, a visible flash.
  */
+function revalidateWhere(mutate: ScopedMutator, matches: (url: string) => boolean) {
+  return mutate(
+    (key) => {
+      const url = keyUrl(key);
+      return url.some && matches(url.val);
+    },
+    undefined,
+    { revalidate: true, populateCache: false }
+  );
+}
+
+/** Revalidates every SWR cache entry whose URL matches `endpointPath` at any depth (see {@link matchesEndpoint}). */
 export function revalidateEndpointCaches(
   mutate: ScopedMutator,
   baseUrl: string,
   endpointPath: string,
 ) {
-  return mutate(
-    (key) => {
-      const url = typeof key === 'string' ? key : Array.isArray(key) ? key[0] : null;
-      if (typeof url !== 'string') return false;
-      return matchesEndpoint(url, baseUrl, endpointPath);
-    },
-    undefined,
-    { revalidate: true, populateCache: false }
-  );
+  return revalidateWhere(mutate, (url) => matchesEndpoint(url, baseUrl, endpointPath));
+}
+
+/** Covers both goal progress endpoints: one goal's, and a relationship's goal list. */
+export function revalidateGoalProgressCaches(mutate: ScopedMutator, baseUrl: string) {
+  return Promise.all([
+    revalidateEndpointCaches(mutate, baseUrl, '/goals/[^/]+/progress'),
+    revalidateEndpointCaches(mutate, baseUrl, '/goal_progress'),
+  ]);
 }
 
 /** A stable callback that revalidates every coaching session cache. */
@@ -105,7 +123,55 @@ export function removeAgreementFromList(
   return list.filter((a) => a.id !== agreementId);
 }
 
-export function useSSECacheInvalidation(eventSource: EventSource | null) {
+const RESYNC_JITTER_MAX_MS = 2000;
+
+// Every endpoint family an event handler below invalidates.
+const SSE_BACKED_ENDPOINTS = [
+  '/actions',
+  '/agreements',
+  '/goals',
+  '/goal_progress',
+  '/coaching_sessions',
+  '/coaching_session_series',
+  '/coaching_relationships',
+  '/transcriptions',
+] as const;
+
+/**
+ * Refetches the SSE-backed caches each time `reconnects` rises. The server
+ * doesn't replay events, so anything sent while disconnected is lost.
+ */
+function useResyncOnReconnect(reconnects: number, mutate: ScopedMutator, baseUrl: string) {
+  const pending = useRef<Option<ReturnType<typeof setTimeout>>>(None);
+  const handled = useRef(0);
+
+  useEffect(() => {
+    // Jitter spreads the refetch after a restart. A pending one covers this reopen;
+    // restarting it would let a flapping stream postpone it forever.
+    if (reconnects === handled.current) return;
+    handled.current = reconnects;
+    if (pending.current.some) return;
+    pending.current = Some(
+      setTimeout(() => {
+        pending.current = None;
+        void revalidateWhere(mutate, (url) =>
+          SSE_BACKED_ENDPOINTS.some((path) => matchesEndpoint(url, baseUrl, path))
+        );
+        console.log('[SSE] Revalidated SSE-backed caches after reconnect');
+      }, Math.random() * RESYNC_JITTER_MAX_MS)
+    );
+  }, [reconnects, mutate, baseUrl]);
+
+  useEffect(
+    () => () => {
+      if (pending.current.some) clearTimeout(pending.current.val);
+      pending.current = None;
+    },
+    []
+  );
+}
+
+export function useSSECacheInvalidation(eventSource: EventSource | null, reconnects: number) {
   const { mutate } = useSWRConfig();
   const baseUrl = siteConfig.env.backendServiceURL;
 
@@ -128,35 +194,17 @@ export function useSSECacheInvalidation(eventSource: EventSource | null) {
    */
   const invalidateSessionGoals = useCallback((eventName: string) => {
     const sessionGoalsPattern = `${baseUrl}/coaching_sessions/`;
-    mutate(
-      (key) => {
-        const url = typeof key === 'string' ? key : Array.isArray(key) ? key[0] : null;
-        if (typeof url !== 'string' || !url.startsWith(sessionGoalsPattern)) return false;
-        // Match per-session caches: /coaching_sessions/{id}/goals
-        if (url.endsWith('/goals')) return true;
-        // Match batch cache: /coaching_sessions/goals?coaching_relationship_id=...
-        if (url.includes('/coaching_sessions/goals?')) return true;
-        return false;
-      },
-      undefined,
-      // See invalidateEndpoint: don't blank the cache, just revalidate.
-      { revalidate: true, populateCache: false }
+    revalidateWhere(mutate, (url) =>
+      url.startsWith(sessionGoalsPattern) &&
+      // Per-session /coaching_sessions/{id}/goals, or the batch /coaching_sessions/goals?...
+      (url.endsWith('/goals') || url.includes('/coaching_sessions/goals?'))
     );
     console.log(`[SSE] Revalidated session-scoped goal caches after ${eventName}`);
   }, [mutate, baseUrl]);
 
   /** Revalidates only the named session's transcript suggestion caches. */
   const invalidateSessionSuggestions = useCallback((sessionId: Id, eventName: string) => {
-    mutate(
-      (key) => {
-        const url = typeof key === 'string' ? key : Array.isArray(key) ? key[0] : null;
-        if (typeof url !== 'string') return false;
-        return matchesSessionSuggestions(url, baseUrl, sessionId);
-      },
-      undefined,
-      // See invalidateEndpoint: don't blank the cache, just revalidate.
-      { revalidate: true, populateCache: false }
-    );
+    revalidateWhere(mutate, (url) => matchesSessionSuggestions(url, baseUrl, sessionId));
     console.log(`[SSE] Revalidated session ${sessionId} suggestion caches after ${eventName}`);
   }, [mutate, baseUrl]);
 
@@ -290,6 +338,16 @@ export function useSSECacheInvalidation(eventSource: EventSource | null) {
     invalidateEndpoint('/coaching_sessions', 'coaching_relationship_kind_changed');
     invalidateEndpoint('/actions', 'coaching_relationship_kind_changed');
   });
+
+  // SCHEDULE EVENTS - Coarse: a session or series was scheduled, moved or cancelled.
+  // Goal progress carries each goal's linked session count and last session date.
+  useSSEEventHandler(eventSource, 'coaching_sessions_changed', () => {
+    invalidateEndpoint('/coaching_sessions', 'coaching_sessions_changed');
+    invalidateEndpoint('/coaching_session_series', 'coaching_sessions_changed');
+    void revalidateGoalProgressCaches(mutate, baseUrl);
+  });
+
+  useResyncOnReconnect(reconnects, mutate, baseUrl);
 
   // TRANSCRIPT SUGGESTION EVENTS - Coarse: refetch the session's suggestion lists.
   useSSEEventHandler(eventSource, 'transcript_suggestions_changed', (event) => {
