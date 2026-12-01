@@ -231,7 +231,7 @@ describe("GlobalSearch", () => {
 
     expect(screen.getByText("Transcripts")).toBeInTheDocument();
     expect(screen.getByText("Transcript")).toBeInTheDocument();
-    expect(screen.getByText("Jul 2, 2026 · at 1:24")).toBeInTheDocument();
+    expect(screen.getByText("Jul 2, 2026 · 1:24 in")).toBeInTheDocument();
 
     await userEvent.click(screen.getByText("Career growth"));
     expect(push).toHaveBeenCalledWith("/coaching-sessions/sess-3?transcript=1");

@@ -128,7 +128,7 @@ function hitMeta(hit: SearchHit): Option<string> {
       parts.push("Pending review", hit.session_title);
       break;
     case SearchHitType.Transcript:
-      parts.push(formatDate(hit.session_date), `at ${formatTimestamp(hit.start_ms)}`);
+      parts.push(formatDate(hit.session_date), `${formatTimestamp(hit.start_ms)} in`);
       break;
     default: {
       const _exhaustive: never = hit;
