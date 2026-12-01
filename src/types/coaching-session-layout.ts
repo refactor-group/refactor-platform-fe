@@ -18,6 +18,10 @@ export enum FocusedPanel {
   Transcript = "transcript",
 }
 
+/** The session page's query param that shows the transcript, and the value that turns it on. */
+export const TRANSCRIPT_PARAM = "transcript";
+export const TRANSCRIPT_OPEN = "1";
+
 export function isFocusedPanel(value: string): value is FocusedPanel {
   return (
     value === FocusedPanel.None ||

@@ -15,6 +15,8 @@ export enum SearchHitType {
   Topic = "topic",
   /** An AI suggestion still awaiting review; accepted ones surface as the entity they created. */
   TranscriptSuggestion = "transcript_suggestion",
+  /** One matching segment of a session's transcript. */
+  Transcript = "transcript",
 }
 
 /** Values accepted by the `types` query parameter. */
@@ -25,6 +27,7 @@ export enum SearchableType {
   Agreements = "agreements",
   Topics = "topics",
   TranscriptSuggestions = "transcript_suggestions",
+  Transcripts = "transcripts",
 }
 
 /** The `types` value that asks for each hit type. */
@@ -35,6 +38,7 @@ const SEARCHABLE_TYPE_OF: Record<SearchHitType, SearchableType> = {
   [SearchHitType.Agreement]: SearchableType.Agreements,
   [SearchHitType.Topic]: SearchableType.Topics,
   [SearchHitType.TranscriptSuggestion]: SearchableType.TranscriptSuggestions,
+  [SearchHitType.Transcript]: SearchableType.Transcripts,
 };
 
 /** Every type this client can parse a hit for. */
@@ -73,23 +77,26 @@ interface SearchHitBase {
   title: string;
   snippet: Option<string>;
   created_at: string;
-  updated_at: string;
   organization_id: Id;
   coaching_relationship_id: Option<Id>;
 }
 
-export interface CoachingSessionHit extends SearchHitBase {
+interface EditableHitBase extends SearchHitBase {
+  updated_at: string;
+}
+
+export interface CoachingSessionHit extends EditableHitBase {
   type: SearchHitType.CoachingSession;
   date: string;
 }
 
-export interface GoalHit extends SearchHitBase {
+export interface GoalHit extends EditableHitBase {
   type: SearchHitType.Goal;
   status: ItemStatus;
   created_in_session_id: Option<Id>;
 }
 
-export interface ActionHit extends SearchHitBase {
+export interface ActionHit extends EditableHitBase {
   type: SearchHitType.Action;
   coaching_session_id: Option<Id>;
   goal_id: Option<Id>;
@@ -99,26 +106,35 @@ export interface ActionHit extends SearchHitBase {
   session_title: Option<string>;
 }
 
-export interface AgreementHit extends SearchHitBase {
+export interface AgreementHit extends EditableHitBase {
   type: SearchHitType.Agreement;
   coaching_session_id: Option<Id>;
   session_date: Option<string>;
   session_title: Option<string>;
 }
 
-export interface TopicHit extends SearchHitBase {
+export interface TopicHit extends EditableHitBase {
   type: SearchHitType.Topic;
   coaching_session_id: Option<Id>;
   status: TopicStatus;
 }
 
 /** Always pending: there is no `status`, since accepted and dismissed suggestions never match. */
-export interface TranscriptSuggestionHit extends SearchHitBase {
+export interface TranscriptSuggestionHit extends EditableHitBase {
   type: SearchHitType.TranscriptSuggestion;
   target: TranscriptSuggestionTarget;
   coaching_session_id: Option<Id>;
   session_date: string;
   session_title: string;
+}
+
+/** One segment of a session's transcript. `title` names the session: its title, else its first topic or goal. Segments are never edited, so there is no `updated_at`. */
+export interface TranscriptHit extends SearchHitBase {
+  type: SearchHitType.Transcript;
+  coaching_session_id: Id;
+  session_date: string;
+  /** Where the segment starts in the recording. */
+  start_ms: number;
 }
 
 export type SearchHit =
@@ -127,7 +143,8 @@ export type SearchHit =
   | ActionHit
   | AgreementHit
   | TopicHit
-  | TranscriptSuggestionHit;
+  | TranscriptSuggestionHit
+  | TranscriptHit;
 
 /** The wire response also echoes `query` and `limit`; nothing here reads them, so they are not modeled. */
 export interface SearchResponse {
@@ -185,6 +202,14 @@ function requireString(obj: Raw, field: string): string {
   return value;
 }
 
+function requireNumber(obj: Raw, field: string): number {
+  const value = obj[field];
+  if (typeof value !== "number") {
+    throw new Error(`Invalid search hit: expected number \`${field}\``);
+  }
+  return value;
+}
+
 function parseEnum<E extends string>(
   values: readonly E[],
   value: unknown,
@@ -194,20 +219,19 @@ function parseEnum<E extends string>(
 }
 
 function parseBase(obj: Raw): SearchHitBase {
-  const score = obj.score;
-  if (typeof score !== "number") {
-    throw new Error("Invalid search hit: expected number `score`");
-  }
   return {
     id: requireString(obj, "id"),
-    score,
+    score: requireNumber(obj, "score"),
     title: requireString(obj, "title"),
     snippet: optionalString(obj.snippet),
     created_at: requireString(obj, "created_at"),
-    updated_at: requireString(obj, "updated_at"),
     organization_id: requireString(obj, "organization_id"),
     coaching_relationship_id: optionalString(obj.coaching_relationship_id),
   };
+}
+
+function parseEditableBase(obj: Raw): EditableHitBase {
+  return { ...parseBase(obj), updated_at: requireString(obj, "updated_at") };
 }
 
 const ITEM_STATUSES = Object.values(ItemStatus);
@@ -226,20 +250,20 @@ export function parseSearchHit(value: unknown): Option<SearchHit> {
   switch (value.type) {
     case SearchHitType.CoachingSession:
       return Some({
-        ...parseBase(value),
+        ...parseEditableBase(value),
         type: SearchHitType.CoachingSession,
         date: requireString(value, "date"),
       });
     case SearchHitType.Goal:
       return Some({
-        ...parseBase(value),
+        ...parseEditableBase(value),
         type: SearchHitType.Goal,
         status: parseEnum(ITEM_STATUSES, value.status, ItemStatus.NotStarted),
         created_in_session_id: optionalString(value.created_in_session_id),
       });
     case SearchHitType.Action:
       return Some({
-        ...parseBase(value),
+        ...parseEditableBase(value),
         type: SearchHitType.Action,
         coaching_session_id: optionalString(value.coaching_session_id),
         goal_id: optionalString(value.goal_id),
@@ -250,7 +274,7 @@ export function parseSearchHit(value: unknown): Option<SearchHit> {
       });
     case SearchHitType.Agreement:
       return Some({
-        ...parseBase(value),
+        ...parseEditableBase(value),
         type: SearchHitType.Agreement,
         coaching_session_id: optionalString(value.coaching_session_id),
         session_date: optionalString(value.session_date),
@@ -258,19 +282,27 @@ export function parseSearchHit(value: unknown): Option<SearchHit> {
       });
     case SearchHitType.Topic:
       return Some({
-        ...parseBase(value),
+        ...parseEditableBase(value),
         type: SearchHitType.Topic,
         coaching_session_id: optionalString(value.coaching_session_id),
         status: parseEnum(TOPIC_STATUSES, value.status, TopicStatus.Open),
       });
     case SearchHitType.TranscriptSuggestion:
       return Some({
-        ...parseBase(value),
+        ...parseEditableBase(value),
         type: SearchHitType.TranscriptSuggestion,
         target: parseEnum(SUGGESTION_TARGETS, value.target, TranscriptSuggestionTarget.Action),
         coaching_session_id: optionalString(value.coaching_session_id),
         session_date: requireString(value, "session_date"),
         session_title: requireString(value, "session_title"),
+      });
+    case SearchHitType.Transcript:
+      return Some({
+        ...parseBase(value),
+        type: SearchHitType.Transcript,
+        coaching_session_id: requireString(value, "coaching_session_id"),
+        session_date: requireString(value, "session_date"),
+        start_ms: requireNumber(value, "start_ms"),
       });
     default:
       return None;

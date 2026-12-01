@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
 import {
   GlobalSearch,
+  firstTranscriptHitPerSession,
   groupSearchHits,
   groupSearchHitsByPerson,
 } from "@/components/ui/search/global-search";
@@ -129,6 +130,20 @@ const suggestionHit: SearchHit = {
   session_title: "Weekly sync",
 };
 
+const transcriptHit: SearchHit = {
+  type: SearchHitType.Transcript,
+  id: "seg-9",
+  score: 0.1,
+  title: "Career growth",
+  snippet: Some("for the <mark>weekly</mark> review"),
+  created_at: "2026-07-02T14:20:00Z",
+  organization_id: "org-1",
+  coaching_relationship_id: Some("rel-1"),
+  coaching_session_id: "sess-3",
+  session_date: "2026-07-02T13:00:00",
+  start_ms: 84200,
+};
+
 const loaded = (hits: SearchHit[], nextCursor = None as ReturnType<typeof Some<string>> | typeof None): SearchState => ({
   kind: "loaded",
   query: "weekly",
@@ -208,6 +223,29 @@ describe("GlobalSearch", () => {
     expect(mark.tagName).toBe("MARK");
     expect(screen.queryByText("<mark>")).not.toBeInTheDocument();
     expect(screen.getByText("Not Started · Weekly sync")).toBeInTheDocument();
+  });
+
+  it("shows a transcript hit with its session date and time, and opens its transcript", async () => {
+    mockSearch(loaded([transcriptHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("weekly");
+
+    expect(screen.getByText("Transcripts")).toBeInTheDocument();
+    expect(screen.getByText("Transcript")).toBeInTheDocument();
+    expect(screen.getByText("Jul 2, 2026 · 1:24 in")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByText("Career growth"));
+    expect(push).toHaveBeenCalledWith("/coaching-sessions/sess-3?transcript=1");
+  });
+
+  it("shows one row for several matching lines of the same transcript", async () => {
+    const later: SearchHit = { ...transcriptHit, id: "seg-10", start_ms: 180000 };
+    mockSearch(loaded([transcriptHit, later]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("weekly");
+
+    expect(screen.getByText("Jul 2, 2026 · 1:24 in")).toBeInTheDocument();
+    expect(screen.queryByText("Jul 2, 2026 · 3:00 in")).not.toBeInTheDocument();
   });
 
   it("navigates to the hit's page on select and clears the field", async () => {
@@ -489,6 +527,31 @@ describe("GlobalSearch", () => {
 
     await userEvent.keyboard("{Enter}");
     expect(push).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("firstTranscriptHitPerSession", () => {
+  const segment = (id: string, sessionId: string): SearchHit => ({
+    ...transcriptHit,
+    id,
+    coaching_session_id: sessionId,
+  });
+
+  it("keeps the first segment of each session's transcript, in order, and every other hit", () => {
+    const hits = [
+      segment("seg-1", "sess-3"),
+      goalHit,
+      segment("seg-2", "sess-3"),
+      segment("seg-3", "sess-4"),
+      actionHit,
+      segment("seg-4", "sess-4"),
+    ];
+    expect(firstTranscriptHitPerSession(hits).map((hit) => hit.id)).toEqual([
+      "seg-1",
+      "goal-1",
+      "seg-3",
+      "action-1",
+    ]);
   });
 });
 

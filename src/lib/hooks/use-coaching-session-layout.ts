@@ -4,7 +4,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import type { ReadonlyURLSearchParams } from "next/navigation";
 
-import { FocusedPanel, isFocusedPanel } from "@/types/coaching-session-layout";
+import {
+  FocusedPanel,
+  TRANSCRIPT_OPEN,
+  TRANSCRIPT_PARAM,
+  isFocusedPanel,
+} from "@/types/coaching-session-layout";
 import { useReplaceSearchParams } from "@/lib/hooks/use-replace-search-params";
 
 // ── Coaching session layout state machine ──────────────────────────────
@@ -185,7 +190,6 @@ export interface CoachingSessionLayout {
 
 // ── Hook ──────────────────────────────────────────────────────────────
 
-const TRANSCRIPT_PARAM = "transcript";
 const FOCUS_PARAM = "focus";
 
 export function useCoachingSessionLayout(): CoachingSessionLayout {
@@ -308,14 +312,14 @@ function readSlotsFromParams(
   const rawFocus = searchParams.get(FOCUS_PARAM);
   const focusedPanel =
     rawFocus && isFocusedPanel(rawFocus) ? rawFocus : FocusedPanel.None;
-  const isTranscriptOpen = searchParams.get(TRANSCRIPT_PARAM) === "1";
+  const isTranscriptOpen = searchParams.get(TRANSCRIPT_PARAM) === TRANSCRIPT_OPEN;
   return { focusedPanel, isTranscriptOpen };
 }
 
 function writeSlotsToParams(params: URLSearchParams, slots: LayoutSlots): void {
   if (slots.focusedPanel === FocusedPanel.None) params.delete(FOCUS_PARAM);
   else params.set(FOCUS_PARAM, slots.focusedPanel);
-  if (slots.isTranscriptOpen) params.set(TRANSCRIPT_PARAM, "1");
+  if (slots.isTranscriptOpen) params.set(TRANSCRIPT_PARAM, TRANSCRIPT_OPEN);
   else params.delete(TRANSCRIPT_PARAM);
 }
 

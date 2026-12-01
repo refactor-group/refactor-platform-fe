@@ -214,29 +214,22 @@ export default function CoachingSessionsPage() {
       ? IndicatorStatus.None
       : baseIndicatorStatus;
 
-  const markCurrentTranscriptViewed = () => {
-    if (
-      currentCoachingSessionId &&
-      transcription?.id &&
-      transcription.status === TranscriptionStatus.Completed
-    ) {
-      markTranscriptViewed(currentCoachingSessionId, transcription.id);
-    }
-  };
+  // Notes maximized keeps ?transcript=1 in the URL while hiding the transcript.
+  const isTranscriptShown = layout.isTranscriptOpen && !layout.isNotesMaximized;
+  const completedTranscriptionId =
+    transcription?.status === TranscriptionStatus.Completed ? transcription.id : null;
 
-  // Wrap toggle so that opening the panel marks the current transcript
-  // as viewed (clears the badge dot, suppresses repeat ready toasts).
-  const handleToggleTranscript = () => {
-    if (!layout.isTranscriptOpen) markCurrentTranscriptViewed();
-    layout.toggleTranscript();
-  };
+  // Viewed means on screen, however the transcript got opened: a click, a link or a reload.
+  useEffect(() => {
+    if (!isTranscriptShown || !currentCoachingSessionId || !completedTranscriptionId) return;
+    markTranscriptViewed(currentCoachingSessionId, completedTranscriptionId);
+  }, [isTranscriptShown, currentCoachingSessionId, completedTranscriptionId, markTranscriptViewed]);
 
   // A jump is a one-time request: dropped once the transcript carries it out, so reopening the
   // transcript never replays it. The count keeps each request's nonce unique.
   const [transcriptJump, setTranscriptJump] = useState<Option<TranscriptJump>>(None);
   const jumpCount = useRef(0);
   const handleShowInTranscript = (segmentId: Id) => {
-    if (!layout.isTranscriptOpen) markCurrentTranscriptViewed();
     if (!layout.isTranscriptOpen || layout.isGoalsCollapsed) {
       layout.openTranscriptKeepingPanel();
     }
@@ -249,16 +242,7 @@ export default function CoachingSessionsPage() {
 
   useTranscriptionToasts({
     sessionId: currentCoachingSessionId ?? null,
-    onOpenTranscript: () => {
-      if (
-        currentCoachingSessionId &&
-        transcription?.id &&
-        transcription.status === TranscriptionStatus.Completed
-      ) {
-        markTranscriptViewed(currentCoachingSessionId, transcription.id);
-      }
-      layout.openTranscript();
-    },
+    onOpenTranscript: layout.openTranscript,
   });
 
   // Auto-sync relationship ID when session data loads
@@ -320,10 +304,6 @@ export default function CoachingSessionsPage() {
     layout.isGoalsCollapsed
   );
 
-  // When the transcript is maximized, Notes is hidden. When Notes is maximized,
-  // the hook's toggle closes the transcript, so we never need to render it.
-  const shouldRenderTranscript =
-    layout.isTranscriptOpen && !layout.isNotesMaximized;
   const shouldRenderNotes = !layout.isTranscriptMaximized;
 
   return (
@@ -344,7 +324,7 @@ export default function CoachingSessionsPage() {
               )}
               <TranscriptToggleButton
                 isOpen={layout.isTranscriptOpen}
-                onToggle={handleToggleTranscript}
+                onToggle={layout.toggleTranscript}
                 indicatorStatus={indicatorStatus}
               />
               <ShareSessionLink
@@ -386,7 +366,7 @@ export default function CoachingSessionsPage() {
             />
           )}
 
-          {shouldRenderTranscript && currentCoachingSessionId && (
+          {isTranscriptShown && currentCoachingSessionId && (
             <TranscriptPanel
               sessionId={currentCoachingSessionId}
               meetingUrl={currentCoachingSession?.meeting_url}
