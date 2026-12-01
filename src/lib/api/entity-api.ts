@@ -1,6 +1,6 @@
 import { Id, EntityApiError, EMPTY_ARRAY } from "@/types/general";
 import { useRef, useState } from "react";
-import { None, Some } from "@/types/option";
+import { None, type Option, Some } from "@/types/option";
 import {
   KeyedMutator,
   ScopedMutator,
@@ -446,6 +446,14 @@ export namespace EntityApi {
     };
   };
 
+  const targetsBaseUrl = (key: unknown, baseUrl: string) => {
+    if (typeof key === "string") return key.includes(baseUrl);
+    if (Array.isArray(key) && typeof key[0] === "string") {
+      return key[0].includes(baseUrl);
+    }
+    return false;
+  };
+
   /**
    * Invalidates every SWR cache entry whose key targets the given base URL —
    * both single-entity string keys (from {@link useEntity}) and list tuple keys
@@ -459,13 +467,24 @@ export namespace EntityApi {
     mutate: ScopedMutator,
     baseUrl: string
   ) =>
-    mutate((key) => {
-      if (typeof key === "string") return key.includes(baseUrl);
-      if (Array.isArray(key) && typeof key[0] === "string") {
-        return key[0].includes(baseUrl);
-      }
-      return false;
-    });
+    mutate((key) => targetsBaseUrl(key, baseUrl));
+
+  /**
+   * Like {@link invalidateEntityCache}, but drops the deleted entity's own
+   * keys without refetching them, since they would only 404.
+   */
+  const invalidateAfterDelete = (
+    mutate: ScopedMutator,
+    baseUrl: string,
+    id: Id
+  ) => {
+    const deletedUrl = `${baseUrl}/${id}`;
+    const isDeleted = (key: unknown) =>
+      typeof key === "string" &&
+      (key === deletedUrl || key.startsWith(`${deletedUrl}/`));
+    mutate(isDeleted, undefined, { revalidate: false });
+    return mutate((key) => !isDeleted(key) && targetsBaseUrl(key, baseUrl));
+  };
 
   /**
    * A generic hook for entity mutations that manages loading and error states
@@ -495,14 +514,16 @@ export namespace EntityApi {
      * @throws The original error from the operation
      */
     const executeWithState = async <R>(
-      operation: () => Promise<R>
+      operation: () => Promise<R>,
+      deletedId: Option<Id> = None
     ): Promise<R> => {
       setIsLoading(true);
       setError(null);
 
       try {
         const result = await operation();
-        invalidateEntityCache(mutate, baseUrl);
+        if (deletedId.some) invalidateAfterDelete(mutate, baseUrl, deletedId.val);
+        else invalidateEntityCache(mutate, baseUrl);
         return result;
       } catch (err) {
         // Handle both EntityApiError and regular Error types
@@ -557,7 +578,7 @@ export namespace EntityApi {
        * @param id The ID of the entity to delete
        * @returns Promise resolving to the deleted entity
        */
-      delete: (id: Id) => executeWithState(() => api.delete!(id)),
+      delete: (id: Id) => executeWithState(() => api.delete!(id), Some(id)),
 
       /**
        * Deletes an entity nested under another entity (foreign key relationship).
