@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { useRouter } from "next/navigation";
 import {
   GlobalSearch,
+  firstTranscriptHitPerSession,
   groupSearchHits,
   groupSearchHitsByPerson,
 } from "@/components/ui/search/global-search";
@@ -235,6 +236,16 @@ describe("GlobalSearch", () => {
 
     await userEvent.click(screen.getByText("Career growth"));
     expect(push).toHaveBeenCalledWith("/coaching-sessions/sess-3?transcript=1");
+  });
+
+  it("shows one row for several matching lines of the same transcript", async () => {
+    const later: SearchHit = { ...transcriptHit, id: "seg-10", start_ms: 180000 };
+    mockSearch(loaded([transcriptHit, later]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("weekly");
+
+    expect(screen.getByText("Jul 2, 2026 · 1:24 in")).toBeInTheDocument();
+    expect(screen.queryByText("Jul 2, 2026 · 3:00 in")).not.toBeInTheDocument();
   });
 
   it("navigates to the hit's page on select and clears the field", async () => {
@@ -516,6 +527,31 @@ describe("GlobalSearch", () => {
 
     await userEvent.keyboard("{Enter}");
     expect(push).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("firstTranscriptHitPerSession", () => {
+  const segment = (id: string, sessionId: string): SearchHit => ({
+    ...transcriptHit,
+    id,
+    coaching_session_id: sessionId,
+  });
+
+  it("keeps the first segment of each session's transcript, in order, and every other hit", () => {
+    const hits = [
+      segment("seg-1", "sess-3"),
+      goalHit,
+      segment("seg-2", "sess-3"),
+      segment("seg-3", "sess-4"),
+      actionHit,
+      segment("seg-4", "sess-4"),
+    ];
+    expect(firstTranscriptHitPerSession(hits).map((hit) => hit.id)).toEqual([
+      "seg-1",
+      "goal-1",
+      "seg-3",
+      "action-1",
+    ]);
   });
 });
 

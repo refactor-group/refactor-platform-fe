@@ -180,6 +180,17 @@ const GROUP_ORDER: ReadonlyArray<{ type: SearchHitType; heading: string }> = [
   { type: SearchHitType.Transcript, heading: "Transcripts" },
 ];
 
+/** Segments of one session's transcript all open the same place, so only the first is kept. */
+export function firstTranscriptHitPerSession(hits: SearchHit[]): SearchHit[] {
+  const seen = new Set<Id>();
+  return hits.filter((hit) => {
+    if (hit.type !== SearchHitType.Transcript) return true;
+    if (seen.has(hit.coaching_session_id)) return false;
+    seen.add(hit.coaching_session_id);
+    return true;
+  });
+}
+
 /** Groups hits by kind, Sessions first; empty kinds are omitted. */
 export function groupSearchHits(hits: SearchHit[]): SearchHitGroup[] {
   return GROUP_ORDER.map(({ type, heading }) => ({
@@ -575,9 +586,10 @@ function LoadedResults({ state, relationships, userId, onSelect, onLoadMore }: L
   const [expanded, setExpanded] = useState<ReadonlySet<Id>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
 
+  const hits = useMemo(() => firstTranscriptHitPerSession(state.hits), [state.hits]);
   const { people, other } = useMemo(
-    () => groupSearchHitsByPerson(state.hits, relationships, userId),
-    [state.hits, relationships, userId]
+    () => groupSearchHitsByPerson(hits, relationships, userId),
+    [hits, relationships, userId]
   );
   // Bands whenever "who" needs saying: several people, or one person beside unattributed hits.
   const banded = people.length > 1 || (people.length === 1 && other.length > 0);
@@ -665,7 +677,7 @@ function LoadedResults({ state, relationships, userId, onSelect, onLoadMore }: L
             )}
           </>
         ) : (
-          groupSearchHits(state.hits).map((group) => (
+          groupSearchHits(hits).map((group) => (
             <CommandPrimitive.Group
               key={group.type}
               heading={group.heading}
