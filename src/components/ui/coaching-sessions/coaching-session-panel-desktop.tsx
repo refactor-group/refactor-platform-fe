@@ -41,6 +41,7 @@ export function CoachingSessionPanelDesktop({
   onUpdateGoal,
   sectionsLocked = false,
   newTopicLocked = false,
+  readOnly = false,
   collapsed = false,
   onToggleCollapsed,
   activeSection,
@@ -253,7 +254,7 @@ export function CoachingSessionPanelDesktop({
               onEdit={onTopicEdit}
               onDelete={onTopicDelete}
               onReorder={onTopicReorder}
-              readOnly={false}
+              readOnly={readOnly}
               addDisabled={newTopicLocked}
               canDeleteAny={canDeleteAnyTopic}
               onStatus={onTopicStatus}
@@ -311,6 +312,7 @@ export function CoachingSessionPanelDesktop({
               onActionCreate={onActionCreate}
               onActionDelete={onActionDelete}
               readOnly={sectionsLocked}
+              editsLocked={readOnly}
               onActiveTabChange={onActiveActionTabChange}
             />
           ) : null}

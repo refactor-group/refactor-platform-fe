@@ -77,6 +77,7 @@ import { DateTime } from "ts-luxon";
 import { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
 import { siteConfig } from "@/site.config";
 import type { ActionTab } from "@/components/ui/coaching-sessions/action-section-content";
+import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 
 // ── Shared props for both layouts ──────────────────────────────────────
 
@@ -96,6 +97,8 @@ export interface CoachingSessionPanelSharedProps {
   sectionsLocked?: boolean;
   /** Resolved for this viewer: the add-new-topic affordance is locked. */
   newTopicLocked?: boolean;
+  /** Every write is off, e.g. the session was cancelled. */
+  readOnly?: boolean;
   // Panel section state
   activeSection: PanelSection;
   onSectionChange: (section: PanelSection) => void;
@@ -402,8 +405,9 @@ export function CoachingSessionPanel({
   // The backend's view of what this viewer may do. Until it loads, the most restricted.
   const viewerState = currentCoachingRelationship ? viewerOf(currentCoachingRelationship) : None;
   const viewer = viewerState.some ? viewerState.val : RESTRICTED_VIEWER;
-  const sectionsLocked = isLockedFor(afterSessionLock.sections, viewer.role);
-  const newTopicLocked = isLockedFor(afterSessionLock.newTopic, viewer.role);
+  const readOnly = useIsCoachingSessionCancelled();
+  const sectionsLocked = readOnly || isLockedFor(afterSessionLock.sections, viewer.role);
+  const newTopicLocked = readOnly || isLockedFor(afterSessionLock.newTopic, viewer.role);
 
   // ── Topic provenance: author-name resolver + previous-session anchor ──
   // Names come from the resolved relationship; while it loads, ids resolve to
@@ -431,7 +435,7 @@ export function CoachingSessionPanel({
   });
   const markedViewedRef = useRef<Id | null>(null);
   useEffect(() => {
-    if (!coachingSessionId || markedViewedRef.current === coachingSessionId) return;
+    if (readOnly || !coachingSessionId || markedViewedRef.current === coachingSessionId) return;
     markedViewedRef.current = coachingSessionId;
     // Clear the prior session's anchor on switch so the new session's topics
     // aren't diffed against a stale marker while markViewed is in flight.
@@ -443,7 +447,7 @@ export function CoachingSessionPanel({
         }
       })
       .catch((err) => console.error("Failed to mark session viewed:", err));
-  }, [coachingSessionId]);
+  }, [coachingSessionId, readOnly]);
 
   // ── Section state ────────────────────────────────────────────────
   const [activeSection, setActiveSection] = useState<PanelSection>(defaultSection);
@@ -1121,6 +1125,7 @@ export function CoachingSessionPanel({
     onUpdateGoal: handleUpdateGoal,
     sectionsLocked,
     newTopicLocked,
+    readOnly,
     activeSection,
     onSectionChange: handleSectionChange,
     topics,
@@ -1138,7 +1143,7 @@ export function CoachingSessionPanel({
     onAgreementEdit: handleAgreementEdit,
     onAgreementDelete: handleAgreementDelete,
     onAgreementCreate: handleAgreementCreate,
-    isAddingAgreement,
+    isAddingAgreement: isAddingAgreement && !readOnly,
     onAddingAgreementChange: handleAddingAgreementChange,
     agreementBodyAppend,
     // Action data
@@ -1147,11 +1152,11 @@ export function CoachingSessionPanel({
     actionSuggestions,
     dismissedSuggestions,
     viewer,
-    onSuggestionAccept: suggestionReview.accept,
-    onSuggestionDismiss: suggestionReview.dismiss,
-    onSuggestionRestore: suggestionReview.restore,
+    onSuggestionAccept: readOnly ? undefined : suggestionReview.accept,
+    onSuggestionDismiss: readOnly ? undefined : suggestionReview.dismiss,
+    onSuggestionRestore: readOnly ? undefined : suggestionReview.restore,
     onShowInTranscript,
-    scanStatus,
+    scanStatus: readOnly ? None : scanStatus,
     onStartScan: suggestionScan.start,
     sessionDateMap,
     coachId,
@@ -1165,7 +1170,7 @@ export function CoachingSessionPanel({
     onAssigneesChange: handleAssigneesChange,
     onGoalChange: handleGoalChange,
     onBodyChange: handleBodyChange,
-    isAddingAction,
+    isAddingAction: isAddingAction && !readOnly,
     onAddingActionChange: handleAddingActionChange,
     actionBodyAppend,
     goalTitlePrefill,

@@ -9,7 +9,7 @@ Record results wherever the run is reported (PR, commit body, coordination board
 ## 1. Prerequisites
 
 - Frontend on `http://localhost:3000`, backend on `http://localhost:4000`.
-- **Backend:** built from a branch that has `coaching_sessions_changed` (rs#555 or later). Before starting, run a quick schedule write and confirm the event shows up in the raw stream (section 2). If it doesn't, the binary predates the branch.
+- **Backend:** built from a branch that has `coaching_sessions_changed` (rs#555 or later) and the cancellation 410 (rs#558 or later). Before starting, run a quick schedule write and confirm the event shows up in the raw stream (section 2). If it doesn't, the binary predates the branch.
 - **Email:** off. Run against a scratch copy of the dev database, with a fake Resend key and no Recall key, so no write can mail anyone or start a meeting bot. The backend session can stand this up.
 - **Never** run this against the shared dev database. Every row writes sessions.
 
@@ -49,7 +49,7 @@ Act as COACH in every row. In each one, COACHEE has the week grid open on the da
 |---|---|---|---|
 | 1 | Schedule a one-off session | It appears in the grid and, if next, in the Next session card | That session's id; series ids `[]` |
 | 2 | Move it to another day | It moves; the open session page shows the new time | Same session id |
-| 3 | Cancel it, with COACHEE's session page open on it | It leaves the grid. Until the backend answers 410 for cancelled sessions, the open page shows "Coaching Session Not Found" (accepted for now) | That session's id |
+| 3 | Cancel it, with COACHEE's session page open on it | It leaves the grid. The open page stays up read-only (section 4) | That session's id |
 | 4 | Move one session of a series | It moves | That session's id; series ids name its series |
 | 5 | Create a weekly series | All its sessions appear | Every new session id plus the series id |
 | 6 | Reschedule the whole series | Old times disappear, new times appear | The moved, created and removed ids; the series id |
@@ -63,3 +63,26 @@ For every row, also check:
 - The UI updates within about a second.
 - No new console errors.
 - Refetches stay within mounted session, series and goal-progress reads, with no request storm. The acting tab refetching twice (its own write plus the event) is expected.
+
+## 4. A session cancelled while its page is open
+
+COACHEE has the session page open, with notes typed, a topic, an action and an agreement on an earlier session in the panel. COACH cancels. (An action or agreement on the session itself blocks the cancel, so delete those first.)
+
+| # | COACH does | COACHEE's open page shows |
+|---|---|---|
+| 1 | Cancel a one-off session | Banner "This session was cancelled." with "Back to dashboard" |
+| 2 | Cancel the series the session belongs to | Banner "This session's series was cancelled." |
+| 3 | "Reschedule from here" on an earlier session so this one gets no slot | Banner "This session was removed when its series was rescheduled." |
+| 4 | Open the cancelled session's URL in a fresh tab | A full page, "This session is no longer scheduled", with the banner's sentence and a way to the dashboard. Not "Not Found" |
+| 5 | Open a session id that never existed | "Coaching Session Not Found", as before |
+
+On the open page after row 1, 2 or 3, check that nothing can be changed and nothing writes:
+- The title is plain text, with no click-to-edit.
+- Notes stay visible but take no typing, paste or drop. The toolbar is inactive, the link menu doesn't open, and image remove, drag-move, alt text and the code-block language picker are gone. Selecting text shows no "Add as…" menu.
+- In the network panel, the notes websocket closes and doesn't reconnect, and no collab token is requested.
+- Topics: no add box, editing, reorder, status, delete or "Insert into notes".
+- Goals, Agreements and Actions: no Add button. Cards keep their content, but have no status menu, Edit, Delete or goal unlink, including the Due tab's actions from earlier sessions.
+- Suggested actions show with no Accept, Edit, Dismiss or Restore, and no Scan button.
+- The header has no Join or recording control. Share and the transcript toggle still work.
+- A later network blip or 5xx doesn't make the page editable again.
+- "Back to dashboard" goes to the dashboard, where the session is gone from the grid.

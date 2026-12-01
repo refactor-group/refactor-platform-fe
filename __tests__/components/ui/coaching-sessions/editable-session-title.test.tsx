@@ -116,3 +116,13 @@ describe("EditableSessionTitle — save semantics (trimmed; '' clears)", () => {
     expect(onSave).not.toHaveBeenCalled();
   });
 });
+
+describe("EditableSessionTitle — read-only", () => {
+  it("shows the title with nothing to click", () => {
+    render(
+      <EditableSessionTitle title={Some("Weekly sync")} fallbackTitle="Fallback" onSave={vi.fn()} readOnly />
+    );
+    expect(screen.getByText("Weekly sync")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+});

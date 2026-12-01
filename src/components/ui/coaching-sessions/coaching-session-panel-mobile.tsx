@@ -28,6 +28,7 @@ export function CoachingSessionPanelMobile({
   onUpdateGoal,
   sectionsLocked = false,
   newTopicLocked = false,
+  readOnly = false,
   activeSection,
   onSectionChange,
   topics,
@@ -214,7 +215,7 @@ export function CoachingSessionPanelMobile({
                 onEdit={onTopicEdit}
                 onDelete={onTopicDelete}
                 onReorder={onTopicReorder}
-                readOnly={false}
+                readOnly={readOnly}
                 addDisabled={newTopicLocked}
                 canDeleteAny={canDeleteAnyTopic}
                 onStatus={onTopicStatus}
@@ -272,6 +273,7 @@ export function CoachingSessionPanelMobile({
                 onActionCreate={onActionCreate}
                 onActionDelete={onActionDelete}
                 readOnly={sectionsLocked}
+                editsLocked={readOnly}
                 onActiveTabChange={onActiveActionTabChange}
               />
             ) : null}

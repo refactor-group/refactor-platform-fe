@@ -383,7 +383,7 @@ export const useCoachingSession = (id: Id) => {
   const url = id ? `${COACHING_SESSIONS_BASEURL}/${id}` : null;
   const fetcher = () => CoachingSessionApi.get(id);
 
-  const { entity, isLoading, isError, refresh } =
+  const { entity, loaded, isLoading, isError, refresh } =
     EntityApi.useEntity<CoachingSession>(
       url,
       fetcher,
@@ -392,6 +392,7 @@ export const useCoachingSession = (id: Id) => {
 
   return {
     coachingSession: entity,
+    loadedCoachingSession: loaded,
     isLoading,
     isError,
     refresh,

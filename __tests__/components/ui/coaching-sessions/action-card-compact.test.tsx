@@ -743,3 +743,52 @@ describe("CompactActionCard", () => {
     });
   });
 });
+
+describe("CompactActionCard read-only", () => {
+  async function flip() {
+    await userEvent.setup().click(screen.getByRole("button", { name: /action options/i }));
+  }
+
+  it("shows the status without a menu and drops edit, unlink and delete", async () => {
+    const goal = createMockGoal({ id: "goal-1", title: "Grow as a leader" });
+    render(
+      <Wrapper>
+        <CompactActionCard
+          {...baseProps({
+            action: createMockAction({ goal_id: Some(goal.id) }),
+            goals: [goal],
+            onGoalChange: vi.fn(),
+            readOnly: true,
+          })}
+        />
+      </Wrapper>
+    );
+    expect(screen.getByText("Not Started")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^status:/i })).not.toBeInTheDocument();
+    await flip();
+    expect(screen.getByText("Grow as a leader")).toBeInTheDocument();
+    expect(screen.queryByText("Edit")).not.toBeInTheDocument();
+    expect(screen.queryByText("Delete")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Unlink goal" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the controls when writable", async () => {
+    const goal = createMockGoal({ id: "goal-1", title: "Grow as a leader" });
+    render(
+      <Wrapper>
+        <CompactActionCard
+          {...baseProps({
+            action: createMockAction({ goal_id: Some(goal.id) }),
+            goals: [goal],
+            onGoalChange: vi.fn(),
+          })}
+        />
+      </Wrapper>
+    );
+    expect(screen.getByRole("button", { name: /^status:/i })).toBeInTheDocument();
+    await flip();
+    expect(screen.getByText("Edit")).toBeInTheDocument();
+    expect(screen.getByText("Delete")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Unlink goal" })).toBeInTheDocument();
+  });
+});

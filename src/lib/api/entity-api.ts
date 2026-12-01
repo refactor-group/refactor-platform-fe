@@ -1,5 +1,6 @@
 import { Id, EntityApiError, EMPTY_ARRAY } from "@/types/general";
 import { useRef, useState } from "react";
+import { None, Some } from "@/types/option";
 import {
   KeyedMutator,
   ScopedMutator,
@@ -437,6 +438,8 @@ export namespace EntityApi {
 
     return {
       entity: data || fallback.current,
+      /** The fetched value, kept after a failed revalidation; None until the first fetch lands. */
+      loaded: data === undefined ? None : Some(data),
       isLoading,
       isError: error,
       refresh: mutate,

@@ -71,7 +71,10 @@ export interface ActionSectionContentProps {
   onGoalChange?: (id: Id, goalId: Id | undefined) => void;
   onActionCreate?: (body: string, assigneeIds?: Id[], goalId?: Id, dueBy?: DateTime) => Promise<void>;
   onActionDelete?: (id: Id) => void;
+  /** Locks action deletion. */
   readOnly?: boolean;
+  /** Locks every action write, not just deletion. */
+  editsLocked?: boolean;
   /** Called when the active tab changes so the parent can react (e.g. disable Add button) */
   onActiveTabChange?: (tab: ActionTab) => void;
 }
@@ -104,6 +107,7 @@ export function ActionSectionContent({
   onActionCreate,
   onActionDelete,
   readOnly = false,
+  editsLocked = false,
   onActiveTabChange,
 }: ActionSectionContentProps) {
   const searchParams = useSearchParams();
@@ -337,6 +341,7 @@ export function ActionSectionContent({
     onBodyChange,
     goals,
     onGoalChange,
+    readOnly: editsLocked,
   };
 
   return (
