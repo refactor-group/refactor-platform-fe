@@ -21,12 +21,14 @@ export interface EditableSessionTitleProps {
   title: Option<string>;
   fallbackTitle: string;
   onSave: (next: string) => void;
+  readOnly?: boolean;
 }
 
 export function EditableSessionTitle({
   title,
   fallbackTitle,
   onSave,
+  readOnly = false,
 }: EditableSessionTitleProps) {
   const currentValue = title.some ? title.val : "";
   const [editing, setEditing] = useState(false);
@@ -47,6 +49,14 @@ export function EditableSessionTitle({
     setDraft(currentValue);
     setEditing(false);
   };
+
+  if (readOnly) {
+    return (
+      <p className={cn("break-words", TITLE_MAX_W, TITLE_MAX_LINES, HEADING_CLASS)}>
+        {title.some ? title.val : fallbackTitle}
+      </p>
+    );
+  }
 
   if (editing) {
     return (

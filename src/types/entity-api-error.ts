@@ -188,7 +188,7 @@ export function httpStatusOf(error: unknown): Option<number> {
 }
 
 /** The response body from either error shape: {@link EntityApiError} or a raw axios error. */
-function responseBodyOf(error: unknown): unknown {
+export function responseBodyOf(error: unknown): unknown {
   if (error instanceof EntityApiError) return error.data;
   return (error as { response?: { data?: unknown } })?.response?.data;
 }

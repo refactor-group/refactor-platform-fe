@@ -46,7 +46,7 @@ describe('SSEConnectionStore', () => {
     const errorMessage = 'Connection failed'
     const beforeError = new Date()
 
-    store.getState().setError(errorMessage)
+    store.getState().setError(errorMessage, 0)
 
     const state = store.getState()
     expect(state.state).toBe(SSEConnectionState.Error)
@@ -61,7 +61,7 @@ describe('SSEConnectionStore', () => {
   it('should reset to default state on disconnect', () => {
     // First, put store in a non-default state
     store.getState().setConnected()
-    store.getState().setError('Test error')
+    store.getState().setError('Test error', 0)
     store.getState().recordEvent()
 
     // Verify we're not in default state
@@ -114,7 +114,7 @@ describe('SSEConnectionStore', () => {
 
   it('should handle error recovery: Error → Connecting → Connected', () => {
     // Error occurs
-    store.getState().setError('Network error')
+    store.getState().setError('Network error', 0)
     expect(store.getState().state).toBe(SSEConnectionState.Error)
     expect(store.getState().lastError).not.toBeNull()
 

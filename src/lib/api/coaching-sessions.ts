@@ -379,11 +379,14 @@ export const useCoachingSessionList = (
  * * isError: Error object if the fetch operation failed, undefined otherwise
  * * refresh: Function to manually trigger a refresh of the data
  */
+/** The SWR key of a single session read. */
+export const coachingSessionKey = (id: Id): string => `${COACHING_SESSIONS_BASEURL}/${id}`;
+
 export const useCoachingSession = (id: Id) => {
-  const url = id ? `${COACHING_SESSIONS_BASEURL}/${id}` : null;
+  const url = id ? coachingSessionKey(id) : null;
   const fetcher = () => CoachingSessionApi.get(id);
 
-  const { entity, isLoading, isError, refresh } =
+  const { entity, loaded, isLoading, isError, refresh } =
     EntityApi.useEntity<CoachingSession>(
       url,
       fetcher,
@@ -392,6 +395,7 @@ export const useCoachingSession = (id: Id) => {
 
   return {
     coachingSession: entity,
+    loadedCoachingSession: loaded,
     isLoading,
     isError,
     refresh,

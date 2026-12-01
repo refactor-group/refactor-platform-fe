@@ -14,9 +14,10 @@ export interface SSEProviderProps {
 
 function SSEConnectionManager() {
   const isLoggedIn = useAuthStore((store) => store.isLoggedIn);
-  const eventSource = useSSEConnection(isLoggedIn);
+  const userId = useAuthStore((store) => store.userId);
+  const { eventSource, reconnects } = useSSEConnection(isLoggedIn, userId);
 
-  useSSECacheInvalidation(eventSource);
+  useSSECacheInvalidation(eventSource, reconnects);
   useSSESystemEvents(eventSource);
 
   return null;

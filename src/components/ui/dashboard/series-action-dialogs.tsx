@@ -5,6 +5,7 @@ import { toast } from "@/lib/toast";
 import type { MenuPerson } from "@/components/ui/join-session/types";
 import { DeleteSeriesDialog } from "@/components/ui/dashboard/delete-series-dialog";
 import { SeriesDetailDialog } from "@/components/ui/dashboard/series-detail-dialog";
+import { cancelReasonOf } from "@/lib/api/coaching-session-errors";
 import {
   useCoachingSessionSeries,
   useCoachingSessionSeriesMutation,
@@ -94,10 +95,10 @@ function SeriesActionDialogsInner({
   // unresponsive — the dialogs below would otherwise never open (the hook
   // returns a default series with an empty id on error).
   useEffect(() => {
-    if (isError) {
-      toast.error("Couldn't load the series · Try again");
-      onClose();
-    }
+    if (!isError) return;
+    if (cancelReasonOf(isError).some) toast.info("This series was cancelled");
+    else toast.error("Couldn't load the series · Try again");
+    onClose();
   }, [isError, onClose]);
 
   // Open the dialogs only once the real series has loaded; until then the hook
@@ -117,8 +118,9 @@ function SeriesActionDialogsInner({
     try {
       await deleteSeries(seriesId);
       toast.success("Series cancelled · Past sessions were kept");
-      onMutated();
+      // Unmount this dialog's series hook before the host revalidates.
       onClose();
+      onMutated();
     } catch {
       toast.error("Couldn't cancel the series · Try again");
       setIsDeleting(false);
