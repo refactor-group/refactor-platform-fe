@@ -3,10 +3,11 @@ import { TRANSCRIPT_OPEN, TRANSCRIPT_PARAM } from "@/types/coaching-session-layo
 import { type Option, Some, None } from "@/types/option";
 import { SearchHitType, type SearchHit } from "@/types/search";
 
-const sessionHref = (sessionId: string, panel?: PanelSection): string =>
-  panel === undefined
-    ? `/coaching-sessions/${sessionId}`
-    : `/coaching-sessions/${sessionId}?panel=${panel}`;
+const sessionHref = (sessionId: string, params: Record<string, string> = {}): string => {
+  const query = new URLSearchParams(params).toString();
+  const path = `/coaching-sessions/${sessionId}`;
+  return query ? `${path}?${query}` : path;
+};
 
 /**
  * Resolves the page a search hit should open. `None` when the hit has no
@@ -20,17 +21,20 @@ export function searchHitHref(hit: SearchHit): Option<string> {
       // Goals have no page of their own; the dashboard's goals card is the
       // fallback when the goal was created outside a session.
       return hit.created_in_session_id.some
-        ? Some(sessionHref(hit.created_in_session_id.val, PanelSection.Goals))
+        ? Some(sessionHref(hit.created_in_session_id.val, { panel: PanelSection.Goals }))
         : Some("/dashboard");
     case SearchHitType.Action:
       return hit.coaching_session_id.some
         ? Some(
-            `${sessionHref(hit.coaching_session_id.val, PanelSection.Actions)}&highlight=${hit.id}`
+            sessionHref(hit.coaching_session_id.val, {
+              panel: PanelSection.Actions,
+              highlight: hit.id,
+            })
           )
         : Some("/actions");
     case SearchHitType.Agreement:
       return hit.coaching_session_id.some
-        ? Some(sessionHref(hit.coaching_session_id.val, PanelSection.Agreements))
+        ? Some(sessionHref(hit.coaching_session_id.val, { panel: PanelSection.Agreements }))
         : None;
     case SearchHitType.Topic:
       return hit.coaching_session_id.some
@@ -41,12 +45,15 @@ export function searchHitHref(hit: SearchHit): Option<string> {
       // highlight selects that tab and scrolls to the card.
       return hit.coaching_session_id.some
         ? Some(
-            `${sessionHref(hit.coaching_session_id.val, PanelSection.Actions)}&highlight=${hit.id}`
+            sessionHref(hit.coaching_session_id.val, {
+              panel: PanelSection.Actions,
+              highlight: hit.id,
+            })
           )
         : None;
     case SearchHitType.Transcript:
       // Opens the transcript, not the segment: the row's time is how the reader finds the line.
-      return Some(`${sessionHref(hit.coaching_session_id)}?${TRANSCRIPT_PARAM}=${TRANSCRIPT_OPEN}`);
+      return Some(sessionHref(hit.coaching_session_id, { [TRANSCRIPT_PARAM]: TRANSCRIPT_OPEN }));
     default: {
       const _exhaustive: never = hit;
       throw new Error(`Unhandled search hit type: ${_exhaustive}`);
