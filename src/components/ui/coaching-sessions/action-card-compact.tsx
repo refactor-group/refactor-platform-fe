@@ -23,6 +23,8 @@ import {
   type AssigneeInfo,
 } from "@/components/ui/coaching-sessions/action-card-parts";
 import { ActionStatusControl } from "@/components/ui/status/action-status-control";
+import { StatusGlyph } from "@/components/ui/status/status-glyph";
+import { StatusPill } from "@/components/ui/status/status-pill";
 import {
   CARD_BUTTON,
   CARD_DONE,
@@ -95,6 +97,8 @@ export interface CompactActionCardProps {
   bodyAppend?: Option<NoteField>;
   /** Called when the user dismisses an initial-editing card. */
   onDismiss?: () => void;
+  /** Shows the action without status, edit, unlink or delete controls. */
+  readOnly?: boolean;
   className?: string;
 }
 
@@ -124,6 +128,7 @@ export function CompactActionCard({
   initialEditing = false,
   bodyAppend = None,
   onDismiss,
+  readOnly = false,
   className,
 }: CompactActionCardProps) {
   const body = action.body ?? "";
@@ -181,7 +186,7 @@ export function CompactActionCard({
       renderHeader={({ onFlip }) => (
         <ActionHeader
           status={action.status}
-          onStatusChange={(newStatus) => onStatusChange(action.id, newStatus)}
+          onStatusChange={readOnly ? None : Some((newStatus: ItemStatus) => onStatusChange(action.id, newStatus))}
           onFlip={onFlip}
         />
       )}
@@ -192,7 +197,7 @@ export function CompactActionCard({
         <ActionFooter resolvedAssignees={resolvedAssignees} action={action} locale={locale} />
       )}
       renderBack={({ onDone, isEditing, onEditStart, onEditEnd }) =>
-        isEditing ? (
+        isEditing && !readOnly ? (
           <ActionEditForm
             action={displayedAction}
             locale={locale}
@@ -239,16 +244,16 @@ export function CompactActionCard({
             resolvedAssignees={resolvedAssignees}
             goalTitle={linkedGoalTitle}
             onGoalUnlink={
-              linkedGoalTitle && onGoalChange
+              !readOnly && linkedGoalTitle && onGoalChange
                 ? () => onGoalChange(action.id, undefined)
                 : undefined
             }
             sourceSessionId={sourceSessionId}
             sourceSessionDate={sourceSessionDate}
             onDone={onDone}
-            onEdit={onEditStart}
+            onEdit={readOnly ? undefined : onEditStart}
             onDelete={
-              !isReview && onDelete
+              !readOnly && !isReview && onDelete
                 ? () => {
                     onDelete(action.id);
                     onDone();
@@ -270,12 +275,19 @@ function ActionHeader({
   onFlip,
 }: {
   status: ItemStatus;
-  onStatusChange: (newStatus: ItemStatus) => void;
+  onStatusChange: Option<(newStatus: ItemStatus) => void>;
   onFlip: () => void;
 }) {
   return (
     <div className="flex items-center justify-between gap-2">
-      <ActionStatusControl status={status} onStatusChange={onStatusChange} />
+      {onStatusChange.some ? (
+        <ActionStatusControl status={status} onStatusChange={onStatusChange.val} />
+      ) : (
+        <span className="flex h-7 items-center gap-1.5">
+          <StatusGlyph status={status} decorative />
+          <StatusPill status={status} />
+        </span>
+      )}
       <CardDetailsButton label="Action options" tooltip="Edit action details" onClick={onFlip} />
     </div>
   );
@@ -375,7 +387,7 @@ function ActionBackView({
   sourceSessionId?: Id;
   sourceSessionDate?: DateTime;
   onDone: () => void;
-  onEdit: () => void;
+  onEdit?: () => void;
   onDelete?: () => void;
 }) {
   const timezone = useUserTimezone();
@@ -454,10 +466,12 @@ function ActionBackView({
           )}
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="secondary" size="sm" className={CARD_BUTTON} onClick={onEdit}>
-            <Pencil className="!h-3 !w-3" aria-hidden />
-            Edit
-          </Button>
+          {onEdit && (
+            <Button variant="secondary" size="sm" className={CARD_BUTTON} onClick={onEdit}>
+              <Pencil className="!h-3 !w-3" aria-hidden />
+              Edit
+            </Button>
+          )}
           {onDelete && (
             <Button variant="destructive" size="sm" className={CARD_BUTTON} onClick={onDelete}>
               <Trash2 className="!h-3 !w-3" aria-hidden />

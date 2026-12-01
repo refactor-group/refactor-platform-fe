@@ -8,6 +8,7 @@ import { LinkBubbleMenu } from "@/components/ui/tiptap-ui/link-bubble-menu/link-
 import { SelectionBubbleMenu } from "@/components/ui/tiptap-ui/selection-bubble-menu/selection-bubble-menu";
 import type { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
 import { useEditorCache } from "@/components/ui/coaching-sessions/editor-cache-context";
+import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { Spinner } from "@/components/ui/spinner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
@@ -27,6 +28,11 @@ interface CoachingNotesProps {
 
 const CoachingNotes = ({ onAddAs }: CoachingNotesProps) => {
   const { extensions, isReady, isLoading, error, resetCache } = useEditorCache();
+  const isCancelled = useIsCoachingSessionCancelled();
+
+  if (isCancelled && (error || extensions.length === 0)) {
+    return <NotesUnavailable />;
+  }
 
   if (error) {
     return renderErrorState(resetCache);
@@ -36,7 +42,7 @@ const CoachingNotes = ({ onAddAs }: CoachingNotesProps) => {
     return <LoadingState />;
   }
 
-  return renderReadyEditor(extensions, isReady, onAddAs);
+  return renderReadyEditor(extensions, isReady && !isCancelled, isCancelled ? undefined : onAddAs);
 };
 
 const LoadingState = () => {
@@ -73,6 +79,17 @@ const LoadingState = () => {
   );
 };
 
+const NotesUnavailable = () => (
+  <div className="coaching-notes-editor">
+    <div className="flex min-h-[300px] items-center justify-center">
+      <div className="flex flex-col items-center text-center">
+        <FileText className="size-12 text-muted-foreground mb-4" />
+        <p className="text-sm text-muted-foreground">These notes are no longer available.</p>
+      </div>
+    </div>
+  </div>
+);
+
 const renderErrorState = (onRetry: () => void) => (
   <div className="coaching-notes-editor">
     <div className="coaching-notes-error">
@@ -92,11 +109,11 @@ const renderErrorState = (onRetry: () => void) => (
 
 const renderReadyEditor = (
   extensions: Extensions,
-  isReady: boolean,
+  editable: boolean,
   onAddAs?: (section: PanelSection, selectedText: string) => void,
 ) => {
   try {
-    return renderReadyEditorContent(extensions, isReady, onAddAs);
+    return renderReadyEditorContent(extensions, editable, onAddAs);
   } catch (error) {
     console.error("Editor initialization failed:", error);
     return (
@@ -116,7 +133,7 @@ const renderReadyEditor = (
 
 const renderReadyEditorContent = (
   extensions: Extensions,
-  isReady: boolean,
+  editable: boolean,
   onAddAs?: (section: PanelSection, selectedText: string) => void,
 ) => (
   <div className="coaching-notes-editor">
@@ -131,7 +148,7 @@ const renderReadyEditorContent = (
           class: "tiptap ProseMirror",
           spellcheck: "true",
         },
-        editable: () => isReady,
+        editable: () => editable,
         handleDOMEvents: {
           click: createLinkClickHandler(),
         },
@@ -142,7 +159,7 @@ const renderReadyEditorContent = (
         </div>
       }
     >
-      <NotesEditorRegistrar />
+      <NotesEditorRegistrar editable={editable} />
       <LinkBubbleMenu />
       {onAddAs && <SelectionBubbleMenu onAddAs={onAddAs} />}
     </EditorProvider>
@@ -157,9 +174,14 @@ const NotesToolbar = () => {
 
 // Bridges the live editor instance up to the shared EditorCacheContext so
 // non-editor descendants (the Topics panel) can insert content into the notes.
-const NotesEditorRegistrar = () => {
+const NotesEditorRegistrar = ({ editable }: { editable: boolean }) => {
   const { editor } = useCurrentEditor();
   const { registerEditor } = useEditorCache();
+
+  // editorProps alone doesn't re-render the toolbar; setEditable emits an update that does.
+  useEffect(() => {
+    editor?.setEditable(editable);
+  }, [editor, editable]);
 
   useEffect(() => {
     registerEditor(editor ?? null);

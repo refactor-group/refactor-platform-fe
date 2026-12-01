@@ -71,7 +71,10 @@ export interface ActionSectionContentProps {
   onGoalChange?: (id: Id, goalId: Id | undefined) => void;
   onActionCreate?: (body: string, assigneeIds?: Id[], goalId?: Id, dueBy?: DateTime) => Promise<void>;
   onActionDelete?: (id: Id) => void;
-  readOnly?: boolean;
+  /** Locks action deletion. */
+  deleteLocked?: boolean;
+  /** Locks every action write, not just deletion. */
+  editsLocked?: boolean;
   /** Called when the active tab changes so the parent can react (e.g. disable Add button) */
   onActiveTabChange?: (tab: ActionTab) => void;
 }
@@ -103,7 +106,8 @@ export function ActionSectionContent({
   onGoalChange,
   onActionCreate,
   onActionDelete,
-  readOnly = false,
+  deleteLocked = false,
+  editsLocked = false,
   onActiveTabChange,
 }: ActionSectionContentProps) {
   const searchParams = useSearchParams();
@@ -337,6 +341,7 @@ export function ActionSectionContent({
     onBodyChange,
     goals,
     onGoalChange,
+    readOnly: editsLocked,
   };
 
   return (
@@ -379,7 +384,7 @@ export function ActionSectionContent({
                     sourceSessionId={action.coaching_session_id}
                     sourceSessionDate={sourceSessionDate}
                     highlighted={activeHighlight === action.id}
-                    onDelete={readOnly ? undefined : onActionDelete}
+                    onDelete={deleteLocked ? undefined : onActionDelete}
                     {...sharedCardProps}
                   />
                 </div>
@@ -459,7 +464,7 @@ export function ActionSectionContent({
                   action={action}
                   variant="current"
                   highlighted={activeHighlight === action.id}
-                  onDelete={readOnly ? undefined : onActionDelete}
+                  onDelete={deleteLocked ? undefined : onActionDelete}
                   {...sharedCardProps}
                 />
               </div>

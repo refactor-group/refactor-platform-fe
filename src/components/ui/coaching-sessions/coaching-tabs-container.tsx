@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { CoachingNotes } from "@/components/ui/coaching-sessions/coaching-notes";
 import { ConnectionStatus } from "@/components/ui/coaching-sessions/coaching-notes/connection-status";
 import type { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
+import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 
 interface CoachingTabsContainerProps {
   isMaximized?: boolean;
@@ -20,13 +21,14 @@ const CoachingTabsContainer = ({
   onToggleMaximize,
   onAddFromNote,
 }: CoachingTabsContainerProps) => {
+  const isCancelled = useIsCoachingSessionCancelled();
   return (
     <Card className="row-span-1 h-full flex flex-col min-h-0 min-w-0">
       <CardHeader className="p-4 pb-0">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
             <h3 className="text-sm font-semibold">Notes</h3>
-            <ConnectionStatus />
+            {!isCancelled && <ConnectionStatus />}
           </div>
           {onToggleMaximize && (
             <Tooltip>

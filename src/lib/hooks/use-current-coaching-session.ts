@@ -5,6 +5,7 @@ import { useCoachingSession } from "@/lib/api/coaching-sessions";
 import { Id } from "@/types/general";
 import type { CoachingSession } from "@/types/coaching-session";
 import type { EntityApiError } from "@/types/general";
+import { None, type Option } from "@/types/option";
 
 /**
  * Result type for the useCurrentCoachingSession hook.
@@ -14,6 +15,8 @@ export interface UseCurrentCoachingSessionResult {
   currentCoachingSessionId: string | null;
   /** Full coaching session data from SWR (null if no ID in URL) */
   currentCoachingSession: CoachingSession | null;
+  /** The session once fetched, kept after a failed refetch (e.g. a 410 after a cancel). */
+  loadedCoachingSession: Option<CoachingSession>;
   /** Loading state from SWR */
   isLoading: boolean;
   /** Error state from SWR */
@@ -37,7 +40,7 @@ export const useCurrentCoachingSession = (): UseCurrentCoachingSessionResult => 
   const currentCoachingSessionId = params.id as Id | undefined;
 
   // Fetch coaching session data using SWR (only if ID exists)
-  const { coachingSession, isLoading, isError, refresh } = useCoachingSession(currentCoachingSessionId || "");
+  const { coachingSession, loadedCoachingSession, isLoading, isError, refresh } = useCoachingSession(currentCoachingSessionId || "");
 
   const hasSessionId = !!currentCoachingSessionId;
 
@@ -47,6 +50,7 @@ export const useCurrentCoachingSession = (): UseCurrentCoachingSessionResult => 
     
     // Full coaching session data from SWR (null if no ID)
     currentCoachingSession: hasSessionId ? coachingSession : null,
+    loadedCoachingSession: hasSessionId ? loadedCoachingSession : None,
     
     // Loading and error states from SWR
     isLoading: hasSessionId ? isLoading : false,

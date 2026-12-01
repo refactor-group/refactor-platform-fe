@@ -20,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { CoachingSessionImageApi } from "@/lib/api/coaching-session-images";
 import { useNoteImageMove } from "./use-note-image-move";
+import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { type Option, Some, None } from "@/types/option";
 
 const ALT_TEXT_DEBOUNCE_MS = 400;
@@ -79,11 +80,12 @@ export function NoteImageView({
   const [loadState, setLoadState] = useState<LoadState>({ kind: "loading" });
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const { dragging, handlers } = useNoteImageMove(editor, getPos);
+  const readOnly = useIsCoachingSessionCancelled();
 
   return (
     <NodeViewWrapper
       as="div"
-      {...handlers}
+      {...(readOnly ? {} : handlers)}
       className={cn(
         "note-image group relative my-4",
         // Shrink-wrapped around the image normally. The placeholder has no intrinsic
@@ -110,21 +112,21 @@ export function NoteImageView({
           height={naturalHeight.some ? naturalHeight.val : undefined}
           // Native image dragging would reintroduce the browser's own preview.
           draggable={false}
-          className={cn("note-image__img", dragging ? "cursor-grabbing" : "cursor-grab")}
+          className={cn("note-image__img", !readOnly && (dragging ? "cursor-grabbing" : "cursor-grab"))}
           onLoad={() => setLoadState({ kind: "loaded" })}
           onError={() => setLoadState({ kind: "error" })}
         />
       )}
       <ImageControls
         onOpenFullSize={() => setLightboxOpen(true)}
-        onDelete={() => {
+        onDelete={readOnly ? None : Some(() => {
           deleteNode();
           // The control leaves with the image, and focus would fall to the page, where
           // Cmd-Z undoes nothing. Keep it in the note.
           editor.commands.focus(undefined, { scrollIntoView: false });
-        }}
+        })}
       />
-      {selected && (
+      {selected && !readOnly && (
         <AltTextField
           value={alt}
           onCommit={(value) => updateAttributes({ alt: value })}
@@ -155,7 +157,7 @@ function NoteImageUnavailable({ style }: { style?: CSSProperties }) {
 
 interface ImageControlsProps {
   onOpenFullSize: () => void;
-  onDelete: () => void;
+  onDelete: Option<() => void>;
 }
 
 /**
@@ -173,11 +175,13 @@ function ImageControls({ onOpenFullSize, onDelete }: ImageControlsProps) {
         icon={<Maximize2 />}
       />
       {/* Removes the node only. The stored bytes stay so undo restores a working image. */}
-      <ImageControlButton
-        label="Remove image from note"
-        onClick={onDelete}
-        icon={<Trash2 />}
-      />
+      {onDelete.some && (
+        <ImageControlButton
+          label="Remove image from note"
+          onClick={onDelete.val}
+          icon={<Trash2 />}
+        />
+      )}
     </div>
   );
 }
