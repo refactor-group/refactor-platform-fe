@@ -21,6 +21,8 @@ export enum FocusedPanel {
 /** The session page's query param that shows the transcript, and the value that turns it on. */
 export const TRANSCRIPT_PARAM = "transcript";
 export const TRANSCRIPT_OPEN = "1";
+/** Query param naming a transcript segment to jump to; the page drops it once read. */
+export const TRANSCRIPT_SEGMENT_PARAM = "segment";
 
 export function isFocusedPanel(value: string): value is FocusedPanel {
   return (

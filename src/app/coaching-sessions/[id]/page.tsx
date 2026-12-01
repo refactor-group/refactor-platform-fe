@@ -52,7 +52,7 @@ import {
   NO_AFTER_SESSION_LOCK,
   type AfterSessionLock,
 } from "@/types/after-session-lock";
-import { FocusedPanel } from "@/types/coaching-session-layout";
+import { FocusedPanel, TRANSCRIPT_SEGMENT_PARAM } from "@/types/coaching-session-layout";
 
 import { DateTime } from "ts-luxon";
 
@@ -229,16 +229,45 @@ export default function CoachingSessionsPage() {
   // transcript never replays it. The count keeps each request's nonce unique.
   const [transcriptJump, setTranscriptJump] = useState<Option<TranscriptJump>>(None);
   const jumpCount = useRef(0);
+  const requestTranscriptJump = useCallback((segmentId: Id) => {
+    jumpCount.current += 1;
+    setTranscriptJump(Some({ segmentId, nonce: jumpCount.current }));
+  }, []);
   const handleShowInTranscript = (segmentId: Id) => {
     if (!layout.isTranscriptOpen || layout.isGoalsCollapsed) {
       layout.openTranscriptKeepingPanel();
     }
-    jumpCount.current += 1;
-    setTranscriptJump(Some({ segmentId, nonce: jumpCount.current }));
+    requestTranscriptJump(segmentId);
   };
   const handleJumpHandled = useCallback((nonce: number) => {
     setTranscriptJump((prev) => (prev.some && prev.val.nonce === nonce ? None : prev));
   }, []);
+
+  // Closing the transcript drops a jump it never carried out.
+  const [wasTranscriptShown, setWasTranscriptShown] = useState(isTranscriptShown);
+  if (wasTranscriptShown !== isTranscriptShown) {
+    setWasTranscriptShown(isTranscriptShown);
+    if (!isTranscriptShown) setTranscriptJump(None);
+  }
+
+  // A linked segment (e.g. from a search hit) jumps once if the transcript is showing. The param is
+  // always dropped so a reload doesn't replay it; the ref stops a rerun before the drop lands from
+  // jumping again, and clears once it lands so the same link can jump again.
+  const linkedSegmentId = searchParams.get(TRANSCRIPT_SEGMENT_PARAM);
+  const jumpedSegmentParam = useRef<Option<string>>(None);
+  useEffect(() => {
+    if (linkedSegmentId === null) {
+      jumpedSegmentParam.current = None;
+      return;
+    }
+    const alreadyJumped =
+      jumpedSegmentParam.current.some && jumpedSegmentParam.current.val === linkedSegmentId;
+    if (!alreadyJumped && linkedSegmentId && isTranscriptShown) {
+      jumpedSegmentParam.current = Some(linkedSegmentId);
+      requestTranscriptJump(linkedSegmentId);
+    }
+    replaceSearchParams((p) => p.delete(TRANSCRIPT_SEGMENT_PARAM));
+  }, [linkedSegmentId, isTranscriptShown, requestTranscriptJump, replaceSearchParams]);
 
   useTranscriptionToasts({
     sessionId: currentCoachingSessionId ?? null,

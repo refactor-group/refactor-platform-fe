@@ -225,7 +225,7 @@ describe("GlobalSearch", () => {
     expect(screen.getByText("Not Started · Weekly sync")).toBeInTheDocument();
   });
 
-  it("shows a transcript hit with its session date and time, and opens its transcript", async () => {
+  it("shows a transcript hit with its session date and time, and opens its transcript at the segment", async () => {
     mockSearch(loaded([transcriptHit]));
     render(<GlobalSearch />, { wrapper: TestProviders });
     await typeQuery("weekly");
@@ -235,7 +235,7 @@ describe("GlobalSearch", () => {
     expect(screen.getByText("Jul 2, 2026 · 1:24 in")).toBeInTheDocument();
 
     await userEvent.click(screen.getByText("Career growth"));
-    expect(push).toHaveBeenCalledWith("/coaching-sessions/sess-3?transcript=1");
+    expect(push).toHaveBeenCalledWith("/coaching-sessions/sess-3?transcript=1&segment=seg-9");
   });
 
   it("shows one row for several matching lines of the same transcript", async () => {

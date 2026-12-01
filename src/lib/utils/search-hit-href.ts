@@ -1,5 +1,9 @@
 import { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
-import { TRANSCRIPT_OPEN, TRANSCRIPT_PARAM } from "@/types/coaching-session-layout";
+import {
+  TRANSCRIPT_OPEN,
+  TRANSCRIPT_PARAM,
+  TRANSCRIPT_SEGMENT_PARAM,
+} from "@/types/coaching-session-layout";
 import { type Option, Some, None } from "@/types/option";
 import { SearchHitType, type SearchHit } from "@/types/search";
 
@@ -52,8 +56,13 @@ export function searchHitHref(hit: SearchHit): Option<string> {
           )
         : None;
     case SearchHitType.Transcript:
-      // Opens the transcript, not the segment: the row's time is how the reader finds the line.
-      return Some(sessionHref(hit.coaching_session_id, { [TRANSCRIPT_PARAM]: TRANSCRIPT_OPEN }));
+      // A transcript hit's id is its segment's id.
+      return Some(
+        sessionHref(hit.coaching_session_id, {
+          [TRANSCRIPT_PARAM]: TRANSCRIPT_OPEN,
+          [TRANSCRIPT_SEGMENT_PARAM]: hit.id,
+        })
+      );
     default: {
       const _exhaustive: never = hit;
       throw new Error(`Unhandled search hit type: ${_exhaustive}`);
