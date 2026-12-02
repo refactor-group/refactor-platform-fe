@@ -8,7 +8,7 @@ import type { TextareaMarkdownRef } from "textarea-markdown-editor";
 import { ArrowUpRight, Bold, Italic, Link2, List, ListOrdered, Pencil, Strikethrough, Trash2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
-import { SplitButton } from "@/components/ui/split-button";
+import { SplitButton } from "@/components/ui/coaching-sessions/split-button";
 import {
   Tooltip,
   TooltipContent,

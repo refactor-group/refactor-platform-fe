@@ -6,7 +6,7 @@ import ReactMarkdown from "react-markdown";
 import { Check, Copy, FileText, Handshake, Lock, Sparkles } from "lucide-react";
 import type { DateTime } from "ts-luxon";
 import { Button } from "@/components/ui/button";
-import { SplitButton } from "@/components/ui/split-button";
+import { SplitButton } from "@/components/ui/coaching-sessions/split-button";
 import { useNonMemberIds } from "@/components/ui/coaching-sessions/non-member-ids-context";
 import {
   Tooltip,

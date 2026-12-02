@@ -61,6 +61,8 @@ export type SuggestionFailure =
   | { kind: "forbidden" }
   | { kind: "not_found" }
   | { kind: "invalid" }
+  /** The server answered success, but its reply couldn't be read. */
+  | { kind: "unreadable_reply" }
   | { kind: "network" }
   | { kind: "unexpected"; status: Option<number> };
 
@@ -136,11 +138,18 @@ export const TranscriptSuggestionApi = {
     attempt(async () => {
       const url = `${suggestionUrl(sessionId, suggestionId)}/accept`;
       const body = serializeAcceptance(acceptance);
-      const res = body.some
+      return body.some
         ? await sessionGuard.post<ApiResponse<unknown>>(url, body.val)
         : await sessionGuard.post<ApiResponse<unknown>>(url);
-      return parseAccepted(res.data.data);
-    }),
+    }).then((posted) =>
+      posted.andThen((res) => {
+        try {
+          return ok(parseAccepted(res.data.data));
+        } catch {
+          return err<Accepted, SuggestionFailure>({ kind: "unreadable_reply" });
+        }
+      })
+    ),
 
   dismiss: (
     sessionId: Id,

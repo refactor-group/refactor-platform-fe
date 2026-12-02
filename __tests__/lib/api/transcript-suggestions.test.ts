@@ -170,10 +170,10 @@ describe("TranscriptSuggestionApi mutations", () => {
     expect(sessionGuard.post).toHaveBeenCalledWith(`${BASE}/sug-1/accept`, { as: "agreement" });
   });
 
-  it("an accept response of an unknown type is unexpected", async () => {
+  it("a successful accept whose reply has no known type is an unreadable reply", async () => {
     vi.mocked(sessionGuard.post).mockResolvedValue(ok(wireAction, 201));
     const result = await TranscriptSuggestionApi.accept("s-1", "sug-1", asAction(None));
-    expect(result._unsafeUnwrapErr()).toEqual({ kind: "unexpected", status: None });
+    expect(result._unsafeUnwrapErr()).toEqual({ kind: "unreadable_reply" });
   });
 
   it("accept without edits POSTs no body", async () => {

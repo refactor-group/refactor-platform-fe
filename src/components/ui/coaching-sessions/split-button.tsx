@@ -47,7 +47,7 @@ export function SplitButton({
     );
   }
   return (
-    <div role="group" className="inline-flex">
+    <div className="inline-flex">
       <Button size="sm" className={cn(className, "rounded-r-none")} disabled={disabled} onClick={onClick}>
         {children}
       </Button>
@@ -62,7 +62,6 @@ export function SplitButton({
             <ChevronDown className="!h-3 !w-3" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        {/* Shaped like the card's other menus (status, assignees). */}
         <DropdownMenuContent align="end" className={PICKER_CONTENT}>
           {options.map(({ label, icon: Icon, onSelect }) => (
             <DropdownMenuItem

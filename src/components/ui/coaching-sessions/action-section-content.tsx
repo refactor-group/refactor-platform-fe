@@ -48,7 +48,7 @@ export interface ActionSectionContentProps {
   dismissedSuggestions?: ActionSuggestion[];
   /** Decides who may act on a suggestion. */
   viewer?: RelationshipViewer;
-  /** Resolves to the created action when the accept succeeded. */
+  /** Resolves to what the accept created, when it succeeded. */
   onSuggestionAccept?: (s: ActionSuggestion, acceptance: Acceptance) => Promise<Option<Accepted>>;
   /** Resolves true when the suggestion was dismissed. */
   onSuggestionDismiss?: (s: ActionSuggestion) => Promise<boolean>;

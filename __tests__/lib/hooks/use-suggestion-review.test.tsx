@@ -114,6 +114,22 @@ describe("useSuggestionReview", () => {
     expect(toast.success).toHaveBeenCalledWith("Added to agreements");
   });
 
+  it("refreshes every list it could touch when the accept's reply can't be read", async () => {
+    vi.mocked(TranscriptSuggestionApi.accept).mockResolvedValue(err({ kind: "unreadable_reply" }));
+    const { result, refreshSuggestions, refreshActions, refreshAgreements } = setup();
+
+    let accepted;
+    await act(async () => {
+      accepted = await result.current.accept(suggestion, unedited);
+    });
+
+    expect(accepted).toEqual(None);
+    expect(toast.error).toHaveBeenCalledWith("Couldn't confirm that went through · Showing the latest");
+    expect(refreshSuggestions).toHaveBeenCalled();
+    expect(refreshActions).toHaveBeenCalled();
+    expect(refreshAgreements).toHaveBeenCalled();
+  });
+
   it("toasts and refreshes when the suggestion was already handled", async () => {
     vi.mocked(TranscriptSuggestionApi.accept).mockResolvedValue(err({ kind: "no_longer_pending" }));
     const { result, refreshSuggestions, refreshActions } = setup();

@@ -32,6 +32,8 @@ export function suggestionFailureMessage(op: SuggestionOp, f: SuggestionFailure)
       return "This suggestion is no longer available";
     case "invalid":
       return `Couldn't ${op} the suggestion · Check it and try again`;
+    case "unreadable_reply":
+      return "Couldn't confirm that went through · Showing the latest";
     case "network":
       return `Couldn't ${op} the suggestion · Check your connection and try again`;
     case "unexpected":
@@ -75,8 +77,14 @@ export function useSuggestionReview({
       }
       toast.error(suggestionFailureMessage(op, f));
       if (isStale(f)) refreshSuggestions();
+      // The server may have created either kind, so every list it could touch refreshes.
+      if (f.kind === "unreadable_reply") {
+        refreshSuggestions();
+        refreshActions();
+        refreshAgreements();
+      }
     },
-    [refreshSuggestions, showNotAMember, nameOf]
+    [refreshSuggestions, refreshActions, refreshAgreements, showNotAMember, nameOf]
   );
 
   const accept = useCallback(
