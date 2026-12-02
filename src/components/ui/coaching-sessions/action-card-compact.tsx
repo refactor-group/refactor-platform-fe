@@ -8,6 +8,7 @@ import type { TextareaMarkdownRef } from "textarea-markdown-editor";
 import { ArrowUpRight, Bold, Italic, Link2, List, ListOrdered, Pencil, Strikethrough, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { SplitButton } from "@/components/ui/split-button";
 import {
   Tooltip,
   TooltipContent,
@@ -507,6 +508,8 @@ export interface ActionEditFormProps {
   assigneeDisabledReasons?: Partial<Record<Id, string>>;
   saveLabel?: string;
   saveIcon?: typeof Bold;
+  /** Another way to save the body, offered under an arrow beside Save. */
+  saveOption?: { label: string; onSave: (body: string) => Promise<void> };
   /** Extra classes for the Save and Cancel buttons. */
   buttonClassName?: string;
   /** Rendered in place of the Save and Cancel row when set. */
@@ -534,6 +537,7 @@ export function ActionEditForm({
   assigneeDisabledReasons,
   saveLabel = "Save",
   saveIcon: SaveIcon,
+  saveOption,
   buttonClassName,
   footerOverride,
   fieldsDisabled = false,
@@ -566,15 +570,22 @@ export function ActionEditForm({
     return () => wrap.removeEventListener("wheel", handleWheel);
   }, []);
 
-  const handleSave = useCallback(async () => {
-    if (!body.trim()) return;
-    setIsSaving(true);
-    try {
-      await onSave(body.trim(), assigneeIds, selectedGoalId);
-    } finally {
-      setIsSaving(false);
-    }
-  }, [body, assigneeIds, selectedGoalId, onSave]);
+  const saveWith = useCallback(
+    async (save: (body: string) => Promise<void>) => {
+      if (!body.trim()) return;
+      setIsSaving(true);
+      try {
+        await save(body.trim());
+      } finally {
+        setIsSaving(false);
+      }
+    },
+    [body]
+  );
+  const handleSave = useCallback(
+    () => saveWith((trimmed) => onSave(trimmed, assigneeIds, selectedGoalId)),
+    [saveWith, onSave, assigneeIds, selectedGoalId]
+  );
 
   const trigger = useCallback(
     (command: string) => markdownRef.current?.trigger(command),
@@ -656,15 +667,20 @@ export function ActionEditForm({
 
       {footerOverride ?? (
         <div className="flex items-center justify-end gap-2 pt-3">
-          <Button
-            size="sm"
+          <SplitButton
             className={cn(CARD_BUTTON, buttonClassName)}
             onClick={handleSave}
             disabled={isSaving || !body.trim()}
+            optionsLabel={`More ways to ${saveLabel.toLowerCase()}`}
+            options={
+              saveOption
+                ? [{ label: saveOption.label, onSelect: () => void saveWith(saveOption.onSave) }]
+                : []
+            }
           >
             {SaveIcon && <SaveIcon className="!h-3 !w-3" aria-hidden />}
             {saveLabel}
-          </Button>
+          </SplitButton>
           <Button
             variant="tertiary"
             size="sm"

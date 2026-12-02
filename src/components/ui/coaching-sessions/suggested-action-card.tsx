@@ -6,6 +6,7 @@ import ReactMarkdown from "react-markdown";
 import { Check, Copy, FileText, Lock, Sparkles } from "lucide-react";
 import type { DateTime } from "ts-luxon";
 import { Button } from "@/components/ui/button";
+import { SplitButton } from "@/components/ui/split-button";
 import { useNonMemberIds } from "@/components/ui/coaching-sessions/non-member-ids-context";
 import {
   Tooltip,
@@ -28,6 +29,8 @@ import { None, Some, type Option } from "@/types/option";
 import type { RelationshipViewer } from "@/types/coaching-relationship";
 import { proposalEdits, type ActionEdits, type ActionSuggestion } from "@/types/transcript-suggestion";
 
+const ACCEPT_AS_AGREEMENT = "Accept as agreement";
+
 const markdownComponents = {
   a: ({ href, children, ...props }: ComponentPropsWithoutRef<"a">) => (
     <a href={href} target="_blank" rel="noopener noreferrer" {...props}>
@@ -48,6 +51,8 @@ export interface SuggestedActionCardProps {
   goals?: Goal[];
   /** Some(edits) accepts with the reviewer's edits; None accepts as suggested. */
   onAccept?: (edits: Option<ActionEdits>) => Promise<void>;
+  /** Accepts as an agreement; Some(body) is the reviewer's edited text. */
+  onAcceptAsAgreement?: (body: Option<string>) => Promise<void>;
   onDismiss?: () => Promise<void>;
   /** Brings an existing action into view. */
   onShowAction?: (actionId: Id) => void;
@@ -86,6 +91,7 @@ function SuggestionView({
   coacheeId,
   coacheeName,
   onAccept,
+  onAcceptAsAgreement,
   onDismiss,
   onShowAction,
   onShowInTranscript,
@@ -190,15 +196,20 @@ function SuggestionView({
           />
         ) : (
           <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
-            <Button
-              size="sm"
+            <SplitButton
               className={CARD_BUTTON}
               disabled={pending}
               onClick={duplicateOf.some ? () => setConfirming(true) : run(onAccept && acceptProposal(onAccept))}
+              optionsLabel="More ways to accept"
+              options={
+                onAcceptAsAgreement
+                  ? [{ label: ACCEPT_AS_AGREEMENT, onSelect: run(() => onAcceptAsAgreement(None)) }]
+                  : []
+              }
             >
               <Check className="!h-3 !w-3" aria-hidden />
               Accept
-            </Button>
+            </SplitButton>
             <Button
               variant="secondary"
               size="sm"
@@ -243,6 +254,7 @@ function SuggestionEditBack({
   coacheeName,
   goals,
   onAccept,
+  onAcceptAsAgreement,
   onDismiss,
   onShowAction,
   onClose,
@@ -323,6 +335,12 @@ function SuggestionEditBack({
         onCancel={onClose}
         saveLabel="Accept"
         saveIcon={Check}
+        saveOption={
+          onAcceptAsAgreement && {
+            label: ACCEPT_AS_AGREEMENT,
+            onSave: (body) => onAcceptAsAgreement(Some(body)),
+          }
+        }
         fieldsDisabled={confirming.some}
         footerOverride={
           confirming.some && duplicateOf.some ? (

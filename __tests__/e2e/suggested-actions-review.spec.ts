@@ -62,11 +62,14 @@ interface SuggestionWire {
 }
 
 interface EditsWire {
+  as: 'action'
   body: string
   due_by: string | null
   assignee_ids: string[]
   goal_id: string | null
 }
+
+type AcceptWire = EditsWire | { as: 'agreement'; body?: string }
 
 interface Mutation {
   method: string
@@ -205,6 +208,17 @@ function byCreated(a: SuggestionWire, b: SuggestionWire): number {
   return a.created_at.localeCompare(b.created_at)
 }
 
+function agreementFrom(s: SuggestionWire, body: string | undefined) {
+  return {
+    id: `agr-${s.id}`,
+    coaching_session_id: s.coaching_session_id,
+    body: body ?? s.proposal.body,
+    user_id: COACH,
+    created_at: s.created_at,
+    updated_at: s.created_at,
+  }
+}
+
 function actionFrom(s: SuggestionWire, edits: EditsWire | null): ActionWire {
   return {
     ...s.proposal,
@@ -235,7 +249,7 @@ async function handleSuggestions(route: Route, backend: Backend): Promise<void> 
   const body = request.postData()
   backend.mutations.push({ method: request.method(), path: url.pathname, body })
   const [id, verb] = url.pathname.split('/transcript_suggestions/')[1].split('/')
-  const edits = body ? (JSON.parse(body) as EditsWire) : null
+  const accept = body ? (JSON.parse(body) as AcceptWire) : null
 
   if (verb === 'restore') {
     const restored = take(backend.dismissed, id)
@@ -250,9 +264,13 @@ async function handleSuggestions(route: Route, backend: Backend): Promise<void> 
     backend.dismissed = [...backend.dismissed, resolve(target)].sort(byCreated)
     return route.fulfill({ status: 204 })
   }
-  const created = actionFrom(target, edits)
+  if (accept?.as === 'agreement') {
+    const agreement = agreementFrom(target, accept.body)
+    return route.fulfill(json({ type: 'agreement', ...agreement }, 201))
+  }
+  const created = actionFrom(target, accept)
   backend.actions = [...backend.actions, created]
-  return route.fulfill(json(created, 201))
+  return route.fulfill(json({ type: 'action', ...created }, 201))
 }
 
 async function mockBackend(page: Page, relationship: Relationship, seed: Seed): Promise<Backend> {
@@ -391,9 +409,26 @@ test.describe('Coach reviews suggested actions', () => {
 
     const accepts = sent(backend, 'POST', '/sug-shared/accept')
     expect(accepts).toHaveLength(1)
-    expect((JSON.parse(accepts[0].body ?? '{}') as EditsWire).body).toBe(EDITED)
+    expect(JSON.parse(accepts[0].body ?? '{}')).toMatchObject({ as: 'action', body: EDITED })
     expect(sent(backend, 'POST', '/accept')).toHaveLength(1)
     expect(sent(backend, 'PUT', '/sug-shared')).toHaveLength(0)
+  })
+
+  test('accept as an agreement removes the card and adds no action', async ({ page }) => {
+    const panel = await openActionsPanel(page)
+
+    await cardWith(panel, PLAIN).getByRole('button', { name: 'More ways to accept' }).click()
+    await page.getByRole('menuitem', { name: 'Accept as agreement' }).click()
+
+    await expect(page.getByText('Added to agreements')).toBeVisible()
+    await expect(cardWith(panel, PLAIN)).toHaveCount(0)
+    await expect(
+      panel.getByTestId('session-section-content').locator('div.flip-card-container', { hasText: PLAIN })
+    ).toHaveCount(0)
+
+    const accepts = sent(backend, 'POST', '/sug-plain/accept')
+    expect(accepts).toHaveLength(1)
+    expect(JSON.parse(accepts[0].body ?? '{}')).toEqual({ as: 'agreement' })
   })
 
   test('edit, link a goal, accept', async ({ page }) => {

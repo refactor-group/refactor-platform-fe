@@ -10,7 +10,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SuggestedActionCard } from "@/components/ui/coaching-sessions/suggested-action-card";
 import { ActionSectionContent } from "@/components/ui/coaching-sessions/action-section-content";
 import { RelationshipRole } from "@/types/relationship-role";
-import { DueSource, type ActionEdits, type ActionSuggestion } from "@/types/transcript-suggestion";
+import { AcceptAs, DueSource, type ActionEdits, type ActionSuggestion } from "@/types/transcript-suggestion";
 import { Some, None } from "@/types/option";
 import { createMockAction, COACH_VIEWER } from "../../../test-utils";
 import { createMockActionSuggestion } from "../../../factories/action-suggestion.factory";
@@ -174,7 +174,9 @@ describe("the edit form's button row", () => {
 describe("ActionSectionContent accept with edits", () => {
   it("passes the edits to the accept handler", async () => {
     const created = createMockAction({ id: "act-new" });
-    const onSuggestionAccept = vi.fn().mockResolvedValue(Some(created));
+    const onSuggestionAccept = vi
+      .fn()
+      .mockResolvedValue(Some({ type: AcceptAs.Action, action: created }));
     const suggestion = makeSuggestion();
     render(
       <Wrapper>
@@ -199,9 +201,9 @@ describe("ActionSectionContent accept with edits", () => {
 
     await userEvent.click(screen.getByRole("button", { name: "Edit" }));
     await userEvent.click(screen.getByRole("button", { name: "Accept" }));
-    expect(onSuggestionAccept).toHaveBeenCalledWith(
-      suggestion,
-      Some(expect.objectContaining({ body: "Draft a delegation plan" }))
-    );
+    expect(onSuggestionAccept).toHaveBeenCalledWith(suggestion, {
+      as: AcceptAs.Action,
+      edits: Some(expect.objectContaining({ body: "Draft a delegation plan" })),
+    });
   });
 });

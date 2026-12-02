@@ -11,7 +11,14 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { SuggestedActionCard } from "@/components/ui/coaching-sessions/suggested-action-card";
 import { ActionSectionContent } from "@/components/ui/coaching-sessions/action-section-content";
 import { RelationshipRole } from "@/types/relationship-role";
-import { DueSource, type ActionEdits, type ActionSuggestion } from "@/types/transcript-suggestion";
+import {
+  AcceptAs,
+  DueSource,
+  type Acceptance,
+  type Accepted,
+  type ActionEdits,
+  type ActionSuggestion,
+} from "@/types/transcript-suggestion";
 import { Some, None, type Option } from "@/types/option";
 import type { Action } from "@/types/action";
 import type { Id } from "@/types/general";
@@ -223,7 +230,7 @@ describe("ActionSectionContent review flow", () => {
     suggestions: ActionSuggestion[],
     sessionActions: Action[],
     handlers: {
-      onSuggestionAccept?: (s: ActionSuggestion, e: Option<ActionEdits>) => Promise<Option<Action>>;
+      onSuggestionAccept?: (s: ActionSuggestion, a: Acceptance) => Promise<Option<Accepted>>;
       onSuggestionDismiss?: (s: ActionSuggestion) => Promise<boolean>;
     }
   ) {
@@ -283,7 +290,9 @@ describe("ActionSectionContent review flow", () => {
     const scrollSpy = vi.spyOn(window, "scrollBy");
     const intoView = vi.spyOn(Element.prototype, "scrollIntoView");
     const created = createMockAction({ id: "act-new", body: "Send the hiring plan to Dana" });
-    const onSuggestionAccept = vi.fn().mockResolvedValue(Some(created));
+    const onSuggestionAccept = vi
+      .fn()
+      .mockResolvedValue(Some({ type: AcceptAs.Action, action: created }));
     const suggestion = makeSuggestion();
     const { rerender } = render(
       <Wrapper>
@@ -292,7 +301,7 @@ describe("ActionSectionContent review flow", () => {
     );
 
     await userEvent.click(screen.getByRole("button", ACCEPT));
-    expect(onSuggestionAccept).toHaveBeenCalledWith(suggestion, None);
+    expect(onSuggestionAccept).toHaveBeenCalledWith(suggestion, { as: AcceptAs.Action, edits: None });
     await waitFor(() =>
       expect(screen.queryByTestId("suggested-action-card")).not.toBeInTheDocument()
     );
@@ -352,9 +361,60 @@ describe("ActionSectionContent review flow", () => {
 
     await userEvent.click(screen.getByRole("button", EDIT));
     await userEvent.click(screen.getByRole("button", ACCEPT));
-    expect(onSuggestionAccept).toHaveBeenCalledWith(
-      suggestion,
-      Some(expect.objectContaining({ body: "Send the hiring plan to Dana" }))
+    expect(onSuggestionAccept).toHaveBeenCalledWith(suggestion, {
+      as: AcceptAs.Action,
+      edits: Some(expect.objectContaining({ body: "Send the hiring plan to Dana" })),
+    });
+  });
+
+  it("accepts as an agreement from the Accept arrow and removes the card", async () => {
+    const onSuggestionAccept = vi.fn().mockResolvedValue(
+      Some({
+        type: AcceptAs.Agreement,
+        agreement: {
+          id: "agr-1",
+          coaching_session_id: "s-1",
+          body: "Send the hiring plan to Dana",
+          user_id: "coach-1",
+          created_at: DateTime.now(),
+          updated_at: DateTime.now(),
+        },
+      })
     );
+    const suggestion = makeSuggestion();
+    render(
+      <Wrapper>
+        <ActionSectionContent {...sectionProps([suggestion], [], { onSuggestionAccept })} />
+      </Wrapper>
+    );
+
+    await userEvent.click(screen.getByRole("button", { name: "More ways to accept" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Accept as agreement" }));
+    expect(onSuggestionAccept).toHaveBeenCalledWith(suggestion, {
+      as: AcceptAs.Agreement,
+      body: None,
+    });
+    await waitFor(() =>
+      expect(screen.queryByTestId("suggested-action-card")).not.toBeInTheDocument()
+    );
+    expect(document.querySelector(".ring-2")).toBeNull();
+  });
+
+  it("accepts the edited text as an agreement from the edit form", async () => {
+    const onSuggestionAccept = vi.fn().mockResolvedValue(None);
+    const suggestion = makeSuggestion();
+    render(
+      <Wrapper>
+        <ActionSectionContent {...sectionProps([suggestion], [], { onSuggestionAccept })} />
+      </Wrapper>
+    );
+
+    await userEvent.click(screen.getByRole("button", EDIT));
+    await userEvent.click(screen.getByRole("button", { name: "More ways to accept" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Accept as agreement" }));
+    expect(onSuggestionAccept).toHaveBeenCalledWith(suggestion, {
+      as: AcceptAs.Agreement,
+      body: Some("Send the hiring plan to Dana"),
+    });
   });
 });

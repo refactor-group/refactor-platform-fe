@@ -13,7 +13,7 @@ import { ActionSectionContent } from "@/components/ui/coaching-sessions/action-s
 import { useSuggestionReview } from "@/lib/hooks/use-suggestion-review";
 import { TranscriptSuggestionApi } from "@/lib/api/transcript-suggestions";
 import { RelationshipRole } from "@/types/relationship-role";
-import { DueSource, type ActionSuggestion } from "@/types/transcript-suggestion";
+import { AcceptAs, DueSource, type ActionSuggestion } from "@/types/transcript-suggestion";
 import { Some, None, type Option } from "@/types/option";
 import type { Id } from "@/types/general";
 import { createMockAction, createMockGoal, COACH_VIEWER } from "../../../test-utils";
@@ -166,7 +166,9 @@ describe("goal progress after an accept", () => {
         coachingSessionId: "s-1",
         refreshSuggestions: vi.fn(),
         refreshActions: vi.fn(),
+        refreshAgreements: vi.fn(),
         refreshGoalProgress,
+        nameOf: () => None,
       })
     );
     return { result, refreshGoalProgress };
@@ -174,22 +176,22 @@ describe("goal progress after an accept", () => {
 
   it("refreshes goal progress when the new action is linked to a goal", async () => {
     vi.mocked(TranscriptSuggestionApi.accept).mockResolvedValue(
-      ok(createMockAction({ id: "act-1", goal_id: Some("goal-1") }))
+      ok({ type: AcceptAs.Action, action: createMockAction({ id: "act-1", goal_id: Some("goal-1") }) })
     );
     const { result, refreshGoalProgress } = setup();
     await act(async () => {
-      await result.current.accept(makeSuggestion(), None);
+      await result.current.accept(makeSuggestion(), { as: AcceptAs.Action, edits: None });
     });
     expect(refreshGoalProgress).toHaveBeenCalledTimes(1);
   });
 
   it("leaves goal progress alone when the new action has no goal", async () => {
     vi.mocked(TranscriptSuggestionApi.accept).mockResolvedValue(
-      ok(createMockAction({ id: "act-1", goal_id: None }))
+      ok({ type: AcceptAs.Action, action: createMockAction({ id: "act-1", goal_id: None }) })
     );
     const { result, refreshGoalProgress } = setup();
     await act(async () => {
-      await result.current.accept(makeSuggestion(), None);
+      await result.current.accept(makeSuggestion(), { as: AcceptAs.Action, edits: None });
     });
     expect(refreshGoalProgress).not.toHaveBeenCalled();
   });

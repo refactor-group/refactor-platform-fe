@@ -210,7 +210,7 @@ test.describe('Jump from a suggestion to the transcript', () => {
         accepted = true
         const created = action('act-new', SUGGESTION.proposal.body, '2026-10-11T18:00:00Z')
         actions.push(created)
-        return route.fulfill({ ...json(created), status: 201 })
+        return route.fulfill({ ...json({ type: 'action', ...created }), status: 201 })
       }
       const dismissed = url.includes('status=dismissed')
       return route.fulfill(json(dismissed || accepted ? [] : [SUGGESTION]))

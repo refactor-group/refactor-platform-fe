@@ -7,6 +7,7 @@ import {
   type Action,
   type ActionWithAssigneesWire,
 } from "@/types/action";
+import { transformAgreement, type Agreement } from "@/types/agreement";
 import { isRelationshipRole, type RelationshipRole } from "@/types/relationship-role";
 
 // Must always reflect the Rust types on the backend.
@@ -238,4 +239,66 @@ export function serializeActionEdits(edits: ActionEdits): ActionEditsWire {
     assignee_ids: edits.assignee_ids,
     goal_id: edits.goal_id.some ? edits.goal_id.val : null,
   };
+}
+
+/** What accepting a suggestion creates. */
+export enum AcceptAs {
+  Action = "action",
+  Agreement = "agreement",
+}
+
+/**
+ * How to accept a suggestion. An action with no edits accepts the proposal as it stands; an
+ * agreement with no body uses the proposal's text.
+ */
+export type Acceptance =
+  | { as: AcceptAs.Action; edits: Option<ActionEdits> }
+  | { as: AcceptAs.Agreement; body: Option<string> };
+
+export type AcceptanceWire =
+  | ({ as: AcceptAs.Action } & ActionEditsWire)
+  | { as: AcceptAs.Agreement; body?: string };
+
+/** The accept request body; None sends no body. */
+export function serializeAcceptance(acceptance: Acceptance): Option<AcceptanceWire> {
+  switch (acceptance.as) {
+    case AcceptAs.Action:
+      return acceptance.edits.some
+        ? Some({ as: AcceptAs.Action, ...serializeActionEdits(acceptance.edits.val) })
+        : None;
+    case AcceptAs.Agreement:
+      return Some(
+        acceptance.body.some
+          ? { as: AcceptAs.Agreement, body: acceptance.body.val }
+          : { as: AcceptAs.Agreement }
+      );
+    default: {
+      const _exhaustive: never = acceptance;
+      throw new Error(`Unhandled acceptance: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+/** What an accept created. */
+export type Accepted =
+  | { type: AcceptAs.Action; action: Action }
+  | { type: AcceptAs.Agreement; agreement: Agreement };
+
+/** Narrows an accept response, which carries `type` beside the created entity's fields. */
+export function parseAccepted(value: unknown): Accepted {
+  if (!isRecord(value)) {
+    throw new Error("Accept response is not an object");
+  }
+  const { type, ...entity } = value;
+  switch (type) {
+    case AcceptAs.Action:
+      return {
+        type: AcceptAs.Action,
+        action: transformActionWithAssignees(entity as unknown as ActionWithAssigneesWire),
+      };
+    case AcceptAs.Agreement:
+      return { type: AcceptAs.Agreement, agreement: transformAgreement(entity) as Agreement };
+    default:
+      throw new Error(`Unknown accept response type: ${String(type)}`);
+  }
 }

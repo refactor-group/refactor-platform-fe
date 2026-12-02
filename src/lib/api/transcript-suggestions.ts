@@ -12,15 +12,12 @@ import type { Id } from "@/types/general";
 import { None, Some, type Option } from "@/types/option";
 import { notAMemberRefusalOf, type NotAMemberRefusal } from "@/types/membership";
 import {
-  transformActionWithAssignees,
-  type Action,
-  type ActionWithAssigneesWire,
-} from "@/types/action";
-import {
   isScanStatus,
+  parseAccepted,
   parseActionSuggestion,
-  serializeActionEdits,
-  type ActionEdits,
+  serializeAcceptance,
+  type Acceptance,
+  type Accepted,
   ScanStatus,
   SuggestionStatus,
   type ActionSuggestion,
@@ -134,17 +131,15 @@ export const TranscriptSuggestionApi = {
   accept: (
     sessionId: Id,
     suggestionId: Id,
-    edits: Option<ActionEdits>
-  ): Promise<Result<Action, SuggestionFailure>> =>
+    acceptance: Acceptance
+  ): Promise<Result<Accepted, SuggestionFailure>> =>
     attempt(async () => {
       const url = `${suggestionUrl(sessionId, suggestionId)}/accept`;
-      const res = edits.some
-        ? await sessionGuard.post<ApiResponse<ActionWithAssigneesWire>>(
-            url,
-            serializeActionEdits(edits.val)
-          )
-        : await sessionGuard.post<ApiResponse<ActionWithAssigneesWire>>(url);
-      return transformActionWithAssignees(res.data.data);
+      const body = serializeAcceptance(acceptance);
+      const res = body.some
+        ? await sessionGuard.post<ApiResponse<unknown>>(url, body.val)
+        : await sessionGuard.post<ApiResponse<unknown>>(url);
+      return parseAccepted(res.data.data);
     }),
 
   dismiss: (

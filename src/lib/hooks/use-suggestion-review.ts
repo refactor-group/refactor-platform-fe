@@ -6,13 +6,17 @@ import {
   TranscriptSuggestionApi,
   type SuggestionFailure,
 } from "@/lib/api/transcript-suggestions";
-import type { Action } from "@/types/action";
 import { AddBackPurpose, notAMemberMessage } from "@/lib/api/membership-errors";
 import { useNotAMemberToast } from "@/lib/hooks/use-not-a-member-toast";
 import type { NameLookup } from "@/types/membership";
 import type { Id } from "@/types/general";
 import { None, Some, type Option } from "@/types/option";
-import type { ActionEdits, ActionSuggestion } from "@/types/transcript-suggestion";
+import {
+  AcceptAs,
+  type Acceptance,
+  type Accepted,
+  type ActionSuggestion,
+} from "@/types/transcript-suggestion";
 
 export type SuggestionOp = "accept" | "dismiss" | "restore";
 
@@ -48,6 +52,7 @@ export interface UseSuggestionReviewArgs {
   coachingSessionId: Id;
   refreshSuggestions: () => void;
   refreshActions: () => void;
+  refreshAgreements: () => void;
   /** Called after an accept creates an action linked to a goal. */
   refreshGoalProgress?: () => void;
   nameOf: NameLookup;
@@ -57,6 +62,7 @@ export function useSuggestionReview({
   coachingSessionId,
   refreshSuggestions,
   refreshActions,
+  refreshAgreements,
   refreshGoalProgress,
   nameOf,
 }: UseSuggestionReviewArgs) {
@@ -74,18 +80,39 @@ export function useSuggestionReview({
   );
 
   const accept = useCallback(
-    async (s: ActionSuggestion, edits: Option<ActionEdits>): Promise<Option<Action>> => {
-      const result = await TranscriptSuggestionApi.accept(coachingSessionId, s.id, edits);
+    async (s: ActionSuggestion, acceptance: Acceptance): Promise<Option<Accepted>> => {
+      const result = await TranscriptSuggestionApi.accept(coachingSessionId, s.id, acceptance);
       if (result.isErr()) {
         reportFailure("accept", result.error);
         return None;
       }
       refreshSuggestions();
-      refreshActions();
-      if (result.value.goal_id.some) refreshGoalProgress?.();
-      return Some(result.value);
+      const accepted = result.value;
+      switch (accepted.type) {
+        case AcceptAs.Action:
+          refreshActions();
+          if (accepted.action.goal_id.some) refreshGoalProgress?.();
+          break;
+        case AcceptAs.Agreement:
+          refreshAgreements();
+          // The agreements list is in another section, so say where it went.
+          toast.success("Added to agreements");
+          break;
+        default: {
+          const _exhaustive: never = accepted;
+          throw new Error(`Unhandled accept result: ${JSON.stringify(_exhaustive)}`);
+        }
+      }
+      return Some(accepted);
     },
-    [coachingSessionId, refreshSuggestions, refreshActions, refreshGoalProgress, reportFailure]
+    [
+      coachingSessionId,
+      refreshSuggestions,
+      refreshActions,
+      refreshAgreements,
+      refreshGoalProgress,
+      reportFailure,
+    ]
   );
 
   const dismiss = useCallback(
