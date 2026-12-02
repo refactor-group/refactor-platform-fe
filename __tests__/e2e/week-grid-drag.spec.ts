@@ -50,6 +50,8 @@ async function dragTo(page: Page, from: Locator, overDay: Locator, to: () => Loc
   const t = await target.boundingBox()
   if (!t) throw new Error('no target box')
   await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 10 })
+  // On a busy runner the release can outrun the hover's render and drop on the slot passed on the way.
+  await expect(target).toHaveAttribute('data-hovered', 'true')
   await page.mouse.up()
 }
 
