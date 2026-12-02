@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { ComponentPropsWithoutRef, KeyboardEvent } from "react";
 import ReactMarkdown from "react-markdown";
-import { Check, Copy, FileText, Lock, Sparkles } from "lucide-react";
+import { Check, Copy, FileText, Handshake, Lock, Sparkles } from "lucide-react";
 import type { DateTime } from "ts-luxon";
 import { Button } from "@/components/ui/button";
 import { SplitButton } from "@/components/ui/split-button";
@@ -203,7 +203,7 @@ function SuggestionView({
               optionsLabel="More ways to accept"
               options={
                 onAcceptAsAgreement
-                  ? [{ label: ACCEPT_AS_AGREEMENT, onSelect: run(() => onAcceptAsAgreement(None)) }]
+                  ? [{ label: ACCEPT_AS_AGREEMENT, icon: Handshake, onSelect: run(() => onAcceptAsAgreement(None)) }]
                   : []
               }
             >
@@ -338,6 +338,7 @@ function SuggestionEditBack({
         saveOption={
           onAcceptAsAgreement && {
             label: ACCEPT_AS_AGREEMENT,
+            icon: Handshake,
             onSave: (body) => onAcceptAsAgreement(Some(body)),
           }
         }

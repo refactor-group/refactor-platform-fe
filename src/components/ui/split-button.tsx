@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -9,10 +9,12 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { PICKER_CONTENT, PICKER_ROW } from "@/components/ui/card-field";
 import { cn } from "@/components/lib/utils";
 
 export interface SplitButtonOption {
   label: string;
+  icon: LucideIcon;
   onSelect: () => void;
 }
 
@@ -60,10 +62,16 @@ export function SplitButton({
             <ChevronDown className="!h-3 !w-3" aria-hidden />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          {options.map((option) => (
-            <DropdownMenuItem key={option.label} onSelect={option.onSelect}>
-              {option.label}
+        {/* Shaped like the card's other menus (status, assignees). */}
+        <DropdownMenuContent align="end" className={PICKER_CONTENT}>
+          {options.map(({ label, icon: Icon, onSelect }) => (
+            <DropdownMenuItem
+              key={label}
+              onSelect={onSelect}
+              className={cn(PICKER_ROW, "cursor-default focus:bg-accent focus:text-accent-foreground")}
+            >
+              <Icon className="h-4 w-4 shrink-0 text-ink-2" aria-hidden />
+              {label}
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>

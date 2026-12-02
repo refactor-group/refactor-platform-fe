@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 import ReactMarkdown from "react-markdown";
 import TextareaMarkdown from "textarea-markdown-editor";
 import type { TextareaMarkdownRef } from "textarea-markdown-editor";
-import { ArrowUpRight, Bold, Italic, Link2, List, ListOrdered, Pencil, Strikethrough, Trash2 } from "lucide-react";
+import { ArrowUpRight, Bold, Italic, Link2, List, ListOrdered, Pencil, Strikethrough, Trash2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { SplitButton } from "@/components/ui/split-button";
@@ -509,7 +509,7 @@ export interface ActionEditFormProps {
   saveLabel?: string;
   saveIcon?: typeof Bold;
   /** Another way to save the body, offered under an arrow beside Save. */
-  saveOption?: { label: string; onSave: (body: string) => Promise<void> };
+  saveOption?: { label: string; icon: LucideIcon; onSave: (body: string) => Promise<void> };
   /** Extra classes for the Save and Cancel buttons. */
   buttonClassName?: string;
   /** Rendered in place of the Save and Cancel row when set. */
@@ -674,7 +674,7 @@ export function ActionEditForm({
             optionsLabel={`More ways to ${saveLabel.toLowerCase()}`}
             options={
               saveOption
-                ? [{ label: saveOption.label, onSelect: () => void saveWith(saveOption.onSave) }]
+                ? [{ ...saveOption, onSelect: () => void saveWith(saveOption.onSave) }]
                 : []
             }
           >
