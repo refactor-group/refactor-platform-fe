@@ -15,7 +15,13 @@ import type { Id } from "@/types/general";
 import type { ItemStatus } from "@/types/general";
 import { type Option, Some, None } from "@/types/option";
 import { RESTRICTED_VIEWER, type RelationshipViewer } from "@/types/coaching-relationship";
-import type { ActionEdits, ActionSuggestion } from "@/types/transcript-suggestion";
+import {
+  AcceptAs,
+  type Acceptance,
+  type Accepted,
+  type ActionEdits,
+  type ActionSuggestion,
+} from "@/types/transcript-suggestion";
 import { cn } from "@/components/lib/utils";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { DateTime } from "ts-luxon";
@@ -42,8 +48,8 @@ export interface ActionSectionContentProps {
   dismissedSuggestions?: ActionSuggestion[];
   /** Decides who may act on a suggestion. */
   viewer?: RelationshipViewer;
-  /** Resolves to the created action when the accept succeeded. */
-  onSuggestionAccept?: (s: ActionSuggestion, edits: Option<ActionEdits>) => Promise<Option<Action>>;
+  /** Resolves to what the accept created, when it succeeded. */
+  onSuggestionAccept?: (s: ActionSuggestion, acceptance: Acceptance) => Promise<Option<Accepted>>;
   /** Resolves true when the suggestion was dismissed. */
   onSuggestionDismiss?: (s: ActionSuggestion) => Promise<boolean>;
   /** Resolves true when the dismissed suggestion was restored. */
@@ -303,14 +309,22 @@ export function ActionSectionContent({
 
   const visibleSuggestions = actionSuggestions.filter((s) => !hiddenIds.has(s.id));
 
+  const acceptSuggestion = async (suggestion: ActionSuggestion, acceptance: Acceptance) => {
+    if (!onSuggestionAccept) return;
+    const accepted = await onSuggestionAccept(suggestion, acceptance);
+    if (!accepted.some) return;
+    if (accepted.val.type === AcceptAs.Action) requestHighlight(accepted.val.action.id);
+    exitSuggestion(suggestion.id);
+  };
+
   const reviewHandlers = (suggestion: ActionSuggestion) => ({
     onAccept: onSuggestionAccept
-      ? async (edits: Option<ActionEdits>) => {
-          const created = await onSuggestionAccept(suggestion, edits);
-          if (!created.some) return;
-          requestHighlight(created.val.id);
-          exitSuggestion(suggestion.id);
-        }
+      ? (edits: Option<ActionEdits>) =>
+          acceptSuggestion(suggestion, { as: AcceptAs.Action, edits })
+      : undefined,
+    onAcceptAsAgreement: onSuggestionAccept
+      ? (body: Option<string>) =>
+          acceptSuggestion(suggestion, { as: AcceptAs.Agreement, body })
       : undefined,
     onDismiss: onSuggestionDismiss
       ? async () => {

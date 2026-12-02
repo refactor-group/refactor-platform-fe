@@ -11,7 +11,13 @@ import {
   suggestionFailureMessage,
 } from "@/lib/hooks/use-suggestion-review";
 import { TranscriptSuggestionApi } from "@/lib/api/transcript-suggestions";
-import { DueSource, type ActionEdits, type ActionSuggestion } from "@/types/transcript-suggestion";
+import {
+  AcceptAs,
+  DueSource,
+  type Acceptance,
+  type ActionEdits,
+  type ActionSuggestion,
+} from "@/types/transcript-suggestion";
 import { Some, None } from "@/types/option";
 import { createMockAction } from "../../test-utils";
 import { createMockActionSuggestion } from "../../factories/action-suggestion.factory";
@@ -39,33 +45,89 @@ const edits: ActionEdits = {
   goal_id: None,
 };
 
+const asAction: Acceptance = { as: AcceptAs.Action, edits: Some(edits) };
+const unedited: Acceptance = { as: AcceptAs.Action, edits: None };
+
 function setup() {
   const refreshSuggestions = vi.fn();
   const refreshActions = vi.fn();
+  const refreshAgreements = vi.fn();
   const { result } = renderHook(() =>
-    useSuggestionReview({ coachingSessionId: "s-1", refreshSuggestions, refreshActions })
+    useSuggestionReview({
+      coachingSessionId: "s-1",
+      refreshSuggestions,
+      refreshActions,
+      refreshAgreements,
+      nameOf: () => None,
+    })
   );
-  return { result, refreshSuggestions, refreshActions };
+  return { result, refreshSuggestions, refreshActions, refreshAgreements };
 }
 
 describe("useSuggestionReview", () => {
   beforeEach(() => vi.clearAllMocks());
 
   it("accepts, refreshes suggestions and actions, and returns the new action", async () => {
-    const created = createMockAction({ id: "act-new" });
+    const created = { type: AcceptAs.Action, action: createMockAction({ id: "act-new" }) } as const;
     vi.mocked(TranscriptSuggestionApi.accept).mockResolvedValue(ok(created));
-    const { result, refreshSuggestions, refreshActions } = setup();
+    const { result, refreshSuggestions, refreshActions, refreshAgreements } = setup();
 
     let accepted;
     await act(async () => {
-      accepted = await result.current.accept(suggestion, Some(edits));
+      accepted = await result.current.accept(suggestion, asAction);
     });
 
-    expect(TranscriptSuggestionApi.accept).toHaveBeenCalledWith("s-1", "sug-1", Some(edits));
+    expect(TranscriptSuggestionApi.accept).toHaveBeenCalledWith("s-1", "sug-1", asAction);
     expect(accepted).toEqual(Some(created));
     expect(refreshSuggestions).toHaveBeenCalled();
     expect(refreshActions).toHaveBeenCalled();
+    expect(refreshAgreements).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("accepts as an agreement, refreshes suggestions and agreements, and says where it went", async () => {
+    const created = {
+      type: AcceptAs.Agreement,
+      agreement: {
+        id: "agr-1",
+        coaching_session_id: "s-1",
+        body: "We agree",
+        user_id: "coach-1",
+        created_at: DateTime.now(),
+        updated_at: DateTime.now(),
+      },
+    } as const;
+    vi.mocked(TranscriptSuggestionApi.accept).mockResolvedValue(ok(created));
+    const { result, refreshSuggestions, refreshActions, refreshAgreements } = setup();
+    const acceptance: Acceptance = { as: AcceptAs.Agreement, body: None };
+
+    let accepted;
+    await act(async () => {
+      accepted = await result.current.accept(suggestion, acceptance);
+    });
+
+    expect(TranscriptSuggestionApi.accept).toHaveBeenCalledWith("s-1", "sug-1", acceptance);
+    expect(accepted).toEqual(Some(created));
+    expect(refreshSuggestions).toHaveBeenCalled();
+    expect(refreshAgreements).toHaveBeenCalled();
+    expect(refreshActions).not.toHaveBeenCalled();
+    expect(toast.success).toHaveBeenCalledWith("Added to agreements");
+  });
+
+  it("refreshes every list it could touch when the accept's reply can't be read", async () => {
+    vi.mocked(TranscriptSuggestionApi.accept).mockResolvedValue(err({ kind: "unreadable_reply" }));
+    const { result, refreshSuggestions, refreshActions, refreshAgreements } = setup();
+
+    let accepted;
+    await act(async () => {
+      accepted = await result.current.accept(suggestion, unedited);
+    });
+
+    expect(accepted).toEqual(None);
+    expect(toast.error).toHaveBeenCalledWith("Couldn't confirm that went through · Showing the latest");
+    expect(refreshSuggestions).toHaveBeenCalled();
+    expect(refreshActions).toHaveBeenCalled();
+    expect(refreshAgreements).toHaveBeenCalled();
   });
 
   it("toasts and refreshes when the suggestion was already handled", async () => {
@@ -74,7 +136,7 @@ describe("useSuggestionReview", () => {
 
     let accepted;
     await act(async () => {
-      accepted = await result.current.accept(suggestion, None);
+      accepted = await result.current.accept(suggestion, unedited);
     });
 
     expect(accepted).toEqual(None);
@@ -116,7 +178,7 @@ describe("useSuggestionReview", () => {
 
     let accepted;
     await act(async () => {
-      accepted = await result.current.accept(suggestion, Some(edits));
+      accepted = await result.current.accept(suggestion, asAction);
     });
 
     expect(accepted).toEqual(None);

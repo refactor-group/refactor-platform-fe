@@ -46,7 +46,7 @@ import { nonMemberIds } from "@/lib/participants";
 import type { Goal } from "@/types/goal";
 import type { Action } from "@/types/action";
 import type { Agreement } from "@/types/agreement";
-import type { ActionEdits, ActionSuggestion, ScanStatus } from "@/types/transcript-suggestion";
+import type { Acceptance, Accepted, ActionSuggestion, ScanStatus } from "@/types/transcript-suggestion";
 import { RESTRICTED_VIEWER, type RelationshipViewer, viewerOf } from "@/types/coaching-relationship";
 import {
   isLockedFor,
@@ -137,7 +137,7 @@ export interface CoachingSessionPanelSharedProps {
   /** Coachee unless the viewer is the coach. */
   viewer: RelationshipViewer;
   /** Suggestion review stays available when the session's sections are locked. */
-  onSuggestionAccept?: (s: ActionSuggestion, edits: Option<ActionEdits>) => Promise<Option<Action>>;
+  onSuggestionAccept?: (s: ActionSuggestion, acceptance: Acceptance) => Promise<Option<Accepted>>;
   onSuggestionDismiss?: (s: ActionSuggestion) => Promise<boolean>;
   onSuggestionRestore?: (s: ActionSuggestion) => Promise<boolean>;
   onShowInTranscript?: (segmentId: Id) => void;
@@ -819,6 +819,7 @@ export function CoachingSessionPanel({
     coachingSessionId,
     refreshSuggestions,
     refreshActions: refreshActionLists,
+    refreshAgreements,
     refreshGoalProgress: revalidateGoalProgress,
     nameOf,
   });

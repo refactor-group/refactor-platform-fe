@@ -12,15 +12,12 @@ import type { Id } from "@/types/general";
 import { None, Some, type Option } from "@/types/option";
 import { notAMemberRefusalOf, type NotAMemberRefusal } from "@/types/membership";
 import {
-  transformActionWithAssignees,
-  type Action,
-  type ActionWithAssigneesWire,
-} from "@/types/action";
-import {
   isScanStatus,
+  parseAccepted,
   parseActionSuggestion,
-  serializeActionEdits,
-  type ActionEdits,
+  serializeAcceptance,
+  type Acceptance,
+  type Accepted,
   ScanStatus,
   SuggestionStatus,
   type ActionSuggestion,
@@ -64,6 +61,8 @@ export type SuggestionFailure =
   | { kind: "forbidden" }
   | { kind: "not_found" }
   | { kind: "invalid" }
+  /** The server answered success, but its reply couldn't be read. */
+  | { kind: "unreadable_reply" }
   | { kind: "network" }
   | { kind: "unexpected"; status: Option<number> };
 
@@ -134,18 +133,23 @@ export const TranscriptSuggestionApi = {
   accept: (
     sessionId: Id,
     suggestionId: Id,
-    edits: Option<ActionEdits>
-  ): Promise<Result<Action, SuggestionFailure>> =>
+    acceptance: Acceptance
+  ): Promise<Result<Accepted, SuggestionFailure>> =>
     attempt(async () => {
       const url = `${suggestionUrl(sessionId, suggestionId)}/accept`;
-      const res = edits.some
-        ? await sessionGuard.post<ApiResponse<ActionWithAssigneesWire>>(
-            url,
-            serializeActionEdits(edits.val)
-          )
-        : await sessionGuard.post<ApiResponse<ActionWithAssigneesWire>>(url);
-      return transformActionWithAssignees(res.data.data);
-    }),
+      const body = serializeAcceptance(acceptance);
+      return body.some
+        ? await sessionGuard.post<ApiResponse<unknown>>(url, body.val)
+        : await sessionGuard.post<ApiResponse<unknown>>(url);
+    }).then((posted) =>
+      posted.andThen((res) => {
+        try {
+          return ok(parseAccepted(res.data.data));
+        } catch {
+          return err<Accepted, SuggestionFailure>({ kind: "unreadable_reply" });
+        }
+      })
+    ),
 
   dismiss: (
     sessionId: Id,

@@ -9,7 +9,8 @@ import {
   type SuggestionFailure,
 } from "@/lib/api/transcript-suggestions";
 import { sessionGuard } from "@/lib/auth/session-guard";
-import { Some, None } from "@/types/option";
+import { Some, None, type Option } from "@/types/option";
+import { AcceptAs, type Acceptance, type ActionEdits } from "@/types/transcript-suggestion";
 
 vi.mock("@/lib/auth/session-guard", () => ({
   sessionGuard: { get: vi.fn(), post: vi.fn() },
@@ -20,6 +21,9 @@ vi.mock("@/site.config", () => ({
 }));
 
 const BASE = "http://localhost:3000/coaching_sessions/s-1/transcript_suggestions";
+
+const asAction = (e: Option<ActionEdits>): Acceptance => ({ as: AcceptAs.Action, edits: e });
+const asAgreement = (body: Option<string>): Acceptance => ({ as: AcceptAs.Agreement, body });
 
 const wireSuggestion = {
   id: "sug-1",
@@ -57,6 +61,15 @@ const wireAction = {
   created_at: "2026-10-11T15:10:00Z",
   updated_at: "2026-10-11T15:10:00Z",
   assignee_ids: ["coachee-1"],
+};
+
+const wireAgreement = {
+  id: "agr-1",
+  coaching_session_id: "s-1",
+  body: "We agree",
+  user_id: "coach-1",
+  created_at: "2026-10-11T15:00:00Z",
+  updated_at: "2026-10-11T15:00:00Z",
 };
 
 const edits = {
@@ -122,20 +135,50 @@ describe("TranscriptSuggestionApi.listActions", () => {
 describe("TranscriptSuggestionApi mutations", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("accept with edits POSTs them and returns the created action", async () => {
+  it("accept with edits POSTs them as an action and returns the created action", async () => {
+    vi.mocked(sessionGuard.post).mockResolvedValue(ok({ type: "action", ...wireAction }, 201));
+    const result = await TranscriptSuggestionApi.accept("s-1", "sug-1", asAction(Some(edits)));
+    expect(sessionGuard.post).toHaveBeenCalledWith(`${BASE}/sug-1/accept`, {
+      as: "action",
+      ...wireEdits,
+    });
+    const accepted = result._unsafeUnwrap();
+    if (accepted.type !== AcceptAs.Action) throw new Error("expected an action");
+    expect(accepted.action.id).toBe("act-9");
+    expect(accepted.action.assignee_ids).toEqual(["coachee-1"]);
+    expect(accepted.action.due_by.some).toBe(true);
+    expect(accepted.action).not.toHaveProperty("type");
+  });
+
+  it("accept as an agreement POSTs the edited body and returns the created agreement", async () => {
+    vi.mocked(sessionGuard.post).mockResolvedValue(ok({ type: "agreement", ...wireAgreement }, 201));
+    const result = await TranscriptSuggestionApi.accept("s-1", "sug-1", asAgreement(Some("We agree")));
+    expect(sessionGuard.post).toHaveBeenCalledWith(`${BASE}/sug-1/accept`, {
+      as: "agreement",
+      body: "We agree",
+    });
+    const accepted = result._unsafeUnwrap();
+    if (accepted.type !== AcceptAs.Agreement) throw new Error("expected an agreement");
+    expect(accepted.agreement.id).toBe("agr-1");
+    expect(accepted.agreement.body).toBe("We agree");
+    expect(DateTime.isDateTime(accepted.agreement.created_at)).toBe(true);
+  });
+
+  it("accept as an agreement without edits sends no body text", async () => {
+    vi.mocked(sessionGuard.post).mockResolvedValue(ok({ type: "agreement", ...wireAgreement }, 201));
+    await TranscriptSuggestionApi.accept("s-1", "sug-1", asAgreement(None));
+    expect(sessionGuard.post).toHaveBeenCalledWith(`${BASE}/sug-1/accept`, { as: "agreement" });
+  });
+
+  it("a successful accept whose reply has no known type is an unreadable reply", async () => {
     vi.mocked(sessionGuard.post).mockResolvedValue(ok(wireAction, 201));
-    const result = await TranscriptSuggestionApi.accept("s-1", "sug-1", Some(edits));
-    expect(sessionGuard.post).toHaveBeenCalledWith(`${BASE}/sug-1/accept`, wireEdits);
-    expect(result.isOk()).toBe(true);
-    const action = result.isOk() ? result.value : null;
-    expect(action?.id).toBe("act-9");
-    expect(action?.assignee_ids).toEqual(["coachee-1"]);
-    expect(action?.due_by.some).toBe(true);
+    const result = await TranscriptSuggestionApi.accept("s-1", "sug-1", asAction(None));
+    expect(result._unsafeUnwrapErr()).toEqual({ kind: "unreadable_reply" });
   });
 
   it("accept without edits POSTs no body", async () => {
-    vi.mocked(sessionGuard.post).mockResolvedValue(ok(wireAction, 201));
-    await TranscriptSuggestionApi.accept("s-1", "sug-1", None);
+    vi.mocked(sessionGuard.post).mockResolvedValue(ok({ type: "action", ...wireAction }, 201));
+    await TranscriptSuggestionApi.accept("s-1", "sug-1", asAction(None));
     expect(vi.mocked(sessionGuard.post).mock.calls[0]).toEqual([`${BASE}/sug-1/accept`]);
   });
 
@@ -159,7 +202,7 @@ describe("typed failures", () => {
 
   it("409 on accept is no_longer_pending", async () => {
     vi.mocked(sessionGuard.post).mockRejectedValue(httpError(409));
-    expect(await failureOf(TranscriptSuggestionApi.accept("s-1", "sug-1", None))).toEqual({
+    expect(await failureOf(TranscriptSuggestionApi.accept("s-1", "sug-1", asAction(None)))).toEqual({
       kind: "no_longer_pending",
     });
   });
@@ -167,7 +210,7 @@ describe("typed failures", () => {
   it("a 409 refusing an assignee who left the organization is not_a_member, not no_longer_pending", async () => {
     const error = httpError(409, { details: { reason: "assignee_not_a_member", user_id: "coachee-1" } });
     vi.mocked(sessionGuard.post).mockRejectedValue(error);
-    expect(await failureOf(TranscriptSuggestionApi.accept("s-1", "sug-1", None))).toEqual({
+    expect(await failureOf(TranscriptSuggestionApi.accept("s-1", "sug-1", asAction(None)))).toEqual({
       kind: "not_a_member",
       refusal: { reason: "assignee_not_a_member", userId: Some("coachee-1"), organizationId: None },
     });
@@ -191,14 +234,14 @@ describe("typed failures", () => {
     vi.mocked(sessionGuard.post).mockRejectedValue(
       httpError(422, { error: "unprocessable_entity", message: "Body must not be empty" })
     );
-    expect(await failureOf(TranscriptSuggestionApi.accept("s-1", "sug-1", Some(edits)))).toEqual({
+    expect(await failureOf(TranscriptSuggestionApi.accept("s-1", "sug-1", asAction(Some(edits))))).toEqual({
       kind: "invalid",
     });
   });
 
   it("no response is network", async () => {
     vi.mocked(sessionGuard.post).mockRejectedValue(networkError());
-    expect(await failureOf(TranscriptSuggestionApi.accept("s-1", "sug-1", None))).toEqual({
+    expect(await failureOf(TranscriptSuggestionApi.accept("s-1", "sug-1", asAction(None)))).toEqual({
       kind: "network",
     });
   });
