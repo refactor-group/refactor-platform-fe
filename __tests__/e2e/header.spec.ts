@@ -278,7 +278,7 @@ test.describe('Header items never overlap', () => {
     test(`at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/dashboard')
-      const openSession = page.getByRole('button', { name: 'Open session' })
+      const openSession = page.locator('header').getByRole('button', { name: 'Open session menu', exact: true })
       await expect(openSession).toBeVisible()
       await expect(actionsPill(page)).toHaveAccessibleName(`Actions, ${OPEN_ACTION_COUNT} open`)
 

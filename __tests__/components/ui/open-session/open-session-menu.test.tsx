@@ -71,7 +71,7 @@ function model(overrides: Partial<OpenSessionMenuModel> = {}): OpenSessionMenuMo
 async function openWith(menu: OpenSessionMenuModel) {
   vi.mocked(useOpenSessionMenu).mockReturnValue(menu);
   render(<OpenSessionMenu />);
-  await userEvent.click(screen.getByRole("button", { name: "Open session" }));
+  await userEvent.click(screen.getByRole("button", { name: "Open session menu" }));
   return screen.getByRole("dialog");
 }
 
@@ -126,7 +126,7 @@ describe("OpenSessionMenu", () => {
       model({ sessions: { kind: "loading", previous: Some(loaded) } })
     );
     const { rerender } = render(<OpenSessionMenu />);
-    await userEvent.click(screen.getByRole("button", { name: "Open session" }));
+    await userEvent.click(screen.getByRole("button", { name: "Open session menu" }));
     const list = within(screen.getByRole("dialog")).getByLabelText("Loading sessions");
 
     vi.mocked(useOpenSessionMenu).mockReturnValue(model({ sessions: loaded }));

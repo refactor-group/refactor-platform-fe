@@ -34,7 +34,7 @@ function TriggerPill() {
       <Button
         variant="secondary"
         size="sm"
-        aria-label="Open session"
+        aria-label="Open session menu"
         className="px-2.5 data-[state=open]:bg-brand-tint sm:px-3.5"
       >
         <Video />

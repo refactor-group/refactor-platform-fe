@@ -138,8 +138,8 @@ async function setup(page: Page, context: Parameters<typeof setupAuthentication>
   return nearest
 }
 
-const trigger = (page: Page) => page.getByRole('button', { name: 'Open session' })
-const menu = (page: Page) => page.getByRole('dialog', { name: 'Open session' })
+const trigger = (page: Page) => page.locator('header').getByRole('button', { name: 'Open session menu', exact: true })
+const menu = (page: Page) => page.getByRole('dialog', { name: 'Open session', exact: true })
 const person = (page: Page, firstName: string) =>
   menu(page).locator('button[aria-pressed]').filter({ hasText: firstName })
 const showInactive = (page: Page) => menu(page).getByRole('button', { name: /^Show \d+ inactive$/ })
@@ -225,13 +225,13 @@ test.describe('Open session menu', () => {
     await expect(person(page, 'Sarah')).toHaveCount(0)
   })
 
-  test('lists the window oldest first', async ({ page }) => {
+  test('lists the window newest first', async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
     await person(page, 'Alex').click()
 
     const titles = menu(page).getByText(/^(Session 1|Saying no to new clients|Session 3)$/)
-    await expect(titles).toHaveText(['Session 1', 'Saying no to new clients', 'Session 3'])
+    await expect(titles).toHaveText(['Session 3', 'Saying no to new clients', 'Session 1'])
   })
 
   test('picking a person re-requests their sessions', async ({ page }) => {
