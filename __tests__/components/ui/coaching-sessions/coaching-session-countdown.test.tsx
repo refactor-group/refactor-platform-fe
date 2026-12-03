@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { DateTime } from "ts-luxon";
 import { None } from "@/types/option";
+import { Some } from "@/types/option";
 import type { CountdownState } from "@/lib/coaching-session-countdown";
 import { CoachingSessionCountdown } from "@/components/ui/coaching-sessions/coaching-session-countdown";
 import { CoachingSessionProgressLine } from "@/components/ui/coaching-sessions/coaching-session-progress-line";
@@ -14,6 +15,7 @@ const SESSION_DATE = "2026-12-03T15:00:00";
 const at = (iso: string) => DateTime.fromISO(iso, { zone: "utc" });
 
 let countdown: { state: CountdownState; now: DateTime } = { state: { kind: "idle" }, now: at("2026-12-03T12:00:00") };
+let sessionLoaded = true;
 
 vi.mock("@/lib/contexts/coaching-session-countdown-context", () => ({
   useCoachingSessionCountdown: () => countdown,
@@ -30,6 +32,9 @@ vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
       date: SESSION_DATE,
       duration_minutes: 60,
       title: None,
+    },
+    get loadedCoachingSession() {
+      return sessionLoaded ? Some(this.currentCoachingSession) : None;
     },
     isLoading: false,
     isError: false,
@@ -171,6 +176,7 @@ describe("CoachingSessionTitle meta line", () => {
 
   beforeEach(() => {
     countdown = { state: IDLE, now: at("2026-12-03T12:00:00") };
+    sessionLoaded = true;
   });
 
   it("says Scheduled for, with no countdown, long before the start", () => {
@@ -227,5 +233,14 @@ describe("CoachingSessionTitle meta line", () => {
     const date = screen.getByText(/Dec 3, 2026/);
     expect(date).toHaveClass("basis-full", "sm:basis-auto");
     expect(screen.getByRole("timer").parentElement).toHaveClass("basis-full", "sm:basis-auto");
+  });
+
+  it("shows only the names while the session loads", () => {
+    sessionLoaded = false;
+    show(IDLE, "2026-12-03T12:00:00");
+    expect(metaLine()).toHaveTextContent(/Jordan Smith/);
+    expect(metaLine()).toHaveTextContent(/Alex Chen/);
+    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Dec 3, 2026|·/);
+    expect(screen.queryByRole("timer")).toBeNull();
   });
 });

@@ -2,12 +2,17 @@
 
 import { useEffect, useState } from "react";
 import type { FC } from "react";
+import type { DateTime } from "ts-luxon";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
 import { useGoalsBySession } from "@/lib/api/goals";
 import { useCoachingSessionTopicList } from "@/lib/api/coaching-session-topics";
 import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
-import { countdownLabel, datePrefix } from "@/lib/coaching-session-countdown";
+import {
+  countdownLabel,
+  datePrefix,
+  type CountdownState,
+} from "@/lib/coaching-session-countdown";
 import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import {
   coachingSessionTitle,
@@ -26,6 +31,7 @@ import { EditableSessionTitle } from "./editable-session-title";
 import { CoachingSessionCountdown } from "./coaching-session-countdown";
 import { PresenceIndicator } from "@/components/ui/presence-indicator";
 import { UserPresence } from "@/types/presence";
+import type { CoachingSession } from "@/types/coaching-session";
 import { type Id, isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general";
 
 const MetaSeparator = () => (
@@ -34,10 +40,36 @@ const MetaSeparator = () => (
   </span>
 );
 
+const SessionTiming: FC<{
+  session: CoachingSession;
+  state: CountdownState;
+  now: DateTime;
+  timezone: string;
+}> = ({ session, state, now, timezone }) => {
+  const prefix = datePrefix(session, state, now);
+  return (
+    <>
+      <MetaSeparator />
+      <span className="basis-full tabular-nums sm:basis-auto">
+        {prefix.some && `${prefix.val} `}
+        {formatDateInUserTimezoneWithTZ(session.date, timezone)}
+      </span>
+      {countdownLabel(state).some && (
+        <>
+          <MetaSeparator />
+          <span className="flex basis-full sm:basis-auto">
+            <CoachingSessionCountdown state={state} />
+          </span>
+        </>
+      )}
+    </>
+  );
+};
+
 const CoachingSessionTitle: FC = () => {
   const timezone = useUserTimezone();
 
-  const { currentCoachingSession, refresh } = useCurrentCoachingSession();
+  const { currentCoachingSession, loadedCoachingSession, refresh } = useCurrentCoachingSession();
   const { currentCoachingRelationship } = useCurrentCoachingRelationship();
   const sessionId = currentCoachingSession?.id ?? "";
   const { goals } = useGoalsBySession(sessionId || null);
@@ -95,8 +127,6 @@ const CoachingSessionTitle: FC = () => {
 
   const coachName = getCoachName(relationship);
   const coacheeName = getCoacheeName(relationship);
-  const prefix = datePrefix(session, state, now);
-  const showsCountdown = countdownLabel(state).some;
 
   return (
     <div>
@@ -116,18 +146,13 @@ const CoachingSessionTitle: FC = () => {
           <PresenceIndicator presence={presenceOf(relationship.coachee_id)} />
           {coacheeName}
         </span>
-        <MetaSeparator />
-        <span className="basis-full tabular-nums sm:basis-auto">
-          {prefix.some && `${prefix.val} `}
-          {formatDateInUserTimezoneWithTZ(session.date, timezone)}
-        </span>
-        {showsCountdown && (
-          <>
-            <MetaSeparator />
-            <span className="flex basis-full sm:basis-auto">
-              <CoachingSessionCountdown state={state} />
-            </span>
-          </>
+        {loadedCoachingSession.some && (
+          <SessionTiming
+            session={loadedCoachingSession.val}
+            state={state}
+            now={now}
+            timezone={timezone}
+          />
         )}
       </p>
     </div>

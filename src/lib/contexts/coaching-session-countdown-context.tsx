@@ -29,6 +29,10 @@ function computeState(
   return countdownState(session.val, arrival.val.at, now);
 }
 
+function wrapsSame<T>(a: Option<T>, b: Option<T>): boolean {
+  return a.some ? b.some && a.val === b.val : b.none;
+}
+
 export function CoachingSessionCountdownProvider({
   session,
   isCancelled,
@@ -38,18 +42,22 @@ export function CoachingSessionCountdownProvider({
   isCancelled: boolean;
   children: ReactNode;
 }) {
-  const now = useNow(TICK_MS);
+  const tick = useNow(TICK_MS);
   const [arrival, setArrival] = useState<Option<Arrival>>(None);
+  // Callers pass a fresh Some each render; keep one while it wraps the same session.
+  const [stableSession, setStableSession] = useState(session);
 
   // Adjusted during render so the first render after load already has the arrival.
   if (session.some && (arrival.none || arrival.val.sessionId !== session.val.id)) {
     setArrival(Some({ sessionId: session.val.id, at: DateTime.now() }));
   }
+  if (!wrapsSame(stableSession, session)) setStableSession(session);
 
-  const value = useMemo(
-    () => Some({ state: computeState(session, arrival, isCancelled, now), now }),
-    [session, arrival, isCancelled, now]
-  );
+  const value = useMemo(() => {
+    // The last tick can predate the arrival by up to a tick.
+    const now = arrival.some && arrival.val.at > tick ? arrival.val.at : tick;
+    return Some({ state: computeState(stableSession, arrival, isCancelled, now), now });
+  }, [stableSession, arrival, isCancelled, tick]);
 
   return (
     <CoachingSessionCountdownContext.Provider value={value}>

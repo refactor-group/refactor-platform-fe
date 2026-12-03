@@ -36,4 +36,37 @@ describe("useNow", () => {
     unmount();
     expect(vi.getTimerCount()).toBe(0);
   });
+
+  const becomeVisible = (state: DocumentVisibilityState) => {
+    Object.defineProperty(document, "visibilityState", { value: state, configurable: true });
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+  };
+
+  it("catches up when the tab becomes visible", () => {
+    const { result } = renderHook(() => useNow(30_000));
+    vi.setSystemTime(START.getTime() + 20_000);
+    becomeVisible("visible");
+    expect(result.current.toMillis()).toBe(START.getTime() + 20_000);
+  });
+
+  it("ignores the tab becoming hidden", () => {
+    const { result } = renderHook(() => useNow(30_000));
+    vi.setSystemTime(START.getTime() + 20_000);
+    becomeVisible("hidden");
+    expect(result.current.toMillis()).toBe(START.getTime());
+  });
+
+  it("removes its visibility listener on unmount", () => {
+    const add = vi.spyOn(document, "addEventListener");
+    const remove = vi.spyOn(document, "removeEventListener");
+    const { unmount } = renderHook(() => useNow(30_000));
+    const listener = add.mock.calls.find(([type]) => type === "visibilitychange")?.[1];
+    unmount();
+    expect(listener).toBeDefined();
+    expect(remove).toHaveBeenCalledWith("visibilitychange", listener);
+    add.mockRestore();
+    remove.mockRestore();
+  });
 });

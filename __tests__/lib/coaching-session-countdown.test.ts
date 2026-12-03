@@ -158,4 +158,19 @@ describe("datePrefix", () => {
   it("says Held on long after the end when idle", () => {
     expect(prefixAt({ kind: "idle" }, "2026-12-04T09:00:00")).toEqual(Some("Held on"));
   });
+
+  it("says Held on after the start when the duration is unusable", () => {
+    const zero = { ...session, duration_minutes: 0 };
+    expect(datePrefix(zero, { kind: "idle" }, at("2026-12-03T15:30:00"))).toEqual(Some("Held on"));
+  });
+
+  it("says Scheduled for before the start when the duration is unusable", () => {
+    const zero = { ...session, duration_minutes: 0 };
+    expect(datePrefix(zero, { kind: "idle" }, at("2026-12-03T14:30:00"))).toEqual(Some("Scheduled for"));
+  });
+
+  it("says Scheduled for when the date is missing", () => {
+    const undated = { ...session, date: "" };
+    expect(datePrefix(undated, { kind: "idle" }, at("2026-12-03T15:30:00"))).toEqual(Some("Scheduled for"));
+  });
 });

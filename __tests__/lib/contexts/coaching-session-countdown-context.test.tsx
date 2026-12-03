@@ -151,5 +151,35 @@ describe("CoachingSessionCountdownProvider", () => {
     expect(renders.bystander).toBe(before.bystander);
     expect(screen.getByText("running")).toBeTruthy();
   });
+
+  it("never reports a now earlier than the arrival", () => {
+    vi.setSystemTime(new Date("2026-12-03T15:59:55Z"));
+    const { result, rerender } = renderCountdown({ session: None, isCancelled: false });
+    advance(10_000);
+    rerender({ session: Some(A), isCancelled: false });
+    expect(result.current.state).toEqual({ kind: "idle" });
+    expect(result.current.now.toMillis()).toBe(Date.parse("2026-12-03T16:00:05Z"));
+  });
+
+  it("keeps the same value when a new Some wraps the same session", () => {
+    let renders = 0;
+    function Consumer() {
+      renders += 1;
+      const { state } = useCoachingSessionCountdown();
+      return <span>{state.kind}</span>;
+    }
+    const consumer = <Consumer />;
+    const withSession = (session: Option<CoachingSession>) => (
+      <CoachingSessionCountdownProvider session={session} isCancelled={false}>
+        {consumer}
+      </CoachingSessionCountdownProvider>
+    );
+    const { rerender } = render(withSession(Some(A)));
+    const before = renders;
+    rerender(withSession(Some(A)));
+    expect(renders).toBe(before);
+    rerender(withSession(Some({ ...A })));
+    expect(screen.getByText("running")).toBeTruthy();
+  });
 });
 

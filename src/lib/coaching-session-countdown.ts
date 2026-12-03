@@ -28,9 +28,9 @@ export function countdownState(
   arrivedAt: DateTime,
   now: DateTime
 ): CountdownState {
-  const window = sessionWindow(session);
-  if (window.none) return { kind: "idle" };
-  const { start, end } = window.val;
+  const sessionSpan = sessionWindow(session);
+  if (sessionSpan.none) return { kind: "idle" };
+  const { start, end } = sessionSpan.val;
 
   if (now < start.minus({ minutes: UPCOMING_WINDOW_MINUTES })) return { kind: "idle" };
   if (now < start) {
@@ -66,15 +66,20 @@ export function countdownLabel(state: CountdownState): Option<string> {
   }
 }
 
+function startOnlyPrefix(session: SessionTiming, now: DateTime): string {
+  const start = DateTime.fromISO(session.date, { zone: "utc" });
+  return start.isValid && now >= start ? "Held on" : "Scheduled for";
+}
+
 export function datePrefix(
   session: SessionTiming,
   state: CountdownState,
   now: DateTime
 ): Option<string> {
   if (state.kind === "running" || state.kind === "over") return None;
-  const window = sessionWindow(session);
-  if (window.none) return Some("Scheduled for");
-  const { start, end } = window.val;
+  const sessionSpan = sessionWindow(session);
+  if (sessionSpan.none) return Some(startOnlyPrefix(session, now));
+  const { start, end } = sessionSpan.val;
   if (now < start) return Some("Scheduled for");
   if (now < end) return None;
   return Some("Held on");
