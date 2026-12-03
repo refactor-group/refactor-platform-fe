@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
-import { SessionDotStrip } from "@/components/ui/join-session/session-dot-strip";
-import type { DotKind, MenuSession, MonthGroup } from "@/components/ui/join-session/types";
+import { SessionDotStrip } from "@/components/ui/open-session/session-dot-strip";
+import type { DotKind, MenuSession, MonthGroup } from "@/components/ui/open-session/types";
 
 const at = (iso: string) => DateTime.fromISO(iso, { zone: "America/Chicago" });
 

@@ -116,7 +116,7 @@ Manual cases marked "manual only" need the real backend, real data, or human jud
 | 8.2 phone: no horizontal scroll, 44px targets, stacking | E2E (Mobile Chrome project): `scrollWidth <= clientWidth`; every row, the header and the pill at least 44px tall | 6 |
 | 8.3 keyboard order and toggling | E2E: Tab order header → rows → Open session; Space folds | 6 |
 | 9.1 week panel regression | Existing `week-grid-*.spec.ts` stay green | all |
-| 9.2 Join menu | Existing `join-session-menu.spec.ts` stays green | all |
+| 9.2 Open session menu | Existing `open-session-menu.spec.ts` stays green | all |
 | 9.3 warm cache on Open session | Manual only (timing on a real network) | |
 | Real data correctness, visual match to screenshots 01 and 04, screen reader, real phone | Manual only | |
 
@@ -127,4 +127,4 @@ E2E runs in Docker on Chromium and Mobile Chrome only, per the repo's local-e2e 
 - Light `destructive` (#ef4444) is 3.8:1 as text on white. That affects 22 `text-destructive` uses. `ForbiddenError`'s raw `bg-red-100 text-red-600` can move onto the error tokens in the same cleanup.
 - `GoalsOverviewCard` moves into a `dashboard/briefing/` folder when the other three briefing cards land.
 - `GoalsOverviewCardSkeleton` still uses `animate-pulse`; the style guide asks for static placeholders.
-- The header's Join menu fetches today's sessions with its own include list. It could share a request later.
+- The header's Open session menu fetches today's sessions with its own include list. It could share a request later.

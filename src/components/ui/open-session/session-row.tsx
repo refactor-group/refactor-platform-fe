@@ -2,7 +2,7 @@ import { ChevronRight } from "lucide-react";
 import type { DateTime } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
 import { PersonAvatar } from "@/components/ui/avatar";
-import type { MenuPerson, MenuSession } from "@/components/ui/join-session/types";
+import type { MenuPerson, MenuSession } from "@/components/ui/open-session/types";
 import { listDate, timeOfDay } from "@/lib/session-window";
 import type { Id } from "@/types/general";
 

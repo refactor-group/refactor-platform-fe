@@ -171,7 +171,7 @@ Each of these has produced a false result before:
 | DENY-02 | **Go to Dashboard** from DENY-01 | same | Lands on `/dashboard` for the viewer's own org | |
 | DENY-03 | Search for `kumquat` | MEMBER, ADMIN | No hits from R1–R3 | SRCH-04 |
 | DENY-04 | Search for `kumquat` | SUPER | A1–A6 | SRCH-05 |
-| DENY-05 | Join session menu | MEMBER | No R1 entries | SES-32 |
+| DENY-05 | Open session menu | MEMBER | No R1 entries | SES-32 |
 
 ### 3.10 Removed members (`MEM`, phase M)
 

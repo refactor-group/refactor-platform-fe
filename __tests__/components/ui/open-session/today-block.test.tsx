@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
-import { TodayBlock } from "@/components/ui/join-session/today-block";
+import { TodayBlock } from "@/components/ui/open-session/today-block";
 
 const start = DateTime.fromISO("2026-08-25T14:30", { zone: "America/Chicago" });
 

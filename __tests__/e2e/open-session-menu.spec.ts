@@ -138,8 +138,8 @@ async function setup(page: Page, context: Parameters<typeof setupAuthentication>
   return nearest
 }
 
-const trigger = (page: Page) => page.getByRole('button', { name: 'Join session' })
-const menu = (page: Page) => page.getByRole('dialog', { name: 'Join session' })
+const trigger = (page: Page) => page.getByRole('button', { name: 'Open session' })
+const menu = (page: Page) => page.getByRole('dialog', { name: 'Open session' })
 const person = (page: Page, firstName: string) =>
   menu(page).locator('button[aria-pressed]').filter({ hasText: firstName })
 const showInactive = (page: Page) => menu(page).getByRole('button', { name: /^Show \d+ inactive$/ })
@@ -152,7 +152,7 @@ async function openMenu(page: Page) {
   await expect(menu(page)).toBeVisible()
 }
 
-test.describe('Join session menu', () => {
+test.describe('Open session menu', () => {
   let nearest: NearestControl
   let requests: NearestRequest[]
 

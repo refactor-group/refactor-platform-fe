@@ -1,5 +1,5 @@
-import { SessionRow } from "@/components/ui/join-session/session-row";
-import type { MenuPerson, MenuSession } from "@/components/ui/join-session/types";
+import { SessionRow } from "@/components/ui/open-session/session-row";
+import type { MenuPerson, MenuSession } from "@/components/ui/open-session/types";
 import type { Id } from "@/types/general";
 
 interface TodayBlockProps {

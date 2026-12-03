@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { cn } from "@/components/lib/utils";
-import { SessionDot } from "@/components/ui/join-session/session-dot";
+import { SessionDot } from "@/components/ui/open-session/session-dot";
 import type {
   DotKind,
   MenuSession,
   MonthGroup,
-} from "@/components/ui/join-session/types";
+} from "@/components/ui/open-session/types";
 import { shortDate } from "@/lib/session-window";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";

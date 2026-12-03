@@ -1,5 +1,5 @@
 import { isMember } from "@/lib/participants";
-import type { MenuPerson } from "@/components/ui/join-session/types";
+import type { MenuPerson } from "@/components/ui/open-session/types";
 import type { PickerPerson } from "@/components/ui/person-picker";
 import type { StepDialogLead, StepRailItem } from "@/components/ui/step-dialog";
 import { type Member, type MemberRole, relationLine } from "@/lib/add-relationship-dialog-model";

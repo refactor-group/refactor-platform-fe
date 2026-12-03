@@ -10,8 +10,8 @@ import type {
   MenuPerson,
   MenuSession,
   MonthGroup,
-} from "@/components/ui/join-session/types";
-import { cardCount, clampPage, pageOf } from "@/components/ui/join-session/person-carousel";
+} from "@/components/ui/open-session/types";
+import { cardCount, clampPage, pageOf } from "@/components/ui/open-session/person-carousel";
 import {
   CoachingSessionInclude,
   type NearestWindow,
@@ -89,7 +89,7 @@ export type PersonSessionsState =
   | LoadedPersonSessions
   | { kind: "no-people" };
 
-export interface JoinSessionMenuModel {
+export interface OpenSessionMenuModel {
   today: TodayEntry[];
   /** A retry when today's sessions failed to load, so the menu can say so. */
   todayError: Option<() => void>;
@@ -322,7 +322,7 @@ function resolveSelected(
   });
 }
 
-export function useJoinSessionMenu(): JoinSessionMenuModel {
+export function useOpenSessionMenu(): OpenSessionMenuModel {
   const userId = useAuthStore((state) => state.userId);
   const timezone = useUserTimezone();
   const { currentOrganizationId } = useCurrentOrganization();

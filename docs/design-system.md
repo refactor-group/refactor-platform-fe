@@ -99,7 +99,7 @@ Three names, three jobs:
 | `brand-tint` | `231.4 70% 96.1%` | `237.5 26.1% 18%` | `#eef0fc` / `#22233a` | Today column, selected rows, empty-day hover, drop target |
 | `brand-tint-2` | `232.5 72.7% 95.7%` | `238.2 30.3% 21.4%` | `#eceefc` / `#262747` | Halo around today's session dot |
 | `brand-border` | `233.1 59.1% 91.4%` | `237.8 34.2% 31%` | `#dcdff6` / `#34366a` | Hero card border, "Current" chip, empty-day hover border |
-| `brand-dot` | `237.4 69.7% 87.1%` | `238 33.3% 35.9%` | `#c7c9f5` / `#3d3f7a` | Past session dots (Join session strip, month grid) |
+| `brand-dot` | `237.4 69.7% 87.1%` | `238 33.3% 35.9%` | `#c7c9f5` / `#3d3f7a` | Past session dots (Open session strip, month grid) |
 | `brand-month` | `238.1 73.6% 74.7%` | `238.1 71.3% 65.9%` | `#8f92ee` / `#6a6ee6` | Defined, not used by any component today |
 | `--highlight-tint` | `brand` at 10% | `brand` at 20% | n/a | Start of the highlight flash. A full color, not a triplet |
 | `brand-elapsed` | `230 75% 98.4%` | `237.6 35.2% 27.8%` | `#f8f9fe` / `#2e3060` | Elapsed fill on a session card under way |
@@ -444,10 +444,10 @@ Containers, overlays and the stepped modal.
 
 ### Hero wash
 
-`src/components/ui/dashboard/next-session-card.tsx`, `join-session/today-block.tsx`.
+`src/components/ui/dashboard/next-session-card.tsx`, `open-session/today-block.tsx`.
 
 `bg-hero-wash`, always with `border-brand-border`: the next-session card (`Card` with
-`ShellTone.Hero`) and the Join session menu's Today block (at `rounded-xl`). The style guide
+`ShellTone.Hero`) and the Open session menu's Today block (at `rounded-xl`). The style guide
 limits it to one per screen.
 
 ### Popovers, menus and tooltips
@@ -465,7 +465,7 @@ limits it to one per screen.
   `link` button, the only part that takes clicks. On phones it sits in the agenda's flow as a
   `rounded-xl bg-well` box, flat.
 - **Inverse tooltips** (hand-built): the session-dot tooltip
-  (`join-session/session-dot-strip.tsx`, `rounded-full bg-inverse px-2.5 py-1 text-pill`) and
+  (`open-session/session-dot-strip.tsx`, `rounded-full bg-inverse px-2.5 py-1 text-pill`) and
   the month-grid tooltip (`new-session/month-grid.tsx`, `rounded-[10px] bg-inverse
   shadow-popover text-xs`).
 

@@ -1,6 +1,6 @@
 # Test Plan: Manually Testing the Design System Redesign
 
-Checks the Phase 1 design-system redesign layer by layer, matching the stacked PRs: tokens and themes, restyled primitives, status components, the toast pill, single-line toast copy, and the header, and (in a later part) the Join session menu. Each part names the PR it covers; run a part against that layer or anything above it in the stack.
+Checks the Phase 1 design-system redesign layer by layer, matching the stacked PRs: tokens and themes, restyled primitives, status components, the toast pill, single-line toast copy, and the header, and (in a later part) the Open session menu. Each part names the PR it covers; run a part against that layer or anything above it in the stack.
 
 Results go in the PR for the layer under test, not in this plan.
 
@@ -216,7 +216,7 @@ From the dashboard, schedule a one-off session with a coachee from the New sessi
 
 At 1280px wide, log in as the coach and open the dashboard.
 
-**Pass:** a 56px header with no sidebar anywhere. Left to right: the organization tile and name, a short divider, Dashboard and Actions pills, search, Join session (when you coach or are a colleague in this organization), and your avatar. Dashboard has a grey fill. Open Actions and the fill moves to Actions.
+**Pass:** a 56px header with no sidebar anywhere. Left to right: the organization tile and name, a short divider, Dashboard and Actions pills, search, Open session (when you coach or are a colleague in this organization), and your avatar. Dashboard has a grey fill. Open Actions and the fill moves to Actions.
 
 ### Case F2: no sidebar on any page
 
@@ -234,7 +234,7 @@ Click the organization name in the header from the Actions page.
 
 At 375px wide, open the dashboard.
 
-**Pass:** the header shows the organization tile without the name, an Actions pill, search, the Join session icon (when shown) and your avatar. There is no Dashboard pill, no menu button, and the page doesn't scroll sideways.
+**Pass:** the header shows the organization tile without the name, an Actions pill, search, the Open session icon (when shown) and your avatar. There is no Dashboard pill, no menu button, and the page doesn't scroll sideways.
 
 ### Case F5: avatar menu as a coachee
 
@@ -350,7 +350,7 @@ With two organizations, note the badge in the first, switch to the second, and h
 
 **Pass:** after switching back, the badge shows one fewer. The coach's new action is counted within a few seconds, without reloading.
 
-## 8. Part G: Join session menu (#506)
+## 8. Part G: Open session menu (#506)
 
 Requires a backend build that includes rs#459 (`/coaching_sessions/nearest`). This part also covers the menu's building blocks from #503 (dots, strip, carousel, rows, Today block), which had no part of its own.
 
@@ -358,9 +358,9 @@ Set up as the coach with six or more coachees, at least one session today with o
 
 ### Case G1: trigger and open state
 
-At 1280px, open the dashboard and click Join session in the header.
+At 1280px, open the dashboard and click Open session in the header.
 
-**Pass:** the pill shows a video icon, "Join session" and a chevron. While the menu is open the pill has a light accent tint. The menu opens under the pill, aligned to its right edge, 420px wide with rounded corners and a soft shadow.
+**Pass:** the pill shows a video icon, "Open session" and a chevron. While the menu is open the pill has a light accent tint. The menu opens under the pill, aligned to its right edge, 420px wide with rounded corners and a soft shadow.
 
 ### Case G2: Today block
 
@@ -384,7 +384,7 @@ Pick a coachee with past and upcoming sessions. Hover each dot.
 
 Look at the list under the strip.
 
-**Pass:** each row shows the date (e.g. "Tue Aug 25") in a fixed column, the title, and "Upcoming" or "Previous" below it. Upcoming rows are slightly dimmed. Rows end with a faint chevron. At most five rows.
+**Pass:** each row shows the date (e.g. "Tue Aug 25") in a fixed column, the title, and "Upcoming" or "Previous" below it. Upcoming rows are slightly dimmed. Rows end with a faint chevron. Newest first: upcoming rows on top, previous rows below. At most five rows.
 
 ### Case G6: the three windows
 
@@ -434,7 +434,7 @@ Repeat G2 to G5 in Dark.
 
 ### Case G13: keyboard
 
-Tab to Join session and press Enter. Tab through the coachees and rows, press Enter on a coachee, then on a row.
+Tab to Open session and press Enter. Tab through the coachees and rows, press Enter on a coachee, then on a row.
 
 **Pass:** Enter opens the menu with focus inside it. Tab reaches the Today rows, the arrows, each visible coachee, the dots and each row, with a visible focus style. Enter on a coachee selects it and keeps the menu open. Enter on a row opens that session.
 
@@ -452,7 +452,7 @@ Open the menu and click through several coachees as fast as you can.
 
 ### Case G16: switching people loads cleanly
 
-Reload the page, open Join session, and click each person in turn. Repeat with the network throttled to Slow 4G in DevTools, then close and reopen the menu.
+Reload the page, open Open session, and click each person in turn. Repeat with the network throttled to Slow 4G in DevTools, then close and reopen the menu.
 
 **Pass:** the list swaps straight to the next person's sessions without placeholder rows blinking in between. On the slow network the previous list stays in place and fades slightly until the next one appears. Reopening shows the last list rather than placeholder rows.
 

@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { act, renderHook } from "@testing-library/react";
 import { DateTime, Settings } from "ts-luxon";
 import { usePathname } from "next/navigation";
-import { useJoinSessionMenu } from "@/lib/hooks/use-join-session-menu";
+import { useOpenSessionMenu } from "@/lib/hooks/use-open-session-menu";
 import {
   type NearestQuery,
   useCoachingSession,
@@ -92,12 +92,12 @@ function serveActivity(sessions: EnrichedCoachingSession[], state: { isLoading?:
 }
 
 function renderOpened() {
-  const rendered = renderHook(() => useJoinSessionMenu());
+  const rendered = renderHook(() => useOpenSessionMenu());
   act(() => rendered.result.current.reset());
   return rendered;
 }
 
-describe("useJoinSessionMenu", () => {
+describe("useOpenSessionMenu", () => {
   const originalNow = Settings.now;
 
   beforeEach(() => {
@@ -131,7 +131,7 @@ describe("useJoinSessionMenu", () => {
   });
 
   it("requests no window until the menu first opens", () => {
-    const { result } = renderHook(() => useJoinSessionMenu());
+    const { result } = renderHook(() => useOpenSessionMenu());
     expect(lastNearestQuery().none).toBe(true);
     expect(result.current.sessions.kind).toBe("loading");
     act(() => result.current.reset());
@@ -269,7 +269,7 @@ describe("useJoinSessionMenu", () => {
     expect(result.current.selectedId).toEqual(Some("ehab"));
   });
 
-  it("maps the response into a loaded window, oldest first", () => {
+  it("maps the response into a loaded window, newest first", () => {
     vi.mocked(useNearestCoachingSessions).mockReturnValue({
       sessions: [
         createMockEnrichedSession({ id: "next", date: "2026-09-01T15:00:00", display_title: Some("Plan") }),
@@ -282,7 +282,7 @@ describe("useJoinSessionMenu", () => {
     const { result } = renderOpened();
     const { sessions } = result.current;
     if (sessions.kind !== "loaded") throw new Error(`expected loaded, got ${sessions.kind}`);
-    expect(sessions.list.map((s) => s.title)).toEqual(["Kickoff", "Plan"]);
+    expect(sessions.list.map((s) => s.title)).toEqual(["Plan", "Kickoff"]);
     expect(sessions.groups.map((g) => g.label)).toEqual(["Aug", "Sep"]);
   });
 
@@ -329,7 +329,7 @@ describe("useJoinSessionMenu", () => {
     });
 
     it("asks for nothing until the menu first opens", () => {
-      renderHook(() => useJoinSessionMenu());
+      renderHook(() => useOpenSessionMenu());
       const calls = vi.mocked(useNearestEachCoachingSessions).mock.calls;
       expect(calls[calls.length - 1][0].none).toBe(true);
     });
@@ -433,7 +433,7 @@ describe("useJoinSessionMenu", () => {
       });
     });
 
-    const previousPerson = (state: ReturnType<typeof useJoinSessionMenu>["sessions"]) =>
+    const previousPerson = (state: ReturnType<typeof useOpenSessionMenu>["sessions"]) =>
       state.kind === "loading" && state.previous.some ? state.previous.val.person.firstName : "none";
 
     it("keeps the previous person's list until the next person's loads", () => {

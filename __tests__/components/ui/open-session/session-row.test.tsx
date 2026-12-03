@@ -1,8 +1,8 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
-import { SessionRow } from "@/components/ui/join-session/session-row";
-import type { Liveness, MenuSession } from "@/components/ui/join-session/types";
+import { SessionRow } from "@/components/ui/open-session/session-row";
+import type { Liveness, MenuSession } from "@/components/ui/open-session/types";
 
 const ZONE = "America/Chicago";
 const at = (iso: string) => DateTime.fromISO(iso, { zone: ZONE });

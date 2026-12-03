@@ -4,7 +4,7 @@ import type {
   Liveness,
   MenuSession,
   MonthGroup,
-} from "@/components/ui/join-session/types";
+} from "@/components/ui/open-session/types";
 import type { Id } from "@/types/general";
 import type { Option } from "@/types/option";
 import { SessionUrgency } from "@/types/session-display";
@@ -75,7 +75,7 @@ export function sessionWindow(input: WindowInput): SessionWindow {
     const newer = newerThan(sorted, todayIndex);
     const older = olderThan(sorted, todayIndex);
     return {
-      list: oldestFirst([...newer, ...older]),
+      list: [...newer, ...older],
       dots: oldestFirst([...newer, sorted[todayIndex], ...older]),
     };
   }
@@ -89,9 +89,7 @@ export function sessionWindow(input: WindowInput): SessionWindow {
           ...olderThan(sorted, currentIndex),
         ]
       : aroundNow(sorted, input.now);
-  // The list reads oldest to newest, the same direction as the dots.
-  const list = oldestFirst(window);
-  return { list, dots: list };
+  return { list: window, dots: oldestFirst(window) };
 }
 
 function matches(id: Option<Id>, session: MenuSession): boolean {

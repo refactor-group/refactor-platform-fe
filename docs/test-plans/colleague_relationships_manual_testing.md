@@ -110,7 +110,7 @@ open it for R1 as COACH and COACHEE and check the coaching words are unchanged.
 | ID | Surface | Expected for RC | BE |
 |---|---|---|---|
 | COL-20 | Members page: Roles line, "Colleagues:" line, **Pair with…** sublines ("Already Member's colleague") | Colleague wording; "Coaches:" never lists a colleague | REL-05 |
-| COL-21 | New session dialog **Who** list, week filter (group "Active"), join session menu | The other colleague by name, no role word | REL-01 |
+| COL-21 | New session dialog **Who** list, week filter (group "Active"), open session menu | The other colleague by name, no role word | REL-01 |
 | COL-22 | Actions page relationship filter and kanban card header | "You and {Other}" for RC; "You → {Coachee}" for R1 | ACT-08 |
 | COL-23 | Session page: header presence slots, goals card heading, action assignee picker | Goals heading "Active goals with {Other}"; both colleagues offered as assignees, named without a role | ACT-36 |
 | COL-24 | Actions page view toggle | MEMBER (colleague only): My Actions \| Colleagues' Actions. COACH (coach of R1, colleague in RC): My Actions \| Coachee Actions \| Colleagues' Actions. COACHEE: no toggle | ACT-01 |
@@ -118,7 +118,7 @@ open it for R1 as COACH and COACHEE and check the coaching words are unchanged.
 | COL-26 | Cancel and remove toasts, Pair with… and Add member toasts | Name the other person; no coach or coachee word | |
 | COL-27 | Open an RC session URL as ADMIN (not a participant) | Denial copy names no role ("Only the people meeting in it can view this session.") | SES-05 |
 | COL-28 | Session page header presence dots, with the other colleague in a second browser context | Each dot follows its own person: yours turns green when you open the page, the other's only while they're on it, and grey again within a few seconds of them leaving. Run it as COACH and as MEMBER, then the same on an R1 session (coach and coachee dots) | |
-| COL-29 | Header **Join session** switcher, per organization | Shown to anyone who coaches or is a colleague there, even with one relationship: MEMBER (colleague of one), COACH. Never to someone only ever coached there (COACHEE), however many coaches they have, nor to ADMIN with no relationship | |
+| COL-29 | Header **Open session** switcher, per organization | Shown to anyone who coaches or is a colleague there, even with one relationship: MEMBER (colleague of one), COACH. Never to someone only ever coached there (COACHEE), however many coaches they have, nor to ADMIN with no relationship | |
 
 ### 3.4 Scheduling between colleagues (`COL-3x`)
 
@@ -231,7 +231,7 @@ in DevTools that the responses have `participants` and none of the removed keys.
 | ID | Control | Viewer | Expected | BE |
 |---|---|---|---|---|
 | COL-B0 | Members page, Roles and Coaches / Colleagues lines | ADMIN | Same roles, names and emails per person as before phase 6; MEMBER is "Colleague" only, KID "Coachee" and "Colleague" | |
-| COL-B1 | Dashboard week grid, upcoming card, join session menu, New session **Who** list | COACH, COACHEE, MEMBER | The other person named on every R1 and RC session; COACHEE never offered scheduling | |
+| COL-B1 | Dashboard week grid, upcoming card, open session menu, New session **Who** list | COACH, COACHEE, MEMBER | The other person named on every R1 and RC session; COACHEE never offered scheduling | |
 | COL-B2 | Session page header, goals heading, assignee picker | COACH, MEMBER | Names as in COL-23; both colleagues offered on RC | |
 | COL-B3 | Actions page, every view, with COL-41's seed | COACH, COACHEE, MEMBER | Same lists as COL-41 to COL-48; the batch response's key is `actions_by_relationship` | |
 | COL-B4 | Remove COACHEE from O1 (`ORG-04`), then as COACH: new session with COACHEE from a stale dialog, resend an R1 invite | COACH | 409 `participant_not_a_member` (was `coachee_not_a_member`); the toast names COACHEE, with Add back for an admin. Restore COACHEE after. Then the same for MEMBER on RC, as COL-50 | SES-46 |
