@@ -124,7 +124,7 @@ const CoachingSessionTitle: FC = () => {
         {showsCountdown && (
           <>
             <MetaSeparator />
-            <span className="basis-full sm:basis-auto">
+            <span className="flex basis-full sm:basis-auto">
               <CoachingSessionCountdown state={state} />
             </span>
           </>

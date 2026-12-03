@@ -153,6 +153,27 @@ test.describe('Coaching session countdown', () => {
     await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
     await expect(timer(page)).toHaveText('30 min left')
   })
+
+  test('lines the countdown up with the date', async ({ page }) => {
+    await mockBackend(page)
+    await openSessionAt(page, '2026-12-03T15:30:00Z')
+    await expect(timer(page)).toHaveText('30 min left')
+
+    const date = metaLine(page).locator('span:not(:has(span))', { hasText: DATE_TEXT })
+    const textCenter = (el: Element) => {
+      const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+      let node = walker.nextNode()
+      while (node && !node.textContent?.trim()) node = walker.nextNode()
+      if (!node) throw new Error('No text in element')
+      const range = document.createRange()
+      range.selectNodeContents(node)
+      const { top, bottom } = range.getBoundingClientRect()
+      return (top + bottom) / 2
+    }
+    const dateCenter = await date.evaluate(textCenter)
+    const timerCenter = await timer(page).evaluate(textCenter)
+    expect(Math.abs(dateCenter - timerCenter)).toBeLessThanOrEqual(0.5)
+  })
 })
 
 test.describe('Coaching session countdown on a phone', () => {
