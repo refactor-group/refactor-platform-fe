@@ -37,7 +37,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-import type { MenuPerson } from "@/components/ui/join-session/types";
+import type { MenuPerson } from "@/components/ui/open-session/types";
 import {
   SearchPeopleStrip,
   keepEnterOnButton,

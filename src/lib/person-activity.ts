@@ -1,5 +1,5 @@
 import type { DateTime } from "ts-luxon";
-import type { WhenLine } from "@/components/ui/join-session/types";
+import type { WhenLine } from "@/components/ui/open-session/types";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 

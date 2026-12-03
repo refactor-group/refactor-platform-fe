@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toast } from "@/lib/toast";
-import type { MenuPerson } from "@/components/ui/join-session/types";
+import type { MenuPerson } from "@/components/ui/open-session/types";
 import { DeleteSeriesDialog } from "@/components/ui/dashboard/delete-series-dialog";
 import { SeriesDetailDialog } from "@/components/ui/dashboard/series-detail-dialog";
 import { cancelReasonOf } from "@/lib/api/coaching-session-errors";

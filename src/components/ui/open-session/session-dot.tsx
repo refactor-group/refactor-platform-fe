@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { cn } from "@/components/lib/utils";
-import type { DotKind } from "@/components/ui/join-session/types";
+import type { DotKind } from "@/components/ui/open-session/types";
 
 interface SessionDotProps {
   kind: DotKind;

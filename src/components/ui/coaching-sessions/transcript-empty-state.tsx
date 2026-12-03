@@ -8,7 +8,7 @@ import { formatTimestamp } from "@/lib/utils/transcript-format-timestamp";
 /**
  * Variants that describe why the transcript body can't show segments yet.
  *
- * Actions live in the header (Join Session button) and as toasts; the
+ * Actions live in the header (Join meeting button) and as toasts; the
  * panel itself is view-only — its variants carry no callbacks.
  */
 export type TranscriptEmptyStateVariant =

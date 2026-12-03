@@ -2,7 +2,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/components/lib/utils";
 import { PersonAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
-import type { CarouselPerson, WhenLine } from "@/components/ui/join-session/types";
+import type { CarouselPerson, WhenLine } from "@/components/ui/open-session/types";
 import type { Id } from "@/types/general";
 import type { Option } from "@/types/option";
 
