@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, renderHook } from "@testing-library/react";
-import { useNow } from "@/lib/hooks/use-now";
+import { useNow, useNowReading } from "@/lib/hooks/use-now";
 
 const START = new Date("2026-11-05T15:00:00Z");
 
@@ -12,6 +12,8 @@ describe("useNow", () => {
 
   afterEach(() => {
     vi.useRealTimers();
+    vi.restoreAllMocks();
+    delete (document as { visibilityState?: DocumentVisibilityState }).visibilityState;
   });
 
   it("returns the current time on mount", () => {
@@ -66,7 +68,31 @@ describe("useNow", () => {
     unmount();
     expect(listener).toBeDefined();
     expect(remove).toHaveBeenCalledWith("visibilitychange", listener);
-    add.mockRestore();
-    remove.mockRestore();
+  });
+
+  it("starts with previous equal to the first reading", () => {
+    const { result } = renderHook(() => useNowReading(30_000));
+    expect(result.current.previous.toMillis()).toBe(START.getTime());
+    expect(result.current.now.toMillis()).toBe(START.getTime());
+  });
+
+  it("reports the reading just before when several ticks fire in one act", () => {
+    const { result } = renderHook(() => useNowReading(30_000));
+    act(() => {
+      vi.advanceTimersByTime(90_000);
+    });
+    expect(result.current.now.toMillis()).toBe(START.getTime() + 90_000);
+    expect(result.current.previous.toMillis()).toBe(START.getTime() + 60_000);
+  });
+
+  it("reports the last interval reading as previous on a visibility catch-up", () => {
+    const { result } = renderHook(() => useNowReading(30_000));
+    act(() => {
+      vi.advanceTimersByTime(30_000);
+    });
+    vi.setSystemTime(START.getTime() + 600_000);
+    becomeVisible("visible");
+    expect(result.current.now.toMillis()).toBe(START.getTime() + 600_000);
+    expect(result.current.previous.toMillis()).toBe(START.getTime() + 30_000);
   });
 });

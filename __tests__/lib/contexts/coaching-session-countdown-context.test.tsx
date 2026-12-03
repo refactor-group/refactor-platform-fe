@@ -181,5 +181,36 @@ describe("CoachingSessionCountdownProvider", () => {
     rerender(withSession(Some({ ...A })));
     expect(screen.getByText("running")).toBeTruthy();
   });
-});
 
+  it("stays in overtime through 75 minutes of normal ticks", () => {
+    const { result } = renderCountdown({ session: Some(A), isCancelled: false });
+    advance(75 * MINUTE);
+    expect(result.current.state).toEqual({ kind: "over", minutes: 45 });
+  });
+
+  it("treats waking from a sleep past the end as a fresh arrival", () => {
+    const { result } = renderCountdown({ session: Some(A), isCancelled: false });
+    vi.setSystemTime(new Date("2026-12-03T17:00:00Z"));
+    advance(TICK_MS);
+    expect(result.current.state).toEqual({ kind: "idle" });
+  });
+
+  it("keeps overtime after waking from a sleep before the end", () => {
+    vi.setSystemTime(new Date("2026-12-03T15:10:00Z"));
+    const { result } = renderCountdown({ session: Some(A), isCancelled: false });
+    vi.setSystemTime(new Date("2026-12-03T15:40:00Z"));
+    advance(TICK_MS);
+    expect(result.current.state).toMatchObject({ kind: "running" });
+    advance(30 * MINUTE);
+    expect(result.current.state).toMatchObject({ kind: "over" });
+  });
+
+  it("does not reset on a gap of exactly 5 minutes", () => {
+    vi.setSystemTime(new Date("2026-12-03T15:56:00Z"));
+    const { result } = renderCountdown({ session: Some(A), isCancelled: false });
+    vi.setSystemTime(new Date("2026-12-03T16:01:00Z").getTime() - TICK_MS);
+    advance(TICK_MS);
+    expect(result.current.now.toMillis()).toBe(Date.parse("2026-12-03T16:01:00Z"));
+    expect(result.current.state).toEqual({ kind: "over", minutes: 1 });
+  });
+});

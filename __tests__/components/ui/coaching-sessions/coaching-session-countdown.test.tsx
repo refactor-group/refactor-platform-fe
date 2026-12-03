@@ -1,5 +1,5 @@
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { DateTime } from "ts-luxon";
 import { None } from "@/types/option";
 import { Some } from "@/types/option";
@@ -16,9 +16,14 @@ const at = (iso: string) => DateTime.fromISO(iso, { zone: "utc" });
 
 let countdown: { state: CountdownState; now: DateTime } = { state: { kind: "idle" }, now: at("2026-12-03T12:00:00") };
 let sessionLoaded = true;
+let cancelled = false;
 
 vi.mock("@/lib/contexts/coaching-session-countdown-context", () => ({
   useCoachingSessionCountdown: () => countdown,
+}));
+
+vi.mock("@/lib/contexts/coaching-session-cancelled-context", () => ({
+  useIsCoachingSessionCancelled: () => cancelled,
 }));
 
 vi.mock("@/lib/toast", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
@@ -242,5 +247,28 @@ describe("CoachingSessionTitle meta line", () => {
     expect(metaLine()).toHaveTextContent(/Alex Chen/);
     expect(metaLine()).not.toHaveTextContent(/Scheduled for|Dec 3, 2026|·/);
     expect(screen.queryByRole("timer")).toBeNull();
+  });
+});
+
+describe("CoachingSessionTitle meta line for a canceled session", () => {
+  const metaLine = () => screen.getByText("Jordan Smith").closest("p") as HTMLElement;
+
+  beforeEach(() => {
+    sessionLoaded = true;
+    cancelled = true;
+  });
+
+  afterEach(() => {
+    cancelled = false;
+  });
+
+  it.each([
+    ["after the end", "2026-12-03T16:05:00"],
+    ["before the start", "2026-12-03T12:00:00"],
+  ])("shows the bare date %s", (_, nowIso) => {
+    countdown = { state: IDLE, now: at(nowIso) };
+    render(<CoachingSessionTitle />);
+    expect(metaLine()).toHaveTextContent(/Dec 3, 2026/);
+    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held on/);
   });
 });

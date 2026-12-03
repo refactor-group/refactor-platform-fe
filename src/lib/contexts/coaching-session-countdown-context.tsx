@@ -3,7 +3,7 @@
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { DateTime } from "ts-luxon";
 import { countdownState, type CountdownState } from "@/lib/coaching-session-countdown";
-import { useNow } from "@/lib/hooks/use-now";
+import { useNowReading } from "@/lib/hooks/use-now";
 import type { CoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
 import { None, Some, type Option } from "@/types/option";
@@ -16,6 +16,8 @@ export interface CoachingSessionCountdown {
 type Arrival = { sessionId: Id; at: DateTime };
 
 const TICK_MS = 15_000;
+// Background tabs still tick about once a minute; a longer gap means the device slept.
+const SLEEP_GAP_MINUTES = 5;
 
 const CoachingSessionCountdownContext = createContext<Option<CoachingSessionCountdown>>(None);
 
@@ -42,10 +44,19 @@ export function CoachingSessionCountdownProvider({
   isCancelled: boolean;
   children: ReactNode;
 }) {
-  const tick = useNow(TICK_MS);
+  const reading = useNowReading(TICK_MS);
+  const tick = reading.now;
   const [arrival, setArrival] = useState<Option<Arrival>>(None);
   // Callers pass a fresh Some each render; keep one while it wraps the same session.
   const [stableSession, setStableSession] = useState(session);
+  const [seenTick, setSeenTick] = useState(tick);
+
+  if (tick !== seenTick) {
+    setSeenTick(tick);
+    if (arrival.some && tick.diff(reading.previous).as("minutes") > SLEEP_GAP_MINUTES) {
+      setArrival(Some({ sessionId: arrival.val.sessionId, at: tick }));
+    }
+  }
 
   // Adjusted during render so the first render after load already has the arrival.
   if (session.some && (arrival.none || arrival.val.sessionId !== session.val.id)) {

@@ -45,8 +45,9 @@ const SessionTiming: FC<{
   state: CountdownState;
   now: DateTime;
   timezone: string;
-}> = ({ session, state, now, timezone }) => {
-  const prefix = datePrefix(session, state, now);
+  isCancelled: boolean;
+}> = ({ session, state, now, timezone, isCancelled }) => {
+  const prefix = isCancelled ? None : datePrefix(session, state, now);
   return (
     <>
       <MetaSeparator />
@@ -152,6 +153,7 @@ const CoachingSessionTitle: FC = () => {
             state={state}
             now={now}
             timezone={timezone}
+            isCancelled={isCancelled}
           />
         )}
       </p>
