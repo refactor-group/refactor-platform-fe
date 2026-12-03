@@ -173,8 +173,9 @@ export function timeOfDay(dt: DateTime): string {
   return dt.toFormat("h:mm a");
 }
 
+/** Whole minutes to `start`, rounded up so any time left counts as at least one. */
 export function minutesUntil(start: DateTime, now: DateTime): number {
-  return Math.round(start.diff(now, "minutes").minutes);
+  return Math.ceil(start.diff(now, "minutes").minutes);
 }
 
 const MINUTES_PER_HOUR = 60;

@@ -21,6 +21,7 @@ import {
 import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { usePeopleActivity } from "@/lib/hooks/use-people-activity";
+import { useNow } from "@/lib/hooks/use-now";
 import { useTodaysSessions } from "@/lib/hooks/use-todays-sessions";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
@@ -338,7 +339,7 @@ export function useOpenSessionMenu(): OpenSessionMenuModel {
   // `/nearest` waits for the first open so closed headers cost nothing.
   const [hasOpened, setHasOpened] = useState(false);
   const [inactiveShown, setInactiveShown] = useState(false);
-  const now = DateTime.now().setZone(timezone);
+  const now = useNow(30_000).setZone(timezone);
 
   const everyone = peopleFor(userId, relationshipList.relationships);
   const around = useMemo(() => (hasOpened ? Some(openedAt) : None), [hasOpened, openedAt]);

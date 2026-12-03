@@ -51,7 +51,7 @@ function StartTime({ start, faded }: { start: DateTime; faded: boolean }) {
   return (
     <span className={cn(TIME_COLUMN, faded && DONE_FADE)}>
       <span className="text-label font-medium text-foreground">{start.toFormat("h:mm")}</span>{" "}
-      <span className=" text-tiny text-muted-foreground">{start.toFormat("a")}</span>
+      <span className="text-tiny text-muted-foreground">{start.toFormat("a")}</span>
     </span>
   );
 }
