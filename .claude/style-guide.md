@@ -60,6 +60,7 @@ and Auto follows the OS. Tailwind exposes each as a color.
   trigger, today. `brand-border`: hero card and "Current" chip border.
 - `brand-elapsed`: elapsed fill on a session card under way. `brand-dot` / `brand-month`:
   past session dots / selected-month dots.
+- `bg-brand` (not `brand-elapsed`) for a thin progress line, such as the session page divider during a session; `brand-elapsed` is a background tint and vanishes at 1px.
 - `bg-hero-wash`: the one hero card per screen.
 
 **Status**

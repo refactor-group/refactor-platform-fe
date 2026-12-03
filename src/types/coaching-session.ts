@@ -313,13 +313,6 @@ export function isFutureSession(session: CoachingSession): boolean {
   return sessionDate > now;
 }
 
-export function isUnderwaySession(session: CoachingSession): boolean {
-  const sessionStart = DateTime.fromISO(session.date, { zone: 'utc' });
-  const sessionEnd = sessionStart.plus({ minutes: session.duration_minutes });
-  const now = DateTime.now();
-  return now >= sessionStart && now < sessionEnd;
-}
-
 /**
  * Type guard to check if value is an EnrichedCoachingSession
  */

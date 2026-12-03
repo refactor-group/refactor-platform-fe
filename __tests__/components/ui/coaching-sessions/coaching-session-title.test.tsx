@@ -28,6 +28,9 @@ vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
       duration_minutes: 60,
       title: sessionTitle,
     },
+    get loadedCoachingSession() {
+      return Some(this.currentCoachingSession);
+    },
     isLoading: false,
     isError: false,
     refresh: mockRefresh,

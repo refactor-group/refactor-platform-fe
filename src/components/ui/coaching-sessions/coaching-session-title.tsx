@@ -2,15 +2,18 @@
 
 import { useEffect, useState } from "react";
 import type { FC } from "react";
+import type { DateTime } from "ts-luxon";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
 import { useGoalsBySession } from "@/lib/api/goals";
 import { useCoachingSessionTopicList } from "@/lib/api/coaching-session-topics";
 import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
 import {
-  isPastSession,
-  isUnderwaySession,
-} from "@/types/coaching-session";
+  countdownLabel,
+  datePrefix,
+  type CountdownState,
+} from "@/lib/coaching-session-countdown";
+import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import {
   coachingSessionTitle,
   COACHING_SESSION_TITLE_PLACEHOLDER,
@@ -25,20 +28,56 @@ import { toast as sonnerToast } from "@/lib/toast";
 import { useEditorCache } from "./editor-cache-context";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { EditableSessionTitle } from "./editable-session-title";
+import { CoachingSessionCountdown } from "./coaching-session-countdown";
 import { PresenceIndicator } from "@/components/ui/presence-indicator";
 import { UserPresence } from "@/types/presence";
+import type { CoachingSession } from "@/types/coaching-session";
 import { type Id, isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general";
+
+const MetaSeparator = () => (
+  <span aria-hidden="true" className="hidden text-muted-foreground/40 sm:inline">
+    ·
+  </span>
+);
+
+const SessionTiming: FC<{
+  session: CoachingSession;
+  state: CountdownState;
+  now: DateTime;
+  timezone: string;
+  isCancelled: boolean;
+}> = ({ session, state, now, timezone, isCancelled }) => {
+  const prefix = isCancelled ? None : datePrefix(session, state, now);
+  return (
+    <>
+      <MetaSeparator />
+      <span className="basis-full tabular-nums sm:basis-auto">
+        {prefix.some && `${prefix.val} `}
+        {formatDateInUserTimezoneWithTZ(session.date, timezone)}
+      </span>
+      {countdownLabel(state).some && (
+        <>
+          <MetaSeparator />
+          <span className="flex basis-full sm:basis-auto">
+            <CoachingSessionCountdown state={state} />
+          </span>
+        </>
+      )}
+    </>
+  );
+};
 
 const CoachingSessionTitle: FC = () => {
   const timezone = useUserTimezone();
 
-  const { currentCoachingSession, refresh } = useCurrentCoachingSession();
+  const { currentCoachingSession, loadedCoachingSession, refresh } = useCurrentCoachingSession();
   const { currentCoachingRelationship } = useCurrentCoachingRelationship();
   const sessionId = currentCoachingSession?.id ?? "";
   const { goals } = useGoalsBySession(sessionId || null);
   const { topics } = useCoachingSessionTopicList(sessionId);
   const { presenceState } = useEditorCache();
   const isCancelled = useIsCoachingSessionCancelled();
+  const { state, now } = useCoachingSessionCountdown();
 
   const session = currentCoachingSession;
   const relationship = currentCoachingRelationship;
@@ -108,14 +147,15 @@ const CoachingSessionTitle: FC = () => {
           <PresenceIndicator presence={presenceOf(relationship.coachee_id)} />
           {coacheeName}
         </span>
-        <span className="text-muted-foreground/40">·</span>
-        <span className="tabular-nums">
-          {isPastSession(session) && "Held on "}
-          {!isPastSession(session) &&
-            !isUnderwaySession(session) &&
-            "Scheduled for "}
-          {formatDateInUserTimezoneWithTZ(session.date, timezone)}
-        </span>
+        {loadedCoachingSession.some && (
+          <SessionTiming
+            session={loadedCoachingSession.val}
+            state={state}
+            now={now}
+            timezone={timezone}
+            isCancelled={isCancelled}
+          />
+        )}
       </p>
     </div>
   );
