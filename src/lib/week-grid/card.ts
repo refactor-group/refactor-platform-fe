@@ -1,5 +1,5 @@
 import { DateTime } from "ts-luxon";
-import { sessionStartIn } from "@/lib/session-window";
+import { minutesUntil, relativeStartText, sessionStartIn } from "@/lib/session-window";
 import { calculateSessionUrgency, getSessionParticipantInfo } from "@/lib/utils/session";
 import { nowLineProgress } from "@/lib/week-grid/week";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
@@ -54,7 +54,6 @@ export interface GridCard extends CardView {
   highlighted: boolean;
 }
 
-const MINUTES_PER_HOUR = 60;
 const NO_TOPICS_YET = "No topics yet";
 
 export function cardView(session: EnrichedCoachingSession, context: CardContext): CardView {
@@ -159,19 +158,6 @@ function footerOf(urgency: SessionUrgency, topicCount: number): CardFooter {
 // Temporary readiness rule until the server supplies it.
 function isReady(topicCount: number): boolean {
   return topicCount >= 1;
-}
-
-function minutesUntil(start: DateTime, now: DateTime): number {
-  return Math.round(start.diff(now, "minutes").minutes);
-}
-
-function relativeStartText(minutes: number): string {
-  // Imminent covers the first minutes after the start too.
-  if (minutes <= 0) return "now";
-  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
-  const rest = minutes % MINUTES_PER_HOUR;
-  if (hours === 0) return `in ${rest} min`;
-  return rest === 0 ? `in ${hours} hr` : `in ${hours} hr ${rest} min`;
 }
 
 function topicCountText(count: number): string {

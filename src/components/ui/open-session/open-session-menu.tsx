@@ -110,7 +110,6 @@ function LoadedSection({ state, current, now, onOpen }: LoadedSectionProps) {
       {state.list.map((session) => (
         <SessionRow
           key={session.id}
-          variant="list"
           session={session}
           isCurrent={current.some && current.val === session.id}
           now={now}
@@ -184,7 +183,7 @@ function MenuBody({ menu, onOpen }: { menu: OpenSessionMenuModel; onOpen: OpenSe
           <ErrorRow message="Couldn't load today's sessions" retry={menu.todayError.val} />
         </Section>
       ) : (
-        <TodayBlock entries={menu.today} onSelect={openToday} />
+        <TodayBlock entries={menu.today} now={menu.now} onSelect={openToday} />
       )}
       {menu.selectedId.some && (
         <PersonCarousel
