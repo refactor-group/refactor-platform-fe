@@ -55,6 +55,12 @@ describe("todayTimeline", () => {
     expect(rows[1].hint).toEqual(Some("in 5 min"));
   });
 
+  it("never says now for a session that hasn't started", () => {
+    const { rows } = todayTimeline(day(), DateTime.fromISO("2026-08-25T15:04:40", { zone: ZONE }));
+    expect(rows[2].stop).toBe(TimelineStop.Upcoming);
+    expect(rows[2].hint).toEqual(Some("in 1 min"));
+  });
+
   it("puts now first before the day starts and last once it's over", () => {
     expect(todayTimeline(day(), at("08:00")).nowAt).toEqual(Some(0));
     const over = todayTimeline(day(), at("18:00"));

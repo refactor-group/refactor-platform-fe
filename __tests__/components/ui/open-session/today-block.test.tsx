@@ -41,7 +41,7 @@ describe("TodayBlock", () => {
   it("puts each start time on the left of its row", () => {
     const { rows } = renderAt("12:40");
     expect(rows).toHaveLength(3);
-    expect(rows[2]).toHaveTextContent(/^3:05PM/);
+    expect(rows[2]).toHaveTextContent(/^3:05 PM/);
     expect(screen.queryByText(/Today ·/)).not.toBeInTheDocument();
   });
 

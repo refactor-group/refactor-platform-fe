@@ -50,8 +50,8 @@ function Rail({ reach, node }: { reach: RailReach; node: string }) {
 function StartTime({ start, faded }: { start: DateTime; faded: boolean }) {
   return (
     <span className={cn(TIME_COLUMN, faded && DONE_FADE)}>
-      <span className="text-label font-medium text-foreground">{start.toFormat("h:mm")}</span>
-      <span className="ml-0.5 text-tiny text-muted-foreground">{start.toFormat("a")}</span>
+      <span className="text-label font-medium text-foreground">{start.toFormat("h:mm")}</span>{" "}
+      <span className=" text-tiny text-muted-foreground">{start.toFormat("a")}</span>
     </span>
   );
 }
@@ -101,7 +101,7 @@ function NowMarker({ now, reach }: { now: DateTime; reach: RailReach }) {
   const time = timeOfDay(now);
   return (
     <div role="separator" aria-label={`Now, ${time}`} className="flex h-4 items-center gap-2.5 px-2.5">
-      <span className={cn(TIME_COLUMN, "text-[10.5px] font-medium leading-none text-brand")}>{time}</span>
+      <span className={cn(TIME_COLUMN, "text-tiny font-medium leading-none text-brand")}>{time}</span>
       <Rail reach={reach} node="size-1.5 bg-brand" />
       <span className="h-px flex-1 bg-brand" />
     </div>

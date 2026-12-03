@@ -51,6 +51,7 @@ export function todayTimeline<T extends { session: MenuSession }>(
 
 function hintOf(stop: TimelineStop, isNext: boolean, session: MenuSession, now: DateTime): Option<string> {
   if (stop === TimelineStop.Live) return Some("Live");
-  if (isNext) return Some(relativeStartText(minutesUntil(session.start, now)));
+  // At least a minute, so a not-yet-started session never reads "now".
+  if (isNext) return Some(relativeStartText(Math.max(1, minutesUntil(session.start, now))));
   return None;
 }

@@ -173,7 +173,7 @@ test.describe('Open session menu', () => {
 
     const today = menu(page).locator('section').filter({ hasText: 'Today' }).first()
     await expect(today).toContainText('Ehab Badawi')
-    await expect(today.getByRole('button', { name: /Ehab Badawi/ })).toContainText(/^4:30PM/)
+    await expect(today.getByRole('button', { name: /Ehab Badawi/ })).toContainText(/^4:30 PM/)
     await expect(today).toContainText('in 2 hr 30 min')
     await expect(today.getByRole('separator', { name: 'Now, 2:00 PM' })).toBeVisible()
     await expect(person(page, 'Ehab')).toHaveAttribute('aria-pressed', 'true')
