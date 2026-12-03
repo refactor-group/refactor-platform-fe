@@ -45,6 +45,7 @@ function DropSlot({ slot, hovered, name }: DropSlotProps) {
       ref={setNodeRef}
       data-testid={`drop-slot-${slot.start.toFormat("yyyy-MM-dd-HH:mm")}`}
       data-state={slot.state.kind}
+      data-hovered={hovered}
       className={cn(
         "flex h-[22px] items-center gap-1.5 rounded-[6px] border px-2 text-tiny font-medium tabular-nums",
         hovered ? "border-inverse bg-inverse text-inverse-foreground" : look.className
