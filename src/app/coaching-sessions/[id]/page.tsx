@@ -1,12 +1,12 @@
 "use client";
 
-import { Separator } from "@/components/ui/separator";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useAddFromNotes } from "@/lib/hooks/use-add-from-notes";
 
 import { CoachingSessionTitle } from "@/components/ui/coaching-sessions/coaching-session-title";
+import { CoachingSessionProgress } from "@/components/ui/coaching-sessions/coaching-session-progress-line";
 import { CoachingSessionPanel } from "@/components/ui/coaching-sessions/coaching-session-panel";
 import { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
 import { CoachingTabsContainer } from "@/components/ui/coaching-sessions/coaching-tabs-container";
@@ -29,6 +29,7 @@ import { EditorCacheProvider } from "@/components/ui/coaching-sessions/editor-ca
 import { CancelledSessionBanner } from "@/components/ui/coaching-sessions/cancelled-session-banner";
 import { CancelledSessionPage } from "@/components/ui/coaching-sessions/cancelled-session-page";
 import { CoachingSessionCancelledContext } from "@/lib/contexts/coaching-session-cancelled-context";
+import { CoachingSessionCountdownProvider } from "@/lib/contexts/coaching-session-countdown-context";
 import { useCancelledCoachingSession } from "@/lib/hooks/use-cancelled-coaching-session";
 
 import { useParams, useSearchParams } from "next/navigation";
@@ -340,35 +341,37 @@ export default function CoachingSessionsPage() {
     <div className="max-w-screen-2xl flex-1 flex flex-col min-h-0 md:overflow-hidden">
       <CoachingSessionCancelledContext.Provider value={isCancelled}>
       <EditorCacheProvider sessionId={currentCoachingSessionId || ""}>
-        <div className="flex-col pl-4 md:flex">
-          <div className="flex flex-col items-start justify-between space-y-2 py-5 px-4 sm:flex-row sm:items-center sm:space-y-0 md:min-h-16">
-            <CoachingSessionTitle />
-            <div className="ml-auto flex items-center gap-3 sm:justify-end md:justify-start">
-              {!isCancelled && (
-                <JoinMeetingButton
-                  sessionId={currentCoachingSessionId ?? null}
-                  meetingUrl={currentCoachingSession?.meeting_url}
-                  controlsRecording={controlsRecording}
+        <CoachingSessionCountdownProvider session={loadedCoachingSession} isCancelled={isCancelled}>
+          <div className="flex-col pl-4 md:flex">
+            <div className="flex flex-col items-start justify-between space-y-2 py-5 px-4 sm:flex-row sm:items-center sm:space-y-0 md:min-h-16">
+              <CoachingSessionTitle />
+              <div className="ml-auto flex items-center gap-3 sm:justify-end md:justify-start">
+                {!isCancelled && (
+                  <JoinMeetingButton
+                    sessionId={currentCoachingSessionId ?? null}
+                    meetingUrl={currentCoachingSession?.meeting_url}
+                    controlsRecording={controlsRecording}
+                  />
+                )}
+                <TranscriptToggleButton
+                  isOpen={layout.isTranscriptOpen}
+                  onToggle={layout.toggleTranscript}
+                  indicatorStatus={indicatorStatus}
                 />
-              )}
-              <TranscriptToggleButton
-                isOpen={layout.isTranscriptOpen}
-                onToggle={layout.toggleTranscript}
-                indicatorStatus={indicatorStatus}
-              />
-              <ShareSessionLink
-                sessionId={params.id as string}
-                onError={handleShareError}
-              />
+                <ShareSessionLink
+                  sessionId={params.id as string}
+                  onError={handleShareError}
+                />
+              </div>
             </div>
           </div>
-        </div>
 
-        {cancelReason.some && <CancelledSessionBanner reason={cancelReason.val} />}
+          {cancelReason.some && <CancelledSessionBanner reason={cancelReason.val} />}
 
-        <div className="px-3">
-          <Separator />
-        </div>
+          <div className="px-3">
+            <CoachingSessionProgress />
+          </div>
+        </CoachingSessionCountdownProvider>
 
         <div
           className="grid grid-cols-1 grid-rows-[auto_auto_minmax(0,1fr)] gap-4 py-3 px-4 flex-1 min-h-0 md:grid-rows-[minmax(0,1fr)] md:[grid-template-columns:var(--session-grid-cols)] md:transition-[grid-template-columns,gap] md:duration-300 md:ease-in-out"

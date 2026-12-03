@@ -170,12 +170,14 @@ describe('CoachingSessionsPage - Relationship Auto-Sync', () => {
     const mockRefresh = vi.fn()
 
     // Session has relationship ID, but store is empty (new tab scenario)
+    const mockSession = createMockCoachingSession({
+      id: 'session-123',
+      coaching_relationship_id: 'rel-123'
+    })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-123',
-      currentCoachingSession: createMockCoachingSession({
-        id: 'session-123',
-        coaching_relationship_id: 'rel-123'
-      }),
+      currentCoachingSession: mockSession,
+      loadedCoachingSession: Some(mockSession),
       isError: false,
       isLoading: false,
       refresh: vi.fn(),
@@ -216,12 +218,14 @@ describe('CoachingSessionsPage - Relationship Auto-Sync', () => {
     const mockRefresh = vi.fn()
 
     // Session has relationship ID 'rel-456', but store has stale 'rel-123'
+    const mockSession = createMockCoachingSession({
+      id: 'session-456',
+      coaching_relationship_id: 'rel-456' // Different relationship
+    })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-456',
-      currentCoachingSession: createMockCoachingSession({
-        id: 'session-456',
-        coaching_relationship_id: 'rel-456' // Different relationship
-      }),
+      currentCoachingSession: mockSession,
+      loadedCoachingSession: Some(mockSession),
       isError: false,
       isLoading: false,
       refresh: vi.fn(),
@@ -261,12 +265,14 @@ describe('CoachingSessionsPage - Relationship Auto-Sync', () => {
     const mockSetRelationshipId = vi.fn()
 
     // Session and store both have the same relationship ID
+    const mockSession = createMockCoachingSession({
+      id: 'session-456',
+      coaching_relationship_id: 'rel-123' // Same relationship
+    })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-456',
-      currentCoachingSession: createMockCoachingSession({
-        id: 'session-456',
-        coaching_relationship_id: 'rel-123' // Same relationship
-      }),
+      currentCoachingSession: mockSession,
+      loadedCoachingSession: Some(mockSession),
       isError: false,
       isLoading: false,
       refresh: vi.fn(),
@@ -304,12 +310,14 @@ describe('CoachingSessionsPage - Relationship Auto-Sync', () => {
     const mockSetRelationshipId = vi.fn()
 
     // Session without relationship ID
+    const mockSession = createMockCoachingSession({
+      id: 'session-123',
+      coaching_relationship_id: undefined as any // No coaching_relationship_id
+    })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-123',
-      currentCoachingSession: createMockCoachingSession({
-        id: 'session-123',
-        coaching_relationship_id: undefined as any // No coaching_relationship_id
-      }),
+      currentCoachingSession: mockSession,
+      loadedCoachingSession: Some(mockSession),
       isError: false,
       isLoading: false,
       refresh: vi.fn(),
@@ -349,12 +357,14 @@ describe('CoachingSessionsPage - Relationship Auto-Sync', () => {
 
     // User types URL for session-789 which belongs to rel-789
     // But store has stale rel-123 from previous browsing
+    const mockSession = createMockCoachingSession({
+      id: 'session-789',
+      coaching_relationship_id: 'rel-789'
+    })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-789',
-      currentCoachingSession: createMockCoachingSession({
-        id: 'session-789',
-        coaching_relationship_id: 'rel-789'
-      }),
+      currentCoachingSession: mockSession,
+      loadedCoachingSession: Some(mockSession),
       isError: false,
       isLoading: false,
       refresh: vi.fn(),
@@ -412,9 +422,11 @@ describe('CoachingSessionsPage - Join meet link visibility', () => {
   })
 
   it('shows a disabled join button when no meeting URL is set', () => {
+    const mockSession = createMockCoachingSession({ id: 'session-123' })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-123',
-      currentCoachingSession: createMockCoachingSession({ id: 'session-123' }),
+      currentCoachingSession: mockSession,
+      loadedCoachingSession: Some(mockSession),
       isError: false,
       isLoading: false,
       refresh: vi.fn(),
@@ -431,12 +443,14 @@ describe('CoachingSessionsPage - Join meet link visibility', () => {
   })
 
   it('shows an enabled join button when a meeting URL is set', () => {
+    const mockSession = createMockCoachingSession({
+      id: 'session-123',
+      meeting_url: 'https://meet.google.com/abc-defg-hij',
+    })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-123',
-      currentCoachingSession: createMockCoachingSession({
-        id: 'session-123',
-        meeting_url: 'https://meet.google.com/abc-defg-hij',
-      }),
+      currentCoachingSession: mockSession,
+      loadedCoachingSession: Some(mockSession),
       isError: false,
       isLoading: false,
       refresh: vi.fn(),
@@ -488,13 +502,15 @@ describe('CoachingSessionsPage - after-session lock scopes', () => {
   function renderForSessionDate(date: string) {
     // Role is irrelevant to the scopes the page emits; the panel resolves them.
     mockRoleAsCoach()
+    const mockSession = createMockCoachingSession({
+      id: 'session-123',
+      coaching_relationship_id: 'rel-123',
+      date,
+    })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-123',
-      currentCoachingSession: createMockCoachingSession({
-        id: 'session-123',
-        coaching_relationship_id: 'rel-123',
-        date,
-      }),
+      currentCoachingSession: mockSession,
+      loadedCoachingSession: Some(mockSession),
       isError: false,
       isLoading: false,
       refresh: vi.fn(),
@@ -538,12 +554,14 @@ describe('CoachingSessionsPage - Panel visibility across URL states', () => {
     ;(usePathname as any).mockReturnValue('/coaching-sessions/session-123')
     mockRoleAsCoach()
 
+    const mockSession = createMockCoachingSession({
+      id: 'session-123',
+      coaching_relationship_id: 'rel-123',
+    })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-123',
-      currentCoachingSession: createMockCoachingSession({
-        id: 'session-123',
-        coaching_relationship_id: 'rel-123',
-      }),
+      currentCoachingSession: mockSession,
+      loadedCoachingSession: Some(mockSession),
       isError: false,
       isLoading: false,
       refresh: vi.fn(),
@@ -777,12 +795,14 @@ describe('CoachingSessionsPage - Add from notes selection', () => {
     window.history.replaceState({}, '', '/pr-428/coaching-sessions/session-123')
     mockRoleAsCoach()
 
+    const mockSession = createMockCoachingSession({
+      id: 'session-123',
+      coaching_relationship_id: 'rel-123',
+    })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-123',
-      currentCoachingSession: createMockCoachingSession({
-        id: 'session-123',
-        coaching_relationship_id: 'rel-123',
-      }),
+      currentCoachingSession: mockSession,
+      loadedCoachingSession: Some(mockSession),
       isError: false,
       isLoading: false,
       refresh: vi.fn(),
@@ -887,6 +907,7 @@ describe('CoachingSessionsPage - session load errors', () => {
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-123',
       currentCoachingSession: null,
+      loadedCoachingSession: None,
       isError: sessionError(status),
       isLoading: false,
       refresh: vi.fn(),

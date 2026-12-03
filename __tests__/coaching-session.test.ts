@@ -3,10 +3,8 @@ import { DateTime, Settings } from "ts-luxon";
 import {
   isPastSession,
   isFutureSession,
-  isUnderwaySession,
   isSessionToday,
 } from "@/types/coaching-session";
-import { FALLBACK_DURATION_MINUTES } from "@/types/coaching-session-duration";
 import { createSessionAt, createMockSession } from "./test-utils";
 
 describe("isPastSession", () => {
@@ -109,42 +107,6 @@ describe("isFutureSession", () => {
   it("returns false when session start time has passed", () => {
     const session = createSessionAt(-10);
     expect(isFutureSession(session)).toBe(false);
-  });
-});
-
-describe("isUnderwaySession", () => {
-  it("returns true when session just started (within duration window)", () => {
-    const session = createSessionAt(-1); // 1 minute ago
-    expect(isUnderwaySession(session)).toBe(true);
-  });
-
-  it("returns true when session is midway through its duration", () => {
-    const session = createSessionAt(-30); // 30 min into a 60-min session
-    expect(isUnderwaySession(session)).toBe(true);
-  });
-
-  it("returns true near the end of the session duration", () => {
-    const session = createSessionAt(-(FALLBACK_DURATION_MINUTES - 1)); // 1 min before end
-    expect(isUnderwaySession(session)).toBe(true);
-  });
-
-  it("returns false when session duration has fully elapsed", () => {
-    const session = createSessionAt(-120); // 2 hours ago
-    expect(isUnderwaySession(session)).toBe(false);
-  });
-
-  it("returns false when session has not started yet", () => {
-    const session = createSessionAt(30);
-    expect(isUnderwaySession(session)).toBe(false);
-  });
-
-  it("uses the session's own duration_minutes (90-min session is not underway at minute 91)", () => {
-    // Phase 2 rewire: with a longer custom duration, the underway window
-    // extends to match. Boundary check confirms isUnderwaySession reads
-    // session.duration_minutes (not the constant).
-    const session = createSessionAt(-91);
-    session.duration_minutes = 90;
-    expect(isUnderwaySession(session)).toBe(false);
   });
 });
 

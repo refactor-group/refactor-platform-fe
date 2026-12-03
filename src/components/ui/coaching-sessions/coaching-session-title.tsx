@@ -7,10 +7,8 @@ import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching
 import { useGoalsBySession } from "@/lib/api/goals";
 import { useCoachingSessionTopicList } from "@/lib/api/coaching-session-topics";
 import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
-import {
-  isPastSession,
-  isUnderwaySession,
-} from "@/types/coaching-session";
+import { countdownLabel, datePrefix } from "@/lib/coaching-session-countdown";
+import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import {
   coachingSessionTitle,
   COACHING_SESSION_TITLE_PLACEHOLDER,
@@ -25,9 +23,16 @@ import { toast as sonnerToast } from "@/lib/toast";
 import { useEditorCache } from "./editor-cache-context";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { EditableSessionTitle } from "./editable-session-title";
+import { CoachingSessionCountdown } from "./coaching-session-countdown";
 import { PresenceIndicator } from "@/components/ui/presence-indicator";
 import { UserPresence } from "@/types/presence";
 import { type Id, isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general";
+
+const MetaSeparator = () => (
+  <span aria-hidden="true" className="hidden text-muted-foreground/40 sm:inline">
+    ·
+  </span>
+);
 
 const CoachingSessionTitle: FC = () => {
   const timezone = useUserTimezone();
@@ -39,6 +44,7 @@ const CoachingSessionTitle: FC = () => {
   const { topics } = useCoachingSessionTopicList(sessionId);
   const { presenceState } = useEditorCache();
   const isCancelled = useIsCoachingSessionCancelled();
+  const { state, now } = useCoachingSessionCountdown();
 
   const session = currentCoachingSession;
   const relationship = currentCoachingRelationship;
@@ -89,6 +95,8 @@ const CoachingSessionTitle: FC = () => {
 
   const coachName = getCoachName(relationship);
   const coacheeName = getCoacheeName(relationship);
+  const prefix = datePrefix(session, state, now);
+  const showsCountdown = countdownLabel(state).some;
 
   return (
     <div>
@@ -108,14 +116,19 @@ const CoachingSessionTitle: FC = () => {
           <PresenceIndicator presence={presenceOf(relationship.coachee_id)} />
           {coacheeName}
         </span>
-        <span className="text-muted-foreground/40">·</span>
-        <span className="tabular-nums">
-          {isPastSession(session) && "Held on "}
-          {!isPastSession(session) &&
-            !isUnderwaySession(session) &&
-            "Scheduled for "}
+        <MetaSeparator />
+        <span className="basis-full tabular-nums sm:basis-auto">
+          {prefix.some && `${prefix.val} `}
           {formatDateInUserTimezoneWithTZ(session.date, timezone)}
         </span>
+        {showsCountdown && (
+          <>
+            <MetaSeparator />
+            <span className="basis-full sm:basis-auto">
+              <CoachingSessionCountdown state={state} />
+            </span>
+          </>
+        )}
       </p>
     </div>
   );
