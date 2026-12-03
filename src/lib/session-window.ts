@@ -172,3 +172,19 @@ export function utcInstant(dt: DateTime): string {
 export function timeOfDay(dt: DateTime): string {
   return dt.toFormat("h:mm a");
 }
+
+/** Whole minutes to `start`, rounded up so any time left counts as at least one. */
+export function minutesUntil(start: DateTime, now: DateTime): number {
+  return Math.ceil(start.diff(now, "minutes").minutes);
+}
+
+const MINUTES_PER_HOUR = 60;
+
+/** "in 2 hr 25 min"; "now" from the start on, since Imminent covers its first minutes too. */
+export function relativeStartText(minutes: number): string {
+  if (minutes <= 0) return "now";
+  const hours = Math.floor(minutes / MINUTES_PER_HOUR);
+  const rest = minutes % MINUTES_PER_HOUR;
+  if (hours === 0) return `in ${rest} min`;
+  return rest === 0 ? `in ${hours} hr` : `in ${hours} hr ${rest} min`;
+}

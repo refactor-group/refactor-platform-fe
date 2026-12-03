@@ -15,12 +15,12 @@ function session(isoStart: string, liveness: Liveness = "none"): MenuSession {
 function renderList(s: MenuSession, isCurrent = false) {
   const onSelect = vi.fn();
   render(
-    <SessionRow variant="list" session={s} isCurrent={isCurrent} now={now} onSelect={onSelect} />
+    <SessionRow session={s} isCurrent={isCurrent} now={now} onSelect={onSelect} />
   );
   return { onSelect, button: screen.getByRole("button") };
 }
 
-describe("SessionRow list variant", () => {
+describe("SessionRow", () => {
   it("renders a past session", () => {
     const { button } = renderList(session("2026-08-18T10:00"));
     expect(screen.getByText("Tue Aug 18")).toBeInTheDocument();
@@ -60,42 +60,5 @@ describe("SessionRow list variant", () => {
     fireEvent.click(button);
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(onSelect).toHaveBeenCalledWith("id");
-  });
-});
-
-describe("SessionRow today variant", () => {
-  const person = {
-    userId: "u1",
-    firstName: "Ehab",
-    fullName: "Ehab Badawi",
-    initials: "EB",
-  };
-
-  function renderToday(liveness: Liveness) {
-    render(
-      <SessionRow
-        variant="today"
-        session={session("2026-08-25T14:30", liveness)}
-        person={person}
-        onSelect={vi.fn()}
-      />
-    );
-    return screen.getByRole("button");
-  }
-
-  it("shows the person, time and title", () => {
-    renderToday("none");
-    expect(screen.getByText("EB")).toBeInTheDocument();
-    expect(screen.getByText("Ehab Badawi")).toBeInTheDocument();
-    expect(screen.getByText("Today · 2:30 PM")).toBeInTheDocument();
-    expect(screen.getByText("Session 7")).toBeInTheDocument();
-  });
-
-  it("lifts a live session onto the card surface", () => {
-    expect(renderToday("live")).toHaveClass("bg-card");
-  });
-
-  it("keeps a non-live session on the wash", () => {
-    expect(renderToday("none")).not.toHaveClass("bg-card");
   });
 });

@@ -364,9 +364,9 @@ At 1280px, open the dashboard and click Open session in the header.
 
 ### Case G2: Today block
 
-With a session today, open the menu. Repeat once that session has started.
+With two or more sessions today, open the menu before the first starts, while one is under way, and after one has ended.
 
-**Pass:** a "Today" card with an accent wash sits at the top, one row per session today across all coachees: avatar, full name, "Today · {time}" and the session title. Once a session is under way its row turns white and a small accent dot pulses in front of it. Clicking a Today row opens that session.
+**Pass:** a "Today" card with an accent wash sits at the top, a timeline of every session today across all coachees. Each row has its start time on the left, a node on a thin vertical rail, then avatar, full name and the session title. Ended sessions are faded with a pale filled node. Upcoming sessions have a hollow ring node, and only the next one shows "in {time}" beside the name. A session under way turns its row white, pulses a solid node and shows "Live". Between sessions, a thin accent line marks now with the current time, between the last ended session and the next one; it's at the top before the day starts, at the bottom once it's over, and absent while a session is under way. Clicking a Today row opens that session.
 
 ### Case G3: carousel paging and selection
 

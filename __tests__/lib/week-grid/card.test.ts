@@ -54,6 +54,11 @@ describe("cardView", () => {
     expect(view.note).toEqual({ kind: "relative", text: "now", pulse: true, topicCount: 2 });
   });
 
+  it("never reads now before the start", () => {
+    const view = cardView(session("2026-08-18T18:45:20", 0), COACH);
+    expect(view.note).toEqual({ kind: "relative", text: "in 1 min", pulse: true, topicCount: 0 });
+  });
+
   it("writes hours and minutes for a start more than an hour away", () => {
     expect(cardView(session("2026-08-18T20:05:00", 0), COACH).note).toEqual({
       kind: "relative",
