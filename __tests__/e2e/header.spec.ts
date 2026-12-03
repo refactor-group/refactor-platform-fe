@@ -52,7 +52,7 @@ async function mockOrganizations(page: Page) {
   )
 }
 
-// Coaching in two relationships is what shows the Join session trigger.
+// Coaching in two relationships is what shows the Open session trigger.
 const COACHING_TWO = MULTIPLE_RELATIONSHIPS.map(({ id, coachee_id, participants: [coach, coachee] }) =>
   mockRelationship(id, { coach_id: MOCK_USER_ID, coachee_id }, { coach, coachee })
 )
@@ -278,15 +278,15 @@ test.describe('Header items never overlap', () => {
     test(`at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/dashboard')
-      const join = page.getByRole('button', { name: 'Join session' })
-      await expect(join).toBeVisible()
+      const openSession = page.locator('header').getByRole('button', { name: 'Open session menu', exact: true })
+      await expect(openSession).toBeVisible()
       await expect(actionsPill(page)).toHaveAccessibleName(`Actions, ${OPEN_ACTION_COUNT} open`)
 
       const items = {
         tile: orgTile(page),
         actions: actionsPill(page),
         search: page.getByRole('button', { name: 'Open search' }),
-        join,
+        openSession,
         account: page.getByRole('button', { name: 'Account menu' }),
       }
       const boxes: Record<string, Box> = {}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { MenuPerson } from "@/components/ui/join-session/types";
+import type { MenuPerson } from "@/components/ui/open-session/types";
 import type { PickerPerson } from "@/components/ui/person-picker";
 import type { StepDialogLead, StepRailItem } from "@/components/ui/step-dialog";
 import { type Member, type MemberRole, addedMessage, memberOf, summaryLine } from "@/lib/add-relationship-dialog-model";

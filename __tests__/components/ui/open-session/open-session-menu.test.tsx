@@ -3,17 +3,17 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event";
 import { DateTime } from "ts-luxon";
 import { useRouter } from "next/navigation";
-import { JoinSessionMenu } from "@/components/ui/join-session/join-session-menu";
-import type { MenuPerson, MenuSession } from "@/components/ui/join-session/types";
+import { OpenSessionMenu } from "@/components/ui/open-session/open-session-menu";
+import type { MenuPerson, MenuSession } from "@/components/ui/open-session/types";
 import {
-  type JoinSessionMenuModel,
+  type OpenSessionMenuModel,
   type PersonSessionsState,
-  useJoinSessionMenu,
-} from "@/lib/hooks/use-join-session-menu";
+  useOpenSessionMenu,
+} from "@/lib/hooks/use-open-session-menu";
 import { toast } from "@/lib/toast";
 import { None, Some } from "@/types/option";
 
-vi.mock("@/lib/hooks/use-join-session-menu", () => ({ useJoinSessionMenu: vi.fn() }));
+vi.mock("@/lib/hooks/use-open-session-menu", () => ({ useOpenSessionMenu: vi.fn() }));
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn() } }));
 
 const at = (iso: string) => DateTime.fromISO(iso, { zone: "America/Chicago" });
@@ -46,7 +46,7 @@ const loaded: PersonSessionsState = {
 
 const push = vi.fn();
 
-function model(overrides: Partial<JoinSessionMenuModel> = {}): JoinSessionMenuModel {
+function model(overrides: Partial<OpenSessionMenuModel> = {}): OpenSessionMenuModel {
   return {
     today: [{ session: priyaToday, person: priya }],
     todayError: None,
@@ -68,14 +68,14 @@ function model(overrides: Partial<JoinSessionMenuModel> = {}): JoinSessionMenuMo
   };
 }
 
-async function openWith(menu: JoinSessionMenuModel) {
-  vi.mocked(useJoinSessionMenu).mockReturnValue(menu);
-  render(<JoinSessionMenu />);
-  await userEvent.click(screen.getByRole("button", { name: "Join session" }));
+async function openWith(menu: OpenSessionMenuModel) {
+  vi.mocked(useOpenSessionMenu).mockReturnValue(menu);
+  render(<OpenSessionMenu />);
+  await userEvent.click(screen.getByRole("button", { name: "Open session menu" }));
   return screen.getByRole("dialog");
 }
 
-describe("JoinSessionMenu", () => {
+describe("OpenSessionMenu", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(useRouter).mockReturnValue({ push } as unknown as ReturnType<typeof useRouter>);
@@ -122,15 +122,15 @@ describe("JoinSessionMenu", () => {
   });
 
   it("swaps in the loaded list on the same element, so nothing blinks", async () => {
-    vi.mocked(useJoinSessionMenu).mockReturnValue(
+    vi.mocked(useOpenSessionMenu).mockReturnValue(
       model({ sessions: { kind: "loading", previous: Some(loaded) } })
     );
-    const { rerender } = render(<JoinSessionMenu />);
-    await userEvent.click(screen.getByRole("button", { name: "Join session" }));
+    const { rerender } = render(<OpenSessionMenu />);
+    await userEvent.click(screen.getByRole("button", { name: "Open session menu" }));
     const list = within(screen.getByRole("dialog")).getByLabelText("Loading sessions");
 
-    vi.mocked(useJoinSessionMenu).mockReturnValue(model({ sessions: loaded }));
-    rerender(<JoinSessionMenu />);
+    vi.mocked(useOpenSessionMenu).mockReturnValue(model({ sessions: loaded }));
+    rerender(<OpenSessionMenu />);
 
     expect(list).toBeInTheDocument();
     expect(list).toHaveAttribute("aria-busy", "false");

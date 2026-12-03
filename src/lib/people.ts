@@ -1,5 +1,5 @@
 import type { DateTime } from "ts-luxon";
-import type { MenuPerson } from "@/components/ui/join-session/types";
+import type { MenuPerson } from "@/components/ui/open-session/types";
 import { type PersonActivity, personActivity } from "@/lib/person-activity";
 import { sessionStartIn } from "@/lib/session-window";
 import { otherParticipantOf } from "@/lib/participants";

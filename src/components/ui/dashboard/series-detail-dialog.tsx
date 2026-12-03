@@ -10,7 +10,7 @@ import { PersonHeader } from "@/components/ui/person-header";
 import { Pill } from "@/components/ui/pill";
 import { Spinner } from "@/components/ui/spinner";
 import { StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
-import type { MenuPerson } from "@/components/ui/join-session/types";
+import type { MenuPerson } from "@/components/ui/open-session/types";
 import { useCoachingSessionSeries } from "@/lib/api/coaching-session-series";
 import { relativeDayText } from "@/lib/scheduling-copy";
 import { seriesSlotStart, sessionStartIn } from "@/lib/session-window";

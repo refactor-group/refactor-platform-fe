@@ -280,5 +280,5 @@ At 360×740:
 ## 9. Regression
 
 1. The week panel's grid, paging, card menu, drag to move and Schedule session behave as before. Run `week_grid_manual_testing.md` Cases 1.1 to 1.3 and 2.1.
-2. The header's Join session menu still lists today's sessions.
+2. The header's Open session menu still lists today's sessions.
 3. Opening a session from the card loads its Actions panel immediately, with no blank flash. Its data was already fetched for the card.

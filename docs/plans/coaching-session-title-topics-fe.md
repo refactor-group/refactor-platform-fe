@@ -210,7 +210,7 @@ Gates every phase: `npx tsc --noEmit` and `npm run test:run` (Vitest; MSW per
   - Making `title` **required** ripples to every `CoachingSession`/`EnrichedCoachingSession` literal:
     update the factories `createMockSession`/`createMockEnrichedSession` (`__tests__/test-utils.ts`)
     + `defaultCoachingSession` + the create-session form's new-session object; tsc flags the rest.
-  - Migrate goal-as-title display call sites to prefer the title: `join-session-popover.tsx:368`
+  - Migrate goal-as-title display call sites to prefer the title: `open-session/open-session-menu.tsx`
     and `coaching-session-selector.tsx:147` → `coachingSessionTitle(session)`;
     `coaching-session-selector.tsx:203` (relationship-goal label) → prefer `currentCoachingSession`
     title, else keep `goalTitle(goal)`; `enrichSessionForDisplay` (`lib/utils/session.ts:239`) →

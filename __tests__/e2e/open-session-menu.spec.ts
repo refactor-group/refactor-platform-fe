@@ -138,8 +138,8 @@ async function setup(page: Page, context: Parameters<typeof setupAuthentication>
   return nearest
 }
 
-const trigger = (page: Page) => page.getByRole('button', { name: 'Join session' })
-const menu = (page: Page) => page.getByRole('dialog', { name: 'Join session' })
+const trigger = (page: Page) => page.locator('header').getByRole('button', { name: 'Open session menu', exact: true })
+const menu = (page: Page) => page.getByRole('dialog', { name: 'Open session', exact: true })
 const person = (page: Page, firstName: string) =>
   menu(page).locator('button[aria-pressed]').filter({ hasText: firstName })
 const showInactive = (page: Page) => menu(page).getByRole('button', { name: /^Show \d+ inactive$/ })
@@ -152,7 +152,7 @@ async function openMenu(page: Page) {
   await expect(menu(page)).toBeVisible()
 }
 
-test.describe('Join session menu', () => {
+test.describe('Open session menu', () => {
   let nearest: NearestControl
   let requests: NearestRequest[]
 
@@ -173,7 +173,9 @@ test.describe('Join session menu', () => {
 
     const today = menu(page).locator('section').filter({ hasText: 'Today' }).first()
     await expect(today).toContainText('Ehab Badawi')
-    await expect(today).toContainText('Today · 4:30 PM')
+    await expect(today.getByRole('button', { name: /Ehab Badawi/ })).toContainText(/^4:30 PM/)
+    await expect(today).toContainText('in 2 hr 30 min')
+    await expect(today.getByRole('separator', { name: 'Now, 2:00 PM' })).toBeVisible()
     await expect(person(page, 'Ehab')).toHaveAttribute('aria-pressed', 'true')
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
     expect(requests).toEqual([EHAB_TODAY_WINDOW])
@@ -225,13 +227,13 @@ test.describe('Join session menu', () => {
     await expect(person(page, 'Sarah')).toHaveCount(0)
   })
 
-  test('lists the window oldest first', async ({ page }) => {
+  test('lists the window newest first', async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
     await person(page, 'Alex').click()
 
     const titles = menu(page).getByText(/^(Session 1|Saying no to new clients|Session 3)$/)
-    await expect(titles).toHaveText(['Session 1', 'Saying no to new clients', 'Session 3'])
+    await expect(titles).toHaveText(['Session 3', 'Saying no to new clients', 'Session 1'])
   })
 
   test('picking a person re-requests their sessions', async ({ page }) => {

@@ -5,18 +5,18 @@ import { useRouter } from "next/navigation";
 import { ChevronDown, Video } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/components/lib/utils";
-import { PersonCarousel } from "@/components/ui/join-session/person-carousel";
-import { SessionDotStrip } from "@/components/ui/join-session/session-dot-strip";
-import { LIST_DATE_COLUMN, SessionRow } from "@/components/ui/join-session/session-row";
-import { TodayBlock } from "@/components/ui/join-session/today-block";
-import type { MenuPerson, MenuSession } from "@/components/ui/join-session/types";
+import { PersonCarousel } from "@/components/ui/open-session/person-carousel";
+import { SessionDotStrip } from "@/components/ui/open-session/session-dot-strip";
+import { LIST_DATE_COLUMN, SessionRow } from "@/components/ui/open-session/session-row";
+import { TodayBlock } from "@/components/ui/open-session/today-block";
+import type { MenuPerson, MenuSession } from "@/components/ui/open-session/types";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  type JoinSessionMenuModel,
+  type OpenSessionMenuModel,
   type LoadedPersonSessions,
-  useJoinSessionMenu,
-} from "@/lib/hooks/use-join-session-menu";
+  useOpenSessionMenu,
+} from "@/lib/hooks/use-open-session-menu";
 import { shortDate } from "@/lib/session-window";
 import { toast } from "@/lib/toast";
 import type { Id } from "@/types/general";
@@ -34,11 +34,11 @@ function TriggerPill() {
       <Button
         variant="secondary"
         size="sm"
-        aria-label="Join session"
+        aria-label="Open session menu"
         className="px-2.5 data-[state=open]:bg-brand-tint sm:px-3.5"
       >
         <Video />
-        <span className="hidden sm:inline">Join session</span>
+        <span className="hidden sm:inline">Open session</span>
         <ChevronDown />
       </Button>
     </PopoverTrigger>
@@ -86,8 +86,8 @@ function findIn(state: LoadedPersonSessions, id: Id): Option<MenuSession> {
 
 interface LoadedSectionProps {
   state: LoadedPersonSessions;
-  current: JoinSessionMenuModel["current"];
-  now: JoinSessionMenuModel["now"];
+  current: OpenSessionMenuModel["current"];
+  now: OpenSessionMenuModel["now"];
   onOpen: OpenSession;
 }
 
@@ -110,7 +110,6 @@ function LoadedSection({ state, current, now, onOpen }: LoadedSectionProps) {
       {state.list.map((session) => (
         <SessionRow
           key={session.id}
-          variant="list"
           session={session}
           isCurrent={current.some && current.val === session.id}
           now={now}
@@ -145,7 +144,7 @@ function SessionList({ busy, ...props }: SessionListProps) {
   );
 }
 
-function PersonSection({ menu, onOpen }: { menu: JoinSessionMenuModel; onOpen: OpenSession }) {
+function PersonSection({ menu, onOpen }: { menu: OpenSessionMenuModel; onOpen: OpenSession }) {
   const { sessions } = menu;
   const list = { current: menu.current, now: menu.now, onOpen };
   switch (sessions.kind) {
@@ -172,7 +171,7 @@ function Section({ children }: { children: ReactNode }) {
   return <section className="px-1.5 pb-2.5 pt-1.5">{children}</section>;
 }
 
-function MenuBody({ menu, onOpen }: { menu: JoinSessionMenuModel; onOpen: OpenSession }) {
+function MenuBody({ menu, onOpen }: { menu: OpenSessionMenuModel; onOpen: OpenSession }) {
   const openToday = (id: Id) => {
     const entry = menu.today.find((e) => e.session.id === id);
     if (entry) onOpen(entry.session, entry.person);
@@ -184,7 +183,7 @@ function MenuBody({ menu, onOpen }: { menu: JoinSessionMenuModel; onOpen: OpenSe
           <ErrorRow message="Couldn't load today's sessions" retry={menu.todayError.val} />
         </Section>
       ) : (
-        <TodayBlock entries={menu.today} onSelect={openToday} />
+        <TodayBlock entries={menu.today} now={menu.now} onSelect={openToday} />
       )}
       {menu.selectedId.some && (
         <PersonCarousel
@@ -202,9 +201,9 @@ function MenuBody({ menu, onOpen }: { menu: JoinSessionMenuModel; onOpen: OpenSe
   );
 }
 
-export function JoinSessionMenu() {
+export function OpenSessionMenu() {
   const [open, setOpen] = useState(false);
-  const menu = useJoinSessionMenu();
+  const menu = useOpenSessionMenu();
   const router = useRouter();
 
   const handleOpenChange = (next: boolean) => {
@@ -224,7 +223,7 @@ export function JoinSessionMenu() {
       <PopoverContent
         align="end"
         collisionPadding={16}
-        aria-label="Join session"
+        aria-label="Open session"
         className="flex max-h-[min(600px,80vh)] w-[420px] max-w-[calc(100vw-32px)] flex-col overflow-hidden rounded-popover p-0 shadow-popover"
       >
         <MenuBody menu={menu} onOpen={openSession} />

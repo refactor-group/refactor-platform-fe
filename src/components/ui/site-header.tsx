@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 import { cn } from "@/components/lib/utils";
 import { OrgAvatar } from "@/components/ui/avatar";
-import { JoinSessionMenu } from "@/components/ui/join-session/join-session-menu";
+import { OpenSessionMenu } from "@/components/ui/open-session/open-session-menu";
 import { UserMenu } from "@/components/ui/user-menu";
 import { GlobalSearch } from "@/components/ui/search/global-search";
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
@@ -24,7 +24,7 @@ export function SiteHeader() {
         <DestinationNav />
         <div className="flex-1" />
         <GlobalSearch />
-        <JoinSessionSlot />
+        <OpenSessionSlot />
         <UserMenu />
       </div>
     </header>
@@ -100,8 +100,8 @@ function CountBadge({ count }: { count: number }) {
   );
 }
 
-function JoinSessionSlot() {
+function OpenSessionSlot() {
   const showSessionSwitcher = useShowSessionSwitcher();
   if (!showSessionSwitcher) return null;
-  return <JoinSessionMenu />;
+  return <OpenSessionMenu />;
 }

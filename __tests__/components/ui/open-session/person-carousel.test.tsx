@@ -7,8 +7,8 @@ import {
   clampPage,
   pageCount,
   pageOf,
-} from "@/components/ui/join-session/person-carousel";
-import type { CarouselPerson } from "@/components/ui/join-session/types";
+} from "@/components/ui/open-session/person-carousel";
+import type { CarouselPerson } from "@/components/ui/open-session/types";
 
 const people: CarouselPerson[] = Array.from({ length: 7 }, (_, i) => ({
   person: {
