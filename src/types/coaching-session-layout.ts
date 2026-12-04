@@ -23,6 +23,9 @@ export const TRANSCRIPT_PARAM = "transcript";
 export const TRANSCRIPT_OPEN = "1";
 /** Query param naming a transcript segment to jump to; the page drops it once read. */
 export const TRANSCRIPT_SEGMENT_PARAM = "segment";
+/** Query param and value that open the session at its suggested actions; read once, then dropped. */
+export const REVIEW_PARAM = "review";
+export const REVIEW_SUGGESTIONS = "suggestions";
 
 export function isFocusedPanel(value: string): value is FocusedPanel {
   return (

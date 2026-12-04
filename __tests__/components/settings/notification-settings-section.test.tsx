@@ -1,0 +1,98 @@
+import type { ReactNode } from "react";
+import { render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { http, HttpResponse } from "msw";
+import { SWRConfig } from "swr";
+import { server } from "@/test-utils/msw-server";
+import { NotificationSettingsSection } from "@/components/ui/settings/notification-settings-section";
+import { toast } from "@/lib/toast";
+
+vi.mock("@/site.config", () => ({
+  siteConfig: {
+    env: {
+      backendServiceURL: "http://localhost:4000",
+      backendApiVersion: "1.0.0-test",
+    },
+  },
+}));
+
+vi.mock("@/lib/toast", () => ({
+  toast: { error: vi.fn(), success: vi.fn() },
+}));
+
+vi.mock("@/lib/providers/auth-store-provider", () => ({
+  useAuthStore: (selector: (state: unknown) => unknown) => selector({ userId: "user-1" }),
+}));
+
+const URL = "http://localhost:4000/users/user-1/notification_settings";
+
+const settings = (enabled: boolean) =>
+  HttpResponse.json({ status_code: 200, data: { suggested_actions_email_enabled: enabled } });
+
+function Fresh({ children }: { children: ReactNode }) {
+  return <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>;
+}
+
+const renderSection = () =>
+  render(
+    <Fresh>
+      <NotificationSettingsSection />
+    </Fresh>
+  );
+
+const emailSwitch = () => screen.getByRole("switch", { name: "Suggested actions" });
+
+describe("NotificationSettingsSection", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("shows the saved choice once loaded", async () => {
+    server.use(http.get(URL, () => settings(false)));
+    renderSection();
+    await waitFor(() => expect(emailSwitch()).toBeEnabled());
+    expect(emailSwitch()).not.toBeChecked();
+  });
+
+  it("sends only the changed field and confirms", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.get(URL, () => settings(true)),
+      http.put(URL, async ({ request }) => {
+        bodies.push(await request.json());
+        return settings(false);
+      })
+    );
+    renderSection();
+    await waitFor(() => expect(emailSwitch()).toBeChecked());
+
+    await userEvent.click(emailSwitch());
+
+    expect(emailSwitch()).not.toBeChecked();
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Suggested actions email is off"));
+    expect(bodies).toEqual([{ suggested_actions_email_enabled: false }]);
+  });
+
+  it("puts the switch back when the save fails", async () => {
+    server.use(
+      http.get(URL, () => settings(true)),
+      http.put(URL, () => HttpResponse.json({ status_code: 500 }, { status: 500 }))
+    );
+    renderSection();
+    await waitFor(() => expect(emailSwitch()).toBeChecked());
+
+    await userEvent.click(emailSwitch());
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't save that change · Try again"));
+    expect(emailSwitch()).toBeChecked();
+  });
+
+  it("says so when the settings can't load", async () => {
+    server.use(http.get(URL, () => HttpResponse.json({ status_code: 500 }, { status: 500 })));
+    renderSection();
+    expect(
+      await screen.findByText(/Couldn't load your notification settings/)
+    ).toBeInTheDocument();
+  });
+});

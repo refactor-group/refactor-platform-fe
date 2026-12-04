@@ -69,7 +69,9 @@ export function CoachingSessionPanelDesktop({
   reviewActions,
   sessionActions,
   actionSuggestions,
+  suggestionsSettled,
   dismissedSuggestions,
+  reviewSuggestions,
   viewer,
   onSuggestionAccept,
   onSuggestionDismiss,
@@ -289,6 +291,8 @@ export function CoachingSessionPanelDesktop({
               reviewActions={reviewActions}
               sessionActions={sessionActions}
               actionSuggestions={actionSuggestions}
+              suggestionsSettled={suggestionsSettled}
+              reviewSuggestions={reviewSuggestions}
               dismissedSuggestions={dismissedSuggestions}
               viewer={viewer}
               onSuggestionAccept={onSuggestionAccept}

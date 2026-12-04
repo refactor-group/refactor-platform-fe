@@ -626,3 +626,42 @@ test.describe('Suggested actions in dark mode', () => {
     await expect(note).toHaveText('Only John can accept or edit this action.')
   })
 })
+
+test.describe('Opening the session from the suggestions email', () => {
+  const REVIEW_LINK = `/coaching-sessions/${SESSION_ID}?tab=actions&review=suggestions`
+
+  test.beforeEach(async ({ page, context }) => {
+    await setupAuthentication(page, context)
+  })
+
+  test('lands on the suggestions and drops the review param', async ({ page }) => {
+    await page.setViewportSize(DESKTOP)
+    await mockBackend(page, AS_COACH, COACH_SEED)
+    await page.goto(REVIEW_LINK)
+
+    const panel = page.locator('div.hidden.md\\:block')
+    await expect(panel.getByTestId('suggested-actions-group')).toBeVisible()
+    await expect(panel.getByTestId('action-tab-new')).toHaveAttribute('aria-selected', 'true')
+    await expect(page).toHaveURL(/\?tab=actions$/)
+  })
+
+  test('opens the actions sheet on a phone', async ({ page }) => {
+    await page.setViewportSize(PHONE)
+    await mockBackend(page, AS_COACH, COACH_SEED)
+    await page.goto(REVIEW_LINK)
+
+    const sheet = page.getByRole('dialog').filter({ has: page.getByRole('combobox') })
+    await expect(cardWith(sheet, PLAIN)).toBeVisible()
+    await expectNoHorizontalScroll(page)
+  })
+
+  test('says so calmly when nothing is left to review', async ({ page }) => {
+    await page.setViewportSize(DESKTOP)
+    await mockBackend(page, AS_COACH, { pending: [], dismissed: [] })
+    await page.goto(REVIEW_LINK)
+
+    const panel = page.locator('div.hidden.md\\:block')
+    await expect(panel.getByText('No suggested actions left to review')).toBeVisible()
+    await expect(panel.getByTestId('suggested-actions-group')).toHaveCount(0)
+  })
+})

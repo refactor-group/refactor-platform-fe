@@ -53,7 +53,12 @@ import {
   NO_AFTER_SESSION_LOCK,
   type AfterSessionLock,
 } from "@/types/after-session-lock";
-import { FocusedPanel, TRANSCRIPT_SEGMENT_PARAM } from "@/types/coaching-session-layout";
+import {
+  FocusedPanel,
+  REVIEW_PARAM,
+  REVIEW_SUGGESTIONS,
+  TRANSCRIPT_SEGMENT_PARAM,
+} from "@/types/coaching-session-layout";
 
 import { DateTime } from "ts-luxon";
 
@@ -146,6 +151,14 @@ export default function CoachingSessionsPage() {
       : panelParam === PanelSection.Actions
         ? PanelSection.Actions
         : PanelSection.Topics;
+
+  // A review link applies once: kept for this visit, dropped from the URL so a reload doesn't replay it.
+  const [reviewSuggestions] = useState(
+    () => searchParams.get(REVIEW_PARAM) === REVIEW_SUGGESTIONS
+  );
+  useEffect(() => {
+    if (searchParams.has(REVIEW_PARAM)) replaceSearchParams((p) => p.delete(REVIEW_PARAM));
+  }, [searchParams, replaceSearchParams]);
 
   const timezone = useUserTimezone();
 
@@ -395,6 +408,7 @@ export default function CoachingSessionsPage() {
               onSectionChange={handlePanelSectionChange}
               noteSelection={noteSelection}
               onShowInTranscript={handleShowInTranscript}
+              reviewSuggestions={reviewSuggestions}
             />
           )}
 

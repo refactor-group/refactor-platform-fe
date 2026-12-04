@@ -17,6 +17,8 @@ import { CoachingSessionPanelSelector, PanelSection } from "@/components/ui/coac
 import { AgreementSectionContent } from "@/components/ui/coaching-sessions/agreement-section-content";
 import { ActionSectionContent } from "@/components/ui/coaching-sessions/action-section-content";
 import { TopicSectionContent } from "@/components/ui/coaching-sessions/topic-section-content";
+import { useMediaQuery } from "@/lib/hooks/use-media-query";
+import { PANEL_DESKTOP_QUERY } from "@/lib/breakpoints";
 import { SuggestionScanButton } from "@/components/ui/coaching-sessions/suggestion-scan-button";
 import type { CoachingSessionPanelSharedProps } from "@/components/ui/coaching-sessions/coaching-session-panel";
 import type { Id } from "@/types/general";
@@ -54,7 +56,9 @@ export function CoachingSessionPanelMobile({
   reviewActions,
   sessionActions,
   actionSuggestions,
+  suggestionsSettled,
   dismissedSuggestions,
+  reviewSuggestions,
   viewer,
   onSuggestionAccept,
   onSuggestionDismiss,
@@ -82,6 +86,14 @@ export function CoachingSessionPanelMobile({
   locale,
 }: CoachingSessionPanelSharedProps) {
   const [isOpen, setIsOpen] = useState(false);
+
+  // A review link opens the sheet once, on a phone; the desktop panel is already showing.
+  const desktop = useMediaQuery(PANEL_DESKTOP_QUERY);
+  const [reviewHandled, setReviewHandled] = useState(false);
+  if (reviewSuggestions && !reviewHandled && desktop.some) {
+    setReviewHandled(true);
+    if (!desktop.val) setIsOpen(true);
+  }
 
   // Wrap onUnlink to close the sheet so the undo toast is accessible
   const handleUnlink = (goalId: string) => {
@@ -250,6 +262,8 @@ export function CoachingSessionPanelMobile({
                 reviewActions={reviewActions}
                 sessionActions={sessionActions}
                 actionSuggestions={actionSuggestions}
+                suggestionsSettled={suggestionsSettled}
+                reviewSuggestions={reviewSuggestions}
                 dismissedSuggestions={dismissedSuggestions}
                 viewer={viewer}
                 onSuggestionAccept={onSuggestionAccept}
