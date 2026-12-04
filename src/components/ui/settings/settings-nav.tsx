@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Clock, Puzzle, Settings, Video } from "lucide-react";
+import { Bell, Clock, Puzzle, Settings, Video } from "lucide-react";
 import { cn } from "@/components/lib/utils";
 
 import type { FC, ComponentType } from "react";
@@ -25,6 +25,7 @@ const NAV_GROUPS: NavGroup[] = [
     icon: Settings,
     children: [
       { title: "Scheduling", href: "/settings/preferences", icon: Clock },
+      { title: "Notifications", href: "/settings/notifications", icon: Bell },
     ],
   },
   {
