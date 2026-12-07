@@ -19,10 +19,6 @@ import type { NotificationSettings } from "@/types/notification-settings";
 
 const SUGGESTED_ACTIONS_EMAIL_ID = "suggested-actions-email";
 
-function savedMessage(enabled: boolean): string {
-  return enabled ? "Suggested actions email is on" : "Suggested actions email is off";
-}
-
 export const NotificationSettingsSection: FC = () => {
   const userId = useAuthStore((state) => state.userId);
   const { settings, isError, update } = useNotificationSettings(userId);
@@ -40,16 +36,14 @@ export const NotificationSettingsSection: FC = () => {
   const toggle = (current: NotificationSettings, enabled: boolean) => {
     setSaving(true);
     return update(current, { suggested_actions_email_enabled: enabled })
-      .match(
-      (saved) => toast.success(savedMessage(saved.suggested_actions_email_enabled)),
-      (error) =>
+      .mapErr((error) =>
         toast.error(
           isForbiddenError(error)
             ? PERMISSION_DENIED_MESSAGE
             : "Couldn't save that change · Try again"
         )
       )
-      .finally(() => setSaving(false));
+      .then(() => setSaving(false));
   };
 
   return (

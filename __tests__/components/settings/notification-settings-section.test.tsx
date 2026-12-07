@@ -55,7 +55,7 @@ describe("NotificationSettingsSection", () => {
     expect(emailSwitch()).not.toBeChecked();
   });
 
-  it("sends only the changed field and confirms", async () => {
+  it("sends only the changed field, without a success toast", async () => {
     const bodies: unknown[] = [];
     server.use(
       http.get(SETTINGS_URL, () => settings(true)),
@@ -70,8 +70,9 @@ describe("NotificationSettingsSection", () => {
     await userEvent.click(emailSwitch());
 
     expect(emailSwitch()).not.toBeChecked();
-    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Suggested actions email is off"));
-    expect(bodies).toEqual([{ suggested_actions_email_enabled: false }]);
+    await waitFor(() => expect(bodies).toEqual([{ suggested_actions_email_enabled: false }]));
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
   });
 
   it("ignores a second flip until the first save lands", async () => {
@@ -91,11 +92,15 @@ describe("NotificationSettingsSection", () => {
     await userEvent.click(emailSwitch());
     await waitFor(() => expect(puts).toBe(1));
     await userEvent.click(emailSwitch());
-    land();
-
-    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
     expect(puts).toBe(1);
     expect(emailSwitch()).not.toBeChecked();
+
+    land();
+    // Once the save lands, the switch takes clicks again.
+    await waitFor(async () => {
+      await userEvent.click(emailSwitch());
+      expect(puts).toBe(2);
+    });
   });
 
   it("puts the switch back when the save fails", async () => {
