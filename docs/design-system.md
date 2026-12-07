@@ -555,13 +555,23 @@ pill, padded for the safe area.
 
 The backend's transactional emails mirror these tokens. Their stylesheet
 (`refactor-platform-rs` `domain/templates/email/base.html`) holds the hex values, light and
-dark, of `background`, `card`, `foreground`, `ink-2`, `muted-foreground`, `faint`, `fill`,
-`hairline`, `border` and `primary`. The reschedule email's "Now" panel also uses `brand`
-(`#5b5fe8` / `#7b7ff0`), `brand-tint` (`#eef0fc` / `#22233a`) and `brand-border`
-(`#dcdff6` / `#34366a`); its "Before" panel uses the muted greys. The emails also take the
-16px card radius and Inter. See `refactor-platform-rs`
-`docs/architecture/email_composition.md`. When one of those tokens changes here, change it
-there in the same release.
+dark, of `background`, `well`, `card`, `foreground`, `ink-2`, `muted-foreground`, `faint`,
+`fill`, `hairline`, `border`, `border-hover`, `warning-text` and `primary`. The reschedule
+email's "Now" panel also uses `brand` (`#5b5fe8` / `#7b7ff0`), `brand-tint` (`#eef0fc` /
+`#22233a`) and `brand-border` (`#dcdff6` / `#34366a`); its "Before" panel uses the muted
+greys. The emails also take the 16px card radius and Inter.
+
+Every email's header is the R monogram with a "Refactor Coach" wordmark beside it, set as
+`app/page.tsx` sets the logo and `siteConfig.name`: 18px, weight 500, `foreground`
+(`#0a0a0a` / `#f4f4f5`), 10px gap.
+
+The suggested actions email follows the app's suggestion block: a dashed `border-hover`
+border (`#d4d4d8` / `#3f3f46`) marks it as not real yet, on a `well` fill with a 12px
+radius; the title is 15px/500, the meta line 13px/400 `muted-foreground`, and a possible
+duplicate gets a `warning-text` line (`#92400e` / `#f2b25a`).
+
+See `refactor-platform-rs` `docs/architecture/email_composition.md`. When one of those
+tokens changes here, change it there in the same release.
 
 ---
 
