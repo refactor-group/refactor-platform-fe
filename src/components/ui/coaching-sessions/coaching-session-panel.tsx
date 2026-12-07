@@ -133,7 +133,14 @@ export interface CoachingSessionPanelSharedProps {
   reviewActions: Action[];
   sessionActions: Action[];
   actionSuggestions: ActionSuggestion[];
+  /** True once the pending suggestions have loaded without error. */
+  suggestionsSettled: boolean;
   dismissedSuggestions?: ActionSuggestion[];
+  /** Opened to review the suggested actions, e.g. from the summary email. */
+  reviewSuggestions: boolean;
+  /** The phone sheet should open for the review; cleared once the user closes it. */
+  reviewSheetPending: boolean;
+  onReviewSheetClosed: () => void;
   /** Coachee unless the viewer is the coach. */
   viewer: RelationshipViewer;
   /** Suggestion review stays available when the session's sections are locked. */
@@ -351,6 +358,8 @@ export function GoalFlowPages({
   }
 }
 
+const noop = () => {};
+
 // ── Coaching Session Panel (main export) ─────────────────────────────
 
 interface CoachingSessionPanelProps {
@@ -376,6 +385,11 @@ interface CoachingSessionPanelProps {
   noteSelection?: Option<NoteSelection>;
   /** Shows a suggestion's quoted segment in the transcript. */
   onShowInTranscript?: (segmentId: Id) => void;
+  /** Opened to review the suggested actions, e.g. from the summary email. */
+  reviewSuggestions?: boolean;
+  /** The phone sheet should open for the review; cleared once the user closes it. */
+  reviewSheetPending?: boolean;
+  onReviewSheetClosed?: () => void;
 }
 
 export function CoachingSessionPanel({
@@ -388,6 +402,9 @@ export function CoachingSessionPanel({
   onSectionChange: onSectionChangeExternal,
   noteSelection = None,
   onShowInTranscript,
+  reviewSuggestions = false,
+  reviewSheetPending = false,
+  onReviewSheetClosed = noop,
 }: CoachingSessionPanelProps) {
   // ── Resolve user/relationship context for actions ───────────────
   const userId = useAuthStore((state) => state.userId);
@@ -805,8 +822,12 @@ export function CoachingSessionPanel({
     coachingRelationshipId,
     nameOf,
   });
-  const { suggestions: actionSuggestions, refresh: refreshPending } =
-    useActionSuggestionList(coachingSessionId);
+  const {
+    suggestions: actionSuggestions,
+    isLoading: suggestionsLoading,
+    isError: suggestionsError,
+    refresh: refreshPending,
+  } = useActionSuggestionList(coachingSessionId);
   const { suggestions: dismissedSuggestions, refresh: refreshDismissed } =
     useDismissedActionSuggestionList(coachingSessionId);
   const refreshSuggestions = useCallback(() => {
@@ -1155,7 +1176,11 @@ export function CoachingSessionPanel({
     reviewActions: panelReviewActions,
     sessionActions,
     actionSuggestions,
+    suggestionsSettled: !suggestionsLoading && !suggestionsError,
     dismissedSuggestions,
+    reviewSuggestions,
+    reviewSheetPending,
+    onReviewSheetClosed,
     viewer,
     onSuggestionAccept: readOnly ? undefined : suggestionReview.accept,
     onSuggestionDismiss: readOnly ? undefined : suggestionReview.dismiss,

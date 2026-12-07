@@ -44,6 +44,10 @@ export interface ActionSectionContentProps {
   sessionActions: Action[];
   /** Pending transcript suggestions, shown in the New tab; never locked. */
   actionSuggestions?: ActionSuggestion[];
+  /** True once the pending suggestions have loaded without error. */
+  suggestionsSettled?: boolean;
+  /** Opens on New and says so when no suggestions are left to review. */
+  reviewSuggestions?: boolean;
   /** Dismissed transcript suggestions, collapsed under the pending ones. */
   dismissedSuggestions?: ActionSuggestion[];
   /** Decides who may act on a suggestion. */
@@ -89,6 +93,8 @@ export function ActionSectionContent({
   reviewActions,
   sessionActions,
   actionSuggestions = [],
+  suggestionsSettled = false,
+  reviewSuggestions = false,
   dismissedSuggestions = [],
   viewer = RESTRICTED_VIEWER,
   onSuggestionAccept,
@@ -119,12 +125,12 @@ export function ActionSectionContent({
   const searchParams = useSearchParams();
   const replaceSearchParams = useReplaceSearchParams();
   const [activeTab, setActiveTab] = useState<ActionTab>(() =>
-    searchParams.get("actions") === "due" ? "due" : "new"
+    !reviewSuggestions && searchParams.get("actions") === "due" ? "due" : "new"
   );
 
-  // ?actions applies once; drop it so a later visit or reload opens on New.
+  // ?actions applies once; drop it so a later visit or reload opens on New. A review link's page drops it.
   useEffect(() => {
-    if (!searchParams.has("actions")) return;
+    if (reviewSuggestions || !searchParams.has("actions")) return;
     replaceSearchParams((params) => params.delete("actions"));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only
   }, []);
@@ -425,6 +431,15 @@ export function ActionSectionContent({
               }}
             />
           </div>
+        )}
+        {reviewSuggestions && suggestionsSettled && visibleSuggestions.length === 0 && (
+          <p
+            data-testid="no-suggestions-left"
+            className="mb-4 flex items-center gap-1.5 text-xs text-muted-foreground"
+          >
+            <Sparkles className="h-3.5 w-3.5" aria-hidden />
+            No suggested actions left to review
+          </p>
         )}
         {visibleSuggestions.length > 0 && (
           <div data-testid="suggested-actions-group" className="mb-4 flex flex-col gap-3">

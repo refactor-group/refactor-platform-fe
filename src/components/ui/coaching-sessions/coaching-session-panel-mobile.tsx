@@ -17,6 +17,8 @@ import { CoachingSessionPanelSelector, PanelSection } from "@/components/ui/coac
 import { AgreementSectionContent } from "@/components/ui/coaching-sessions/agreement-section-content";
 import { ActionSectionContent } from "@/components/ui/coaching-sessions/action-section-content";
 import { TopicSectionContent } from "@/components/ui/coaching-sessions/topic-section-content";
+import { useMediaQuery } from "@/lib/hooks/use-media-query";
+import { PANEL_DESKTOP_QUERY } from "@/lib/breakpoints";
 import { SuggestionScanButton } from "@/components/ui/coaching-sessions/suggestion-scan-button";
 import type { CoachingSessionPanelSharedProps } from "@/components/ui/coaching-sessions/coaching-session-panel";
 import type { Id } from "@/types/general";
@@ -54,7 +56,11 @@ export function CoachingSessionPanelMobile({
   reviewActions,
   sessionActions,
   actionSuggestions,
+  suggestionsSettled,
   dismissedSuggestions,
+  reviewSuggestions,
+  reviewSheetPending,
+  onReviewSheetClosed,
   viewer,
   onSuggestionAccept,
   onSuggestionDismiss,
@@ -83,9 +89,17 @@ export function CoachingSessionPanelMobile({
 }: CoachingSessionPanelSharedProps) {
   const [isOpen, setIsOpen] = useState(false);
 
+  // A review link holds the sheet open on a phone until it's closed; the desktop panel already shows.
+  const desktop = useMediaQuery(PANEL_DESKTOP_QUERY);
+  const sheetOpen = isOpen || (reviewSheetPending && desktop.some && !desktop.val);
+  const closeSheet = () => {
+    setIsOpen(false);
+    onReviewSheetClosed();
+  };
+
   // Wrap onUnlink to close the sheet so the undo toast is accessible
   const handleUnlink = (goalId: string) => {
-    setIsOpen(false);
+    closeSheet();
     onUnlink(goalId);
   };
 
@@ -105,7 +119,7 @@ export function CoachingSessionPanelMobile({
   // Close the sheet first so the transcript is visible.
   const handleShowInTranscript = onShowInTranscript
     ? (segmentId: Id) => {
-        setIsOpen(false);
+        closeSheet();
         onShowInTranscript(segmentId);
       }
     : undefined;
@@ -115,7 +129,8 @@ export function CoachingSessionPanelMobile({
     if (!open && flow.step !== GoalFlowStep.Idle) {
       goalFlow.handleCancel();
     }
-    setIsOpen(open);
+    if (open) setIsOpen(true);
+    else closeSheet();
   };
 
   // Trigger button label
@@ -144,7 +159,7 @@ export function CoachingSessionPanelMobile({
       </Button>
 
       {/* Sheet overlay */}
-      <Sheet open={isOpen} onOpenChange={handleOpenChange}>
+      <Sheet open={sheetOpen} onOpenChange={handleOpenChange}>
         <SheetContent
           side="bottom"
           className="max-h-[85vh] flex flex-col rounded-t-xl p-0"
@@ -250,6 +265,8 @@ export function CoachingSessionPanelMobile({
                 reviewActions={reviewActions}
                 sessionActions={sessionActions}
                 actionSuggestions={actionSuggestions}
+                suggestionsSettled={suggestionsSettled}
+                reviewSuggestions={reviewSuggestions}
                 dismissedSuggestions={dismissedSuggestions}
                 viewer={viewer}
                 onSuggestionAccept={onSuggestionAccept}
