@@ -25,7 +25,7 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (selector: (state: unknown) => unknown) => selector({ userId: "user-1" }),
 }));
 
-const URL = "http://localhost:4000/users/user-1/notification_settings";
+const SETTINGS_URL = "http://localhost:4000/users/user-1/notification_settings";
 
 const settings = (enabled: boolean) =>
   HttpResponse.json({ status_code: 200, data: { suggested_actions_email_enabled: enabled } });
@@ -49,7 +49,7 @@ describe("NotificationSettingsSection", () => {
   });
 
   it("shows the saved choice once loaded", async () => {
-    server.use(http.get(URL, () => settings(false)));
+    server.use(http.get(SETTINGS_URL, () => settings(false)));
     renderSection();
     await waitFor(() => expect(emailSwitch()).toBeEnabled());
     expect(emailSwitch()).not.toBeChecked();
@@ -58,8 +58,8 @@ describe("NotificationSettingsSection", () => {
   it("sends only the changed field and confirms", async () => {
     const bodies: unknown[] = [];
     server.use(
-      http.get(URL, () => settings(true)),
-      http.put(URL, async ({ request }) => {
+      http.get(SETTINGS_URL, () => settings(true)),
+      http.put(SETTINGS_URL, async ({ request }) => {
         bodies.push(await request.json());
         return settings(false);
       })
@@ -74,10 +74,34 @@ describe("NotificationSettingsSection", () => {
     expect(bodies).toEqual([{ suggested_actions_email_enabled: false }]);
   });
 
+  it("ignores a second flip until the first save lands", async () => {
+    let puts = 0;
+    let land = () => {};
+    server.use(
+      http.get(SETTINGS_URL, () => settings(true)),
+      http.put(SETTINGS_URL, async () => {
+        puts += 1;
+        await new Promise<void>((resolve) => (land = resolve));
+        return settings(false);
+      })
+    );
+    renderSection();
+    await waitFor(() => expect(emailSwitch()).toBeChecked());
+
+    await userEvent.click(emailSwitch());
+    await waitFor(() => expect(puts).toBe(1));
+    await userEvent.click(emailSwitch());
+    land();
+
+    await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+    expect(puts).toBe(1);
+    expect(emailSwitch()).not.toBeChecked();
+  });
+
   it("puts the switch back when the save fails", async () => {
     server.use(
-      http.get(URL, () => settings(true)),
-      http.put(URL, () => HttpResponse.json({ status_code: 500 }, { status: 500 }))
+      http.get(SETTINGS_URL, () => settings(true)),
+      http.put(SETTINGS_URL, () => HttpResponse.json({ status_code: 500 }, { status: 500 }))
     );
     renderSection();
     await waitFor(() => expect(emailSwitch()).toBeChecked());
@@ -89,7 +113,7 @@ describe("NotificationSettingsSection", () => {
   });
 
   it("says so when the settings can't load", async () => {
-    server.use(http.get(URL, () => HttpResponse.json({ status_code: 500 }, { status: 500 })));
+    server.use(http.get(SETTINGS_URL, () => HttpResponse.json({ status_code: 500 }, { status: 500 })));
     renderSection();
     expect(
       await screen.findByText(/Couldn't load your notification settings/)

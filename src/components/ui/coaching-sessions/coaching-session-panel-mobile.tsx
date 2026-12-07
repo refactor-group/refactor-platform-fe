@@ -59,6 +59,8 @@ export function CoachingSessionPanelMobile({
   suggestionsSettled,
   dismissedSuggestions,
   reviewSuggestions,
+  reviewSheetPending,
+  onReviewSheetClosed,
   viewer,
   onSuggestionAccept,
   onSuggestionDismiss,
@@ -87,17 +89,17 @@ export function CoachingSessionPanelMobile({
 }: CoachingSessionPanelSharedProps) {
   const [isOpen, setIsOpen] = useState(false);
 
-  // A review link opens the sheet once, on a phone; the desktop panel is already showing.
+  // A review link holds the sheet open on a phone until it's closed; the desktop panel already shows.
   const desktop = useMediaQuery(PANEL_DESKTOP_QUERY);
-  const [reviewHandled, setReviewHandled] = useState(false);
-  if (reviewSuggestions && !reviewHandled && desktop.some) {
-    setReviewHandled(true);
-    if (!desktop.val) setIsOpen(true);
-  }
+  const sheetOpen = isOpen || (reviewSheetPending && desktop.some && !desktop.val);
+  const closeSheet = () => {
+    setIsOpen(false);
+    onReviewSheetClosed();
+  };
 
   // Wrap onUnlink to close the sheet so the undo toast is accessible
   const handleUnlink = (goalId: string) => {
-    setIsOpen(false);
+    closeSheet();
     onUnlink(goalId);
   };
 
@@ -117,7 +119,7 @@ export function CoachingSessionPanelMobile({
   // Close the sheet first so the transcript is visible.
   const handleShowInTranscript = onShowInTranscript
     ? (segmentId: Id) => {
-        setIsOpen(false);
+        closeSheet();
         onShowInTranscript(segmentId);
       }
     : undefined;
@@ -127,7 +129,8 @@ export function CoachingSessionPanelMobile({
     if (!open && flow.step !== GoalFlowStep.Idle) {
       goalFlow.handleCancel();
     }
-    setIsOpen(open);
+    if (open) setIsOpen(true);
+    else closeSheet();
   };
 
   // Trigger button label
@@ -156,7 +159,7 @@ export function CoachingSessionPanelMobile({
       </Button>
 
       {/* Sheet overlay */}
-      <Sheet open={isOpen} onOpenChange={handleOpenChange}>
+      <Sheet open={sheetOpen} onOpenChange={handleOpenChange}>
         <SheetContent
           side="bottom"
           className="max-h-[85vh] flex flex-col rounded-t-xl p-0"

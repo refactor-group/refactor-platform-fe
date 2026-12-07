@@ -128,9 +128,9 @@ export function ActionSectionContent({
     !reviewSuggestions && searchParams.get("actions") === "due" ? "due" : "new"
   );
 
-  // ?actions applies once; drop it so a later visit or reload opens on New.
+  // ?actions applies once; drop it so a later visit or reload opens on New. A review link's page drops it.
   useEffect(() => {
-    if (!searchParams.has("actions")) return;
+    if (reviewSuggestions || !searchParams.has("actions")) return;
     replaceSearchParams((params) => params.delete("actions"));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- mount only
   }, []);

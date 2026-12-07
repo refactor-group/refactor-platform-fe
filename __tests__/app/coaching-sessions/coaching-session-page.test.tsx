@@ -724,6 +724,29 @@ describe('CoachingSessionsPage - Panel visibility across URL states', () => {
       )
     })
 
+    it('opens Actions for a review link without a section', async () => {
+      const replace = routerReplace()
+      atUrl('review=suggestions')
+      render(page())
+      await waitFor(() =>
+        expect(replace).toHaveBeenCalledWith('/coaching-sessions/session-123?panel=actions', {
+          scroll: false,
+        })
+      )
+    })
+
+    it('drops a one-time ?actions with the review param in one replace', async () => {
+      const replace = routerReplace()
+      atUrl('tab=actions&review=suggestions&actions=due')
+      render(page())
+      await waitFor(() =>
+        expect(replace).toHaveBeenCalledWith('/coaching-sessions/session-123?tab=actions', {
+          scroll: false,
+        })
+      )
+      expect(replace).toHaveBeenCalledTimes(1)
+    })
+
     it('drops an empty segment param', async () => {
       const replace = routerReplace()
       atUrl('transcript=1&segment=')

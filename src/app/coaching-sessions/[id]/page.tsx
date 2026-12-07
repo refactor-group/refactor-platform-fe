@@ -141,9 +141,14 @@ export default function CoachingSessionsPage() {
   const searchParams = useSearchParams();
   const replaceSearchParams = useReplaceSearchParams();
 
+  const reviewLink = searchParams.get(REVIEW_PARAM) === REVIEW_SUGGESTIONS;
+
   // Panel section persisted via URL param "panel".
   // Also recognize the legacy "tab" param so old bookmarks still work.
-  const panelParam = searchParams.get("panel") ?? searchParams.get("tab");
+  const panelParam =
+    searchParams.get("panel") ??
+    searchParams.get("tab") ??
+    (reviewLink ? PanelSection.Actions : null);
   const panelSection = panelParam === PanelSection.Goals
     ? PanelSection.Goals
     : panelParam === PanelSection.Agreements
@@ -153,12 +158,20 @@ export default function CoachingSessionsPage() {
         : PanelSection.Topics;
 
   // A review link applies once: kept for this visit, dropped from the URL so a reload doesn't replay it.
-  const [reviewSuggestions] = useState(
-    () => searchParams.get(REVIEW_PARAM) === REVIEW_SUGGESTIONS
-  );
+  const [reviewSuggestions] = useState(reviewLink);
+  // The phone sheet opens for it until the user first closes it.
+  const [reviewSheetPending, setReviewSheetPending] = useState(reviewLink);
+  const handleReviewSheetClosed = useCallback(() => setReviewSheetPending(false), []);
   useEffect(() => {
-    if (searchParams.has(REVIEW_PARAM)) replaceSearchParams((p) => p.delete(REVIEW_PARAM));
-  }, [searchParams, replaceSearchParams]);
+    if (!searchParams.has(REVIEW_PARAM)) return;
+    // One replace for every one-time param, so separate replaces can't undo each other.
+    replaceSearchParams((p) => {
+      p.delete(REVIEW_PARAM);
+      if (!reviewLink) return;
+      p.delete("actions");
+      if (!p.has("panel") && !p.has("tab")) p.set("panel", PanelSection.Actions);
+    });
+  }, [searchParams, reviewLink, replaceSearchParams]);
 
   const timezone = useUserTimezone();
 
@@ -409,6 +422,8 @@ export default function CoachingSessionsPage() {
               noteSelection={noteSelection}
               onShowInTranscript={handleShowInTranscript}
               reviewSuggestions={reviewSuggestions}
+              reviewSheetPending={reviewSheetPending}
+              onReviewSheetClosed={handleReviewSheetClosed}
             />
           )}
 

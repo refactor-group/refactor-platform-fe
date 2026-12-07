@@ -138,6 +138,9 @@ export interface CoachingSessionPanelSharedProps {
   dismissedSuggestions?: ActionSuggestion[];
   /** Opened to review the suggested actions, e.g. from the summary email. */
   reviewSuggestions: boolean;
+  /** The phone sheet should open for the review; cleared once the user closes it. */
+  reviewSheetPending: boolean;
+  onReviewSheetClosed: () => void;
   /** Coachee unless the viewer is the coach. */
   viewer: RelationshipViewer;
   /** Suggestion review stays available when the session's sections are locked. */
@@ -355,6 +358,8 @@ export function GoalFlowPages({
   }
 }
 
+const noop = () => {};
+
 // ── Coaching Session Panel (main export) ─────────────────────────────
 
 interface CoachingSessionPanelProps {
@@ -382,6 +387,9 @@ interface CoachingSessionPanelProps {
   onShowInTranscript?: (segmentId: Id) => void;
   /** Opened to review the suggested actions, e.g. from the summary email. */
   reviewSuggestions?: boolean;
+  /** The phone sheet should open for the review; cleared once the user closes it. */
+  reviewSheetPending?: boolean;
+  onReviewSheetClosed?: () => void;
 }
 
 export function CoachingSessionPanel({
@@ -395,6 +403,8 @@ export function CoachingSessionPanel({
   noteSelection = None,
   onShowInTranscript,
   reviewSuggestions = false,
+  reviewSheetPending = false,
+  onReviewSheetClosed = noop,
 }: CoachingSessionPanelProps) {
   // ── Resolve user/relationship context for actions ───────────────
   const userId = useAuthStore((state) => state.userId);
@@ -1169,6 +1179,8 @@ export function CoachingSessionPanel({
     suggestionsSettled: !suggestionsLoading && !suggestionsError,
     dismissedSuggestions,
     reviewSuggestions,
+    reviewSheetPending,
+    onReviewSheetClosed,
     viewer,
     onSuggestionAccept: readOnly ? undefined : suggestionReview.accept,
     onSuggestionDismiss: readOnly ? undefined : suggestionReview.dismiss,

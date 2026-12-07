@@ -191,6 +191,20 @@ describe("ActionSectionContent", () => {
       expect(params.has("actions")).toBe(false);
     });
 
+    it("leaves ?actions for the page to drop on a review link", () => {
+      vi.mocked(useSearchParams).mockReturnValueOnce(
+        new URLSearchParams({ actions: "due" }) as never
+      );
+
+      render(
+        <Wrapper>
+          <ActionSectionContent {...baseProps({ reviewSuggestions: true })} />
+        </Wrapper>
+      );
+
+      expect(replaceSearchParams).not.toHaveBeenCalled();
+    });
+
     it("leaves the URL alone without ?actions", () => {
       render(
         <Wrapper>

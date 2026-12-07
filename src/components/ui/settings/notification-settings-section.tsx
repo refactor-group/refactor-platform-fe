@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import type { FC } from "react";
 import { toast } from "@/lib/toast";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
@@ -25,6 +26,8 @@ function savedMessage(enabled: boolean): string {
 export const NotificationSettingsSection: FC = () => {
   const userId = useAuthStore((state) => state.userId);
   const { settings, isError, update } = useNotificationSettings(userId);
+  // One save at a time, so an older reply can't land after a newer one.
+  const [saving, setSaving] = useState(false);
 
   if (settings.none && isError) {
     return (
@@ -34,8 +37,10 @@ export const NotificationSettingsSection: FC = () => {
     );
   }
 
-  const toggle = (current: NotificationSettings, enabled: boolean) =>
-    update(current, { suggested_actions_email_enabled: enabled }).match(
+  const toggle = (current: NotificationSettings, enabled: boolean) => {
+    setSaving(true);
+    return update(current, { suggested_actions_email_enabled: enabled })
+      .match(
       (saved) => toast.success(savedMessage(saved.suggested_actions_email_enabled)),
       (error) =>
         toast.error(
@@ -43,7 +48,9 @@ export const NotificationSettingsSection: FC = () => {
             ? PERMISSION_DENIED_MESSAGE
             : "Couldn't save that change · Try again"
         )
-    );
+      )
+      .finally(() => setSaving(false));
+  };
 
   return (
     <FieldSet>
@@ -62,7 +69,7 @@ export const NotificationSettingsSection: FC = () => {
             disabled={settings.none}
             checked={settings.some && settings.val.suggested_actions_email_enabled}
             onCheckedChange={(enabled) => {
-              if (settings.some) void toggle(settings.val, enabled);
+              if (settings.some && !saving) void toggle(settings.val, enabled);
             }}
           />
         </Field>
