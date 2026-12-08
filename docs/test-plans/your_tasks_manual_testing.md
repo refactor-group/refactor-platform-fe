@@ -54,7 +54,7 @@ The automated coverage is listed in the Tests section of `docs/implementation-pl
 
    **Variants**, made by rescheduling or canceling from the week grid's card menu, then restored:
    - **One week day:** move F to day X. The week card reads "{N} due before {weekday}'s sessions", with X's weekday.
-   - **One week session:** cancel F. The week card reads "{N} due before {weekday}'s session".
+   - **One week session:** cancel F, and move G's day-X session into next week. D is then the only session this week, and the week card reads "{N} due before {weekday}'s session". Every session in the window counts, Ready ones included, so G's day-X session must leave too. Restore both before Case 3.11 and section 4.
    - **Starting soon:** reschedule B to start 5 minutes from now, for Cases 3.15 and 4.16.
    - **Back to Review:** to return a session to Review after the coach has viewed it, log in as A and add a topic to it.
    - **One new topic:** as the coach, open A's today session page (this records the view). Then, as A, add one topic. A's row reads "1 new topic".
@@ -183,9 +183,9 @@ Restore everything.
 - **Several days:** "3 due before this week's sessions". Rows F, then D.
 - Row times read as "{EEE} {time}": D's row reads like "Thu 10:00 AM", and F's like "Wed 2:00 PM".
 - **Several on one day:** move F to day X. "3 due before {X's weekday}'s sessions", for example "Thursday's sessions".
-- **One session:** cancel F. "2 due before {X's weekday}'s session", for example "Thursday's session".
-- **Nothing due:** with F still canceled, add a topic to D's session as the coach, and complete D1. A 44px green check, "Nothing else due this week", no line under it and no button.
-- Restore F, D and D1.
+- **One session:** run the One week session variant (cancel F, and move G's day-X session into next week). "2 due before {X's weekday}'s session", for example "Thursday's session".
+- **Nothing due:** with the One week session variant still in place, add a topic to D's session as the coach, and complete D1. A 44px green check, "Nothing else due this week", no line under it and no button.
+- Restore F, G's day-X session, D and D1.
 
 ### Case 3.9: Sunday
 
@@ -446,7 +446,11 @@ Finish every step.
 
 **Pass:** an error toast "Couldn't mark this prepared". The step stays open. Remove the block and click Try again: it saves.
 
-4. Cause two failures in a row, then one success.
+4. Block `*/coaching_sessions/*/topics/*`. On A's step, edit a topic's text and save it.
+
+**Pass:** an error toast "Couldn't update the topic". The edit rolls back. Remove the block and click Try again: the edit saves.
+
+5. Cause two failures in a row, then one success.
 
 **Pass:** only one toast shows at a time, and the success dismisses it.
 
@@ -501,6 +505,23 @@ At 360×740:
 ### Case 4.20: Dark
 
 **Pass:** the rail, group headers, circles and checks, the field card, the amber due text and the toasts are all legible. No light-only colors show through.
+
+### Case 4.21: Prepare topics loading
+
+Throttle to Slow 3G (or block `*/coaching_sessions/*/topics`, then remove the block once the dialog is open). Open the dialog and go to B's "Add topics" step.
+
+**Pass:**
+- While the topics load, the step body shows three placeholder rows.
+- No spinner.
+- Then the list appears, here the empty text "No topics yet. Add what you want to cover with {B}."
+
+### Case 4.22: Prepare topics failed to load
+
+Block `*/coaching_sessions/*/topics`. Open the dialog and go to A's "Review 2 topics" step.
+
+**Pass:**
+- Inside the step body, the card error pattern: an alert badge, an error line and a Try again pill.
+- Remove the block and click Try again: A's topics load in the step.
 
 ## 5. Part D (PR 4): the Prepare pill
 
