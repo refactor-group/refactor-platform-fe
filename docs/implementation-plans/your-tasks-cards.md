@@ -403,7 +403,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 2c | `viewer_last_viewed_at`; `session-readiness.ts`; week grid pills onto it. Visible: unseen topics show Prepare. Real backend check | 2 | done `0fd66e1a` + `b3d03b48` + `c9e21207`, approved |
 | 2d | Pure rules: `TaskWindow` and `windowRange` in `briefing-window.ts`; `your-tasks.ts` (tasks, claims, order, rows, headline inputs); `your-tasks-copy.ts`. Frozen tests | 2 | done `1838efd9` + `8ddbc6ee`, approved |
 | 2e | Data: the grouped actions hook, `useYourTasks`, the Due-tab parity integration test. Real backend check of `assignee={me}` done early (Dec 8): coach and coachee both get exactly their assigned actions, org-scoped | 2 | done `3fe3f810` + `7353e2ca` + `5180f197` (`useHasLoadedOnce`), approved |
-| 2f | Card, its states and the settle, with the two motion tokens. `onOpen` is a prop | 2 | |
+| 2f | Card, its states and the settle, with the two motion tokens. `onOpen` is a prop | 2 | done `6c13ffdc` + `dc3836c7`, awaiting Jim (visual check with 2g) |
 | 2g | Four-column panel; the goals card adopts `BriefingCard` (Plain) and `PlaceholderBar`, then its narrow-width fixes | 2 | |
 | 3a | `TopicSectionContent` and `DueDatePicker` opt-in props. Re-check whether `useOptimisticStatus` still needs generalizing now that `StepState.Saving` holds the optimistic state; prefer the state machine over a second override mechanism | 3 | |
 | 3b | Store, provider and the pure dialog model, including the step state machine (`stepTransition`) with a transition-table test. Frozen tests | 3 | |
