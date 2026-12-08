@@ -78,7 +78,7 @@ function deriveEmptyState(
       // Cancelled = user stopped early; bot may have produced a partial
       // transcript. Downstream pipeline is identical to Completed.
       if (transcription?.status === TranscriptionStatus.Failed) {
-        return { kind: "transcription-failed", errorMessage: transcription.error_message };
+        return { kind: "transcription-failed" };
       }
       if (transcription?.status === TranscriptionStatus.Completed) {
         return { kind: "no-speech" };
