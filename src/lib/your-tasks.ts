@@ -1,11 +1,11 @@
 import type { DateTime } from "ts-luxon";
-import { actionsDueAt, isOverdue } from "@/lib/actions-due";
+import { actionsDueAt, isOpenAction, isOverdue } from "@/lib/actions-due";
 import { TaskWindow, windowRange } from "@/lib/briefing-window";
 import { type Preparation, PreparationKind, preparationOf } from "@/lib/session-readiness";
 import { sessionStartIn } from "@/lib/session-window";
 import type { Action } from "@/types/action";
 import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
-import { ItemStatus, type Id } from "@/types/general";
+import type { Id } from "@/types/general";
 
 export enum TaskKind {
   Prepare = "prepare",
@@ -81,8 +81,7 @@ function dueSetAt(session: EnrichedCoachingSession, input: TaskInput): Action[] 
 }
 
 function isViewersOpenAction(action: Action, viewerId: Id): boolean {
-  const assigned = (action.assignee_ids ?? []).includes(viewerId);
-  return assigned && (action.status === ItemStatus.NotStarted || action.status === ItemStatus.InProgress);
+  return (action.assignee_ids ?? []).includes(viewerId) && isOpenAction(action);
 }
 
 /** Whether `action` is still a task at `session`. */

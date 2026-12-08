@@ -3,6 +3,7 @@ import { DateTime } from "ts-luxon";
 import {
   ActionsDueKind,
   actionsDueAt,
+  isOpenAction,
   isOverdue,
   previousSessionOf,
   summarizeActionsDue,
@@ -212,6 +213,18 @@ const chicagoNow = DateTime.fromISO("2026-11-19T12:00:00", { zone: CHICAGO });
 const chicago = (iso: string) => DateTime.fromISO(iso, { zone: CHICAGO });
 const dueAction = (id: string, status: ItemStatus, due: DateTime | null) =>
   makeAction({ id, coaching_session_id: "s1", status, due_by: due });
+
+describe("isOpenAction", () => {
+  it.each([
+    [ItemStatus.NotStarted, true],
+    [ItemStatus.InProgress, true],
+    [ItemStatus.OnHold, false],
+    [ItemStatus.Completed, false],
+    [ItemStatus.WontDo, false],
+  ])("%s is open: %s", (status, open) => {
+    expect(isOpenAction({ status })).toBe(open);
+  });
+});
 
 describe("isOverdue", () => {
   it("is true for open actions due before today", () => {

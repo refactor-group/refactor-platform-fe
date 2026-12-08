@@ -119,14 +119,16 @@ export function actionsDueAt(
   );
 }
 
-/** Open (not started or in progress) and due on a day before today in `now`'s zone. Pass `now` in the user's zone. */
+export function isOpenAction(action: Pick<Action, "status">): boolean {
+  return action.status === ItemStatus.NotStarted || action.status === ItemStatus.InProgress;
+}
+
+/** Open and due on a day before today in `now`'s zone. Pass `now` in the user's zone. */
 export function isOverdue(
   action: Pick<Action, "status" | "due_by">,
   now: DateTime
 ): boolean {
-  if (action.status !== ItemStatus.NotStarted && action.status !== ItemStatus.InProgress) {
-    return false;
-  }
+  if (!isOpenAction(action)) return false;
   if (action.due_by.none) return false;
   return action.due_by.val.setZone(now.zone).startOf("day") < now.startOf("day");
 }
