@@ -478,11 +478,30 @@ Desktop (900px and up, the `modal` screen): an 860px-wide dialog,
 over `bg-scrim`. Two columns:
 
 - **Rail** (300px): `bg-card`, `border-r border-rail-border`, title `text-card-title
-  font-semibold`, step rows `rounded-lg p-2.5` (current `bg-rail-current`, done rows lead with
-  a 16px `positive` `CheckDisc`), optional footer pinned to the bottom with a
-  `border-hairline` rule above it (`mt-auto border-t pt-3.5`).
+  font-semibold`, step rows `rounded-lg p-2.5` (current `bg-rail-current`), optional footer
+  pinned to the bottom with a `border-hairline` rule above it (`mt-auto border-t pt-3.5`).
+  Every row leads with a 16px mark: an empty circle (`border-[1.5px] border-status-idle`, no
+  fill, `aria-hidden`) until the step is done, then the `positive` `CheckDisc`. The current
+  row's mark is like any other; its highlight marks it. Text sits right of the mark either
+  way, so finishing a step never shifts it. The step list scrolls on its own (`min-h-0 flex-1
+  overflow-y-auto`), so a long list never grows the dialog, and the current row scrolls into
+  view when the step changes. The `rail` prop takes `flatRail(steps)` for one ordered list
+  (every dialog today) or a grouped rail.
+  - **Grouped rail** (`{ kind: StepRailKind.Grouped, groups, onSelect }`): each group has a
+    header, a 20px `PersonAvatar` (`aria-hidden`) and a `text-xs font-semibold` label. The
+    header isn't a step, isn't counted in "n of m" (the caller owns position), and names its
+    group's list for screen readers. Rows indent 28px (`ml-7`) so their marks sit under the
+    header text, and show one truncated line, the value. Rows are buttons: hover `bg-well`,
+    keyboard focus `bg-fill`, and a click calls `onSelect(stepId)`.
 - **Pane**: `bg-well`, step title `text-headline`, body the only scroll region, footer
   with the lead (hint or confirm), "n of m" in `text-label tabular-nums`, and step arrows.
+- **Opt-ins** (off by default):
+  - `closeLast`: on desktop, Close comes last in the tab order without moving on screen.
+  - `focusKey: Option<string>`: when the key (the caller's step id) changes, focus moves to
+    the step heading so screen readers announce the new step. Never on open, and a title
+    change alone doesn't move it.
+  - `titleClamp`: the step title clamps to three lines (`line-clamp-3`).
+  - `mobileFooter`: see [Full-screen step view](#full-screen-step-view).
 
 Below 900px it becomes the [full-screen step view](#full-screen-step-view).
 `StepDialogVariant.Single` drops position, arrows, footer and step list. The base `Dialog`,
@@ -521,7 +540,10 @@ heading. An empty day is a `min-h-14 rounded-xl border border-dashed border-bord
 Full-screen `bg-well`; a 56px `bg-card` top bar with a `border-hairline` bottom
 ("Title · n of m" in `text-item`, 44px close); `text-section` step title; a footer
 `border-t border-hairline bg-card` with the back arrow and an `xl` (48px) Next or confirm
-pill, padded for the safe area.
+pill, padded for the safe area. That is `MobileFooterLayout.Next`, the default: the confirm
+shows only on the last step. `mobileFooter: MobileFooterLayout.Stepper` lays the footer out
+as the back arrow, the confirm (or hint) at full width, then a next arrow, so every step can
+be confirmed.
 
 ---
 
