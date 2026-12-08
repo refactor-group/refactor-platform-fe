@@ -35,6 +35,7 @@ README points settled by reading it closely:
 - Due keeps "Change" in every state. The README lists it without a condition, and the README wins over screenshot 08.
 - Focus moves to the step heading on step change in Your tasks only (`focusKey`). The other dialogs keep focus where it is (Jim, Dec 8).
 - The row settle adds two motion tokens, `animate-row-settle` and `animate-row-collapse`, documented in `design-system.md` (Jim, Dec 8).
+- A session under way follows the same readiness rule; its pill still opens the session page, since there's nothing left to prepare (Jim, Dec 8).
 - Close goes last in the tab order, in Your tasks only (`closeLast`). The other dialogs are unchanged (Jim, Dec 8).
 - Errors are toasts, not the banner in screenshot 09 (Jim, Dec 8). The app reports failed saves with `toast.error`, and nothing new is built.
 - Prompt item 7 (the Well background): topic rows are already `bg-card` with a border (`topic-section-content.tsx:153`), so nothing changes there.
@@ -367,7 +368,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 1b | `StepRail` tagged union with the call-shape edits; grouped rails: headers and selectable rows | 1 | done `668f536b`, approved |
 | 1c | Stepper footer; `closeLast`; `focusKey`; `titleClamp`; grouped-row focus style and hidden header avatar | 1 | done `1ebaf2ff`, approved |
 | 1d | Docs: design system, style guide, the two manual plans. Overseer DOM diff at PR head | 1 | done `1e6c4319`, approved |
-| 2a | Manual plan `your_tasks_manual_testing.md` and its README row, written before the UI and frozen | 2 | done `7e9aec0f` + `78d5165d`, awaiting Jim |
+| 2a | Manual plan `your_tasks_manual_testing.md` and its README row, written before the UI and frozen | 2 | done `7e9aec0f` + `78d5165d`, approved |
 | 2b | `briefing-window.ts`, `useBriefingSessions`, `useNextSession` onto it; `KEEP_WHILE_LOADING` shared and `options` on the four hooks; `briefing-card.tsx` extracted from the next session card. No visible change | 2 | |
 | 2c | `viewer_last_viewed_at`; `session-readiness.ts`; week grid pills onto it. Visible: unseen topics show Prepare. Real backend check | 2 | |
 | 2d | `your-tasks.ts`, `your-tasks-copy.ts`, the grouped actions fetcher, `useYourTasks`, the parity integration test. Real backend check of `assignee={me}` | 2 | |
