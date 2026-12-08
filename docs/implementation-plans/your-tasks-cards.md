@@ -363,8 +363,8 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 
 | # | Phase | PR | Status |
 |---|---|---|---|
-| 1a | Empty circle; scrolling rail with current-row scroll; `StepRail` tagged union with the call-shape edits; consumer assertions. Overseer DOM diff and geometry check | 1 | |
-| 1b | Grouped rails: headers and selectable rows | 1 | |
+| 1a | Empty circle; scrolling rail with current-row scroll; consumer assertions. Overseer DOM diff and geometry check | 1 | done `ae51fefd`, awaiting Jim |
+| 1b | `StepRail` tagged union with the call-shape edits; grouped rails: headers and selectable rows | 1 | |
 | 1c | Stepper footer; `closeLast`; `focusKey`; `titleLines` | 1 | |
 | 1d | Docs: design system, style guide, the two manual plans. Overseer DOM diff at PR head | 1 | |
 | 2a | Manual plan `your_tasks_manual_testing.md` and its README row, written before the UI and frozen | 2 | |
@@ -380,6 +380,8 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 3e | Mocked e2e `your-tasks.spec.ts` (cards and dialog) | 3 | |
 | 4a | Prepare pill opens the one-step dialog; its e2e cases; updates to the week grid plan and test plan | 4 | |
 | — | Overseer: run the manual plan against the real backend, take light, dark and phone screenshots, open draft PRs | all | |
+
+Baseline on main `c9e5e3d` (Node 24): tsc clean, lint 0 errors / 30 warnings, unit tests 354 files / 3613 tests.
 
 PRs stack: 2 on 1, 3 on 2, 4 on 3. PRs 2 and 3 merge together, because cards without the dialog would have dead controls (as with the week grid's D13). Every PR opens as a draft.
 
