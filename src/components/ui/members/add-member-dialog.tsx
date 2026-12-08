@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PersonPicker } from "@/components/ui/person-picker";
 import { RadioCardItem, RadioGroup } from "@/components/ui/radio-group";
-import { StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
+import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
 import { TimezoneSelector } from "@/components/ui/timezone-selector";
 import {
   ACCESS_ROLES,
@@ -255,7 +255,7 @@ export function AddMemberDialog(props: AddMemberDialogProps) {
       title="Add member"
       height={StepDialogHeight.Standard}
       variant={StepDialogVariant.Steps}
-      steps={model.rail}
+      rail={flatRail(model.rail)}
       railFooter={model.summary.some ? <Summary line={model.summary.val} /> : undefined}
       stepTitle={model.stepTitle}
       lead={model.lead}

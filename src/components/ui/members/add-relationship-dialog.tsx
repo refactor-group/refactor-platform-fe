@@ -4,7 +4,7 @@ import { PersonAvatar } from "@/components/ui/avatar";
 import { PersonHeader } from "@/components/ui/person-header";
 import { PersonPicker } from "@/components/ui/person-picker";
 import { RadioCardItem, RadioGroup } from "@/components/ui/radio-group";
-import { StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
+import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
 import {
   AddRelationshipStep,
   MEMBER_ROLES,
@@ -98,7 +98,7 @@ export function AddRelationshipDialog(props: AddRelationshipDialogProps) {
       height={StepDialogHeight.Standard}
       variant={StepDialogVariant.Steps}
       railHeader={<MemberHeader {...model.member} />}
-      steps={model.rail}
+      rail={flatRail(model.rail)}
       railFooter={model.summary.some ? <Summary {...model.summary.val} /> : undefined}
       stepTitle={model.stepTitle}
       lead={model.lead}

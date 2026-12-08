@@ -1,16 +1,18 @@
 "use client";
 
-import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 
 import { cn } from "@/components/lib/utils";
+import { PersonAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CheckDisc } from "@/components/ui/check-disc";
 import { Spinner } from "@/components/ui/spinner";
 import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useVisibleViewport, type VisibleViewport } from "@/lib/hooks/use-visible-viewport";
+import { type Id } from "@/types/general";
 import { type Option, unwrapOr } from "@/types/option";
 
 export interface StepRailItem {
@@ -19,6 +21,27 @@ export interface StepRailItem {
   value: string;
   done: boolean;
   current: boolean;
+}
+
+export enum StepRailKind {
+  Flat = "flat",
+  Grouped = "grouped",
+}
+
+export interface StepRailGroup {
+  id: string;
+  person: { userId: Id; initials: string };
+  label: string;
+  steps: StepRailItem[];
+}
+
+export type StepRail =
+  | { kind: StepRailKind.Flat; steps: StepRailItem[] }
+  | { kind: StepRailKind.Grouped; groups: StepRailGroup[]; onSelect: (stepId: string) => void };
+
+/** The rail as every dialog had it before groups: one ordered list of steps. */
+export function flatRail(steps: StepRailItem[]): StepRail {
+  return { kind: StepRailKind.Flat, steps };
 }
 
 /** Tall is 560px (New session), Standard is 520px. */
@@ -50,7 +73,7 @@ interface StepDialogProps {
   onClose: () => void;
   title: string;
   railHeader?: ReactNode;
-  steps: StepRailItem[];
+  rail: StepRail;
   railFooter?: ReactNode;
   stepTitle: string;
   stepSubline?: string;
@@ -166,22 +189,38 @@ function StepMark({ done }: { done: boolean }) {
   );
 }
 
-function RailRow({ step, currentRef }: { step: StepRailItem; currentRef: RefObject<HTMLLIElement | null> }) {
+type CurrentRef = RefObject<HTMLLIElement | null>;
+
+const ROW = "gap-2.5 rounded-lg p-2.5";
+
+function valueTone(done: boolean): string {
+  return done ? "text-foreground" : "text-muted-foreground";
+}
+
+function railSteps(rail: StepRail): StepRailItem[] {
+  switch (rail.kind) {
+    case StepRailKind.Flat:
+      return rail.steps;
+    case StepRailKind.Grouped:
+      return rail.groups.flatMap((group) => group.steps);
+    default: {
+      const _exhaustive: never = rail;
+      throw new Error(`Unhandled StepRail: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+function RailRow({ step, currentRef }: { step: StepRailItem; currentRef: CurrentRef }) {
   return (
     <li
       ref={step.current ? currentRef : undefined}
       aria-current={step.current ? "step" : undefined}
-      className={cn("flex gap-2.5 rounded-lg p-2.5", step.current && "bg-rail-current")}
+      className={cn("flex", ROW, step.current && "bg-rail-current")}
     >
       <StepMark done={step.done} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-medium text-muted-foreground">{step.label}</div>
-        <div
-          className={cn(
-            "line-clamp-2 break-words text-item font-medium",
-            step.done ? "text-foreground" : "text-muted-foreground"
-          )}
-        >
+        <div className={cn("line-clamp-2 break-words text-item font-medium", valueTone(step.done))}>
           {step.value}
         </div>
       </div>
@@ -189,13 +228,102 @@ function RailRow({ step, currentRef }: { step: StepRailItem; currentRef: RefObje
   );
 }
 
+function SelectableRailRow({
+  step,
+  currentRef,
+  onSelect,
+}: {
+  step: StepRailItem;
+  currentRef: CurrentRef;
+  onSelect: (stepId: string) => void;
+}) {
+  return (
+    <li ref={step.current ? currentRef : undefined} aria-current={step.current ? "step" : undefined} className="ml-7">
+      <button
+        type="button"
+        onClick={() => onSelect(step.id)}
+        className={cn(
+          "flex w-full text-left",
+          ROW,
+          step.current
+            ? "bg-rail-current"
+            : "transition-colors duration-150 hover:bg-well focus-visible:outline-none focus-visible:bg-fill"
+        )}
+      >
+        <StepMark done={step.done} />
+        <span className={cn("min-w-0 flex-1 truncate text-item font-medium", valueTone(step.done))}>
+          {step.value}
+        </span>
+      </button>
+    </li>
+  );
+}
+
+function FlatSteps({ steps, currentRef }: { steps: StepRailItem[]; currentRef: CurrentRef }) {
+  return (
+    <ol aria-label="Steps">
+      {steps.map((step) => (
+        <RailRow key={step.id} step={step} currentRef={currentRef} />
+      ))}
+    </ol>
+  );
+}
+
+function GroupedSteps({
+  groups,
+  onSelect,
+  currentRef,
+}: {
+  groups: StepRailGroup[];
+  onSelect: (stepId: string) => void;
+  currentRef: CurrentRef;
+}) {
+  const baseId = useId();
+  return (
+    <div role="group" aria-label="Steps">
+      {groups.map((group, index) => {
+        const headerId = `${baseId}-${index}`;
+        return (
+          <div key={group.id}>
+            <div className="flex items-center gap-2 px-2.5 pb-1 pt-3 text-xs font-semibold text-foreground">
+              <PersonAvatar userId={group.person.userId} initials={group.person.initials} size={20} />
+              <span id={headerId} className="min-w-0 truncate">
+                {group.label}
+              </span>
+            </div>
+            <ol aria-labelledby={headerId}>
+              {group.steps.map((step) => (
+                <SelectableRailRow key={step.id} step={step} currentRef={currentRef} onSelect={onSelect} />
+              ))}
+            </ol>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function RailSteps({ rail, currentRef }: { rail: StepRail; currentRef: CurrentRef }) {
+  switch (rail.kind) {
+    case StepRailKind.Flat:
+      return <FlatSteps steps={rail.steps} currentRef={currentRef} />;
+    case StepRailKind.Grouped:
+      return <GroupedSteps groups={rail.groups} onSelect={rail.onSelect} currentRef={currentRef} />;
+    default: {
+      const _exhaustive: never = rail;
+      throw new Error(`Unhandled StepRail: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
 function Rail({
   title,
   railHeader,
-  steps,
+  rail,
   railFooter,
-}: Pick<StepDialogProps, "title" | "railHeader" | "steps" | "railFooter">) {
+}: Pick<StepDialogProps, "title" | "railHeader" | "rail" | "railFooter">) {
   const currentRef = useRef<HTMLLIElement>(null);
+  const steps = railSteps(rail);
   const currentId = steps.find((step) => step.current)?.id;
   useEffect(() => {
     currentRef.current?.scrollIntoView({ block: "nearest" });
@@ -206,11 +334,7 @@ function Rail({
       {railHeader && <div className="mt-3.5">{railHeader}</div>}
       {steps.length > 0 && (
         <div className="-mx-3 mt-[18px] min-h-0 flex-1 overflow-y-auto px-1">
-          <ol aria-label="Steps">
-            {steps.map((step) => (
-              <RailRow key={step.id} step={step} currentRef={currentRef} />
-            ))}
-          </ol>
+          <RailSteps rail={rail} currentRef={currentRef} />
         </div>
       )}
       {railFooter && <div className="mt-auto border-t border-hairline pt-3.5">{railFooter}</div>}
@@ -369,7 +493,7 @@ function StepDialogContent({ desktop, ...props }: StepDialogProps & { desktop: b
         <Rail
           title={props.title}
           railHeader={props.railHeader}
-          steps={single ? [] : props.steps}
+          rail={single ? flatRail([]) : props.rail}
           railFooter={props.railFooter}
         />
       ) : (

@@ -1,10 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
+  flatRail,
   StepDialog,
   StepDialogHeight,
   StepDialogVariant,
+  StepRailKind,
   type StepDialogLead,
+  type StepRailGroup,
   type StepRailItem,
 } from "@/components/ui/step-dialog";
 import { None, Some } from "@/types/option";
@@ -29,7 +32,7 @@ function renderDialog(overrides: Partial<Parameters<typeof StepDialog>[0]> = {})
     open: true,
     onClose: vi.fn(),
     title: "New session",
-    steps: STEPS,
+    rail: flatRail(STEPS),
     stepTitle: "When",
     position: { index: 2, total: 3 },
     lead: { kind: "none" } as StepDialogLead,
@@ -102,7 +105,7 @@ describe("StepDialog on desktop", () => {
     const intoView = vi.spyOn(Element.prototype, "scrollIntoView");
     const props = renderDialog();
     const moved = STEPS.map((step) => ({ ...step, current: step.id === "repeat" }));
-    props.view.rerender(<StepDialog {...props} steps={moved} />);
+    props.view.rerender(<StepDialog {...props} rail={flatRail(moved)} />);
     const rows = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
     expect(intoView).toHaveBeenLastCalledWith({ block: "nearest" });
     expect(intoView.mock.contexts.at(-1)).toBe(rows[2]);
@@ -274,5 +277,119 @@ describe("StepDialog below 900px", () => {
     const props = renderDialog();
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(props.onClose).toHaveBeenCalled();
+  });
+});
+
+const GROUPS: StepRailGroup[] = [
+  { id: "s1", person: { userId: "u-ehab", initials: "EB" }, label: "Ehab · 2:30 PM", steps: [
+    { id: "prepare:s1", label: "", value: "Review 2 topics", done: true, current: false },
+    { id: "action:a1", label: "", value: "Send Ehab the notes from Aug 11", done: false, current: true },
+  ]},
+  { id: "s2", person: { userId: "u-priya", initials: "PR" }, label: "Priya · 4:30 PM", steps: [
+    { id: "prepare:s2", label: "", value: "Add topics", done: false, current: false },
+  ]},
+];
+
+function renderGrouped(groups: StepRailGroup[] = GROUPS) {
+  const onSelect = vi.fn();
+  const props = renderDialog({ rail: { kind: StepRailKind.Grouped, groups, onSelect }, position: { index: 2, total: 3 } });
+  return Object.assign(props, { onSelect });
+}
+
+const rowFor = (value: string) => screen.getByRole("button", { name: value }).closest("li");
+
+describe("StepDialog grouped rail", () => {
+  it("is a group named Steps, with no flat Steps list", () => {
+    viewport(true);
+    renderGrouped();
+    expect(screen.getByRole("group", { name: "Steps" })).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
+  });
+
+  it("lists each group's steps under its header", () => {
+    viewport(true);
+    renderGrouped();
+    expect(within(screen.getByRole("list", { name: "Ehab · 2:30 PM" })).getAllByRole("listitem")).toHaveLength(2);
+    expect(within(screen.getByRole("list", { name: "Priya · 4:30 PM" })).getAllByRole("listitem")).toHaveLength(1);
+  });
+
+  it("makes only the rows buttons, not the headers", () => {
+    viewport(true);
+    renderGrouped();
+    const buttons = within(screen.getByRole("group", { name: "Steps" })).getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "Review 2 topics",
+      "Send Ehab the notes from Aug 11",
+      "Add topics",
+    ]);
+  });
+
+  it("selects a row's step on click", () => {
+    viewport(true);
+    const props = renderGrouped();
+    fireEvent.click(screen.getByRole("button", { name: "Add topics" }));
+    expect(props.onSelect).toHaveBeenCalledTimes(1);
+    expect(props.onSelect).toHaveBeenCalledWith("prepare:s2");
+  });
+
+  it("marks only the current row as the current step", () => {
+    viewport(true);
+    renderGrouped();
+    expect(rowFor("Send Ehab the notes from Aug 11")).toHaveAttribute("aria-current", "step");
+    const group = screen.getByRole("group", { name: "Steps" });
+    expect(group.querySelectorAll('li[aria-current="step"]')).toHaveLength(1);
+  });
+
+  it("marks done and pending rows", () => {
+    viewport(true);
+    renderGrouped();
+    expect(rowFor("Review 2 topics")?.querySelector('[data-step-mark="done"]')).not.toBeNull();
+    expect(rowFor("Send Ehab the notes from Aug 11")?.querySelector('[data-step-mark="pending"]')).not.toBeNull();
+    expect(rowFor("Add topics")?.querySelector('[data-step-mark="pending"]')).not.toBeNull();
+  });
+
+  it("shows only each row's value", () => {
+    viewport(true);
+    renderGrouped();
+    const rows = within(screen.getByRole("group", { name: "Steps" })).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual(GROUPS.flatMap((group) => group.steps.map((step) => step.value)));
+  });
+
+  it("shows the position the caller supplies", () => {
+    viewport(true);
+    renderGrouped();
+    expect(screen.getByText("2 of 3")).toBeInTheDocument();
+  });
+
+  it("scrolls the current row into view across groups", () => {
+    viewport(true);
+    const intoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    const props = renderGrouped();
+    const moved = GROUPS.map((group) => ({
+      ...group,
+      steps: group.steps.map((step) => ({ ...step, current: step.id === "prepare:s2" })),
+    }));
+    props.view.rerender(<StepDialog {...props} rail={{ kind: StepRailKind.Grouped, groups: moved, onSelect: props.onSelect }} />);
+    expect(intoView).toHaveBeenLastCalledWith({ block: "nearest" });
+    expect(intoView.mock.contexts.at(-1)).toBe(rowFor("Add topics"));
+    intoView.mockRestore();
+  });
+
+  it("shows no rail on a phone", () => {
+    viewport(false);
+    renderGrouped();
+    expect(screen.queryByRole("group", { name: "Steps" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Ehab · 2:30 PM" })).not.toBeInTheDocument();
+    expect(document.querySelector("[data-step-mark]")).toBeNull();
+  });
+});
+
+describe("StepDialog flat rail", () => {
+  it("lists the steps with no selectable rows", () => {
+    viewport(true);
+    renderDialog({ rail: flatRail(STEPS) });
+    const list = screen.getByRole("list", { name: "Steps" });
+    expect(within(list).getAllByRole("listitem")).toHaveLength(3);
+    expect(within(list).queryByRole("button")).not.toBeInTheDocument();
   });
 });

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
+import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
 import { None } from "@/types/option";
 
 function viewport(desktop: boolean) {
@@ -20,7 +20,7 @@ describe("StepDialog focus on open", () => {
         open
         onClose={vi.fn()}
         title="New session"
-        steps={[]}
+        rail={flatRail([])}
         stepTitle="Who"
         position={{ index: 1, total: 3 }}
         lead={{ kind: "none" }}
