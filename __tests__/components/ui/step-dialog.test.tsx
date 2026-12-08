@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import {
   flatRail,
+  MobileFooterLayout,
   StepDialog,
   StepDialogHeight,
   StepDialogVariant,
@@ -391,5 +392,134 @@ describe("StepDialog flat rail", () => {
     const list = screen.getByRole("list", { name: "Steps" });
     expect(within(list).getAllByRole("listitem")).toHaveLength(3);
     expect(within(list).queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("StepDialog phone stepper footer", () => {
+  const footerOf = () => {
+    const footer = screen.getByRole("button", { name: "Previous step" }).parentElement as HTMLElement;
+    expect(within(footer).getByRole("button", { name: "Next step" })).toBeInTheDocument();
+    return footer;
+  };
+
+  it("puts the confirm between the back and next arrows, with no Next pill", () => {
+    viewport(false);
+    renderDialog({ mobileFooter: MobileFooterLayout.Stepper, lead: confirm({ label: "Mark prepared" }) });
+    const names = within(footerOf()).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent);
+    expect(names).toEqual(["Previous step", "Mark prepared", "Next step"]);
+    expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
+  });
+
+  it("steps forward and confirms from the footer", () => {
+    viewport(false);
+    const lead = confirm({ label: "Mark prepared" });
+    const props = renderDialog({ mobileFooter: MobileFooterLayout.Stepper, lead });
+    fireEvent.click(screen.getByRole("button", { name: "Next step" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark prepared" }));
+    expect(props.onNext.some && props.onNext.val).toHaveBeenCalledTimes(1);
+    expect(lead.kind === "confirm" && lead.onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("disables next on the last step and shows a hint between the arrows", () => {
+    viewport(false);
+    renderDialog({ mobileFooter: MobileFooterLayout.Stepper, onNext: None, lead: { kind: "hint", text: "Prepared." } });
+    const footer = footerOf();
+    expect(within(footer).getByRole("button", { name: "Next step" })).toBeDisabled();
+    const children = Array.from(footer.children);
+    const hint = within(footer).getByText("Prepared.");
+    expect(children.indexOf(hint)).toBe(1);
+    expect(children).toHaveLength(3);
+    expect(screen.queryByRole("button", { name: "Schedule session" })).not.toBeInTheDocument();
+  });
+});
+
+describe("StepDialog Close order", () => {
+  it("puts Close last in the tab order with closeLast", () => {
+    viewport(true);
+    renderDialog({ closeLast: true });
+    const buttons = within(screen.getByRole("dialog")).getAllByRole("button");
+    expect(buttons.at(-1)).toHaveAccessibleName("Close");
+    const close = buttons.length - 1;
+    expect(buttons.findIndex((b) => b.getAttribute("aria-label") === "Previous step")).toBeLessThan(close);
+    expect(buttons.findIndex((b) => b.getAttribute("aria-label") === "Next step")).toBeLessThan(close);
+  });
+
+  it("puts Close before the step heading by default", () => {
+    viewport(true);
+    renderDialog();
+    const close = screen.getByRole("button", { name: "Close" });
+    const heading = screen.getByRole("heading", { name: "When" });
+    expect(close.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe.each([true, false])("StepDialog focus key (desktop: %s)", (desktop) => {
+  const base = { mobileFooter: MobileFooterLayout.Stepper };
+
+  it("doesn't focus the heading on open", () => {
+    viewport(desktop);
+    renderDialog({ ...base, focusKey: Some("a"), stepTitle: "Step A" });
+    expect(document.activeElement).not.toBe(screen.getByRole("heading", { name: "Step A" }));
+  });
+
+  it("focuses the heading when the key changes", () => {
+    viewport(desktop);
+    const props = renderDialog({ ...base, focusKey: Some("a"), stepTitle: "Step A" });
+    props.view.rerender(<StepDialog {...props} focusKey={Some("b")} stepTitle="Step B" />);
+    expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Step B" }));
+  });
+
+  it("keeps focus when only the title changes", () => {
+    viewport(desktop);
+    const props = renderDialog({ ...base, focusKey: Some("b"), stepTitle: "Step B" });
+    const next = screen.getByRole("button", { name: "Next step" });
+    next.focus();
+    props.view.rerender(<StepDialog {...props} focusKey={Some("b")} stepTitle="Step B (3 topics)" />);
+    expect(document.activeElement).toBe(next);
+  });
+
+  it("leaves the heading unfocusable with no key", () => {
+    viewport(desktop);
+    const props = renderDialog({ ...base, stepTitle: "Step A" });
+    props.view.rerender(<StepDialog {...props} stepTitle="Step B" />);
+    const heading = screen.getByRole("heading", { name: "Step B" });
+    expect(heading).not.toHaveAttribute("tabindex");
+    expect(document.activeElement).not.toBe(heading);
+  });
+});
+
+describe("StepDialog title clamp", () => {
+  it("clamps the heading to three lines only when asked", () => {
+    viewport(true);
+    const props = renderDialog({ titleClamp: true });
+    expect(screen.getByRole("heading", { name: "When" })).toHaveClass("line-clamp-3");
+    props.view.rerender(<StepDialog {...props} titleClamp={false} />);
+    expect(screen.getByRole("heading", { name: "When" })).not.toHaveClass("line-clamp-3");
+  });
+});
+
+describe("StepDialog grouped rail fixes", () => {
+  it("gives the current row a focus style", () => {
+    viewport(true);
+    renderGrouped();
+    expect(screen.getByRole("button", { name: "Send Ehab the notes from Aug 11" }).className).toContain(
+      "focus-visible:bg-fill"
+    );
+  });
+
+  it("hides each header's avatar from screen readers", () => {
+    viewport(true);
+    renderGrouped();
+    for (const label of ["Ehab · 2:30 PM", "Priya · 4:30 PM"]) {
+      const list = screen.getByRole("list", { name: label });
+      const header = list.previousElementSibling as HTMLElement;
+      expect(within(header).getByText(label)).toBeInTheDocument();
+      const avatar = header.firstElementChild?.firstElementChild as HTMLElement;
+      expect(avatar).not.toBeNull();
+      const hidden = avatar.closest("[aria-hidden]");
+      expect(hidden).not.toBeNull();
+      expect(header.contains(hidden)).toBe(true);
+      expect(hidden).not.toBe(header);
+    }
   });
 });
