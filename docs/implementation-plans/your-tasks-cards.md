@@ -368,8 +368,9 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 1b | `StepRail` tagged union with the call-shape edits; grouped rails: headers and selectable rows | 1 | done `668f536b`, approved |
 | 1c | Stepper footer; `closeLast`; `focusKey`; `titleClamp`; grouped-row focus style and hidden header avatar | 1 | done `1ebaf2ff`, approved |
 | 1d | Docs: design system, style guide, the two manual plans. Overseer DOM diff at PR head | 1 | done `1e6c4319`, approved |
+| 1e | `/code-review high` fixes: Enter on the focused heading, done state for screen readers, `aria-current` on the row button, no focus steal from a field, empty groups, one scroll target | 1 | done `c5c56726`, pushed |
 | 2a | Manual plan `your_tasks_manual_testing.md` and its README row, written before the UI and frozen | 2 | done `7e9aec0f` + `78d5165d`, approved |
-| 2b | `briefing-window.ts`, `useBriefingSessions`, `useNextSession` onto it; `KEEP_WHILE_LOADING` shared and `options` on the four hooks; `briefing-card.tsx` extracted from the next session card. No visible change | 2 | |
+| 2b | `briefing-window.ts`, `useBriefingSessions`, `useNextSession` onto it; `KEEP_WHILE_LOADING` shared and `options` on the four hooks; `briefing-card.tsx` extracted from the next session card. No visible change | 2 | done `c090273f`, awaiting Jim |
 | 2c | `viewer_last_viewed_at`; `session-readiness.ts`; week grid pills onto it. Visible: unseen topics show Prepare. Real backend check | 2 | |
 | 2d | `your-tasks.ts`, `your-tasks-copy.ts`, the grouped actions fetcher, `useYourTasks`, the parity integration test. Real backend check of `assignee={me}` | 2 | |
 | 2e | Card, its states and the settle, with the two motion tokens. `onOpen` is a prop | 2 | |
