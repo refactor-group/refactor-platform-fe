@@ -9,8 +9,8 @@ import { KEEP_WHILE_LOADING } from "@/lib/api/swr-options";
 import { TaskWindow } from "@/lib/briefing-window";
 import { useBriefingSessions } from "@/lib/hooks/use-briefing-sessions";
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
+import { useHasLoadedOnce } from "@/lib/hooks/use-has-loaded-once";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
-import { useWasEverTrue } from "@/lib/hooks/use-was-ever-true";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { utcInstant } from "@/lib/session-window";
 import { type Task, type TaskInput, tasksByWindow, windowSessions } from "@/lib/your-tasks";
@@ -77,8 +77,8 @@ export function useYourTasks(): YourTasks {
     ? nearestEachQuery(viewerId, relationshipIds, utcInstant(now.startOf("hour")))
     : None;
   const nearest = useNearestEachCoachingSessions(nearestQuery, KEEP_WHILE_LOADING);
-  // Its key moves hourly; once it has answered, a refetch keeps the kept sessions instead of flashing Loading.
-  const nearestAnswered = useWasEverTrue(nearestQuery.some && !nearest.isLoading);
+  // Its key moves hourly; a refetch after the first load keeps the kept sessions.
+  const nearestLoadedOnce = useHasLoadedOnce(nearestQuery.some, nearest.isLoading);
 
   const history = useMemo(() => mergeHistory(sessions, nearest.sessions), [sessions, nearest.sessions]);
   const { actionsByRelationship } = actions;
@@ -88,7 +88,7 @@ export function useYourTasks(): YourTasks {
   );
 
   const isError = briefing.isError || actions.isError || !!nearest.isError;
-  const isLoading = !ready || briefing.isLoading || actions.isLoading || (nearest.isLoading && !nearestAnswered);
+  const isLoading = !ready || briefing.isLoading || actions.isLoading || (nearest.isLoading && !nearestLoadedOnce);
   const settled = !isError && !isLoading;
   const state = useMemo<YourTasksState>(() => {
     if (isError) return ERROR;
