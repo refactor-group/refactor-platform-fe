@@ -1,7 +1,7 @@
 import type { DateTime } from "ts-luxon";
 import { TaskWindow } from "@/lib/briefing-window";
 import { PreparationKind } from "@/lib/session-readiness";
-import { relativeStartText, shortDate, timeOfDay, weekdayName, weekdayTime } from "@/lib/session-window";
+import { relativeStartText, shortDate, timeOfDay, weekdayDate, weekdayName, weekdayTime } from "@/lib/session-window";
 import { NO_TOPICS_YET } from "@/lib/week-grid/card";
 import { type TaskSessionRow, type TopicsSummary, TopicsSummaryKind } from "@/lib/your-tasks";
 import {
@@ -140,7 +140,7 @@ export const goneHint = "This no longer needs you.";
 
 /** "Tue, Aug 18 · 2:30 PM". */
 export function personHeaderDetail(start: DateTime): string {
-  return `${start.toFormat("ccc, LLL d")} · ${timeOfDay(start)}`;
+  return `${weekdayDate(start)} · ${timeOfDay(start)}`;
 }
 
 function windowName(window: TaskWindow): string {
@@ -251,4 +251,37 @@ export function saveErrorMessage(change: PendingChange): string {
       throw new Error(`Unhandled change: ${JSON.stringify(_exhaustive)}`);
     }
   }
+}
+
+export const topicsLoadErrorTitle = "Couldn't load the topics";
+export const openSessionLabel = "Open session";
+
+export function emptyTopicsText(first: string): string {
+  return `No topics yet. Add what you want to cover with ${first}.`;
+}
+
+export const actionFieldLabel = {
+  status: "Status",
+  due: "Due",
+  with: "With",
+  goal: "Goal",
+  from: "From",
+} as const;
+
+export const changeDueLabel = "Change";
+export const dueTodayText = "Today";
+
+export function sinceText(date: DateTime): string {
+  return `since ${shortDate(date)}`;
+}
+
+/** "Fri, Aug 14 · 4 days overdue", counting calendar days in `now`'s zone. */
+export function overdueText(dueBy: DateTime, now: DateTime): string {
+  const due = dueBy.setZone(now.zone);
+  const days = Math.round(now.startOf("day").diff(due.startOf("day"), "days").days);
+  return `${weekdayDate(due)} · ${countOf(days, "day")} overdue`;
+}
+
+export function fromSessionText(date: DateTime): string {
+  return `Session on ${shortDate(date)}`;
 }

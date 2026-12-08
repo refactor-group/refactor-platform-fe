@@ -189,6 +189,11 @@ export function relativeStartText(minutes: number): string {
   return rest === 0 ? `in ${hours} hr` : `in ${hours} hr ${rest} min`;
 }
 
+/** "Fri, Aug 14". */
+export function weekdayDate(dt: DateTime): string {
+  return dt.toFormat("ccc, LLL d");
+}
+
 /** "Thursday". */
 export function weekdayName(dt: DateTime): string {
   return dt.toFormat("cccc");
