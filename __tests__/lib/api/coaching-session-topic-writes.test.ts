@@ -8,13 +8,18 @@ vi.mock("swr", async (importOriginal) => ({
   ...(await importOriginal<typeof import("swr")>()),
   useSWRConfig: () => ({ mutate: h.mutate }),
 }));
-vi.mock("@/lib/api/entity-api", () => ({
-  EntityApi: {
-    createFn: vi.fn().mockResolvedValue({}),
-    updateFn: vi.fn().mockResolvedValue({}),
-    deleteFn: vi.fn().mockResolvedValue({}),
-  },
-}));
+vi.mock("@/lib/api/entity-api", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api/entity-api")>();
+  return {
+    ...actual,
+    EntityApi: {
+      ...actual.EntityApi,
+      createFn: vi.fn().mockResolvedValue({}),
+      updateFn: vi.fn().mockResolvedValue({}),
+      deleteFn: vi.fn().mockResolvedValue({}),
+    },
+  };
+});
 vi.mock("@/site.config", () => ({
   siteConfig: { env: { backendServiceURL: "http://localhost:3000" } },
 }));

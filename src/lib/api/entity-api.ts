@@ -280,6 +280,9 @@ export namespace EntityApi {
     return mutationFn<T, R>("delete", url, config);
   };
 
+  /** The SWR key {@link useEntityList} caches a list under, for writing that list from elsewhere. */
+  export const entityListKey = (url: string, params: unknown): [string, unknown] => [url, params];
+
   /**
    * A generic React hook for fetching lists of entities using SWR.
    *
@@ -370,7 +373,7 @@ export namespace EntityApi {
     const swrOptions = isTransform ? undefined : options;
 
     // Use SWR's conditional fetching via key nullification
-    const key = actualParams ? [url, actualParams] : null;
+    const key = actualParams ? entityListKey(url, actualParams) : null;
 
     const { data, error, isLoading, mutate } = useApiSWR<T[]>(key, fetcher, {
       revalidateOnMount: true,
@@ -446,7 +449,8 @@ export namespace EntityApi {
     };
   };
 
-  const targetsBaseUrl = (key: unknown, baseUrl: string) => {
+  /** Whether an SWR key (a URL or a `[url, params]` tuple) targets `baseUrl`. */
+  export const targetsBaseUrl = (key: unknown, baseUrl: string) => {
     if (typeof key === "string") return key.includes(baseUrl);
     if (Array.isArray(key) && typeof key[0] === "string") {
       return key[0].includes(baseUrl);
@@ -473,7 +477,7 @@ export namespace EntityApi {
    * Like {@link invalidateEntityCache}, but drops the deleted entity's own
    * keys without refetching them, since they would only 404.
    */
-  const invalidateAfterDelete = (
+  export const invalidateAfterDelete = (
     mutate: ScopedMutator,
     baseUrl: string,
     id: Id
@@ -484,6 +488,39 @@ export namespace EntityApi {
       (key === deletedUrl || key.startsWith(`${deletedUrl}/`));
     mutate(isDeleted, undefined, { revalidate: false });
     return mutate((key) => !isDeleted(key) && targetsBaseUrl(key, baseUrl));
+  };
+
+  /**
+   * Loading and error state around writes. `run` calls `settle` (cache
+   * invalidation) after a success and rethrows a failure.
+   */
+  export const useWriteState = () => {
+    const [isLoading, setIsLoading] = useState(false);
+    const [error, setError] = useState<Error | null>(null);
+
+    const run = async <R>(
+      operation: () => Promise<R>,
+      settle: () => unknown
+    ): Promise<R> => {
+      setIsLoading(true);
+      setError(null);
+
+      try {
+        const result = await operation();
+        settle();
+        return result;
+      } catch (err) {
+        // Handle both EntityApiError and regular Error types
+        const error =
+          err instanceof Error ? err : new Error("Unknown error occurred");
+        setError(error);
+        throw err;
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
+    return { run, isLoading, error };
   };
 
   /**
@@ -500,41 +537,22 @@ export namespace EntityApi {
     baseUrl: string,
     api: ApiOperations<T, U>
   ) => {
-    const [isLoading, setIsLoading] = useState(false);
-    const [error, setError] = useState<Error | null>(null);
+    const { run, isLoading, error } = useWriteState();
     const { mutate } = useSWRConfig();
 
     /**
      * Executes an async operation while managing loading and error states.
      * Also invalidates the entity cache after successful operations.
-     *
-     * @template R The return type of the operation
-     * @param operation A function that returns a Promise
-     * @returns A Promise that resolves to the operation result
-     * @throws The original error from the operation
      */
-    const executeWithState = async <R>(
+    const executeWithState = <R>(
       operation: () => Promise<R>,
       deletedId: Option<Id> = None
-    ): Promise<R> => {
-      setIsLoading(true);
-      setError(null);
-
-      try {
-        const result = await operation();
-        if (deletedId.some) invalidateAfterDelete(mutate, baseUrl, deletedId.val);
-        else invalidateEntityCache(mutate, baseUrl);
-        return result;
-      } catch (err) {
-        // Handle both EntityApiError and regular Error types
-        const error =
-          err instanceof Error ? err : new Error("Unknown error occurred");
-        setError(error);
-        throw err;
-      } finally {
-        setIsLoading(false);
-      }
-    };
+    ): Promise<R> =>
+      run(operation, () =>
+        deletedId.some
+          ? invalidateAfterDelete(mutate, baseUrl, deletedId.val)
+          : invalidateEntityCache(mutate, baseUrl)
+      );
 
     return {
       /**

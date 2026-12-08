@@ -16,6 +16,13 @@ vi.mock("@/lib/api/entity-api", () => ({
     updateFn: vi.fn().mockResolvedValue({}),
     deleteFn: vi.fn().mockResolvedValue({}),
     useEntityList: vi.fn(),
+    invalidateEntityCache: vi.fn(),
+    invalidateAfterDelete: vi.fn(),
+    useWriteState: () => ({
+      run: (operation: () => Promise<unknown>) => operation(),
+      isLoading: false,
+      error: null,
+    }),
     // Pass-through mutation wrapper: invoke the provided api method directly.
     useEntityMutation: vi.fn((_baseUrl, api) => ({
       create: api.create,

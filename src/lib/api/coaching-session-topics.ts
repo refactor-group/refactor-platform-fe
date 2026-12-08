@@ -1,6 +1,5 @@
 // Interacts with the coaching session topics endpoints
 
-import { useState } from "react";
 import { useSWRConfig } from "swr";
 import { siteConfig } from "@/site.config";
 import { Id } from "@/types/general";
@@ -16,6 +15,9 @@ const COACHING_SESSIONS_BASEURL: string = `${siteConfig.env.backendServiceURL}/c
 
 const topicsUrl = (coachingSessionId: Id): string =>
   `${COACHING_SESSIONS_BASEURL}/${coachingSessionId}/topics`;
+
+const topicListKey = (coachingSessionId: Id) =>
+  EntityApi.entityListKey(topicsUrl(coachingSessionId), coachingSessionId);
 
 // PUT body is body-only; status goes through the dedicated status sub-route.
 interface UpdateTopicFields {
@@ -142,11 +144,14 @@ export const useCoachingSessionTopicList = (coachingSessionId: Id) => {
   };
 };
 
-/** Whether an SWR key (a URL or a `[url, params]` tuple) targets `url`, as useEntityMutation matches. */
-const targetsUrl = (key: unknown, url: string): boolean => {
-  const head = Array.isArray(key) ? key[0] : key;
-  return typeof head === "string" && head.includes(url);
-};
+/** `topics` in `orderedIds` order; ids not in the list are skipped. */
+export function reorderedTopics(topics: CoachingSessionTopic[], orderedIds: Id[]): CoachingSessionTopic[] {
+  const byId = new Map(topics.map((topic) => [topic.id, topic]));
+  return orderedIds.flatMap((id) => {
+    const topic = byId.get(id);
+    return topic ? [topic] : [];
+  });
+}
 
 /**
  * Topic writes that take the session id per call, so one hook serves many
@@ -155,32 +160,11 @@ const targetsUrl = (key: unknown, url: string): boolean => {
  */
 export const useCoachingSessionTopicWrites = () => {
   const { mutate } = useSWRConfig();
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
+  const { run: write, isLoading, error } = EntityApi.useWriteState();
 
-  const revalidate = (sessionId: Id) => mutate((key) => targetsUrl(key, topicsUrl(sessionId)));
-  const revalidateAfterDelete = (sessionId: Id, topicId: Id) => {
-    const deletedUrl = `${topicsUrl(sessionId)}/${topicId}`;
-    const isDeleted = (key: unknown) =>
-      typeof key === "string" && (key === deletedUrl || key.startsWith(`${deletedUrl}/`));
-    mutate(isDeleted, undefined, { revalidate: false });
-    return mutate((key) => !isDeleted(key) && targetsUrl(key, topicsUrl(sessionId)));
-  };
-
-  const write = async <R>(operation: () => Promise<R>, settle: () => unknown): Promise<R> => {
-    setIsLoading(true);
-    setError(null);
-    try {
-      const result = await operation();
-      settle();
-      return result;
-    } catch (err) {
-      setError(err instanceof Error ? err : new Error("Unknown error occurred"));
-      throw err;
-    } finally {
-      setIsLoading(false);
-    }
-  };
+  const revalidate = (sessionId: Id) => EntityApi.invalidateEntityCache(mutate, topicsUrl(sessionId));
+  const revalidateAfterDelete = (sessionId: Id, topicId: Id) =>
+    EntityApi.invalidateAfterDelete(mutate, topicsUrl(sessionId), topicId);
 
   return {
     create: (sessionId: Id, body: string) =>
@@ -192,8 +176,17 @@ export const useCoachingSessionTopicWrites = () => {
         () => CoachingSessionTopicApi.delete(sessionId, topicId),
         () => revalidateAfterDelete(sessionId, topicId)
       ),
-    // Revalidates nothing, as before; the caller writes the returned list into the cache.
-    reorder: (sessionId: Id, orderedIds: Id[]) => CoachingSessionTopicApi.reorder(sessionId, orderedIds),
+    // The response is the authoritative list, so it replaces the optimistic one without a refetch.
+    reorder: (sessionId: Id, orderedIds: Id[]) =>
+      mutate<CoachingSessionTopic[]>(
+        topicListKey(sessionId),
+        CoachingSessionTopicApi.reorder(sessionId, orderedIds),
+        {
+          optimisticData: (current) => reorderedTopics(current ?? [], orderedIds),
+          revalidate: false,
+          rollbackOnError: true,
+        }
+      ),
     isLoading,
     error,
   };
@@ -201,7 +194,9 @@ export const useCoachingSessionTopicWrites = () => {
 
 /**
  * Mutation operations for a coaching session's topics, scoped to one session.
- * Binds useCoachingSessionTopicWrites to the session and adds status and undo.
+ * Binds create, update and delete from useCoachingSessionTopicWrites to the
+ * session. Reorder returns the list for the caller to cache; status and undo
+ * sit alongside.
  */
 export const useCoachingSessionTopicMutation = (coachingSessionId: Id) => {
   const writes = useCoachingSessionTopicWrites();
@@ -211,7 +206,8 @@ export const useCoachingSessionTopicMutation = (coachingSessionId: Id) => {
     update: (topicId: Id, fields: UpdateTopicFields) =>
       writes.update(coachingSessionId, topicId, fields),
     delete: (topicId: Id) => writes.delete(coachingSessionId, topicId),
-    reorder: (orderedIds: Id[]) => writes.reorder(coachingSessionId, orderedIds),
+    reorder: (orderedIds: Id[]) =>
+      CoachingSessionTopicApi.reorder(coachingSessionId, orderedIds),
     setStatus: (topicId: Id, status: TopicStatus) =>
       CoachingSessionTopicApi.setStatus(coachingSessionId, topicId, status),
     // Address undo at the topic's CURRENT session — after a move that's the
