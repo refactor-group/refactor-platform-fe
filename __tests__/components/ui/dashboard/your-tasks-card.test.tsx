@@ -1,5 +1,5 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
 import { YourTasksCard } from "@/components/ui/dashboard/your-tasks-card";
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
@@ -13,6 +13,9 @@ import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
 import { ItemStatus } from "@/types/general";
 import { None, Some } from "@/types/option";
+
+const mockReducedMotion = vi.fn(() => false);
+vi.mock("@/lib/utils/motion", () => ({ prefersReducedMotion: () => mockReducedMotion() }));
 import { createMockAction, createMockEnrichedSession, mockParticipants } from "../../../test-utils";
 
 const CHICAGO = "America/Chicago";
@@ -169,5 +172,41 @@ describe("YourTasksCard", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(retry).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId("your-tasks-today-card")).toHaveClass("shadow-none");
+  });
+
+  describe("when the window's last task is finished", () => {
+    const pending = loaded([session("a", "2026-11-19T14:00:00")]);
+    const finished = loaded([session("a", "2026-11-19T14:00:00", "Alex", { topics: READY })]);
+
+    function finishLast() {
+      const props = { window: TaskWindow.Today, retry: vi.fn(), onOpen: vi.fn(), held: false };
+      const { rerender } = render(<YourTasksCard {...props} state={pending} />);
+      rerender(<YourTasksCard {...props} state={finished} />);
+    }
+
+    afterEach(() => {
+      vi.useRealTimers();
+      mockReducedMotion.mockReturnValue(false);
+    });
+
+    it("settles the row under the last headline before the empty state", () => {
+      vi.useFakeTimers();
+      finishLast();
+      expect(screen.getByRole("heading")).toHaveTextContent("1 due before today's session");
+      expect(screen.getByText("Ready")).toBeInTheDocument();
+      expect(screen.getByText("Done")).toBeInTheDocument();
+      expect(screen.queryByRole("button")).not.toBeInTheDocument();
+      act(() => vi.advanceTimersByTime(1400));
+      expect(screen.getByRole("listitem")).toHaveClass("animate-row-collapse");
+      act(() => vi.advanceTimersByTime(320));
+      expect(screen.getByText("Nothing due today")).toBeInTheDocument();
+      expect(screen.queryByRole("listitem")).not.toBeInTheDocument();
+    });
+
+    it("goes straight to the empty state under reduced motion", () => {
+      mockReducedMotion.mockReturnValue(true);
+      finishLast();
+      expect(screen.getByText("Nothing due today")).toBeInTheDocument();
+    });
   });
 });

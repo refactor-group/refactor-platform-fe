@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CardError } from "@/components/ui/errors/card-error";
@@ -148,6 +148,12 @@ interface YourTasksBodyProps {
   held: boolean;
 }
 
+function useLastSome<T>(value: Option<T>): Option<T> {
+  const [last, setLast] = useState(value);
+  if (value.some && (last.none || last.val !== value.val)) setLast(value);
+  return value.some ? value : last;
+}
+
 function YourTasksBody({ window, input, tasks, onOpen, held }: YourTasksBodyProps) {
   const sessions = useMemo(() => windowSessions(window, input), [window, input]);
   const windowSessionIds = useMemo(() => new Set(sessions.map((session) => session.id)), [sessions]);
@@ -158,17 +164,24 @@ function YourTasksBody({ window, input, tasks, onOpen, held }: YourTasksBodyProp
     tasks.length,
     sessions.map((session) => sessionStartIn(session.date, input.timezone))
   );
+  // The last finished rows settle under the headline they had.
+  const shownTitle = useLastSome(title);
+  const settling = displayed.some((display) => display.phase !== RowPhase.Live);
 
-  if (title.none) return <YourTasksCardEmpty window={window} sessionCount={sessions.length} />;
+  if (shownTitle.none || (title.none && !settling)) {
+    return <YourTasksCardEmpty window={window} sessionCount={sessions.length} />;
+  }
   return (
     <>
       <BriefingCardLabel text={cardLabel(window)} />
-      <h3 className="mt-2.5 text-subhead leading-[1.12] break-words">{title.val}</h3>
+      <h3 className="mt-2.5 text-subhead leading-[1.12] break-words">{shownTitle.val}</h3>
       <RowList rows={displayed.slice(0, VISIBLE_ROWS)} window={window} input={input} onOpen={onOpen} />
       <MoreSessions hidden={displayed.slice(VISIBLE_ROWS)} onOpen={onOpen} />
-      <Button variant="secondary" className="mt-auto w-full min-h-11 sm:min-h-10" onClick={() => onOpen(None)}>
-        {workThroughLabel(tasks.length)}
-      </Button>
+      {tasks.length > 0 && (
+        <Button variant="secondary" className="mt-auto w-full min-h-11 sm:min-h-10" onClick={() => onOpen(None)}>
+          {workThroughLabel(tasks.length)}
+        </Button>
+      )}
     </>
   );
 }
