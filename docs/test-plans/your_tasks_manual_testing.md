@@ -1,0 +1,541 @@
+# Test Plan: Manually Testing the Your Tasks Cards and Dialog
+
+This plan checks the two Today's Briefing cards, **Your tasks today** and **Your tasks this week**, the work-through dialog they open, and the week grid's readiness rule and Prepare pill.
+
+Each part names the PR that delivers it. Run a part once its PR is on the branch under test. The card controls and the settle (Cases 3.16 and 3.17) need PR 3.
+
+Results go in the PR, not in this plan.
+
+The automated coverage is listed in the Tests section of `docs/implementation-plans/your-tasks-cards.md`. This plan is the real-backend pass on top of it.
+
+## 1. Prerequisites
+
+1. **Backend:** run `main` on `:4000` with email off: `RESEND_API_KEY=` and `SESSION_REMINDER_EMAIL_TEMPLATE_ID=` both blank. No backend branch is needed.
+2. **Frontend:** check out the branch under test and run `npm run dev` on `:3000`.
+3. **Logins** (`PW_*_LOGIN_*` in `.env.local`). Clear cookies and localStorage between logins.
+   - **Coach:** coaches several people, including the coachee below, and can schedule sessions. The viewer in every case unless the case says otherwise.
+   - **Coachee:** coached by the coach. Used to add topics as "the other person", and to see the feature from the coachee side. In the seed this is person **A**.
+4. **Time zone:** set the coach's and the coachee's profile time zone to one that differs from the machine's, for example profile America/Chicago and OS Europe/London. "Today", "tomorrow" and every time below are in the profile zone.
+5. **Seed the coach's current organization** relative to the current week (Monday to Sunday, profile zone). Run on a Monday to Thursday, so that two later days remain this week. Times are relative to when you start; start before about 1:00 PM, or shift every today session so all four are still ahead.
+
+   **Sessions**
+
+   | Person | Session | Topics | Role in the plan |
+   | --- | --- | --- | --- |
+   | **A** (coachee login) | Today, about 2 hours from now. One earlier session last week, on the earliest day possible | 2 topics added by A, after the coach last opened this session (or never opened) | Review, "2 new topics" |
+   | **B** | Today, about 3 hours from now. One earlier session last week | None | Set, "No topics yet" |
+   | **C** | Today, about 4 hours from now. One earlier session last week | 1 topic added by the coach | Ready, with an action |
+   | **G** | Today, about 5 hours from now, **and** a second session on day **X** (below) at 1:00 PM. One earlier session last week | None on today's; 1 topic added by the coach on day X's | Two sessions in one relationship |
+   | **D** | Day **X** at 10:00 AM, where X is a day after tomorrow and no later than Sunday. One earlier session last week | None | This week, Set |
+   | **F** | Tomorrow at 2:00 PM. One earlier session last week | None | This week, a second day |
+   | **H** | Last week only. Nothing this week, and nothing next Monday | | No session in either window |
+   | **J** | Next Monday at 9:00 AM, and nothing else this week | None | Sunday case, and a session in another week |
+
+   The coach must have no other sessions this week or next Monday, so the counts below hold.
+
+   **Actions**, all created at that person's session last week unless noted
+
+   | Person | Action | Assignees | Status | Due | Goal | Expected |
+   | --- | --- | --- | --- | --- | --- | --- |
+   | A | **A1** | Coach | Not started | 2 days ago | Linked to one of A's goals | Overdue; today card |
+   | A | **A2** | Coach | In progress | Today | None | Due today; today card |
+   | A | **A3** | Coach | Completed | Yesterday | | Neither card |
+   | A | **A4** | Coach | On hold | Yesterday | | Neither card |
+   | A | **A5** | A only | Not started | Yesterday | | Neither of the coach's cards; the coachee's today card |
+   | A | **A6** | Coach | Not started | Two days before last week's A session | | Fell due before the previous session; neither card |
+   | C | **C1** | Coach | Not started | Yesterday | | Overdue; today card |
+   | D | **D1** | Coach | Not started | Day X | | Due later, not overdue; week card, muted |
+   | G | **G1** | Coach | Not started | Today | | Claimed by both G sessions; today card only |
+   | H | **H1** | Coach | Not started | Yesterday | | No window session; neither card |
+
+   With this seed, the coach sees:
+   - **Today card:** 7 tasks in 4 sessions: "7 due before today's sessions". Rows A ("2 new topics · 2 actions due"; 3 tasks), B ("No topics yet"; 1), C ("Topics ready · 1 action due"; 1), then "+1 more session" (G, "No topics yet · 1 action due"; 2).
+   - **This week card:** 3 tasks: "3 due before this week's sessions". Rows F ("No topics yet"; 1), then D ("No topics yet · 1 action due"; 2). G's day-X session is Ready with no tasks, so it has no row.
+
+   **Variants**, made by rescheduling or canceling from the week grid's card menu, then restored:
+   - **One week day:** move F to day X. The week card reads "{N} due before {weekday}'s sessions", with X's weekday.
+   - **One week session:** cancel F. The week card reads "{N} due before {weekday}'s session".
+   - **Starting soon:** reschedule B to start 5 minutes from now, for Cases 3.15 and 4.16.
+   - **Back to Review:** to return a session to Review after the coach has viewed it, log in as A and add a topic to it.
+   - **One new topic:** as the coach, open A's today session page (this records the view). Then, as A, add one topic. A's row reads "1 new topic".
+6. **The Sunday setup.** Run on a Sunday, or make "today" Sunday in the profile zone without touching the machine clock:
+   - On a Saturday, set the coach's profile time zone to one where it is already Sunday, for example Pacific/Kiritimati (UTC+14) when it is Saturday afternoon or later in Europe or the Americas. Reload the dashboard and confirm the briefing date reads Sunday.
+   - Seed relative to that zone: J's session is then on "tomorrow", Monday, at 9:00 AM in that zone. Restore the profile zone afterwards.
+7. **Theme:** run every visual case in both Light and Dark (avatar menu › Appearance).
+8. **Widths:** 1440×900, 1100 wide (two by two), 760 wide (stacked), and a phone at 360×740.
+9. **Reduced motion:** macOS System Settings › Accessibility › Display › Reduce motion, or DevTools › More tools › Rendering › "Emulate CSS media feature prefers-reduced-motion: reduce".
+10. **Forcing an error or slow load:** DevTools › Network › Block request URL, or throttle to Slow 3G. Remove the block afterwards.
+
+## 2. Part A (PR 2): readiness in the week grid
+
+### Case 2.1: no topics shows Prepare
+
+Open the dashboard as the coach and find B's card in the week grid.
+
+**Pass:** B's card shows the **Prepare** pill.
+
+### Case 2.2: only the viewer's own topics shows Ready
+
+Find C's card.
+
+**Pass:** C's card shows **✓ Ready**.
+
+### Case 2.3: unseen topics from the other person show Prepare
+
+Find A's card. A has 2 topics, added by A, that the coach hasn't viewed.
+
+**Pass:**
+- A's card shows **Prepare**, not Ready, even though it has topics. This is the new behavior.
+- It reads "2 topics".
+
+### Case 2.4: opening the session page records the view
+
+1. Open A's session page from the card body.
+2. Return to the dashboard.
+
+**Pass:**
+- A's card now shows **✓ Ready**, without a reload.
+- In DevTools › Network, opening the session page sent `POST /coaching_sessions/{A's id}/view`.
+
+Restore A to Review (prerequisite 5, Back to Review) before section 3.
+
+### Case 2.5: past and under way
+
+**Pass:**
+- Every session from last week shows **Done**.
+- Reschedule B to have started 5 minutes ago. Its card keeps its live look and shows Prepare (it has no topics), not Done. Clicking the pill opens B's session page.
+- Restore B.
+
+## 3. Part B (PR 2): the two cards
+
+### Case 3.1: placement
+
+Open the dashboard as the coach at each width.
+
+**Pass:**
+- **1440:** four equal columns in Today's Briefing: Next session, Your tasks today, Your tasks this week, then the goals card. 16px gaps. All four are the same height.
+- **1100:** two by two. Next session and Your tasks today on top; Your tasks this week and goals below.
+- **760 and 360:** one column, in the order Next session, Your tasks today, Your tasks this week, goals.
+
+### Case 3.2: the goals card in its new slot
+
+Check the goals card at 1440 (fourth column), 1100 (two by two) and 360 (stacked).
+
+**Pass:**
+- The "{Name}'s active goals" label and the health badge don't overlap. A long label wraps rather than running under the badge.
+- Goal rows, their progress rings and text don't overlap or truncate mid-word, and nothing scrolls sideways.
+- At 360 and at 1440, check three states:
+  - **Loading** (Slow 3G, reload): static placeholders, at full height.
+  - **Empty** (make B the next session by moving A, then confirm B's session has no goals): its empty copy fits without clipping.
+  - **Error** (block the `goal_progress` request): "Couldn't load your goals" with Try again, fully visible.
+
+### Case 3.3: today headline and rows
+
+**Pass:**
+- Label "Your tasks today".
+- Headline "7 due before today's sessions".
+- Three rows, in start order: A, B, C. Then "+1 more session", underlined and muted.
+- Each row shows, left to right: a 28px avatar; the first name, then " · " and the start time, as in "{A} · 2:30 PM", with the time muted; the summary on a second line; a chevron at the right.
+- Summaries: A "2 new topics · 2 actions due"; B "No topics yet"; C "Topics ready · 1 action due".
+- The button at the bottom reads "Work through them".
+
+### Case 3.4: today headline for one session
+
+Cancel B, C and G's today session.
+
+**Pass:**
+- The headline reads "3 due before today's session" (A's Review task, A1 and A2).
+- One row, A, and no "more" line.
+
+Restore B, C and G.
+
+### Case 3.5: summary parts and counts
+
+**Pass:**
+- "No topics yet": B.
+- "{n} new topics": A ("2 new topics").
+- "1 new topic": run the One new topic variant; A's row reads "1 new topic · 2 actions due".
+- "Topics ready": C.
+- "{n} actions due": A ("2 actions due").
+- "1 action due": C.
+- The headline count equals the rows' tasks added up: one for each "No topics yet" or "new topic(s)" part, plus each action count. With the seed: A 3, B 1, C 1, G 2, so 7.
+
+### Case 3.6: amber
+
+**Pass:**
+- A's "2 actions due" and C's "1 action due" are amber (A1 and C1 are overdue). The rest of each summary is muted.
+- Complete A1 on the Actions page. A's row reads "2 new topics · 1 action due", still amber because A2 is due today.
+- On the this week card, D's "1 action due" is muted (D1 is due on day X, not overdue and not today).
+- Restore A1 to Not started.
+
+### Case 3.7: button label for one task
+
+Cancel B, C and G's today session. Complete A1 and A2, and open A's session page so A is Ready.
+
+**Pass:** the today card shows the empty state (Case 3.10), with no button. Now restore A2 to In progress: "1 due before today's session", one row "Topics ready · 1 action due", and the button reads "Work through it".
+
+Restore everything.
+
+### Case 3.8: this week headline and rows
+
+**Pass:**
+- Label "Your tasks this week".
+- **Several days:** "3 due before this week's sessions". Rows F, then D.
+- Row times read as "{EEE} {time}": D's row reads like "Thu 10:00 AM", and F's like "Wed 2:00 PM".
+- **Several on one day:** move F to day X. "3 due before {X's weekday}'s sessions", for example "Thursday's sessions".
+- **One session:** cancel F. "2 due before {X's weekday}'s session", for example "Thursday's session".
+- **Nothing due:** with F still canceled, add a topic to D's session as the coach, and complete D1. A 44px green check, "Nothing else due this week", no line under it and no button.
+- Restore F, D and D1.
+
+### Case 3.9: Sunday
+
+Use the Sunday setup (prerequisite 6).
+
+**Pass:**
+- Only J matters here; the rest of the seeded week is in the past. The this week card holds only J's Monday session: "1 due before Monday's session", one row "No topics yet" with the time "Mon 9:00 AM".
+- The label still reads "Your tasks this week".
+- The Next session card shows J's Monday session too ("Tomorrow with {J} at 9:00 AM").
+
+### Case 3.10: nothing due today
+
+1. As the coach, add a topic to B's and G's today sessions, open A's session page, and complete A1, A2, C1 and G1.
+2. Look at the today card.
+
+**Pass:**
+- A 44px green check, "Nothing due today", then "You're ready for today's sessions.".
+- Cancel all of today's sessions but A: the line reads "You're ready for today's session.".
+- Cancel A too: "Nothing due today" with no line under it.
+- In every case there's no button.
+
+Restore everything (Back to Review for A).
+
+### Case 3.11: one card per action, and actions on neither card
+
+**Pass:**
+- **G1** shows on the today card only: G's today row reads "No topics yet · 1 action due". G's day-X session doesn't count it, and G1 appears once across both cards.
+- **H1** (no session for H in either window) is on neither card. On the Actions page, it is listed as overdue.
+- **A6** (fell due before the previous session) is on neither card.
+- **A3** (completed) and **A4** (on hold) are on neither card.
+- **A5** (assigned to A only) is on neither of the coach's cards.
+
+### Case 3.12: parity with the Due tab
+
+1. Open A's today session page at `?panel=actions&actions=due`.
+2. Note the actions listed.
+
+**Pass:**
+- The Due tab lists A1, A2, A3, A4 and A5, and not A6.
+- After removing completed, won't do and on hold actions (A3, A4) and actions not assigned to the coach (A5), A1 and A2 remain. That is A's "2 actions due" on the card.
+- A is the earliest session today, so the Next session card shows A. Its "Actions due" value counts at least 2.
+
+### Case 3.13: loading
+
+Throttle to Slow 3G and reload.
+
+**Pass:**
+- Each card shows static gray placeholders mirroring its body: the label, two headline bars, three row placeholders and a button bar.
+- No spinner and no pulse.
+- When data arrives, the card doesn't change height.
+
+### Case 3.14: failed to load
+
+Block `*coaching_relationships/actions*` and reload.
+
+**Pass:**
+- Both cards show "Couldn't load your tasks" with a Try again pill. The cards have no shadow.
+- Remove the block and click Try again: the card loads without a reload.
+
+### Case 3.15: a session starts
+
+Run the Starting soon variant (B starts in 5 minutes) and leave the dashboard open.
+
+**Pass:**
+- Before the start, B is a row and is counted in the headline.
+- Within about 30 seconds after B's start time, without a reload, B's row leaves the card and the headline count drops by 1.
+
+Restore B.
+
+### Case 3.16: controls (with PR 3)
+
+**Pass:**
+- Clicking A's row opens the dialog on A's first unfinished step, "Review 2 topics".
+- Clicking B's row opens it on B's "Add topics".
+- "+1 more session" opens it on G's first unfinished step, "Add topics".
+- "Work through them" opens it on the first unfinished step in the window, A's "Review 2 topics".
+- Each time, the rail holds all of the window's steps, not just that session's.
+
+### Case 3.17: settle (with PR 3)
+
+1. Open B's row. Add a topic and press Mark prepared. Close the dialog.
+
+**Pass:**
+- B's row shows the Ready state for about 1.4s: a green wash, a check where the avatar was, the name in green, "Ready" as the summary, and "Done" at the right.
+- It then collapses over about 0.32s. C's row slides up into its place, G becomes the third row, and "+1 more session" goes away.
+- With reduced motion on, repeat with C (complete C1 in the dialog): the row disappears at once, with no settle and no collapse.
+- Complete A1 in the dialog and close it: A's row stays and updates in place to "2 new topics · 1 action due". It doesn't settle.
+
+Restore B, C1 and A1.
+
+### Case 3.18: Dark, phone, keyboard
+
+**Pass:**
+- **Dark:** labels, headlines, row text, the amber action text, the placeholders and the error are all legible. No light-only colors show through.
+- **360px:** nothing scrolls sideways. Each row, the "more" line and the button are at least 44px tall.
+- **Keyboard:** Tab reaches each row, then "+1 more session", then the button, with visible focus rings. Enter on each opens the dialog as in Case 3.16 (with PR 3).
+
+### Case 3.19: the coachee side
+
+Log in as A.
+
+**Pass:**
+- A's today card shows the session with the coach. Its summary reads "Topics ready · 1 action due": A's own topics are Ready, and the action is A5.
+- A1 to A4 (assigned to the coach) are not on A's cards.
+
+## 4. Part C (PR 3): the work-through dialog
+
+Start each case from the restored seed (A back in Review), opening the dialog with "Work through them" on the today card unless the case says otherwise.
+
+### Case 4.1: opening and the rail
+
+**Pass:**
+- The rail title is "Your tasks", with "Today · 7 remaining" under it.
+- Group headers, each with a small avatar: "{A} · {time}", "{B} · {time}", "{C} · {time}", "{G} · {time}", in start order.
+- Rows under A: "Review 2 topics", then A1's body, then A2's body (oldest due first). Under B: "Add topics". Under C: C1's body. Under G: "Add topics", then G1's body.
+- Long action bodies sit on one line, truncated.
+- Every row has an empty circle.
+- The position reads "1 of 7": seven steps, with the four headers not counted.
+- Clicking any row goes to that step.
+- The next arrow from A's last row goes to B's "Add topics", crossing the group header. The previous arrow comes back.
+- Opened from the this week card instead, the header reads "This week · 3 remaining", and headers read like "{F} · {EEE} 2:00 PM".
+
+### Case 4.2: the step list is fixed at open
+
+1. Open the dialog.
+2. In another tab, as the coach, create an action at B's last-week session, assigned to the coach, due today.
+
+**Pass:**
+- The open dialog doesn't gain a step, and no row moves or disappears.
+- Close and reopen: B's group now holds the new action.
+
+Delete the new action.
+
+### Case 4.3: Prepare, Review
+
+Go to A's "Review 2 topics" step.
+
+**Pass:**
+- Title "Review {A}'s 2 topics". Subline "Today {time}" only, because A is more than an hour away.
+- Reschedule A to 30 minutes from now and reopen: the subline reads "Today {time} · in 30 min" (or the current minutes).
+- The topic list matches A's session page: the same topics, author badges and "new" marker. Add, edit, remove and reorder all work.
+- There are no Open, Discussed or Deferred controls, and no insert-to-notes.
+- Below the list, an "Open session" link.
+- Opened from the this week card, a Prepare subline reads like "Thu 10:00 AM".
+
+### Case 4.4: Prepare, Set
+
+Go to B's "Add topics" step.
+
+**Pass:**
+- Title "Add topics for {B}".
+- The list is empty, reading "No topics yet. Add what you want to cover with {B}."
+- Mark prepared is disabled.
+- Type a topic into the add field without pressing Add: Mark prepared becomes enabled.
+- Press Mark prepared: the topic is added, and the step shows done.
+
+### Case 4.5: adding a topic doesn't finish the step
+
+Go to G's "Add topics" step. Add a topic with the Add button (or Enter).
+
+**Pass:**
+- The topic appears in the list.
+- The step stays open: its circle stays empty, the remaining count doesn't change, and Mark prepared is enabled.
+- The step finishes only when Mark prepared is pressed.
+
+### Case 4.6: Mark prepared
+
+On A's "Review 2 topics" step, press Mark prepared.
+
+**Pass:**
+- A's "Review 2 topics" row's circle becomes a check, and the lead reads "Prepared.".
+- The remaining count drops by 1.
+- After about 600ms, the dialog moves to A1's step.
+- Close the dialog: A's week grid card shows **✓ Ready** and A's row reads "2 actions due".
+- Open A's session page: its topics are no longer marked new.
+
+### Case 4.7: leaving a Prepare step doesn't mark topics seen
+
+Restore A (Back to Review). Open the dialog on A's "Review" step, then go to another step without pressing Mark prepared. Close the dialog.
+
+**Pass:**
+- A's row still reads "{n} new topics", and A's week grid pill still shows **Prepare**.
+- No `POST /coaching_sessions/{id}/view` was sent.
+
+### Case 4.8: Enter
+
+On B's "Add topics" step:
+
+**Pass:**
+- Type a topic and press Enter in the add field: the topic is added. The step isn't confirmed and stays open.
+- Click an empty part of the pane (outside any field, button or link) and press Enter: the step is confirmed, as with Mark prepared.
+
+### Case 4.9: Action due
+
+Go to A1's step.
+
+**Pass:**
+- The title is A1's body, wrapping to at most three lines.
+- Subline "For today's {time} session with {A}".
+- A field card with five rows:
+  - **Status:** the status control reading Not started, then "since {MMM d}".
+  - **Due:** A1's due date in amber with "· 2 days overdue", and "Change" at the right.
+  - **With:** A's avatar and full name.
+  - **Goal:** the linked goal's title. Clicking it opens that goal.
+  - **From:** "Session on {MMM d}", the date of last week's A session. Clicking it opens that session with its Actions panel.
+- On A2's step: Due reads the date with amber "Today". There is no Goal row.
+- Opened from the this week card, D1's subline reads "For {weekday}'s 10:00 AM session with {D}".
+
+### Case 4.10: Mark completed
+
+On A1's step, press Mark completed.
+
+**Pass:**
+- A1's circle becomes a check. The lead reads "Completed. Change the status to reopen it.".
+- After about 600ms the dialog moves to A2's step.
+- On the Actions page, A1 is Completed.
+
+### Case 4.11: body changes don't advance
+
+On A2's step:
+
+**Pass:**
+- Set On hold from the status menu: the step is done with "On hold. Change the status to reopen it.", and the dialog stays on A2.
+- Set Won't do: "Closed. Change the status to reopen it.", and it stays.
+- Set In progress: the step reopens; the circle is empty and Mark completed is back.
+- Change the due date to tomorrow: "Moved to {MMM d}.", with tomorrow's date. "Change" is still shown. The dialog stays.
+- Change it back to today: the step reopens.
+
+### Case 4.12: the next unfinished step wraps
+
+Open the dialog. Click the third row (A2). Confirm A2, then every later step in turn, leaving A's "Review" and A1 open.
+
+**Pass:** after the last step is confirmed, the dialog goes back to A's "Review 2 topics", the first unfinished step.
+
+### Case 4.13: all done
+
+Finish every step.
+
+**Pass:**
+- The rail header reads "Today · All done".
+- On every step, the lead is "Close". It appears only after the about 600ms advance delay, not at once.
+- Close closes the dialog.
+
+### Case 4.14: errors are toasts
+
+1. Block `*/actions/*` (the single action's URL; the card's list request doesn't match it). On A1's step, press Mark completed.
+
+**Pass:**
+- An error toast "Couldn't update the action" with Try again. No banner inside the dialog.
+- The step rolls back to open, with an empty circle and Mark completed.
+- Remove the block and click Try again: it saves, the step is done, and the toast goes away.
+
+2. Block `*/coaching_sessions/*/topics`. On B's step, type a topic and press Add.
+
+**Pass:** an error toast "Couldn't add the topic". The typed text stays in the field. Remove the block and click Try again: the topic is added.
+
+3. Block `*/coaching_sessions/*/view`. On B's step, press Mark prepared.
+
+**Pass:** an error toast "Couldn't mark this prepared". The step stays open. Remove the block and click Try again: it saves.
+
+4. Cause two failures in a row, then one success.
+
+**Pass:** only one toast shows at a time, and the success dismisses it.
+
+### Case 4.15: removed elsewhere
+
+Open the dialog. In another tab, as the coach, cancel G's today session and delete C1.
+
+**Pass:**
+- G's steps and C1's step stay in the rail and count as done (checks).
+- Each reads "This no longer needs you.".
+
+Restore G's session and C1.
+
+### Case 4.16: a session starts while the dialog is open
+
+Run the Starting soon variant and open the dialog before B starts. Wait until B has started.
+
+**Pass:**
+- B's step stays, unchanged, and still counts as remaining.
+- Its body keeps working: you can add a topic and press Mark prepared.
+
+### Case 4.17: closing
+
+**Pass:**
+- The Close button, Escape and a click on the scrim each close the dialog, with no confirmation.
+- Type text into an add field, don't add it, close and reopen: the text is gone.
+- Clicking "Open session", the Goal link or the From link leaves the dashboard and closes the dialog.
+- Going back to the dashboard: the dialog doesn't reopen.
+
+### Case 4.18: keyboard and screen reader
+
+Turn on VoiceOver (Cmd+F5).
+
+**Pass:**
+- Tab order: the rail rows, the pane body, the confirm, previous, next, then Close.
+- When the step changes, focus moves to the step title, and VoiceOver reads it.
+- Confirm a step: VoiceOver politely announces the new remaining count.
+- Each group is read as a list named "{first} · {time}".
+- Circles and the header avatars are not read.
+
+### Case 4.19: phone
+
+At 360×740:
+
+**Pass:**
+- The dialog is full screen, with the top bar "Your tasks · {k} of {n}".
+- The rail header line ("Today · {n} remaining") sits above the step title.
+- The footer on every step is the back arrow, the confirm at full width, then the next arrow.
+- Topic rows and field card rows are at least 48px tall.
+- Nothing scrolls sideways.
+
+### Case 4.20: Dark
+
+**Pass:** the rail, group headers, circles and checks, the field card, the amber due text and the toasts are all legible. No light-only colors show through.
+
+## 5. Part D (PR 4): the Prepare pill
+
+### Case 5.1: a future session's Prepare pill
+
+Click **Prepare** on B's week grid card.
+
+**Pass:**
+- A one-step dialog opens, titled "Prepare".
+- Under the title, a person header: B's avatar and name, with the session's date and time.
+- One rail row, not grouped: "Add topics" with an empty circle. (On A's card it reads "Review 2 topics".)
+- Position "1 of 1", with both arrows disabled.
+- The body, Mark prepared and the done state are as in section 4 (Part C). After Mark prepared, the lead reads "Prepared.", then "Close".
+- Close the dialog: B's pill shows **✓ Ready** without a reload.
+
+### Case 5.2: another week
+
+Page the week grid to next week and click **Prepare** on J's card.
+
+**Pass:** the same one-step dialog opens for J. Mark prepared works, and J's pill turns Ready.
+
+### Case 5.3: a started session
+
+Reschedule B to have started 5 minutes ago, with no topics.
+
+**Pass:** B's Prepare pill opens B's session page, not the dialog.
+
+### Case 5.4: the Ready pill
+
+**Pass:**
+- C's **✓ Ready** pill opens C's session page.
+- Both pills look as before, including the arrow.
+
+## 6. Part E: regression
+
+1. **Next session card:** run `next_session_card_manual_testing.md` Cases 4.1, 5.2 and 5.4. Its "Actions due" row and counts are unchanged.
+2. **Stepped dialogs:** the New session dialog and the add member, add relationship and change relationship dialogs change only by the rail circle from PR #604. Run `new_session_dialog_manual_testing.md` A1 and A8.
+3. **Actions page:** lists, filters, overdue marking and status changes behave as before.
