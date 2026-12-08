@@ -1,6 +1,5 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { Settings } from "ts-luxon";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { YourTasksActionStep } from "@/components/ui/dashboard/your-tasks-action-step";
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
 import { DoneReason, StepStateKind } from "@/lib/your-tasks-dialog-state";
@@ -8,7 +7,6 @@ import type { Action } from "@/types/action";
 import { None, Some } from "@/types/option";
 import {
   CHICAGO,
-  NOW,
   VIEWER,
   actionBody,
   actionView,
@@ -41,8 +39,6 @@ vi.mock("@/lib/api/coaching-sessions", async (importOriginal) => ({
 }));
 vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO }));
 
-const originalNow = Settings.now;
-
 function renderStep(action: Action = dueAction(), view = actionView(action)) {
   const onClose = vi.fn();
   const body = actionBody(view);
@@ -52,7 +48,6 @@ function renderStep(action: Action = dueAction(), view = actionView(action)) {
 
 describe("YourTasksActionStep", () => {
   beforeEach(() => {
-    Settings.now = () => NOW.toMillis();
     h.goal = { goal: createMockGoal({ id: "g1", title: "Hand off the ops review" }), isLoading: false, isError: undefined };
     h.source = {
       coachingSession: { id: "prev", date: "2026-08-11T19:30:00" },
@@ -61,10 +56,6 @@ describe("YourTasksActionStep", () => {
     };
     h.goalIds = [];
     h.sourceIds = [];
-  });
-
-  afterEach(() => {
-    Settings.now = originalNow;
   });
 
   it("shows the status control and when the status last changed", () => {

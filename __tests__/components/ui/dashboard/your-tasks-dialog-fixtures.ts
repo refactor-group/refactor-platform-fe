@@ -101,7 +101,7 @@ export function prepareBody(view = prepareView()): PrepareBody {
 }
 
 export function actionBody(view = actionView(dueAction())): ActionBody {
-  return { kind: CurrentBodyKind.Action, view, onStatusChange: vi.fn(), onDueDateChange: vi.fn() };
+  return { kind: CurrentBodyKind.Action, view, now: NOW, onStatusChange: vi.fn(), onDueDateChange: vi.fn() };
 }
 
 export function dialogModel(overrides: Partial<YourTasksDialogModel> = {}): YourTasksDialogModel {

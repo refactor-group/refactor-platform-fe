@@ -3,7 +3,7 @@
 import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
-import { DateTime } from "ts-luxon";
+import type { DateTime } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
 import { PersonAvatar } from "@/components/ui/avatar";
 import { DueDatePicker } from "@/components/ui/coaching-sessions/action-card-parts";
@@ -85,13 +85,13 @@ interface DueRowProps {
   action: Action;
   dueBy: DateTime;
   done: boolean;
-  timezone: string;
+  now: DateTime;
   locale: string;
   onDueDateChange: (date: DateTime) => void;
 }
 
-function DueRow({ action, dueBy, done, timezone, locale, onDueDateChange }: DueRowProps) {
-  const due = dueTextOf(action, dueBy, DateTime.now().setZone(timezone), done);
+function DueRow({ action, dueBy, done, now, locale, onDueDateChange }: DueRowProps) {
+  const due = dueTextOf(action, dueBy, now, done);
   return (
     <FieldRow label={actionFieldLabel.due}>
       <span className={cn("truncate text-sm tabular-nums", due.className)}>{due.text}</span>
@@ -168,7 +168,7 @@ interface YourTasksActionStepProps {
 
 /** An Action due step's body: one card of the action's fields. */
 export function YourTasksActionStep({ body, viewerId, timezone, locale, onClose }: YourTasksActionStepProps) {
-  const { view, onStatusChange, onDueDateChange } = body;
+  const { view, now, onStatusChange, onDueDateChange } = body;
   if (view.action.none) return null;
   const action = view.action.val;
   return (
@@ -179,7 +179,7 @@ export function YourTasksActionStep({ body, viewerId, timezone, locale, onClose 
           action={action}
           dueBy={action.due_by.val}
           done={isStepDone(view.state)}
-          timezone={timezone}
+          now={now}
           locale={locale}
           onDueDateChange={onDueDateChange}
         />

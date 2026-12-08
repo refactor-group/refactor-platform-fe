@@ -92,6 +92,8 @@ export type CurrentBody =
   | {
       kind: CurrentBodyKind.Action;
       view: StepView;
+      /** The briefing's clock, in the user's zone. */
+      now: DateTime;
       onStatusChange: (status: ItemStatus) => void;
       onDueDateChange: (date: DateTime) => void;
     };
@@ -566,6 +568,7 @@ export function useYourTasksDialog(request: YourTasksRequest, onClose: () => voi
     onNext: next.some ? Some(() => navigate(next.val)) : None,
     focusKey: step.id,
     current: currentBody(current, {
+      now: now.setZone(input.timezone),
       draft: { value: draft.value, onChange: draft.onChange },
       edits: topicEdits(topics, step.sessionId, refresh),
       onStatusChange: (status) => bodyChange({ kind: ChangeKind.Status, status }),
@@ -575,6 +578,7 @@ export function useYourTasksDialog(request: YourTasksRequest, onClose: () => voi
 }
 
 interface BodyHandlers {
+  now: DateTime;
   draft: Draft;
   edits: ReturnType<typeof topicEdits>;
   onStatusChange: (status: ItemStatus) => void;
@@ -589,6 +593,7 @@ function currentBody(view: StepView, handlers: BodyHandlers): CurrentBody {
       return {
         kind: CurrentBodyKind.Action,
         view,
+        now: handlers.now,
         onStatusChange: handlers.onStatusChange,
         onDueDateChange: handlers.onDueDateChange,
       };

@@ -1,6 +1,7 @@
 import type { DateTime } from "ts-luxon";
 import { SessionUrgency } from "@/types/session-display";
 import type { Option } from "@/types/option";
+import { weekdayDate } from "@/lib/session-window";
 
 /** Calendar days from `now` to `start`, not 24-hour spans. */
 function calendarDaysAhead(start: DateTime, now: DateTime): number {
@@ -42,7 +43,7 @@ function startsIn(m: number): string {
 /** The short line under the headline. `start` and `now` must be in the user's zone. */
 export function nextSessionWhen(start: DateTime, now: DateTime, urgency: SessionUrgency): NextSessionWhen {
   if (now >= start) return { text: "Currently under way", hot: true };
-  if (calendarDaysAhead(start, now) !== 0) return { text: start.toFormat("ccc, LLL d"), hot: false };
+  if (calendarDaysAhead(start, now) !== 0) return { text: weekdayDate(start), hot: false };
   const m = Math.ceil(start.diff(now, "minutes").minutes);
   return { text: startsIn(m), hot: urgency === SessionUrgency.Imminent };
 }
