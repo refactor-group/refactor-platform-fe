@@ -222,6 +222,11 @@ export function isSuperAdmin(roles: UserRole[]): boolean {
   );
 }
 
+/** Whether search returns people for this user: the backend finds them only for admins. */
+export function canSearchPeople(roles: UserRole[]): boolean {
+  return roles.some((r) => isAdminRole(r.role));
+}
+
 /**
  * Whether adding an *existing* account to an organization can do anything for
  * this user.

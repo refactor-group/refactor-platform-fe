@@ -17,6 +17,9 @@ export enum SearchHitType {
   TranscriptSuggestion = "transcript_suggestion",
   /** One matching segment of a session's transcript. */
   Transcript = "transcript",
+  /** A person the caller administers; only admins receive these. */
+  User = "user",
+  Organization = "organization",
 }
 
 /** Values accepted by the `types` query parameter. */
@@ -28,6 +31,8 @@ export enum SearchableType {
   Topics = "topics",
   TranscriptSuggestions = "transcript_suggestions",
   Transcripts = "transcripts",
+  Users = "users",
+  Organizations = "organizations",
 }
 
 /** The `types` value that asks for each hit type. */
@@ -39,10 +44,20 @@ const SEARCHABLE_TYPE_OF: Record<SearchHitType, SearchableType> = {
   [SearchHitType.Topic]: SearchableType.Topics,
   [SearchHitType.TranscriptSuggestion]: SearchableType.TranscriptSuggestions,
   [SearchHitType.Transcript]: SearchableType.Transcripts,
+  [SearchHitType.User]: SearchableType.Users,
+  [SearchHitType.Organization]: SearchableType.Organizations,
 };
 
-/** Every type this client can parse a hit for. */
-export const PARSEABLE_TYPES: readonly SearchableType[] = Object.values(SEARCHABLE_TYPE_OF);
+/** People and organizations. Searched on their own: nothing caps them per page, so mixed in they could crowd out content. */
+export const DIRECTORY_TYPES: readonly SearchableType[] = [
+  SearchableType.Users,
+  SearchableType.Organizations,
+];
+
+/** Every content type this client can parse a hit for. */
+export const CONTENT_TYPES: readonly SearchableType[] = Object.values(SEARCHABLE_TYPE_OF).filter(
+  (type) => !DIRECTORY_TYPES.includes(type)
+);
 
 /** What accepting a transcript suggestion creates. */
 export enum TranscriptSuggestionTarget {
@@ -77,11 +92,14 @@ interface SearchHitBase {
   title: string;
   snippet: Option<string>;
   created_at: string;
+}
+
+interface ContentHitBase extends SearchHitBase {
   organization_id: Id;
   coaching_relationship_id: Option<Id>;
 }
 
-interface EditableHitBase extends SearchHitBase {
+interface EditableHitBase extends ContentHitBase {
   updated_at: string;
 }
 
@@ -129,7 +147,7 @@ export interface TranscriptSuggestionHit extends EditableHitBase {
 }
 
 /** One segment of a session's transcript. `title` names the session: its title, else its first topic or goal. Segments are never edited, so there is no `updated_at`. */
-export interface TranscriptHit extends SearchHitBase {
+export interface TranscriptHit extends ContentHitBase {
   type: SearchHitType.Transcript;
   coaching_session_id: Id;
   session_date: string;
@@ -137,7 +155,23 @@ export interface TranscriptHit extends SearchHitBase {
   start_ms: number;
 }
 
-export type SearchHit =
+/** `title` is the display name, else first and last name, else the email. The name fields behind it are not modeled: nothing reads them. */
+export interface UserHit extends SearchHitBase {
+  type: SearchHitType.User;
+  updated_at: string;
+  email: string;
+  /** For an organization admin, only the organizations they administer, and never empty. A super admin gets the full membership, which can be empty. */
+  organization_ids: Id[];
+}
+
+/** `title` is the organization's name. */
+export interface OrganizationHit extends SearchHitBase {
+  type: SearchHitType.Organization;
+  updated_at: string;
+  slug: string;
+}
+
+export type ContentHit =
   | CoachingSessionHit
   | GoalHit
   | ActionHit
@@ -145,6 +179,18 @@ export type SearchHit =
   | TopicHit
   | TranscriptSuggestionHit
   | TranscriptHit;
+
+export type DirectoryHit = UserHit | OrganizationHit;
+
+export type SearchHit = ContentHit | DirectoryHit;
+
+export function isDirectoryHit(hit: SearchHit): hit is DirectoryHit {
+  return hit.type === SearchHitType.User || hit.type === SearchHitType.Organization;
+}
+
+export function isContentHit(hit: SearchHit): hit is ContentHit {
+  return !isDirectoryHit(hit);
+}
 
 /** The wire response also echoes `query` and `limit`; nothing here reads them, so they are not modeled. */
 export interface SearchResponse {
@@ -218,6 +264,14 @@ function parseEnum<E extends string>(
   return values.includes(value as E) ? (value as E) : fallback;
 }
 
+function requireStrings(obj: Raw, field: string): string[] {
+  const value = obj[field];
+  if (!Array.isArray(value) || !value.every((item) => typeof item === "string")) {
+    throw new Error(`Invalid search hit: expected string array \`${field}\``);
+  }
+  return value;
+}
+
 function parseBase(obj: Raw): SearchHitBase {
   return {
     id: requireString(obj, "id"),
@@ -225,13 +279,19 @@ function parseBase(obj: Raw): SearchHitBase {
     title: requireString(obj, "title"),
     snippet: optionalString(obj.snippet),
     created_at: requireString(obj, "created_at"),
+  };
+}
+
+function parseContentBase(obj: Raw): ContentHitBase {
+  return {
+    ...parseBase(obj),
     organization_id: requireString(obj, "organization_id"),
     coaching_relationship_id: optionalString(obj.coaching_relationship_id),
   };
 }
 
 function parseEditableBase(obj: Raw): EditableHitBase {
-  return { ...parseBase(obj), updated_at: requireString(obj, "updated_at") };
+  return { ...parseContentBase(obj), updated_at: requireString(obj, "updated_at") };
 }
 
 const ITEM_STATUSES = Object.values(ItemStatus);
@@ -298,11 +358,26 @@ export function parseSearchHit(value: unknown): Option<SearchHit> {
       });
     case SearchHitType.Transcript:
       return Some({
-        ...parseBase(value),
+        ...parseContentBase(value),
         type: SearchHitType.Transcript,
         coaching_session_id: requireString(value, "coaching_session_id"),
         session_date: requireString(value, "session_date"),
         start_ms: requireNumber(value, "start_ms"),
+      });
+    case SearchHitType.User:
+      return Some({
+        ...parseBase(value),
+        type: SearchHitType.User,
+        updated_at: requireString(value, "updated_at"),
+        email: requireString(value, "email"),
+        organization_ids: requireStrings(value, "organization_ids"),
+      });
+    case SearchHitType.Organization:
+      return Some({
+        ...parseBase(value),
+        type: SearchHitType.Organization,
+        updated_at: requireString(value, "updated_at"),
+        slug: requireString(value, "slug"),
       });
     default:
       return None;
