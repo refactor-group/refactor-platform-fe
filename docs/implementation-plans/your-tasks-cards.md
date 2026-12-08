@@ -407,7 +407,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 2f | Card, its states and the settle, with the two motion tokens. `onOpen` is a prop | 2 | done `6c13ffdc` + `dc3836c7`, approved (visual check with 2g) |
 | 2g | Four-column panel; the goals card adopts `BriefingCard` (Plain) and `PlaceholderBar`, then its narrow-width fixes | 2 | done `50b02693` + `3db452a5` + `6482760b` + phone row `40e8fcea` + live-pass fixes `ba64f261`, approved |
 | 3a | `TopicSectionContent` and `DueDatePicker` opt-in props. Re-check whether `useOptimisticStatus` still needs generalizing now that `StepState.Saving` holds the optimistic state; prefer the state machine over a second override mechanism | 3 | done `2e22b2a0` + `ae3a0a7f`, approved |
-| 3b | Store and provider; the pure step state machine (`snapshotSteps`, `initialState`, `liveFacts`, `stepTransition`) with a transition-table test. Frozen tests | 3 | |
+| 3b | Store and provider; the pure step state machine (`snapshotSteps`, `initialState`, `liveFacts`, `stepTransition`) with a transition-table test. Frozen tests | 3 | done `d3ca1d9d` + `f3df150b`, awaiting Jim |
 | 3c | Pure view model: rail groups, position, remaining, lead and hint by state, next step after a confirm (Q7), pane title and subline, dialog copy. Frozen tests | 3 | |
 | 3d | Dialog hook: snapshot at open, feeding events into `stepTransition` (clicks, save results, live data), toasts, the 600ms advance | 3 | |
 | 3e | View, both step bodies, host, card wiring, phone | 3 | |
