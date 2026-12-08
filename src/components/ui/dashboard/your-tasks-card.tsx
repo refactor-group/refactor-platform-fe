@@ -132,7 +132,7 @@ function MoreSessions({ hidden, onOpen }: { hidden: DisplayRow[]; onOpen: (start
   return (
     <button
       type="button"
-      className="mt-2 self-start text-xs text-muted-foreground underline"
+      className="mt-2 inline-flex min-h-11 items-center self-start rounded-sm text-xs text-muted-foreground underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:min-h-0"
       onClick={() => onOpen(Some(waiting[0].row.firstTaskId))}
     >
       {moreText(waiting.length)}

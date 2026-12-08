@@ -50,9 +50,11 @@ describe("GoalRow", () => {
     expect(screen.getByText("100%")).toBeInTheDocument();
   });
 
-  it("hides the progress bar at xl and keeps the meta line on one line", () => {
+  it("hides the progress bar at xl and keeps the meta line on one line there", () => {
     render(<GoalRow {...defaultProps} />);
     expect(screen.getByRole("progressbar").parentElement).toHaveClass("xl:hidden");
-    expect(screen.getByText(/6\/8 actions/)).toHaveClass("truncate");
+    const meta = screen.getByText(/6\/8 actions/);
+    expect(meta).toHaveClass("xl:truncate");
+    expect(meta).not.toHaveClass("truncate");
   });
 });

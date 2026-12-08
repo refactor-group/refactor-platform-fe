@@ -158,6 +158,20 @@ describe("YourTasksCard", () => {
     expect(onOpen).toHaveBeenCalledWith(Some("prepare:s4"));
   });
 
+  it("gives the more line a phone tap target and the focus ring", () => {
+    renderCard(
+      TaskWindow.Today,
+      loaded(["11", "12", "13", "14"].map((h, i) => session(`s${i + 1}`, `2026-11-19T${h}:00:00`)))
+    );
+    expect(screen.getByRole("button", { name: "+1 more session" })).toHaveClass(
+      "min-h-11",
+      "sm:min-h-0",
+      "focus-visible:outline-none",
+      "focus-visible:ring-2",
+      "focus-visible:ring-ring"
+    );
+  });
+
   it("opens a row at its first task and the button at the first unfinished one", () => {
     const { onOpen } = renderCard(
       TaskWindow.Today,

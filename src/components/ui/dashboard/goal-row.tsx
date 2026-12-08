@@ -25,7 +25,7 @@ export function GoalRow({
         <p className="text-[13px] font-medium truncate text-foreground">
           {title}
         </p>
-        <p className="text-xs text-muted-foreground mt-0.5 truncate">
+        <p className="text-xs text-muted-foreground mt-0.5 xl:truncate">
           {actionsCompleted}/{actionsTotal} actions &middot;{" "}
           {linkedSessionCount}{" "}
           {linkedSessionCount === 1 ? "session" : "sessions"}
