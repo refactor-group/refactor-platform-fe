@@ -297,7 +297,7 @@ function renderGrouped(groups: StepRailGroup[] = GROUPS) {
   return Object.assign(props, { onSelect });
 }
 
-const rowFor = (value: string) => screen.getByRole("button", { name: value }).closest("li");
+const rowFor = (value: string) => screen.getByText(value).closest("li");
 
 describe("StepDialog grouped rail", () => {
   it("is a group named Steps, with no flat Steps list", () => {
@@ -319,7 +319,7 @@ describe("StepDialog grouped rail", () => {
     renderGrouped();
     const buttons = within(screen.getByRole("group", { name: "Steps" })).getAllByRole("button");
     expect(buttons.map((button) => button.textContent)).toEqual([
-      "Review 2 topics",
+      "Review 2 topics, done",
       "Send Ehab the notes from Aug 11",
       "Add topics",
     ]);
@@ -336,9 +336,10 @@ describe("StepDialog grouped rail", () => {
   it("marks only the current row as the current step", () => {
     viewport(true);
     renderGrouped();
-    expect(rowFor("Send Ehab the notes from Aug 11")).toHaveAttribute("aria-current", "step");
+    expect(screen.getByRole("button", { name: "Send Ehab the notes from Aug 11" })).toHaveAttribute("aria-current", "step");
     const group = screen.getByRole("group", { name: "Steps" });
-    expect(group.querySelectorAll('li[aria-current="step"]')).toHaveLength(1);
+    expect(group.querySelectorAll('button[aria-current="step"]')).toHaveLength(1);
+    expect(group.querySelectorAll("li[aria-current]")).toHaveLength(0);
   });
 
   it("marks done and pending rows", () => {
@@ -353,7 +354,9 @@ describe("StepDialog grouped rail", () => {
     viewport(true);
     renderGrouped();
     const rows = within(screen.getByRole("group", { name: "Steps" })).getAllByRole("listitem");
-    expect(rows.map((row) => row.textContent)).toEqual(GROUPS.flatMap((group) => group.steps.map((step) => step.value)));
+    const visible = rows.map((row) => row.querySelector("button > span:not([data-step-mark]):not(.sr-only)")?.textContent);
+    expect(visible).toEqual(GROUPS.flatMap((group) => group.steps.map((step) => step.value)));
+    expect(rowFor("Review 2 topics")?.querySelector(".sr-only")).toHaveTextContent(", done");
   });
 
   it("shows the position the caller supplies", () => {
@@ -521,5 +524,51 @@ describe("StepDialog grouped rail fixes", () => {
       expect(header.contains(hidden)).toBe(true);
       expect(hidden).not.toBe(header);
     }
+  });
+});
+
+describe("StepDialog review fixes", () => {
+  it("doesn't confirm on Enter from the focused step heading", () => {
+    viewport(true);
+    const lead = confirm();
+    const props = renderDialog({ lead, focusKey: Some("a"), stepTitle: "Step A" });
+    props.view.rerender(<StepDialog {...props} focusKey={Some("b")} stepTitle="Step B" />);
+    const heading = screen.getByRole("heading", { name: "Step B" });
+    expect(document.activeElement).toBe(heading);
+    fireEvent.keyDown(heading, { key: "Enter" });
+    expect(lead.kind === "confirm" && lead.onConfirm).not.toHaveBeenCalled();
+    fireEvent.keyDown(screen.getByRole("dialog"), { key: "Enter" });
+    expect(lead.kind === "confirm" && lead.onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("leaves focus on a field the new step focused", () => {
+    viewport(true);
+    const props = renderDialog({ focusKey: Some("a"), stepTitle: "Step A" });
+    props.view.rerender(
+      <StepDialog {...props} focusKey={Some("b")} stepTitle="Step B">
+        <input autoFocus aria-label="Search" />
+      </StepDialog>
+    );
+    expect(document.activeElement).toBe(screen.getByRole("textbox", { name: "Search" }));
+  });
+
+  it("shows the header of a group with no steps", () => {
+    viewport(true);
+    renderGrouped([{ id: "s1", person: { userId: "u-ehab", initials: "EB" }, label: "Ehab · 2:30 PM", steps: [] }]);
+    expect(screen.getByText("Ehab · 2:30 PM")).toBeInTheDocument();
+    expect(within(screen.getByRole("list", { name: "Ehab · 2:30 PM" })).queryAllByRole("listitem")).toHaveLength(0);
+  });
+
+  it("scrolls to the first current row when several are current", () => {
+    viewport(true);
+    const intoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    const props = renderGrouped();
+    const moved = GROUPS.map((group) => ({
+      ...group,
+      steps: group.steps.map((step) => ({ ...step, current: step.id !== "action:a1" })),
+    }));
+    props.view.rerender(<StepDialog {...props} rail={{ kind: StepRailKind.Grouped, groups: moved, onSelect: props.onSelect }} />);
+    expect(intoView.mock.contexts.at(-1)).toBe(rowFor("Review 2 topics"));
+    intoView.mockRestore();
   });
 });

@@ -13,7 +13,7 @@ import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useVisibleViewport, type VisibleViewport } from "@/lib/hooks/use-visible-viewport";
 import { type Id } from "@/types/general";
-import { None, type Option, unwrapOr } from "@/types/option";
+import { None, type Option, Some, unwrapOr } from "@/types/option";
 
 export interface StepRailItem {
   id: string;
@@ -95,7 +95,8 @@ interface StepDialogProps {
   titleClamp?: boolean;
 }
 
-const TYPING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"]);
+const FIELD_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+const CONTROL_TAGS = new Set(["BUTTON", "A"]);
 
 function heightClass(height: StepDialogHeight): string {
   switch (height) {
@@ -114,19 +115,26 @@ function isEnabledConfirm(lead: StepDialogLead): lead is ConfirmLead {
   return lead.kind === "confirm" && !lead.disabled && !lead.pending;
 }
 
-function ownsEnter(target: EventTarget): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+function isField(element: HTMLElement): boolean {
   return (
-    TYPING_TAGS.has(target.tagName) ||
-    target.isContentEditable ||
-    target.closest('[contenteditable]:not([contenteditable="false"])') !== null
+    FIELD_TAGS.has(element.tagName) ||
+    element.isContentEditable ||
+    element.closest('[contenteditable]:not([contenteditable="false"])') !== null
   );
+}
+
+function ownsEnter(target: EventTarget): boolean {
+  return target instanceof HTMLElement && (CONTROL_TAGS.has(target.tagName) || isField(target));
+}
+
+function isStepHeading(target: EventTarget): boolean {
+  return target instanceof HTMLElement && target.hasAttribute("data-step-heading");
 }
 
 function confirmOnEnter(lead: StepDialogLead) {
   return (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-    if (!isEnabledConfirm(lead) || ownsEnter(event.target)) return;
+    if (!isEnabledConfirm(lead) || ownsEnter(event.target) || isStepHeading(event.target)) return;
     event.preventDefault();
     lead.onConfirm();
   };
@@ -206,6 +214,19 @@ function valueTone(done: boolean): string {
   return done ? "text-foreground" : "text-muted-foreground";
 }
 
+function hasRailSteps(rail: StepRail): boolean {
+  switch (rail.kind) {
+    case StepRailKind.Flat:
+      return rail.steps.length > 0;
+    case StepRailKind.Grouped:
+      return rail.groups.length > 0;
+    default: {
+      const _exhaustive: never = rail;
+      throw new Error(`Unhandled StepRail: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
 function railSteps(rail: StepRail): StepRailItem[] {
   switch (rail.kind) {
     case StepRailKind.Flat:
@@ -219,10 +240,24 @@ function railSteps(rail: StepRail): StepRailItem[] {
   }
 }
 
-function RailRow({ step, currentRef }: { step: StepRailItem; currentRef: CurrentRef }) {
+function firstCurrentId(rail: StepRail): Option<string> {
+  const current = railSteps(rail).find((step) => step.current);
+  return current ? Some(current.id) : None;
+}
+
+function scrollRef(step: StepRailItem, currentId: Option<string>, currentRef: CurrentRef): CurrentRef | undefined {
+  return currentId.some && currentId.val === step.id ? currentRef : undefined;
+}
+
+interface RowScroll {
+  currentId: Option<string>;
+  currentRef: CurrentRef;
+}
+
+function RailRow({ step, currentId, currentRef }: { step: StepRailItem } & RowScroll) {
   return (
     <li
-      ref={step.current ? currentRef : undefined}
+      ref={scrollRef(step, currentId, currentRef)}
       aria-current={step.current ? "step" : undefined}
       className={cn("flex", ROW, step.current && "bg-rail-current")}
     >
@@ -239,17 +274,15 @@ function RailRow({ step, currentRef }: { step: StepRailItem; currentRef: Current
 
 function SelectableRailRow({
   step,
+  currentId,
   currentRef,
   onSelect,
-}: {
-  step: StepRailItem;
-  currentRef: CurrentRef;
-  onSelect: (stepId: string) => void;
-}) {
+}: { step: StepRailItem; onSelect: (stepId: string) => void } & RowScroll) {
   return (
-    <li ref={step.current ? currentRef : undefined} aria-current={step.current ? "step" : undefined} className="ml-7">
+    <li ref={scrollRef(step, currentId, currentRef)} className="ml-7">
       <button
         type="button"
+        aria-current={step.current ? "step" : undefined}
         onClick={() => onSelect(step.id)}
         className={cn(
           "flex w-full text-left",
@@ -262,16 +295,17 @@ function SelectableRailRow({
         <span className={cn("min-w-0 flex-1 truncate text-item font-medium", valueTone(step.done))}>
           {step.value}
         </span>
+        {step.done && <span className="sr-only">, done</span>}
       </button>
     </li>
   );
 }
 
-function FlatSteps({ steps, currentRef }: { steps: StepRailItem[]; currentRef: CurrentRef }) {
+function FlatSteps({ steps, ...scroll }: { steps: StepRailItem[] } & RowScroll) {
   return (
     <ol aria-label="Steps">
       {steps.map((step) => (
-        <RailRow key={step.id} step={step} currentRef={currentRef} />
+        <RailRow key={step.id} step={step} {...scroll} />
       ))}
     </ol>
   );
@@ -280,12 +314,8 @@ function FlatSteps({ steps, currentRef }: { steps: StepRailItem[]; currentRef: C
 function GroupedSteps({
   groups,
   onSelect,
-  currentRef,
-}: {
-  groups: StepRailGroup[];
-  onSelect: (stepId: string) => void;
-  currentRef: CurrentRef;
-}) {
+  ...scroll
+}: { groups: StepRailGroup[]; onSelect: (stepId: string) => void } & RowScroll) {
   const baseId = useId();
   return (
     <div role="group" aria-label="Steps">
@@ -303,7 +333,7 @@ function GroupedSteps({
             </div>
             <ol aria-labelledby={headerId}>
               {group.steps.map((step) => (
-                <SelectableRailRow key={step.id} step={step} currentRef={currentRef} onSelect={onSelect} />
+                <SelectableRailRow key={step.id} step={step} onSelect={onSelect} {...scroll} />
               ))}
             </ol>
           </div>
@@ -313,12 +343,12 @@ function GroupedSteps({
   );
 }
 
-function RailSteps({ rail, currentRef }: { rail: StepRail; currentRef: CurrentRef }) {
+function RailSteps({ rail, ...scroll }: { rail: StepRail } & RowScroll) {
   switch (rail.kind) {
     case StepRailKind.Flat:
-      return <FlatSteps steps={rail.steps} currentRef={currentRef} />;
+      return <FlatSteps steps={rail.steps} {...scroll} />;
     case StepRailKind.Grouped:
-      return <GroupedSteps groups={rail.groups} onSelect={rail.onSelect} currentRef={currentRef} />;
+      return <GroupedSteps groups={rail.groups} onSelect={rail.onSelect} {...scroll} />;
     default: {
       const _exhaustive: never = rail;
       throw new Error(`Unhandled StepRail: ${JSON.stringify(_exhaustive)}`);
@@ -333,18 +363,18 @@ function Rail({
   railFooter,
 }: Pick<StepDialogProps, "title" | "railHeader" | "rail" | "railFooter">) {
   const currentRef = useRef<HTMLLIElement>(null);
-  const steps = railSteps(rail);
-  const currentId = steps.find((step) => step.current)?.id;
+  const currentId = firstCurrentId(rail);
+  const scrollKey = currentId.some && currentId.val;
   useEffect(() => {
     currentRef.current?.scrollIntoView({ block: "nearest" });
-  }, [currentId]);
+  }, [scrollKey]);
   return (
     <div className="flex min-h-0 flex-col border-r border-rail-border bg-card pb-6 pl-6 pr-4 pt-7">
       <DialogPrimitive.Title className="text-card-title font-semibold">{title}</DialogPrimitive.Title>
       {railHeader && <div className="mt-3.5">{railHeader}</div>}
-      {steps.length > 0 && (
+      {hasRailSteps(rail) && (
         <div className="-mx-3 mt-[18px] min-h-0 flex-1 overflow-y-auto px-1">
-          <RailSteps rail={rail} currentRef={currentRef} />
+          <RailSteps rail={rail} currentId={currentId} currentRef={currentRef} />
         </div>
       )}
       {railFooter && <div className="mt-auto border-t border-hairline pt-3.5">{railFooter}</div>}
@@ -370,6 +400,7 @@ function StepHeading({
       <h2
         ref={headingRef}
         tabIndex={focusable ? -1 : undefined}
+        data-step-heading={focusable ? "" : undefined}
         className={cn(
           desktop ? "text-headline leading-[1.15]" : "text-section",
           focusable && "outline-none",
@@ -536,14 +567,24 @@ function useAboveKeyboard(desktop: boolean, ref: RefObject<HTMLDivElement | null
   return visible.some ? visibleStyle(visible.val) : undefined;
 }
 
-/** Focuses the step heading when the caller's step key changes, never on the first render. */
-function useFocusOnKeyChange(focusKey: Option<string>, ref: RefObject<HTMLHeadingElement | null>) {
+function fieldHasFocus(content: RefObject<HTMLDivElement | null>): boolean {
+  const focused = document.activeElement;
+  return focused instanceof HTMLElement && isField(focused) && content.current?.contains(focused) === true;
+}
+
+/** Focuses the step heading when the caller's step key changes, never on the first render or over a focused field. */
+function useFocusOnKeyChange(
+  focusKey: Option<string>,
+  ref: RefObject<HTMLHeadingElement | null>,
+  content: RefObject<HTMLDivElement | null>
+) {
   const previous = useRef(focusKey);
   useEffect(() => {
     const prev = previous.current;
     previous.current = focusKey;
-    if (focusKey.some && (prev.none || prev.val !== focusKey.val)) ref.current?.focus();
-  }, [focusKey, ref]);
+    const changed = focusKey.some && (prev.none || prev.val !== focusKey.val);
+    if (changed && !fieldHasFocus(content)) ref.current?.focus();
+  }, [focusKey, ref, content]);
 }
 
 function visibleStyle({ top, height }: VisibleViewport): CSSProperties {
@@ -566,7 +607,7 @@ function StepDialogContent({
   const contentRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const aboveKeyboard = useAboveKeyboard(desktop, contentRef);
-  useFocusOnKeyChange(focusKey, headingRef);
+  useFocusOnKeyChange(focusKey, headingRef, contentRef);
   return (
     <DialogPrimitive.Content
       ref={contentRef}
