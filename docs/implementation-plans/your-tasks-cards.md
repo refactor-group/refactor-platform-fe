@@ -29,6 +29,7 @@ Living plan for the Your tasks build.
 | Layout | Four columns, goals in the fourth; test the goals card on desktop and phone |
 | Button label | "Work through them" ("Work through it" for one) |
 | Seen topics | Recorded only when "Mark prepared" is pressed. Opening the step does not count |
+| Session rows on phones | Below `sm`: name alone on line 1; time, then the summary on line 2, wrapping between parts and never truncating; no chevron; avatar kept (Claude Design, Dec 8) |
 
 README points settled by reading it closely:
 

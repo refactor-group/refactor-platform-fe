@@ -93,7 +93,44 @@ describe("YourTasksCard", () => {
   it("lets the name truncate before the session time", () => {
     renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00")]));
     expect(screen.getByText("Alex")).toHaveClass("min-w-0", "truncate");
-    expect(screen.getByText(/2:00 PM/)).toHaveClass("shrink-0", "whitespace-nowrap");
+    expect(screen.getByText(/· 2:00 PM/)).toHaveClass("shrink-0", "sm:whitespace-nowrap");
+  });
+
+  describe("on phones", () => {
+    const renderWeekRow = () =>
+      renderCard(TaskWindow.ThisWeek, loaded([session("a", "2026-11-20T16:30:00")], [action("x", "2026-11-17T12:00:00")]));
+
+    it("moves the time from line 1 to the head of line 2", () => {
+      renderWeekRow();
+      expect(screen.getByText(/· Fri 4:30 PM/)).toHaveClass("sr-only", "sm:not-sr-only");
+      const phoneTime = screen.getByText("Fri 4:30 PM");
+      expect(phoneTime.closest(".sm\\:hidden")).not.toBeNull();
+    });
+
+    it("wraps line 2 between whole parts and never truncates it", () => {
+      renderWeekRow();
+      const parts = ["Fri 4:30 PM", "No topics yet", "1 action due"].map((text) => screen.getByText(text));
+      parts.forEach((part) => expect(part).toHaveClass("whitespace-nowrap"));
+      const line2 = parts[1].parentElement!.parentElement!;
+      expect(line2).toContainElement(parts[0]);
+      expect(line2).toContainElement(parts[2]);
+      expect(line2).toHaveClass("sm:truncate");
+      expect(line2).not.toHaveClass("truncate");
+    });
+
+    it("drops the chevron", () => {
+      renderWeekRow();
+      const chevron = rowButtons()[0].querySelector("[data-slot='row-chevron']")!;
+      expect(chevron.parentElement).toHaveClass("hidden", "sm:inline-flex");
+    });
+
+    it("reads the name, the time once and the summary", () => {
+      renderWeekRow();
+      const row = screen.getByRole("button", { name: /Alex · Fri 4:30 PM No topics yet · 1 action due$/ });
+      expect(row).toBe(rowButtons()[0]);
+      expect(row.textContent!.match(/4:30 PM/g)).toHaveLength(2);
+      expect(screen.queryByRole("button", { name: /4:30 PM.*4:30 PM/ })).not.toBeInTheDocument();
+    });
   });
 
   it("says 'it' for a single task", () => {
@@ -201,6 +238,7 @@ describe("YourTasksCard", () => {
       expect(screen.getByRole("heading")).toHaveTextContent("1 due before today's session");
       expect(screen.getByText("Ready")).toBeInTheDocument();
       expect(screen.getByText("Done")).toBeInTheDocument();
+      expect(screen.getByText("Done").className).not.toMatch(/(^|\s)(hidden|sm:\S+)/);
       expect(screen.queryByRole("button")).not.toBeInTheDocument();
       act(() => vi.advanceTimersByTime(1400));
       expect(screen.getByRole("listitem")).toHaveClass("animate-row-collapse");

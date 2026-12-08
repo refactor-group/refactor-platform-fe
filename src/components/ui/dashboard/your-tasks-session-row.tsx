@@ -8,7 +8,7 @@ import { otherParticipantInSession } from "@/lib/participants";
 import { initialsOf } from "@/lib/people";
 import { sessionStartIn } from "@/lib/session-window";
 import type { TaskSessionRow } from "@/lib/your-tasks";
-import { rowSummaryParts, rowTime, settledSummary, settledTag } from "@/lib/your-tasks-copy";
+import { rowSummaryParts, rowTime, settledSummary, settledTag, type SummaryPart } from "@/lib/your-tasks-copy";
 import type { Id } from "@/types/general";
 import type { Option } from "@/types/option";
 import type { Participant } from "@/types/participant";
@@ -37,28 +37,31 @@ function Leading({ person, settled }: { person: Option<Participant>; settled: bo
   );
 }
 
+const SEPARATOR = "\u00a0· ";
+
 function NameLine({ person, time, settled }: { person: Option<Participant>; time: string; settled: boolean }) {
   return (
     <span className="flex min-w-0 text-item">
       {person.some && (
         <span className={cn("min-w-0 truncate font-medium", settled && "text-positive")}>{person.val.first_name}</span>
       )}
-      <span className="shrink-0 whitespace-nowrap text-muted-foreground">
-        {person.some && "\u00a0· "}
+      {/* sr-only, not hidden, so phones still read the time once */}
+      <span className="sr-only shrink-0 text-muted-foreground sm:not-sr-only sm:whitespace-nowrap">
+        {person.some && SEPARATOR}
         {time}
       </span>
     </span>
   );
 }
 
-function Summary({ row, settled }: { row: TaskSessionRow; settled: boolean }) {
-  const parts = settled ? [{ text: settledSummary, urgent: false }] : rowSummaryParts(row);
+function Summary({ time, parts }: { time: string; parts: SummaryPart[] }) {
+  const items = [{ text: time, urgent: false, phoneOnly: true }, ...parts.map((part) => ({ ...part, phoneOnly: false }))];
   return (
-    <span className="block truncate text-xs text-muted-foreground">
-      {parts.map((part, i) => (
-        <span key={part.text}>
-          {i > 0 && " · "}
-          <span className={cn(part.urgent && OVERDUE_META_CLASS)}>{part.text}</span>
+    <span className="block text-xs text-muted-foreground sm:truncate">
+      {items.map((item, i) => (
+        <span key={item.text} className={cn(item.phoneOnly && "sm:hidden")} aria-hidden={item.phoneOnly || undefined}>
+          <span className={cn("whitespace-nowrap", item.urgent && OVERDUE_META_CLASS)}>{item.text}</span>
+          {i < items.length - 1 && SEPARATOR}
         </span>
       ))}
     </span>
@@ -67,14 +70,22 @@ function Summary({ row, settled }: { row: TaskSessionRow; settled: boolean }) {
 
 function RowBody({ row, window, viewerId, timezone, settled }: Omit<YourTasksSessionRowProps, "onOpen">) {
   const person = otherParticipantInSession(row.session, viewerId);
+  const time = rowTime(window, sessionStartIn(row.session.date, timezone));
+  const parts = settled ? [{ text: settledSummary, urgent: false }] : rowSummaryParts(row);
   return (
     <>
       <Leading person={person} settled={settled} />
       <span className="min-w-0 flex-1">
-        <NameLine person={person} time={rowTime(window, sessionStartIn(row.session.date, timezone))} settled={settled} />
-        <Summary row={row} settled={settled} />
+        <NameLine person={person} time={time} settled={settled} />
+        <Summary time={time} parts={parts} />
       </span>
-      {settled ? <span className="shrink-0 text-xs font-medium text-positive">{settledTag}</span> : <RowChevron />}
+      {settled ? (
+        <span className="shrink-0 text-xs font-medium text-positive">{settledTag}</span>
+      ) : (
+        <span className="hidden sm:inline-flex">
+          <RowChevron />
+        </span>
+      )}
     </>
   );
 }

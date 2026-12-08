@@ -281,6 +281,7 @@ Restore B, C1 and A1.
 **Pass:**
 - **Dark:** labels, headlines, row text, the amber action text, the placeholders and the error are all legible. No light-only colors show through.
 - **360px:** nothing scrolls sideways. Each row, the "more" line and the button are at least 44px tall.
+- **360px rows, both cards:** line 1 is the name alone. Line 2 is the time, then the summary ("Fri 4:30 PM · No topics yet · 1 action due"). It may wrap, but only between parts, never inside the time or "1 action due", and it never ends in an ellipsis. No chevron. A settled row reads "Ready" on line 2 after the time and keeps "Done" at the right.
 - **Keyboard:** Tab reaches each row, then "+1 more session", then the button, with visible focus rings. Enter on each opens the dialog as in Case 3.16 (with PR 3).
 
 ### Case 3.19: the coachee side
