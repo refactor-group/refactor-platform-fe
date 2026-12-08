@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useMemo, useState } from "react";
 import type { DateTime } from "ts-luxon";
 import { nearestEachQuery, useNearestEachCoachingSessions } from "@/lib/api/coaching-sessions";
 import {
@@ -31,7 +31,7 @@ export type YourTasksState =
 
 export interface YourTasks {
   state: YourTasksState;
-  /** Refreshes the sessions and the actions. */
+  /** Refreshes the sessions, the actions, and the previous sessions. */
   refresh: () => void;
   /** Ticks every 30s, in the user's zone (the briefing's clock). */
   now: DateTime;
@@ -49,6 +49,25 @@ function windowRelationshipIds(
   const clock: TaskInput = { sessions, actionsByRelationship: new Map(), history: [], viewerId, now, timezone };
   const inWindows = [TaskWindow.Today, TaskWindow.ThisWeek].flatMap((w) => windowSessions(w, clock));
   return [...new Set(inWindows.map((s) => s.coaching_relationship_id))];
+}
+
+function coversAll(covered: Id[], ids: Id[]): boolean {
+  return ids.every((id) => covered.includes(id));
+}
+
+/** The relationship ids whose previous sessions the kept /nearest data holds. */
+function useCoveredRelationshipIds(queried: Id[], isLoading: boolean): Id[] {
+  const [covered, setCovered] = useState<Id[]>([]);
+  const changed = queried.length !== covered.length || !coversAll(covered, queried);
+  if (!isLoading && changed) setCovered(queried);
+  return covered;
+}
+
+/** The last Loaded state, so tasks can hold on it while their history loads. */
+function useLastLoaded(state: YourTasksState): YourTasksState {
+  const [last, setLast] = useState<YourTasksState>(LOADING);
+  if (state.kind === YourTasksStateKind.Loaded && state !== last) setLast(state);
+  return state.kind === YourTasksStateKind.Loaded ? state : last;
 }
 
 function mergeHistory(...lists: CoachingSession[][]): CoachingSession[] {
@@ -79,6 +98,8 @@ export function useYourTasks(): YourTasks {
   const nearest = useNearestEachCoachingSessions(nearestQuery, KEEP_WHILE_LOADING);
   // Its key moves hourly; a refetch after the first load keeps the kept sessions.
   const nearestLoadedOnce = useHasLoadedOnce(nearestQuery.some, nearest.isLoading);
+  const coveredIds = useCoveredRelationshipIds(nearestQuery.some ? relationshipIds : [], nearest.isLoading);
+  const historyComplete = !nearest.isLoading || coversAll(coveredIds, relationshipIds);
 
   const history = useMemo(() => mergeHistory(sessions, nearest.sessions), [sessions, nearest.sessions]);
   const { actionsByRelationship } = actions;
@@ -90,18 +111,23 @@ export function useYourTasks(): YourTasks {
   const isError = briefing.isError || actions.isError || !!nearest.isError;
   const isLoading = !ready || briefing.isLoading || actions.isLoading || (nearest.isLoading && !nearestLoadedOnce);
   const settled = !isError && !isLoading;
-  const state = useMemo<YourTasksState>(() => {
+  const computed = useMemo<YourTasksState>(() => {
     if (isError) return ERROR;
-    if (!settled) return LOADING;
+    if (!settled || !historyComplete) return LOADING;
     return { kind: YourTasksStateKind.Loaded, input, tasks: tasksByWindow(input) };
-  }, [isError, settled, input]);
+  }, [isError, settled, historyComplete, input]);
+  const lastLoaded = useLastLoaded(computed);
+  // Without a new relationship's previous session, its tasks would over-count until it lands.
+  const state = settled && !historyComplete ? lastLoaded : computed;
 
   const { refresh: refreshBriefing } = briefing;
   const { refresh: refreshActions } = actions;
+  const { refresh: refreshNearest } = nearest;
   const refresh = useCallback(() => {
     refreshBriefing();
     void refreshActions();
-  }, [refreshBriefing, refreshActions]);
+    void refreshNearest();
+  }, [refreshBriefing, refreshActions, refreshNearest]);
 
   return { state, refresh, now };
 }

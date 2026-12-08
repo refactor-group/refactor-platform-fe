@@ -595,8 +595,8 @@ export const useNearestEachCoachingSessions = (
     return result.value.flat();
   };
 
-  const { entities, isLoading, isError } =
+  const { entities, isLoading, isError, refresh } =
     EntityApi.useEntityList<EnrichedCoachingSession>(url, fetcher, params, options);
 
-  return { sessions: entities, isLoading: active ? isLoading : false, isError };
+  return { sessions: entities, isLoading: active ? isLoading : false, isError, refresh };
 };

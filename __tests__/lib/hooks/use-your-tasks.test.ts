@@ -86,7 +86,7 @@ function setData({
 } = {}) {
   h.briefing = { sessions, isLoading: false, isError: false, refresh: vi.fn(), now: NOW, ...briefing };
   h.actions = { actionsByRelationship, isLoading: false, isError: false, refresh: vi.fn(), ...actions };
-  h.nearest = { sessions: nearestSessions, isLoading: false, isError: false, ...nearest };
+  h.nearest = { sessions: nearestSessions, isLoading: false, isError: false, refresh: vi.fn(), ...nearest };
 }
 
 const lastQuery = () => h.queries[h.queries.length - 1];
@@ -199,11 +199,48 @@ describe("useYourTasks", () => {
     expect(actionIds(loaded(result.current.state).tasks[TaskWindow.Today])).toEqual(["recent"]);
   });
 
-  it("refreshes the sessions and the actions", () => {
+  describe("when a new relationship joins the windows", () => {
+    const PREV_2 = session("prev-2", "2026-11-13T10:00:00", "rel-2");
+    const actionsByRelationship = new Map([
+      ["rel-1", [action("recent", "2026-11-17T12:00:00")]],
+      ["rel-2", [action("old-2", "2026-11-11T12:00:00"), action("recent-2", "2026-11-16T12:00:00")]],
+    ]);
+
+    function grow() {
+      setData({ actionsByRelationship, nearestSessions: [PREV] });
+      const hook = render();
+      const before = hook.result.current.state;
+      setData({
+        sessions: [TODAY, FRIDAY],
+        actionsByRelationship,
+        nearestSessions: [PREV],
+        nearest: { isLoading: true },
+      });
+      hook.rerender();
+      return { ...hook, before };
+    }
+
+    it("holds the last Loaded state while its previous session loads", () => {
+      const { result, before } = grow();
+      expect(before.kind).toBe(YourTasksStateKind.Loaded);
+      expect(result.current.state).toBe(before);
+    });
+
+    it("counts its tasks from its previous session once /nearest lands", () => {
+      const { result, rerender, before } = grow();
+      setData({ sessions: [TODAY, FRIDAY], actionsByRelationship, nearestSessions: [PREV, PREV_2] });
+      rerender();
+      expect(result.current.state).not.toBe(before);
+      expect(actionIds(loaded(result.current.state).tasks[TaskWindow.ThisWeek])).toEqual(["recent-2"]);
+    });
+  });
+
+  it("refreshes the sessions, the actions, and the previous sessions", () => {
     const { result } = render();
     result.current.refresh();
     expect(h.briefing.refresh).toHaveBeenCalledTimes(1);
     expect(h.actions.refresh).toHaveBeenCalledTimes(1);
+    expect(h.nearest.refresh).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the same state and refresh across unrelated renders", () => {

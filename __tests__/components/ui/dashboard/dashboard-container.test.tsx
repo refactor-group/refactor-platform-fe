@@ -56,6 +56,15 @@ vi.mock("@/components/ui/dashboard/week-grid/week-panel", () => ({
   },
 }));
 
+vi.mock("@/components/ui/dashboard/your-tasks-cards", () => ({
+  YourTasksCards: () => (
+    <>
+      <div data-testid="your-tasks-today-card" />
+      <div data-testid="your-tasks-this-week-card" />
+    </>
+  ),
+}));
+
 vi.mock("@/components/ui/dashboard/goals-overview-card", () => ({
   GoalsOverviewCard: () => <div data-testid="goals-overview-card-stub" />,
 }));
@@ -78,16 +87,11 @@ vi.mock("@/lib/api/coaching-relationships", () => ({
 vi.mock("@/lib/hooks/use-current-organization", () => ({
   useCurrentOrganization: () => ({ currentOrganizationId: "org-1" }),
 }));
-// The container calls this exactly once per render, so it counts the container's renders.
-const containerRender = vi.fn();
 vi.mock("@/lib/hooks/use-current-coaching-relationship", () => ({
-  useCurrentCoachingRelationship: () => {
-    containerRender();
-    return {
-      currentCoachingRelationshipId: undefined,
-      setCurrentCoachingRelationshipId: vi.fn(),
-    };
-  },
+  useCurrentCoachingRelationship: () => ({
+    currentCoachingRelationshipId: undefined,
+    setCurrentCoachingRelationshipId: vi.fn(),
+  }),
 }));
 
 const useYourTasks = vi.fn(() => ({
@@ -162,11 +166,10 @@ describe("DashboardContainer auto-refresh wiring", () => {
     expect(screen.getByTestId("your-tasks-this-week-card")).toBeInTheDocument();
   });
 
-  it("calls useYourTasks once per render", () => {
+  it("leaves useYourTasks to the Your tasks cards", () => {
     const { rerender } = render(<DashboardContainer />);
     rerender(<DashboardContainer />);
-    expect(containerRender.mock.calls.length).toBeGreaterThanOrEqual(2);
-    expect(useYourTasks).toHaveBeenCalledTimes(containerRender.mock.calls.length);
+    expect(useYourTasks).not.toHaveBeenCalled();
   });
 
   it("orders the briefing: next session, tasks today, tasks this week, goals", () => {
