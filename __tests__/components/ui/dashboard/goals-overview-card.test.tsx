@@ -122,7 +122,7 @@ describe("GoalsOverviewCard", () => {
     mockUseCurrentOrganization.mockReturnValue({ currentOrganizationId: "org-1" });
   });
 
-  it("renders loading skeleton while today's sessions are loading", () => {
+  it("renders a static loading skeleton in the briefing shell while today's sessions are loading", () => {
     mockAuthStore.mockReturnValue({ userId: "user-1" });
     mockUseNextSession.mockReturnValue(nextSession(undefined, true));
     mockUseGoalProgressList.mockReturnValue({
@@ -132,8 +132,11 @@ describe("GoalsOverviewCard", () => {
       refresh: vi.fn(),
     });
 
-    const { container } = render(<GoalsOverviewCard />);
-    expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
+    render(<GoalsOverviewCard />);
+    const card = screen.getByTestId("goals-overview-card");
+    expect(card).toHaveClass("min-h-[420px]");
+    expect(card.querySelector(".animate-pulse")).not.toBeInTheDocument();
+    expect(card.querySelectorAll(".bg-fill").length).toBeGreaterThan(0);
   });
 
   it("renders the empty state with role-neutral copy when there is no upcoming session", () => {

@@ -4,6 +4,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { DashboardContainer } from "@/components/ui/dashboard/dashboard-container";
 import { DateTime } from "ts-luxon";
 import { None } from "@/types/option";
+import { YourTasksStateKind } from "@/lib/hooks/use-your-tasks";
 import { createMockEnrichedSession } from "../../../test-utils";
 
 // The container wires the briefing cards and the week panel to the New session dialog
@@ -77,11 +78,26 @@ vi.mock("@/lib/api/coaching-relationships", () => ({
 vi.mock("@/lib/hooks/use-current-organization", () => ({
   useCurrentOrganization: () => ({ currentOrganizationId: "org-1" }),
 }));
+// The container calls this exactly once per render, so it counts the container's renders.
+const containerRender = vi.fn();
 vi.mock("@/lib/hooks/use-current-coaching-relationship", () => ({
-  useCurrentCoachingRelationship: () => ({
-    currentCoachingRelationshipId: undefined,
-    setCurrentCoachingRelationshipId: vi.fn(),
-  }),
+  useCurrentCoachingRelationship: () => {
+    containerRender();
+    return {
+      currentCoachingRelationshipId: undefined,
+      setCurrentCoachingRelationshipId: vi.fn(),
+    };
+  },
+}));
+
+const useYourTasks = vi.fn(() => ({
+  state: { kind: YourTasksStateKind.Loading },
+  refresh: vi.fn(),
+  now: DateTime.fromISO("2026-11-19T20:20:00Z"),
+}));
+vi.mock("@/lib/hooks/use-your-tasks", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/hooks/use-your-tasks")>()),
+  useYourTasks: () => useYourTasks(),
 }));
 vi.mock("@/lib/hooks/use-auto-select-single-relationship", () => ({
   useAutoSelectSingleRelationship: () => undefined,
@@ -138,5 +154,36 @@ describe("DashboardContainer auto-refresh wiring", () => {
     // Mount alone must not fire any refresh. If it did, every dashboard render would re-fetch, which
     // would also break SWR's cache-warmth semantics elsewhere.
     expect(nextSessionRefreshSpy).not.toHaveBeenCalled();
+  });
+
+  it("shows both Your tasks cards", () => {
+    render(<DashboardContainer />);
+    expect(screen.getByTestId("your-tasks-today-card")).toBeInTheDocument();
+    expect(screen.getByTestId("your-tasks-this-week-card")).toBeInTheDocument();
+  });
+
+  it("calls useYourTasks once per render", () => {
+    const { rerender } = render(<DashboardContainer />);
+    rerender(<DashboardContainer />);
+    expect(containerRender.mock.calls.length).toBeGreaterThanOrEqual(2);
+    expect(useYourTasks).toHaveBeenCalledTimes(containerRender.mock.calls.length);
+  });
+
+  it("orders the briefing: next session, tasks today, tasks this week, goals", () => {
+    render(<DashboardContainer />);
+    const briefing = screen.getByRole("region", { name: "Today's Briefing" });
+    const order = Array.from(briefing.querySelectorAll("[data-testid]"), (el) => el.getAttribute("data-testid")).filter(
+      (id) =>
+        id === "next-session-card-stub" ||
+        id === "your-tasks-today-card" ||
+        id === "your-tasks-this-week-card" ||
+        id === "goals-overview-card-stub"
+    );
+    expect(order).toEqual([
+      "next-session-card-stub",
+      "your-tasks-today-card",
+      "your-tasks-this-week-card",
+      "goals-overview-card-stub",
+    ]);
   });
 });

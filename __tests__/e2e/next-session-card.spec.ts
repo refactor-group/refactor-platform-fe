@@ -176,6 +176,10 @@ async function open(page: Page, context: BrowserContext, scenario: Scenario) {
 const briefing = (page: Page) => page.getByRole('region', { name: "Today's Briefing" })
 const nextCard = (page: Page) => page.getByTestId('next-session-card')
 const goalsCard = (page: Page) => page.getByTestId('goals-overview-card')
+const todayCard = (page: Page) => page.getByTestId('your-tasks-today-card')
+const weekCard = (page: Page) => page.getByTestId('your-tasks-this-week-card')
+const briefingBoxes = async (page: Page) =>
+  Promise.all([nextCard, todayCard, weekCard, goalsCard].map(async (card) => (await card(page).boundingBox())!))
 const headline = (page: Page) => nextCard(page).getByRole('heading', { level: 3 })
 const glanceButton = (page: Page) => nextCard(page).getByRole('button', { name: 'At a glance' })
 const row = (page: Page, label: string) => nextCard(page).getByRole('link', { name: new RegExp(`^${label}`) })
@@ -225,21 +229,42 @@ test.describe('Next session card on a desktop', () => {
     await expect(page.getByText(/^Welcome/)).toHaveCount(0)
   })
 
-  test('(2.2) the cards sit side by side at equal height, and stack below md', async ({ page, context }) => {
+  test('(2.2) four across at xl, two by two at md, and stacked below md', async ({ page, context }) => {
+    await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, context, { sessions: ALL })
     await expect(headline(page)).toBeVisible()
-    const next = (await nextCard(page).boundingBox())!
-    const goals = (await goalsCard(page).boundingBox())!
-    expect(next.x).toBeLessThan(goals.x)
-    expect(Math.abs(next.y - goals.y)).toBeLessThanOrEqual(1)
-    expect(Math.abs(next.height - goals.height)).toBeLessThanOrEqual(1)
+    await expect
+      .poll(async () => {
+        const boxes = await briefingBoxes(page)
+        return boxes.every(
+          (b, i) =>
+            Math.abs(b.y - boxes[0].y) <= 1 &&
+            Math.abs(b.height - boxes[0].height) <= 1 &&
+            (i === 0 || boxes[i - 1].x + boxes[i - 1].width <= b.x)
+        )
+      })
+      .toBe(true)
+
+    await page.setViewportSize({ width: 1100, height: 900 })
+    await expect
+      .poll(async () => {
+        const [n, t, w, g] = await briefingBoxes(page)
+        return (
+          Math.abs(n.y - t.y) <= 1 &&
+          n.x < t.x &&
+          Math.abs(w.y - g.y) <= 1 &&
+          w.x < g.x &&
+          Math.abs(n.x - w.x) <= 1 &&
+          n.y + n.height <= w.y + 1
+        )
+      })
+      .toBe(true)
 
     await page.setViewportSize({ width: 760, height: 900 })
     await expect
       .poll(async () => {
-        const n = (await nextCard(page).boundingBox())!
-        const g = (await goalsCard(page).boundingBox())!
-        return n.y + n.height <= g.y + 1
+        const boxes = await briefingBoxes(page)
+        return boxes.every((b, i) => i === 0 || boxes[i - 1].y + boxes[i - 1].height <= b.y + 1)
       })
       .toBe(true)
   })

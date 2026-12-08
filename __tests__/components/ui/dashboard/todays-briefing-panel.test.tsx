@@ -35,4 +35,29 @@ describe("TodaysBriefingPanel", () => {
     expect(screen.queryByText(/Add New/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/Welcome/i)).not.toBeInTheDocument();
   });
+
+  it("lays its children out one column, two by two at md, and four across at xl, in order", () => {
+    render(
+      <TodaysBriefingPanel>
+        <div data-testid="child-a" />
+        <div data-testid="child-b" />
+        <div data-testid="child-c" />
+        <div data-testid="child-d" />
+      </TodaysBriefingPanel>
+    );
+    const grid = screen.getByTestId("child-a").parentElement!;
+    expect(grid).toHaveClass(
+      "grid",
+      "grid-cols-1",
+      "gap-4",
+      "md:grid-cols-[repeat(2,minmax(0,1fr))]",
+      "xl:grid-cols-[repeat(4,minmax(0,1fr))]"
+    );
+    expect(Array.from(grid.children, (el) => el.getAttribute("data-testid"))).toEqual([
+      "child-a",
+      "child-b",
+      "child-c",
+      "child-d",
+    ]);
+  });
 });

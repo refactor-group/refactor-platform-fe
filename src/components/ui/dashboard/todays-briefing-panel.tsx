@@ -6,7 +6,7 @@ import { useNow } from "@/lib/hooks/use-now";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { formatWeekdayDate } from "@/lib/utils/date";
 
-/** The dashboard's bordered briefing: title, today's date, and its cards in a two-column grid. */
+/** The dashboard's bordered briefing: title, today's date, and its cards in a four-column grid. */
 export function TodaysBriefingPanel({ children }: { children: ReactNode }) {
   const titleId = useId();
   const timezone = useUserTimezone();
@@ -19,7 +19,7 @@ export function TodaysBriefingPanel({ children }: { children: ReactNode }) {
         Today&apos;s Briefing
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">{date}</p>
-      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-[minmax(300px,340px)_minmax(0,1fr)]">
+      <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-[repeat(2,minmax(0,1fr))] xl:grid-cols-[repeat(4,minmax(0,1fr))]">
         {children}
       </div>
     </section>
