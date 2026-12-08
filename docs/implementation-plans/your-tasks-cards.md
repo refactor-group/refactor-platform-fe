@@ -366,7 +366,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 1a | Empty circle; scrolling rail with current-row scroll; consumer assertions. Overseer DOM diff and geometry check | 1 | done `ae51fefd`, approved |
 | 1b | `StepRail` tagged union with the call-shape edits; grouped rails: headers and selectable rows | 1 | done `668f536b`, approved |
 | 1c | Stepper footer; `closeLast`; `focusKey`; `titleClamp`; grouped-row focus style and hidden header avatar | 1 | done `1ebaf2ff`, approved |
-| 1d | Docs: design system, style guide, the two manual plans. Overseer DOM diff at PR head | 1 | done `1e6c4319`, awaiting Jim |
+| 1d | Docs: design system, style guide, the two manual plans. Overseer DOM diff at PR head | 1 | done `1e6c4319`, approved |
 | 2a | Manual plan `your_tasks_manual_testing.md` and its README row, written before the UI and frozen | 2 | |
 | 2b | `briefing-window.ts`, `useBriefingSessions`, `useNextSession` onto it; `KEEP_WHILE_LOADING` shared and `options` on the four hooks; `briefing-card.tsx` extracted from the next session card. No visible change | 2 | |
 | 2c | `viewer_last_viewed_at`; `session-readiness.ts`; week grid pills onto it. Visible: unseen topics show Prepare. Real backend check | 2 | |
