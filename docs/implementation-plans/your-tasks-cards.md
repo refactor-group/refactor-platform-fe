@@ -363,8 +363,8 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 
 | # | Phase | PR | Status |
 |---|---|---|---|
-| 1a | Empty circle; scrolling rail with current-row scroll; consumer assertions. Overseer DOM diff and geometry check | 1 | done `ae51fefd`, awaiting Jim |
-| 1b | `StepRail` tagged union with the call-shape edits; grouped rails: headers and selectable rows | 1 | |
+| 1a | Empty circle; scrolling rail with current-row scroll; consumer assertions. Overseer DOM diff and geometry check | 1 | done `ae51fefd`, approved |
+| 1b | `StepRail` tagged union with the call-shape edits; grouped rails: headers and selectable rows | 1 | done `668f536b`, awaiting Jim |
 | 1c | Stepper footer; `closeLast`; `focusKey`; `titleLines` | 1 | |
 | 1d | Docs: design system, style guide, the two manual plans. Overseer DOM diff at PR head | 1 | |
 | 2a | Manual plan `your_tasks_manual_testing.md` and its README row, written before the UI and frozen | 2 | |
