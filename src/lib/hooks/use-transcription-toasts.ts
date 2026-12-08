@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { toast } from "@/lib/toast";
 
+import { describeRecordingFailure } from "@/lib/recording-failure-copy";
 import { useMeetingRecording } from "@/lib/api/meeting-recordings";
 import { useTranscription } from "@/lib/api/transcriptions";
 import { MeetingRecordingStatus } from "@/types/meeting-recording";
@@ -14,7 +15,6 @@ import type { Id } from "@/types/general";
 interface UseTranscriptionToastsArgs {
   sessionId: Id | null;
   onOpenTranscript: () => void;
-  onRetryTranscription?: () => void;
 }
 
 /**
@@ -31,7 +31,6 @@ interface UseTranscriptionToastsArgs {
 export function useTranscriptionToasts({
   sessionId,
   onOpenTranscript,
-  onRetryTranscription,
 }: UseTranscriptionToastsArgs) {
   const { recording } = useMeetingRecording(sessionId);
   const { transcription } = useTranscription(sessionId);
@@ -87,21 +86,12 @@ export function useTranscriptionToasts({
       recordingStatus === MeetingRecordingStatus.Failed
     ) {
       console.error(`Recording failed for session ${sessionId}:`, recordingError);
-      toast.error("Recording failed · The recording bot couldn't finish this session", {
+      toast.error(`Recording failed · ${describeRecordingFailure(recordingError)}`, {
         id: `recording-failed-${sessionId}`,
         duration: Infinity,
-        ...(onRetryTranscription
-          ? { action: { label: "Retry", onClick: onRetryTranscription } }
-          : {}),
       });
     }
-  }, [
-    sessionId,
-    recordingStatus,
-    prevRecordingStatus,
-    recordingError,
-    onRetryTranscription,
-  ]);
+  }, [sessionId, recordingStatus, prevRecordingStatus, recordingError]);
 
   useEffect(() => {
     if (!sessionId) return;
@@ -115,16 +105,7 @@ export function useTranscriptionToasts({
       toast.error("Transcription failed · Couldn't create a transcript for this session", {
         id: `transcription-failed-${sessionId}`,
         duration: Infinity,
-        ...(onRetryTranscription
-          ? { action: { label: "Retry", onClick: onRetryTranscription } }
-          : {}),
       });
     }
-  }, [
-    sessionId,
-    transcriptionStatus,
-    prevTranscriptionStatus,
-    transcriptionError,
-    onRetryTranscription,
-  ]);
+  }, [sessionId, transcriptionStatus, prevTranscriptionStatus, transcriptionError]);
 }
