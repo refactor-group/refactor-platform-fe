@@ -7,7 +7,7 @@ import {
   type OpenPreparation,
   type PendingChange,
   PrepareStage,
-} from "@/lib/your-tasks-dialog-model";
+} from "@/lib/your-tasks-dialog-state";
 import {
   cardLabel,
   emptyLine,
@@ -186,7 +186,7 @@ describe("saveErrorMessage", () => {
     ["marking viewed", { kind: ChangeKind.MarkPrepared, stage: PrepareStage.MarkViewed, text: None }, "Couldn't mark this prepared"],
     ["completing", { kind: ChangeKind.Complete }, "Couldn't update the action"],
     ["a status", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "Couldn't update the action"],
-    ["a due date", { kind: ChangeKind.DueDate, dueBy: FRI_10AM }, "Couldn't update the action"],
+    ["a due date", { kind: ChangeKind.DueDate, dueBy: FRI_10AM }, "Couldn't change the due date"],
   ])("words %s", (_, change, message) => {
     expect(saveErrorMessage(change)).toBe(message);
   });

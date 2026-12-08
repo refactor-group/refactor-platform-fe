@@ -22,6 +22,17 @@ import {
   yourTasksTitle,
 } from "@/lib/your-tasks-copy";
 import {
+  ChangeKind,
+  DoneReason,
+  type DoneStepState,
+  type OpenPreparation,
+  type PendingChange,
+  PrepareStage,
+  type SettledReason,
+  type StepState,
+  StepStateKind,
+} from "@/lib/your-tasks-dialog-state";
+import {
   type Task,
   type TaskInput,
   TaskKind,
@@ -46,8 +57,6 @@ export interface DialogStep {
   /** What the step showed at open, for when its live session or action is gone. */
   opened: OpenedStep;
 }
-
-export type OpenPreparation = Exclude<Preparation, { kind: PreparationKind.Ready }>;
 
 export interface OpenedStep {
   session: EnrichedCoachingSession;
@@ -134,54 +143,6 @@ export function liveFacts(step: DialogStep, input: TaskInput): LiveFacts {
     }
   }
 }
-
-export enum StepStateKind {
-  Open = "open",
-  Saving = "saving",
-  Done = "done",
-  Failed = "failed",
-  Gone = "gone",
-}
-
-export enum DoneReason {
-  Prepared = "prepared",
-  Completed = "completed",
-  OnHold = "on_hold",
-  Closed = "closed",
-  Moved = "moved",
-}
-
-type SettledReason = Exclude<DoneReason, DoneReason.Moved>;
-
-export enum ChangeKind {
-  MarkPrepared = "mark_prepared",
-  Complete = "complete",
-  Status = "status",
-  DueDate = "due_date",
-}
-
-export enum PrepareStage {
-  AddTopic = "add_topic",
-  MarkViewed = "mark_viewed",
-}
-
-export type PendingChange =
-  /** `text`: the add field's pending text. */
-  | { kind: ChangeKind.MarkPrepared; stage: PrepareStage; text: Option<string> }
-  | { kind: ChangeKind.Complete }
-  | { kind: ChangeKind.Status; status: ItemStatus }
-  | { kind: ChangeKind.DueDate; dueBy: DateTime };
-
-export type StepState =
-  | { kind: StepStateKind.Open }
-  /** `acknowledged`: the request succeeded; waiting for live data to agree. */
-  | { kind: StepStateKind.Saving; change: PendingChange; acknowledged: boolean }
-  | { kind: StepStateKind.Done; reason: SettledReason }
-  | { kind: StepStateKind.Done; reason: DoneReason.Moved; movedTo: DateTime }
-  | { kind: StepStateKind.Failed; change: PendingChange }
-  | { kind: StepStateKind.Gone };
-
-export type DoneStepState = Extract<StepState, { kind: StepStateKind.Done }>;
 
 export enum StepEventKind {
   Confirm = "confirm",
@@ -655,7 +616,7 @@ export function paneTitle(view: StepView, viewerId: Id): string {
 
 const SOON_MINUTES = 60;
 
-export function paneSubline(_scope: DialogScope, view: StepView, now: DateTime, timezone: string, viewerId: Id): string {
+export function paneSubline(view: StepView, now: DateTime, timezone: string, viewerId: Id): string {
   const start = startOf(view, timezone);
   const today = start.hasSame(now.setZone(timezone), "day");
   switch (view.step.kind) {

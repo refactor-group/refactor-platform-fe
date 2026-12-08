@@ -6,22 +6,16 @@ import { PreparationKind } from "@/lib/session-readiness";
 import { toSessionDate } from "@/lib/session-window";
 import { type PrepareTask, type Task, type TaskInput, TaskKind, actionTaskId, prepareTaskId } from "@/lib/your-tasks";
 import {
-  ChangeKind,
   ConfirmKind,
   type DialogScope,
   DialogScopeKind,
   type DialogStep,
-  DoneReason,
   LeadKind,
   type LeadView,
   type LiveFacts,
   LiveKind,
-  type PendingChange,
-  PrepareStage,
   type StepEvent,
   StepEventKind,
-  type StepState,
-  StepStateKind,
   type StepView,
   adjacentStep,
   dialogTitle,
@@ -42,6 +36,14 @@ import {
   stepTransition,
   stepViews,
 } from "@/lib/your-tasks-dialog-model";
+import {
+  ChangeKind,
+  DoneReason,
+  type PendingChange,
+  PrepareStage,
+  type StepState,
+  StepStateKind,
+} from "@/lib/your-tasks-dialog-state";
 import type { Action } from "@/types/action";
 import { RelationshipKind } from "@/types/coaching-relationship";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
@@ -649,15 +651,14 @@ describe("view model", () => {
       });
     });
 
-    it.each<[string, () => StepView, DialogScope, string]>([
-      ["Ehab, within the hour", () => ehabPrepare, TODAY, "Today 2:30 PM · in 30 min"],
-      ["Priya, over an hour away", () => priyaPrepare, TODAY, "Today 4:30 PM"],
-      ["an action today", () => a1, TODAY, "For today's 2:30 PM session with Ehab"],
-      ["Sarah's Prepare on Thursday", () => sarahPrepare, WEEK, "Thu 10:00 AM"],
-      ["Sarah's action on Thursday", () => sarahAction, WEEK, "For Thursday's 10:00 AM session with Sarah"],
-      ["an action today in week scope", () => a1, WEEK, "For today's 2:30 PM session with Ehab"],
-    ])("sublines %s", (_, view, scope, text) => {
-      expect(paneSubline(scope, view(), SAMPLE_NOW, CHICAGO, VIEWER)).toBe(text);
+    it.each<[string, () => StepView, string]>([
+      ["Ehab, within the hour", () => ehabPrepare, "Today 2:30 PM · in 30 min"],
+      ["Priya, over an hour away", () => priyaPrepare, "Today 4:30 PM"],
+      ["an action today", () => a1, "For today's 2:30 PM session with Ehab"],
+      ["Sarah's Prepare on Thursday", () => sarahPrepare, "Thu 10:00 AM"],
+      ["Sarah's action on Thursday", () => sarahAction, "For Thursday's 10:00 AM session with Sarah"],
+    ])("sublines %s", (_, view, text) => {
+      expect(paneSubline(view(), SAMPLE_NOW, CHICAGO, VIEWER)).toBe(text);
     });
 
     it("keeps a gone action's opened body as its title and rail row", () => {

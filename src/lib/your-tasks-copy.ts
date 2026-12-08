@@ -11,7 +11,7 @@ import {
   type OpenPreparation,
   type PendingChange,
   PrepareStage,
-} from "@/lib/your-tasks-dialog-model";
+} from "@/lib/your-tasks-dialog-state";
 import { countOf } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
@@ -238,8 +238,9 @@ export function saveErrorMessage(change: PendingChange): string {
       return prepareErrorMessage(change.stage);
     case ChangeKind.Complete:
     case ChangeKind.Status:
-    case ChangeKind.DueDate:
       return "Couldn't update the action";
+    case ChangeKind.DueDate:
+      return "Couldn't change the due date";
     default: {
       const _exhaustive: never = change;
       throw new Error(`Unhandled change: ${JSON.stringify(_exhaustive)}`);
