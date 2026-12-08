@@ -405,7 +405,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 2d | Pure rules: `TaskWindow` and `windowRange` in `briefing-window.ts`; `your-tasks.ts` (tasks, claims, order, rows, headline inputs); `your-tasks-copy.ts`. Frozen tests | 2 | done `1838efd9` + `8ddbc6ee`, approved |
 | 2e | Data: the grouped actions hook, `useYourTasks`, the Due-tab parity integration test. Real backend check of `assignee={me}` done early (Dec 8): coach and coachee both get exactly their assigned actions, org-scoped | 2 | done `3fe3f810` + `7353e2ca` + `5180f197` (`useHasLoadedOnce`), approved |
 | 2f | Card, its states and the settle, with the two motion tokens. `onOpen` is a prop | 2 | done `6c13ffdc` + `dc3836c7`, approved (visual check with 2g) |
-| 2g | Four-column panel; the goals card adopts `BriefingCard` (Plain) and `PlaceholderBar`, then its narrow-width fixes | 2 | done `50b02693` + `3db452a5` + `6482760b` + phone row `40e8fcea`, awaiting Jim |
+| 2g | Four-column panel; the goals card adopts `BriefingCard` (Plain) and `PlaceholderBar`, then its narrow-width fixes | 2 | done `50b02693` + `3db452a5` + `6482760b` + phone row `40e8fcea` + live-pass fixes `ba64f261`, approved |
 | 3a | `TopicSectionContent` and `DueDatePicker` opt-in props. Re-check whether `useOptimisticStatus` still needs generalizing now that `StepState.Saving` holds the optimistic state; prefer the state machine over a second override mechanism | 3 | |
 | 3b | Store, provider and the pure dialog model, including the step state machine (`stepTransition`) with a transition-table test. Frozen tests | 3 | |
 | 3c | Dialog hook: snapshot, feeding events into `stepTransition` (clicks, save results, live data), toasts, advance | 3 | |
