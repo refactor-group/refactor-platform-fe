@@ -76,12 +76,15 @@ describe("TranscriptEmptyState — recording-failed", () => {
 });
 
 describe("TranscriptEmptyState — transcription-failed", () => {
-  it("shows a distinct title from recording-failed", () => {
+  it("shows a distinct title from recording-failed, with plain copy", () => {
     render(
       <TranscriptEmptyState variant={{ kind: "transcription-failed" }} />
     );
     expect(
       screen.getByText("Transcript generation failed")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("The transcript couldn't be created from the recording.")
     ).toBeInTheDocument();
   });
 });

@@ -161,6 +161,7 @@ describe("useTranscriptionToasts — failures", () => {
     expect(title).toBe("Transcription failed · Couldn't create a transcript for this session");
     expect(opts.duration).toBe(Infinity);
     expect(opts).not.toHaveProperty("description");
+    expect(opts).not.toHaveProperty("action");
   });
 
   it("does NOT fire the error toast on initial mount with status === Failed", () => {

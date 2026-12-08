@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { describeRecordingFailure } from "@/lib/meeting-recording-failure";
+import { describeRecordingFailure } from "@/lib/recording-failure-copy";
 
 const GENERIC = "The recording bot couldn't record this session.";
 
 describe("describeRecordingFailure", () => {
   it.each([
     ["timeout_exceeded_waiting_room", /nobody let the recording bot into the meeting/i],
-    ["bot_kicked_from_waiting_room", /nobody let the recording bot into the meeting/i],
+    ["bot_kicked_from_waiting_room", /someone in the meeting turned away the recording bot/i],
     ["timeout_exceeded_noone_joined", /nobody joined the meeting/i],
     ["recording_permission_denied", /host didn't allow recording/i],
     ["meeting_not_found", /couldn't find the meeting/i],
