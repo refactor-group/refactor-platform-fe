@@ -181,6 +181,24 @@ describe("useYourTasks", () => {
     expect(actionIds(loaded(render().result.current.state).tasks[TaskWindow.Today])).toEqual(["old", "recent"]);
   });
 
+  it("is Loading while /nearest first loads", () => {
+    setData({ nearest: { isLoading: true } });
+    expect(render().result.current.state.kind).toBe(YourTasksStateKind.Loading);
+  });
+
+  it("stays Loaded on the kept sessions while /nearest refetches", () => {
+    const actionsByRelationship = new Map([
+      ["rel-1", [action("old", "2026-11-10T12:00:00"), action("recent", "2026-11-17T12:00:00")]],
+    ]);
+    setData({ actionsByRelationship, nearestSessions: [PREV] });
+    const { result, rerender } = render();
+    expect(result.current.state.kind).toBe(YourTasksStateKind.Loaded);
+
+    setData({ actionsByRelationship, nearestSessions: [PREV], nearest: { isLoading: true } });
+    rerender();
+    expect(actionIds(loaded(result.current.state).tasks[TaskWindow.Today])).toEqual(["recent"]);
+  });
+
   it("refreshes the sessions and the actions", () => {
     const { result } = render();
     result.current.refresh();
