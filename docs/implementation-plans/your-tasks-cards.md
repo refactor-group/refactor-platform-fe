@@ -249,7 +249,7 @@ The goals card's header is `flex justify-between gap-4 p-6`. It holds a `shrink-
 - the card's padding matches the 22px of the other cards;
 - check the goal rows' progress ring and text at 300px.
 
-Phase 2f measures it at 1440, 1100 (two by two), 760 and 360. The manual plan records each width.
+Phase 2g measures it at 1440, 1100 (two by two), 760 and 360. The manual plan records each width.
 
 ## The dialog (PR 3)
 
@@ -258,6 +258,35 @@ Phase 2f measures it at 1440, 1100 (two by two), 760 and 360. The manual plan re
 - **Requests.** `YourTasksRequest = { kind: "window"; window; start: Option<string> } | { kind: "session"; session: EnrichedCoachingSession }`. It mirrors `NewSessionRequest`.
 - **Store and host.** Both are app-level, beside the New session ones.
 - **Closing on leave.** The host closes the request when a body link is followed and when the dashboard unmounts, so a stale dialog never reopens.
+
+### Step lifecycle: a state machine (Jim, Dec 8)
+
+Readiness stays a pure function of server data (`preparationOf`). It isn't held as client state, because the other person, server events and other tabs all change it. Each **dialog step**, on the other hand, has a lifecycle driven by events. That lifecycle is an explicit state machine in `your-tasks-dialog-model.ts`, so its rules live in its structure:
+
+```ts
+export enum StepStateKind { Open = "open", Saving = "saving", Done = "done", Failed = "failed", Gone = "gone" }
+export enum DoneReason { Prepared = "prepared", Completed = "completed", OnHold = "on_hold", Closed = "closed", Moved = "moved" }
+export type StepState =
+  | { kind: StepStateKind.Open }
+  | { kind: StepStateKind.Saving; change: PendingChange }        // optimistic: shown as done
+  | { kind: StepStateKind.Done; reason: DoneReason; movedTo: Option<DateTime> }
+  | { kind: StepStateKind.Failed; change: PendingChange }        // rolled back; Try again re-sends `change`
+  | { kind: StepStateKind.Gone };
+
+export enum StepEventKind { Confirm = "confirm", BodyChange = "body_change", Saved = "saved", SaveFailed = "save_failed", Retry = "retry", Live = "live" }
+export function stepTransition(state: StepState, event: StepEvent): StepState
+```
+
+- **`Live`** carries what the server says now, from `isActionDueAt` / `preparationOf` and whether the entity still exists. It is the only way the server moves a step.
+- A step reaches `Done` only from `Saving` once the live data agrees, or from a `Live` event that the rules allow:
+  - **Prepare:** never from a live topic change (Q5). Readiness at open is decided when the snapshot is taken.
+  - **Action:** a status or due date changed elsewhere moves it to `Done` with the matching reason.
+- **`Saving` holds the optimistic state** until the live data agrees, so a step can't flicker back while `/actions` revalidates.
+- **`PendingChange`** records the Mark prepared half that failed (topic add, or mark viewed). `Retry` resumes there, so the topic is never added twice.
+- **`Gone`** is reached from a `Live` event saying the entity no longer exists, and it is final.
+- A session starting changes nothing (Q8).
+- Every transition the machine doesn't allow returns the state unchanged. A transition-table test lists every state × event pair.
+- **The lead, the done mark, "remaining" and the next-step search are all read from `StepState`.** No other done flag exists.
 
 ### Steps and done
 
@@ -372,12 +401,13 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 2a | Manual plan `your_tasks_manual_testing.md` and its README row, written before the UI and frozen | 2 | done `7e9aec0f` + `78d5165d`, approved |
 | 2b | `briefing-window.ts`, `useBriefingSessions` (memoized), `useNextSession` onto it; `KEEP_WHILE_LOADING` shared; `briefing-card.tsx` extracted from the next session card. No visible change | 2 | done `c090273f` + design-review fixes `932b7116`, approved |
 | 2c | `viewer_last_viewed_at`; `session-readiness.ts`; week grid pills onto it. Visible: unseen topics show Prepare. Real backend check | 2 | done `0fd66e1a` + `b3d03b48` + `c9e21207`, awaiting Jim |
-| 2d | `your-tasks.ts`, `your-tasks-copy.ts`, the grouped actions fetcher, `useYourTasks`, the parity integration test. Real backend check of `assignee={me}` | 2 | |
-| 2e | Card, its states and the settle, with the two motion tokens. `onOpen` is a prop | 2 | |
-| 2f | Four-column panel; the goals card adopts `BriefingCard` (Plain) and `PlaceholderBar`, then its narrow-width fixes | 2 | |
+| 2d | Pure rules: `TaskWindow` and `windowRange` in `briefing-window.ts`; `your-tasks.ts` (tasks, claims, order, rows, headline inputs); `your-tasks-copy.ts`. Frozen tests | 2 | |
+| 2e | Data: the grouped actions hook, `useYourTasks`, the Due-tab parity integration test. Real backend check of `assignee={me}` | 2 | |
+| 2f | Card, its states and the settle, with the two motion tokens. `onOpen` is a prop | 2 | |
+| 2g | Four-column panel; the goals card adopts `BriefingCard` (Plain) and `PlaceholderBar`, then its narrow-width fixes | 2 | |
 | 3a | `TopicSectionContent` and `DueDatePicker` opt-in props; `useOptimisticStatus` generalized over `Action` (Actions page tests unchanged) | 3 | |
-| 3b | Store, provider and the pure dialog model. Frozen tests | 3 | |
-| 3c | Dialog hook: snapshot, save queue, overrides, error toasts, advance | 3 | |
+| 3b | Store, provider and the pure dialog model, including the step state machine (`stepTransition`) with a transition-table test. Frozen tests | 3 | |
+| 3c | Dialog hook: snapshot, feeding events into `stepTransition` (clicks, save results, live data), toasts, advance | 3 | |
 | 3d | View, both bodies, host, card wiring, phone | 3 | |
 | 3e | Mocked e2e `your-tasks.spec.ts` (cards and dialog) | 3 | |
 | 4a | Prepare pill opens the one-step dialog; its e2e cases; updates to the week grid plan and test plan | 4 | |
@@ -400,7 +430,7 @@ PRs stack: 2 on 1, 3 on 2, 4 on 3. PRs 2 and 3 merge together, because cards wit
 | Unit: `week-grid/card.test.ts` | Pills under the shared rule, including unseen topics showing Prepare |
 | Integration | `useYourTasks` action tasks equal `usePanelActions`'s Due set filtered by assignee and open status. Fixture: two relationships; an action from another organization; an undated action; an action assigned to both people; sessions on the same day; an old source session |
 | Component: card | The headline table; more than three sessions; each control's `onOpen` argument; loading and error; settle with and without reduced motion; settle from a server event |
-| Unit: dialog model | Fixed step list; grouping; each done rule; lead by state; next after a confirm across a group and wrapping; all done; gone; a started session's steps unchanged; done holds while data reloads |
+| Unit: dialog model | `stepTransition` transition table: every state × event, the disallowed ones unchanged; fixed step list; grouping; lead by state; next after a confirm across a group and wrapping; all done; gone; a started session's steps unchanged |
 | Hook: dialog | Override held until the live data agrees; rollback and error toast; Try again resumes Mark prepared at the failed step; the 600ms advance and its cancel cases (fake timers); draft dropped on step change; Close lead only after the delay |
 | Component: dialog and bodies | Prepare body has no lifecycle controls; Action rows and links; Change shown when done; phone footer; Tab order with `closeLast` |
 | E2E (mocked, `page.route`, fixed clock) | Briefing grid at 1440, 1100, 760 and 360 with the goals card; card → dialog → Mark completed → row settles; 500 then Try again. PR 4: the Prepare pill opens the one-step dialog; a started session's pill opens the session page |
