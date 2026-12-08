@@ -232,6 +232,7 @@ export function createMockEnrichedSession(
     },
     goals: [],
     topics: None,
+    viewer_last_viewed_at: None,
     ...overrides,
   };
   if (overrides?.participants || !session.relationship) return { ...session, participants: overrides?.participants ?? None };

@@ -90,6 +90,9 @@ export interface EnrichedCoachingSession extends CoachingSession {
 
   /** None when not included (include=topics). */
   topics: Option<CoachingSessionTopic[]>;
+
+  /** When the viewer last opened this session; None if never, or when the read doesn't carry it. */
+  viewer_last_viewed_at: Option<DateTime>;
 }
 
 export function isCoachingSession(value: unknown): value is CoachingSession {
@@ -177,7 +180,9 @@ export type CoachingSessionWire = Omit<
  * the EnrichedCoachingSession include-fields (coach/coachee/goals/…) pass
  * through untouched when this is reused for the enriched list endpoint. */
 export function transformCoachingSession(raw: any): EnrichedCoachingSession {
-  if (raw == null) return { ...defaultCoachingSession(), topics: None, participants: None };
+  if (raw == null) {
+    return { ...defaultCoachingSession(), topics: None, participants: None, viewer_last_viewed_at: None };
+  }
   return {
     ...raw,
     participants: transformParticipants(raw),
@@ -201,7 +206,14 @@ export function transformCoachingSession(raw: any): EnrichedCoachingSession {
     topics: Array.isArray(raw.topics)
       ? Some(raw.topics.map(transformCoachingSessionTopic))
       : None,
+    viewer_last_viewed_at: transformViewedAt(raw.viewer_last_viewed_at),
   };
+}
+
+function transformViewedAt(raw: unknown): Option<DateTime> {
+  if (typeof raw !== "string") return None;
+  const at = DateTime.fromISO(raw, { setZone: true });
+  return at.isValid ? Some(at) : None;
 }
 
 function transformParticipants(raw: any): Option<Participants> {

@@ -65,7 +65,11 @@ const TOPIC = (sessionId: string) => ({
   updated_at: '2026-10-20T12:00:00Z',
 })
 // The widest footer a coach's agenda card gets: Ready, Move and Open.
-const JANE_READY = { ...session('jane-ready', '2026-10-21T22:00:00', COACHING_JANE), topics: [TOPIC('jane-ready')] }
+const JANE_READY = {
+  ...session('jane-ready', '2026-10-21T22:00:00', COACHING_JANE),
+  topics: [TOPIC('jane-ready')],
+  viewer_last_viewed_at: '2026-10-20T13:00:00Z',
+}
 const FAR_AHEAD = session('far-ahead', '2027-01-04T15:00:00', COACHED_BY_ROSA)
 
 const json = (data: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })

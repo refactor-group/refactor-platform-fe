@@ -26,7 +26,7 @@ function openNextOfSeries(row: EnrichedCoachingSession, timezone: string, openMo
         return;
       }
       const { relationship, participants } = row;
-      openMove({ ...next.val, relationship, participants, topics: None }, MoveScope.Following);
+      openMove({ ...next.val, relationship, participants, topics: None, viewer_last_viewed_at: None }, MoveScope.Following);
     },
     (error) => {
       console.error("Failed to load the coaching session series:", error);
