@@ -371,7 +371,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 1e | `/code-review high` fixes: Enter on the focused heading, done state for screen readers, `aria-current` on the row button, no focus steal from a field, empty groups, one scroll target | 1 | done `c5c56726`, pushed |
 | 2a | Manual plan `your_tasks_manual_testing.md` and its README row, written before the UI and frozen | 2 | done `7e9aec0f` + `78d5165d`, approved |
 | 2b | `briefing-window.ts`, `useBriefingSessions` (memoized), `useNextSession` onto it; `KEEP_WHILE_LOADING` shared; `briefing-card.tsx` extracted from the next session card. No visible change | 2 | done `c090273f` + design-review fixes `932b7116`, approved |
-| 2c | `viewer_last_viewed_at`; `session-readiness.ts`; week grid pills onto it. Visible: unseen topics show Prepare. Real backend check | 2 | |
+| 2c | `viewer_last_viewed_at`; `session-readiness.ts`; week grid pills onto it. Visible: unseen topics show Prepare. Real backend check | 2 | done `0fd66e1a` + `b3d03b48` + `c9e21207`, awaiting Jim |
 | 2d | `your-tasks.ts`, `your-tasks-copy.ts`, the grouped actions fetcher, `useYourTasks`, the parity integration test. Real backend check of `assignee={me}` | 2 | |
 | 2e | Card, its states and the settle, with the two motion tokens. `onOpen` is a prop | 2 | |
 | 2f | Four-column panel; the goals card adopts `BriefingCard` (Plain) and `PlaceholderBar`, then its narrow-width fixes | 2 | |
