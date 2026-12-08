@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
-import { transformCoachingSession } from "@/types/coaching-session";
+import { serializeCoachingSession, transformCoachingSession } from "@/types/coaching-session";
 
 const rawWire = {
   id: "s1",
@@ -32,5 +32,13 @@ describe("transformCoachingSession — viewer_last_viewed_at", () => {
     expect(transformCoachingSession({ ...rawWire, viewer_last_viewed_at: "not a date" }).viewer_last_viewed_at.none).toBe(
       true
     );
+  });
+});
+
+describe("serializeCoachingSession — viewer_last_viewed_at is read-only", () => {
+  it("never includes viewer_last_viewed_at on the wire", () => {
+    const read = transformCoachingSession({ ...rawWire, viewer_last_viewed_at: "2026-11-12T15:04:05+00:00" });
+    expect(read.viewer_last_viewed_at.some).toBe(true);
+    expect("viewer_last_viewed_at" in serializeCoachingSession(read)).toBe(false);
   });
 });

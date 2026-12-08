@@ -236,14 +236,16 @@ function transformSeriesSummary(raw: any): Option<CoachingSessionSeriesSummary> 
 
 /** Converts a CoachingSession to wire format, unwrapping the Option title. */
 export function serializeCoachingSession(
-  session: CoachingSession & Partial<Pick<EnrichedCoachingSession, "series" | "topics">>
+  session: CoachingSession &
+    Partial<Pick<EnrichedCoachingSession, "series" | "topics" | "viewer_last_viewed_at">>
 ): CoachingSessionWire {
-  // display_title, series, organization_id and topics are read-only — never send them back.
+  // display_title, series, organization_id, topics and viewer_last_viewed_at are read-only — never send them back.
   const {
     display_title: _displayTitle,
     series: _series,
     organization_id: _organizationId,
     topics: _topics,
+    viewer_last_viewed_at: _viewerLastViewedAt,
     ...rest
   } = session;
   return {
