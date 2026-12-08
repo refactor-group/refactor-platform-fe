@@ -145,6 +145,14 @@ function focusContent(event: Event) {
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
 }
 
+function isInsideToaster(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
+}
+
+function keepOpenForToasts(event: Event) {
+  if (isInsideToaster(event.target)) event.preventDefault();
+}
+
 function positionText({ index, total }: StepPosition): string {
   return `${index} of ${total}`;
 }
@@ -620,6 +628,7 @@ function StepDialogContent({
       style={aboveKeyboard}
       tabIndex={-1}
       onOpenAutoFocus={focusContent}
+      onInteractOutside={keepOpenForToasts}
       aria-describedby={undefined}
       onKeyDown={single ? undefined : confirmOnEnter(props.lead)}
       className={contentClass(desktop, props.height)}
