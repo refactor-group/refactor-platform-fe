@@ -1,4 +1,4 @@
-import { useCallback } from "react";
+import { useCallback, useMemo } from "react";
 import type { DateTime } from "ts-luxon";
 import { lookaheadEnd } from "@/lib/briefing-window";
 import { useNow } from "@/lib/hooks/use-now";
@@ -37,16 +37,23 @@ export function useBriefingSessions(): BriefingSessions {
 
   const end = lookaheadEnd(now, timezone);
   // Only on Sunday may next week's loading or error hold the briefing.
-  const reachesNextWeek = end > week.days[6].endOf("day");
+  const reachesNextWeek = end >= nextWeek.start;
+  const endMillis = end.toMillis();
+
+  const sessions = useMemo(
+    () => [
+      ...current.sessions,
+      ...following.sessions.filter((s) => sessionStartIn(s.date, timezone).toMillis() <= endMillis),
+    ],
+    [current.sessions, following.sessions, endMillis, timezone]
+  );
+  const zonedNow = useMemo(() => now.setZone(timezone), [now, timezone]);
 
   return {
-    sessions: [
-      ...current.sessions,
-      ...following.sessions.filter((s) => sessionStartIn(s.date, timezone) <= end),
-    ],
+    sessions,
     isLoading: current.isLoading || (reachesNextWeek && following.isLoading),
     isError: current.isError || (reachesNextWeek && following.isError),
     refresh,
-    now: now.setZone(timezone),
+    now: zonedNow,
   };
 }

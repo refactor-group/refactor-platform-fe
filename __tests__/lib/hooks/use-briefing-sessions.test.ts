@@ -40,6 +40,29 @@ beforeEach(() => {
 });
 
 describe("useBriefingSessions", () => {
+  it("reads the current week, Monday through Sunday in the user's zone", () => {
+    renderHook(() => useBriefingSessions());
+    const week: Week = weekSessions.mock.calls[0][0];
+    expect(week.days[0].toISODate()).toBe("2026-11-16");
+    expect(week.days[6].toISODate()).toBe("2026-11-22");
+    expect(week.days[0].zoneName).toBe(TZ);
+    expect(week.days[6].zoneName).toBe(TZ);
+  });
+
+  it("reads next week, Monday through Sunday", () => {
+    renderHook(() => useBriefingSessions());
+    const next: Week = weekSessions.mock.calls[1][0];
+    expect(next.days[0].toISODate()).toBe("2026-11-23");
+    expect(next.days[6].toISODate()).toBe("2026-11-29");
+  });
+
+  it("passes this week's loading and error through", () => {
+    byWeek[THIS_MONDAY] = { sessions: [], isLoading: true, isError: true, refresh };
+    const { result } = renderHook(() => useBriefingSessions());
+    expect(result.current.isLoading).toBe(true);
+    expect(result.current.isError).toBe(true);
+  });
+
   it("on Thursday, returns only this week's sessions", () => {
     const { result } = renderHook(() => useBriefingSessions());
     expect(result.current.sessions).toEqual([fridaySession]);
@@ -49,6 +72,24 @@ describe("useBriefingSessions", () => {
     now = SUNDAY;
     const { result } = renderHook(() => useBriefingSessions());
     expect(result.current.sessions).toEqual([fridaySession, mondaySession]);
+  });
+
+  it("on Sunday, includes a Monday evening session that is Tuesday in UTC", () => {
+    now = DateTime.fromISO("2026-11-22T08:00:00", { zone: TZ });
+    const mondayEvening = { id: "mon-eve", date: "2026-11-24T03:00:00" }; // 21:00 Monday Chicago
+    byWeek[NEXT_MONDAY] = { sessions: [mondayEvening], ...loaded, refresh: nextRefresh };
+    const { result } = renderHook(() => useBriefingSessions());
+    expect(result.current.sessions).toContain(mondayEvening);
+  });
+
+  it("keeps sessions and now stable across renders with unchanged inputs", () => {
+    now = SUNDAY;
+    const { result, rerender } = renderHook(() => useBriefingSessions());
+    const first = result.current;
+    rerender();
+    expect(result.current.sessions).toBe(first.sessions);
+    expect(result.current.now).toEqual(first.now);
+    expect(result.current.now.toMillis()).toBe(first.now.toMillis());
   });
 
   it("lets next week's loading and error count only on Sunday", () => {
