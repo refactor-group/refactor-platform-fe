@@ -277,7 +277,7 @@ Phase 2f measures it at 1440, 1100 (two by two), 760 and 360. The manual plan re
   - Prepare rows read "Add topics", "Review {n} topics" or "Review 1 topic". Action rows show the action's body.
 - **Pane.**
   - `stepTitle` and `stepSubline` per the README.
-  - An action body is clamped to three lines. StepDialog gets a `titleLines` option (2 or 3) in PR 1 if the heading needs it.
+  - An action body is clamped to three lines through StepDialog's `titleClamp`.
 
 ### Lead
 
@@ -364,8 +364,8 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | # | Phase | PR | Status |
 |---|---|---|---|
 | 1a | Empty circle; scrolling rail with current-row scroll; consumer assertions. Overseer DOM diff and geometry check | 1 | done `ae51fefd`, approved |
-| 1b | `StepRail` tagged union with the call-shape edits; grouped rails: headers and selectable rows | 1 | done `668f536b`, awaiting Jim |
-| 1c | Stepper footer; `closeLast`; `focusKey`; `titleLines` | 1 | |
+| 1b | `StepRail` tagged union with the call-shape edits; grouped rails: headers and selectable rows | 1 | done `668f536b`, approved |
+| 1c | Stepper footer; `closeLast`; `focusKey`; `titleClamp`; grouped-row focus style and hidden header avatar | 1 | done `1ebaf2ff`, awaiting Jim |
 | 1d | Docs: design system, style guide, the two manual plans. Overseer DOM diff at PR head | 1 | |
 | 2a | Manual plan `your_tasks_manual_testing.md` and its README row, written before the UI and frozen | 2 | |
 | 2b | `briefing-window.ts`, `useBriefingSessions`, `useNextSession` onto it; `KEEP_WHILE_LOADING` shared and `options` on the four hooks; `briefing-card.tsx` extracted from the next session card. No visible change | 2 | |
