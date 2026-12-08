@@ -409,7 +409,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 3a | `TopicSectionContent` and `DueDatePicker` opt-in props. Re-check whether `useOptimisticStatus` still needs generalizing now that `StepState.Saving` holds the optimistic state; prefer the state machine over a second override mechanism | 3 | done `2e22b2a0` + `ae3a0a7f`, approved |
 | 3b | Store and provider; the pure step state machine (`snapshotSteps`, `initialState`, `liveFacts`, `stepTransition`) with a transition-table test. Frozen tests | 3 | done `d3ca1d9d` + `f3df150b`, approved |
 | 3c | Pure view model: rail groups, position, remaining, lead and hint by state, next step after a confirm (Q7), pane title and subline, dialog copy. Frozen tests | 3 | done `0d28d9c0` + `450f3d5e`, approved |
-| 3d | Dialog hook: snapshot at open, feeding events into `stepTransition` (clicks, save results, live data), toasts, the 600ms advance | 3 | done `a14028ec` + `6c92d901` + `5a9173e7`, awaiting Jim |
+| 3d | Dialog hook: snapshot at open, feeding events into `stepTransition` (clicks, save results, live data), toasts, the 600ms advance | 3 | done `a14028ec` + `6c92d901` + `5a9173e7`, approved |
 | 3e | View, both step bodies, host, card wiring, phone | 3 | |
 | 3f | Mocked e2e `your-tasks.spec.ts` (cards and dialog) | 3 | |
 | 4a | Prepare pill opens the one-step dialog; its e2e cases; updates to the week grid plan and test plan | 4 | |
