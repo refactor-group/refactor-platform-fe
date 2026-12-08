@@ -285,6 +285,8 @@ Defined in `tailwind.config.ts`. When to use which: style guide §4.
 | `animate-kanban-card-enter` / `-exit` | scale and fade, 350ms | Action cards entering and leaving (kanban, session panel) |
 | `animate-toast-ring` | stroke offset 0 to -43.98 (2π × 7), 6s default | Toast countdown ring |
 | `animate-week-enter-from-left` / `-from-right` | 16px slide and fade in, 220ms, `ease-spring` | A new week entering the week panel, from the side it lies on |
+| `animate-row-settle` | background from transparent to the row's own `bg-positive-wash`, 200ms, ease-out | A Your tasks row whose session is done; `motion-reduce:animate-none` |
+| `animate-row-collapse` | `grid-template-rows` 1fr to 0fr, opacity to 0, the row's gap to 0, 320ms, `ease-spring`, held at the end | A settled Your tasks row leaving; the row is a `grid` wrapper around a `min-h-0 overflow-hidden` child; `motion-reduce:animate-none` |
 | `animate-slide-in-from-left` | 20px slide, fade, scale .97, 0.4s | Unused |
 | `animate-accordion-down` / `-up` | Radix content height, 0.2s | Unused (shadcn default) |
 
@@ -368,6 +370,9 @@ with a `text-brand` check on the current status.
   `ring-2 ring-brand ring-offset-2 ring-offset-card`.
 - **`OrgAvatar`**: 28px, `rounded-lg`, logo image or initials in
   `bg-avatar text-avatar-foreground text-[11px] font-medium`. Used in the header.
+- **`CheckDisc`** (`check-disc.tsx`): a filled circle under a white check, tone `brand` or
+  `positive`, `aria-hidden`. Sizes 16 / 20 / 28 / 44 (icon 10 / 12 / 16 / 24): 16 marks a done
+  step in a rail, 28 stands in for a settled row's avatar, 44 heads an empty "nothing due" card.
 
 ### Toasts
 

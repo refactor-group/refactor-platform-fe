@@ -254,6 +254,21 @@ const config = {
   					transform: 'translateX(16px)',
   				}
   			},
+  			// No end frame: the background fades in to the row's own wash.
+  			'row-settle': {
+  				from: {
+  					backgroundColor: 'transparent',
+  				}
+  			},
+  			// --row-collapse-gap cancels the gap below a first row, which space-y puts on the next row.
+  			'row-collapse': {
+  				to: {
+  					gridTemplateRows: '0fr',
+  					opacity: '0',
+  					marginTop: '0',
+  					marginBottom: 'var(--row-collapse-gap, 0px)',
+  				}
+  			},
   			'toast-ring': {
   				from: {
   					strokeDashoffset: '0'
@@ -278,7 +293,9 @@ const config = {
   			'week-highlight-still': 'highlight-tint 2s ease-out 220ms both',
   			'toast-ring': 'toast-ring 6s linear forwards',
   			'week-enter-from-left': 'week-enter-from-left 220ms cubic-bezier(.2, .8, .2, 1)',
-  			'week-enter-from-right': 'week-enter-from-right 220ms cubic-bezier(.2, .8, .2, 1)'
+  			'week-enter-from-right': 'week-enter-from-right 220ms cubic-bezier(.2, .8, .2, 1)',
+  			'row-settle': 'row-settle 200ms ease-out',
+  			'row-collapse': 'row-collapse 320ms cubic-bezier(.2, .8, .2, 1) forwards'
   		},
   		fontFamily: {
   			sans: [

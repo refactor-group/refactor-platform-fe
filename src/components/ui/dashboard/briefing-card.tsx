@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 export enum BriefingCardTone {
   Hero = "hero",
   Plain = "plain",
+  Standard = "standard",
 }
 
 function shellToneClass(tone: BriefingCardTone): string {
@@ -13,6 +14,8 @@ function shellToneClass(tone: BriefingCardTone): string {
       return "border-brand-border bg-hero-wash";
     case BriefingCardTone.Plain:
       return "shadow-none";
+    case BriefingCardTone.Standard:
+      return "";
     default: {
       const _exhaustive: never = tone;
       throw new Error(`Unhandled briefing card tone: ${_exhaustive}`);

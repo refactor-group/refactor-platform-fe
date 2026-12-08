@@ -1,0 +1,173 @@
+import { fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import { DateTime } from "ts-luxon";
+import { YourTasksCard } from "@/components/ui/dashboard/your-tasks-card";
+import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
+import { TaskWindow } from "@/lib/briefing-window";
+import { type YourTasksState, YourTasksStateKind } from "@/lib/hooks/use-your-tasks";
+import { toSessionDate } from "@/lib/session-window";
+import { type TaskInput, tasksByWindow } from "@/lib/your-tasks";
+import type { Action } from "@/types/action";
+import { RelationshipKind } from "@/types/coaching-relationship";
+import type { EnrichedCoachingSession } from "@/types/coaching-session";
+import { defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
+import { ItemStatus } from "@/types/general";
+import { None, Some } from "@/types/option";
+import { createMockAction, createMockEnrichedSession, mockParticipants } from "../../../test-utils";
+
+const CHICAGO = "America/Chicago";
+const VIEWER = "coach-1";
+const NOW = DateTime.fromISO("2026-11-19T10:00:00", { zone: CHICAGO });
+const local = (iso: string) => DateTime.fromISO(iso, { zone: CHICAGO });
+
+const READY = Some([{ ...defaultCoachingSessionTopic(), user_id: VIEWER, created_at: local("2026-11-01T09:00:00") }]);
+
+function session(
+  id: string,
+  start: string,
+  first = "Alex",
+  overrides: Partial<EnrichedCoachingSession> = {}
+): EnrichedCoachingSession {
+  return createMockEnrichedSession({
+    id,
+    date: toSessionDate(local(start)),
+    topics: None,
+    participants: Some(
+      mockParticipants(VIEWER, "coachee-1", RelationshipKind.Coaching, {
+        coachee: { first_name: first, last_name: "Chen", email: "c@example.com" },
+      })
+    ),
+    ...overrides,
+  });
+}
+
+function action(id: string, due: string): Action {
+  return createMockAction({
+    id,
+    coaching_session_id: "prev",
+    due_by: Some(local(due)),
+    created_at: local("2026-11-01T09:00:00"),
+    assignee_ids: [VIEWER],
+    status: ItemStatus.NotStarted,
+  });
+}
+
+const PREV = session("prev", "2026-11-12T14:00:00");
+
+function loaded(sessions: EnrichedCoachingSession[], actions: Action[] = []): YourTasksState {
+  const input: TaskInput = {
+    sessions,
+    actionsByRelationship: new Map([["rel-1", actions]]),
+    history: [PREV, ...sessions],
+    viewerId: VIEWER,
+    now: NOW,
+    timezone: CHICAGO,
+  };
+  return { kind: YourTasksStateKind.Loaded, input, tasks: tasksByWindow(input) };
+}
+
+function renderCard(window: TaskWindow, state: YourTasksState) {
+  const onOpen = vi.fn();
+  const retry = vi.fn();
+  render(<YourTasksCard window={window} state={state} retry={retry} onOpen={onOpen} held={false} />);
+  return { onOpen, retry };
+}
+
+const rowButtons = () => screen.getAllByRole("button").filter((b) => b.className.includes("rounded-xl"));
+
+describe("YourTasksCard", () => {
+  it("lists today's sessions under a headline that counts their tasks", () => {
+    renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00"), session("b", "2026-11-19T16:30:00", "Priya")]));
+    const card = screen.getByTestId("your-tasks-today-card");
+    expect(within(card).getByText("Your tasks today")).toBeInTheDocument();
+    expect(within(card).getByRole("heading")).toHaveTextContent("2 due before today's sessions");
+    expect(screen.getByRole("button", { name: /Alex · 2:00 PM/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Priya · 4:30 PM/ })).toBeInTheDocument();
+    expect(rowButtons()).toHaveLength(2);
+    expect(screen.getByRole("button", { name: "Work through them" })).toBeInTheDocument();
+  });
+
+  it("says 'it' for a single task", () => {
+    renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00")]));
+    expect(screen.getByRole("button", { name: "Work through it" })).toBeInTheDocument();
+  });
+
+  it("names the day when every week session falls on it", () => {
+    renderCard(
+      TaskWindow.ThisWeek,
+      loaded([session("a", "2026-11-20T10:00:00"), session("b", "2026-11-20T15:00:00", "Priya")])
+    );
+    const card = screen.getByTestId("your-tasks-this-week-card");
+    expect(within(card).getByRole("heading")).toHaveTextContent("2 due before Friday's sessions");
+    expect(screen.getByRole("button", { name: /Alex · Fri 10:00 AM/ })).toBeInTheDocument();
+  });
+
+  it("shows three rows and opens the fourth session from the more line", () => {
+    const { onOpen } = renderCard(
+      TaskWindow.Today,
+      loaded(["11", "12", "13", "14"].map((h, i) => session(`s${i + 1}`, `2026-11-19T${h}:00:00`)))
+    );
+    expect(rowButtons()).toHaveLength(3);
+    fireEvent.click(screen.getByRole("button", { name: "+1 more session" }));
+    expect(onOpen).toHaveBeenCalledWith(Some("prepare:s4"));
+  });
+
+  it("opens a row at its first task and the button at the first unfinished one", () => {
+    const { onOpen } = renderCard(
+      TaskWindow.Today,
+      loaded([session("a", "2026-11-19T14:00:00"), session("b", "2026-11-19T16:30:00", "Priya")])
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Priya/ }));
+    expect(onOpen).toHaveBeenLastCalledWith(Some("prepare:b"));
+    fireEvent.click(screen.getByRole("button", { name: "Work through them" }));
+    expect(onOpen).toHaveBeenLastCalledWith(None);
+  });
+
+  it("marks the actions part when an action is overdue", () => {
+    renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00")], [action("x", "2026-11-17T12:00:00")]));
+    expect(screen.getByText("1 action due")).toHaveClass(...OVERDUE_META_CLASS.split(" "));
+  });
+
+  it("leaves the actions part muted when the action is due tomorrow", () => {
+    renderCard(TaskWindow.ThisWeek, loaded([session("a", "2026-11-21T14:00:00")], [action("x", "2026-11-20T12:00:00")]));
+    expect(screen.getByText("1 action due")).not.toHaveClass("text-warning-text");
+  });
+
+  it("shows the empty state for today when every session is ready", () => {
+    renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00", "Alex", { topics: READY })]));
+    expect(screen.getByText("Nothing due today")).toBeInTheDocument();
+    expect(screen.getByText("You're ready for today's session.")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("shows the week's empty state with no line", () => {
+    renderCard(TaskWindow.ThisWeek, loaded([]));
+    const card = screen.getByTestId("your-tasks-this-week-card");
+    expect(within(card).getByText("Nothing else due this week")).toBeInTheDocument();
+    expect(within(card).queryByText(/ready/)).not.toBeInTheDocument();
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("holds the loaded shape while loading, without motion", () => {
+    renderCard(TaskWindow.Today, { kind: YourTasksStateKind.Loading });
+    const card = screen.getByTestId("your-tasks-today-card");
+    expect(card.querySelector("[aria-busy='true']")).not.toBeNull();
+    expect(within(card).getByText("Loading your tasks")).toHaveClass("sr-only");
+    expect(within(card).getAllByTestId("your-tasks-row-placeholder")).toHaveLength(3);
+    expect(card.querySelector(".animate-pulse")).toBeNull();
+    expect(card).toHaveClass("min-h-[420px]");
+  });
+
+  it("uses the same shell height when loaded", () => {
+    renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00")]));
+    expect(screen.getByTestId("your-tasks-today-card")).toHaveClass("min-h-[420px]");
+  });
+
+  it("shows a flat error card that retries", () => {
+    const { retry } = renderCard(TaskWindow.Today, { kind: YourTasksStateKind.Error });
+    expect(screen.getByRole("alert")).toHaveTextContent("Couldn't load your tasks");
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("your-tasks-today-card")).toHaveClass("shadow-none");
+  });
+});

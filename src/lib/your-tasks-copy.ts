@@ -118,3 +118,6 @@ export function moreText(count: number): string {
 export function workThroughLabel(taskCount: number): string {
   return taskCount === 1 ? "Work through it" : "Work through them";
 }
+
+export const settledSummary = "Ready";
+export const settledTag = "Done";
