@@ -533,7 +533,7 @@ Open a session's Actions panel with suggested actions from a transcript, one wit
 
 **Pass:** agreement and goal cards share the action card's flat shape (radius 12, border that darkens on hover), 14px title and 28px ⓘ button. Their backs show the Done link and pill-shaped Edit and Delete (Remove for goals) buttons; the agreement back says "Agreed …". Their edit forms use the 14px, 10px-radius fields and pill Save and Cancel. Topic rows have the same border and radius; a discussed topic is faded, not struck through; the insert and delete buttons appear on hover as 28px round buttons.
 
-## 11. Part J: stepped modal rail (#<PR>)
+## 11. Part J: stepped modal rail (#604)
 
 Open New session from the dashboard's **Schedule session**, and the member dialogs from the Members page.
 
