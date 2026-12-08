@@ -138,6 +138,11 @@ export const markCompletedLabel = "Mark completed";
 export const closeLabel = "Close";
 export const goneHint = "This no longer needs you.";
 
+/** "Tue, Aug 18 · 2:30 PM". */
+export function personHeaderDetail(start: DateTime): string {
+  return `${start.toFormat("ccc, LLL d")} · ${timeOfDay(start)}`;
+}
+
 function windowName(window: TaskWindow): string {
   switch (window) {
     case TaskWindow.Today:
