@@ -20,6 +20,13 @@ describe("transformCoachingSession — viewer_last_viewed_at", () => {
     );
   });
 
+  it("parses the backend's microsecond UTC format as Some", () => {
+    const s = transformCoachingSession({ ...rawWire, viewer_last_viewed_at: "2026-12-03T18:49:50.967439Z" });
+    expect(s.viewer_last_viewed_at.some && s.viewer_last_viewed_at.val.toMillis()).toBe(
+      DateTime.fromISO("2026-12-03T18:49:50.967Z").toMillis()
+    );
+  });
+
   it("is None when null", () => {
     expect(transformCoachingSession({ ...rawWire, viewer_last_viewed_at: null }).viewer_last_viewed_at.none).toBe(true);
   });
