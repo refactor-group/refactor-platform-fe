@@ -1,6 +1,26 @@
 import type { DateTime } from "ts-luxon";
+import { type StepRail, type StepRailItem, StepRailKind, flatRail } from "@/components/ui/step-dialog";
 import { isOpenAction } from "@/lib/actions-due";
-import { PreparationKind, preparationOf } from "@/lib/session-readiness";
+import type { TaskWindow } from "@/lib/briefing-window";
+import { otherParticipantInSession } from "@/lib/participants";
+import { initialsOf } from "@/lib/people";
+import { type Preparation, PreparationKind, preparationOf } from "@/lib/session-readiness";
+import { minutesUntil, sessionStartIn } from "@/lib/session-window";
+import {
+  actionSubline,
+  closeLabel,
+  doneHint,
+  goneHint,
+  markCompletedLabel,
+  markPreparedLabel,
+  prepareRowText,
+  prepareSubline,
+  prepareDialogTitle,
+  prepareTitle,
+  railHeaderLine,
+  rowTime,
+  yourTasksTitle,
+} from "@/lib/your-tasks-copy";
 import {
   type Task,
   type TaskInput,
@@ -23,14 +43,38 @@ export interface DialogStep {
   actionId: Option<Id>;
   /** Prepare only: the session was already Ready when the dialog opened. */
   readyAtOpen: boolean;
+  /** What the step showed at open, for when its live session or action is gone. */
+  opened: OpenedStep;
+}
+
+export type OpenPreparation = Exclude<Preparation, { kind: PreparationKind.Ready }>;
+
+export interface OpenedStep {
+  session: EnrichedCoachingSession;
+  action: Option<Action>;
+  preparation: Option<OpenPreparation>;
 }
 
 function stepOf(task: Task): DialogStep {
   switch (task.kind) {
     case TaskKind.Prepare:
-      return { id: task.id, kind: task.kind, sessionId: task.session.id, actionId: None, readyAtOpen: false };
+      return {
+        id: task.id,
+        kind: task.kind,
+        sessionId: task.session.id,
+        actionId: None,
+        readyAtOpen: false,
+        opened: { session: task.session, action: None, preparation: Some(task.preparation) },
+      };
     case TaskKind.ActionDue:
-      return { id: task.id, kind: task.kind, sessionId: task.session.id, actionId: Some(task.action.id), readyAtOpen: false };
+      return {
+        id: task.id,
+        kind: task.kind,
+        sessionId: task.session.id,
+        actionId: Some(task.action.id),
+        readyAtOpen: false,
+        opened: { session: task.session, action: Some(task.action), preparation: None },
+      };
     default: {
       const _exhaustive: never = task;
       throw new Error(`Unhandled task: ${JSON.stringify(_exhaustive)}`);
@@ -42,14 +86,20 @@ export function snapshotSteps(tasks: Task[]): DialogStep[] {
   return tasks.map(stepOf);
 }
 
+function openPreparation(preparation: Preparation): Option<OpenPreparation> {
+  return preparation.kind === PreparationKind.Ready ? None : Some(preparation);
+}
+
 export function sessionSnapshot(session: EnrichedCoachingSession, viewerId: Id): DialogStep[] {
+  const preparation = openPreparation(preparationOf(session, viewerId));
   return [
     {
       id: prepareTaskId(session.id),
       kind: TaskKind.Prepare,
       sessionId: session.id,
       actionId: None,
-      readyAtOpen: preparationOf(session, viewerId).kind === PreparationKind.Ready,
+      readyAtOpen: preparation.none,
+      opened: { session, action: None, preparation },
     },
   ];
 }
@@ -131,6 +181,8 @@ export type StepState =
   | { kind: StepStateKind.Failed; change: PendingChange }
   | { kind: StepStateKind.Gone };
 
+export type DoneStepState = Extract<StepState, { kind: StepStateKind.Done }>;
+
 export enum StepEventKind {
   Confirm = "confirm",
   BodyChange = "body_change",
@@ -159,15 +211,15 @@ export function initialState(step: DialogStep, facts: LiveFacts): StepState {
   return OPEN;
 }
 
-function done(reason: SettledReason): StepState {
+function done(reason: SettledReason): DoneStepState {
   return { kind: StepStateKind.Done, reason };
 }
 
-function moved(movedTo: DateTime): StepState {
+function moved(movedTo: DateTime): DoneStepState {
   return { kind: StepStateKind.Done, reason: DoneReason.Moved, movedTo };
 }
 
-function doneOf(reason: DoneReason, dueBy: Option<DateTime>): Option<StepState> {
+function doneOf(reason: DoneReason, dueBy: Option<DateTime>): Option<DoneStepState> {
   if (reason !== DoneReason.Moved) return Some(done(reason));
   return dueBy.some ? Some(moved(dueBy.val)) : None;
 }
@@ -195,7 +247,7 @@ export function doneReasonOf(action: Pick<Action, "status">): DoneReason {
   }
 }
 
-function doneFromChange(change: PendingChange): Option<StepState> {
+function doneFromChange(change: PendingChange): Option<DoneStepState> {
   switch (change.kind) {
     case ChangeKind.MarkPrepared:
       return Some(done(DoneReason.Prepared));
@@ -363,4 +415,285 @@ export function isStepDone(state: StepState): boolean {
 
 export function isStepSaving(state: StepState): boolean {
   return state.kind === StepStateKind.Saving;
+}
+
+export enum DialogScopeKind {
+  Window = "window",
+  Session = "session",
+}
+
+export type DialogScope = { kind: DialogScopeKind.Window; window: TaskWindow } | { kind: DialogScopeKind.Session };
+
+/** The live session and action when present, else what the step showed at open. */
+export interface StepView {
+  step: DialogStep;
+  state: StepState;
+  session: EnrichedCoachingSession;
+  action: Option<Action>;
+}
+
+function liveAction(step: DialogStep, session: EnrichedCoachingSession, input: TaskInput): Option<Action> {
+  const { actionId } = step;
+  if (actionId.none) return None;
+  const actions = input.actionsByRelationship.get(session.coaching_relationship_id) ?? [];
+  const found = actions.find((candidate) => candidate.id === actionId.val);
+  return found ? Some(found) : step.opened.action;
+}
+
+export function stepViews(steps: DialogStep[], states: ReadonlyMap<string, StepState>, input: TaskInput): StepView[] {
+  return steps.map((step) => {
+    const state = states.get(step.id);
+    if (!state) throw new Error(`No state for step ${step.id}`);
+    const session = input.sessions.find((candidate) => candidate.id === step.sessionId) ?? step.opened.session;
+    return { step, state, session, action: liveAction(step, session, input) };
+  });
+}
+
+function actionBody(view: StepView): string {
+  if (view.action.none) throw new Error(`Action step ${view.step.id} has no action`);
+  return (view.action.val.body ?? "").trim();
+}
+
+function hasTopics(session: EnrichedCoachingSession): boolean {
+  return session.topics.some && session.topics.val.length > 0;
+}
+
+function rowText(view: StepView): string {
+  switch (view.step.kind) {
+    case TaskKind.Prepare:
+      return prepareRowText(view.step.opened.preparation, hasTopics(view.session));
+    case TaskKind.ActionDue:
+      return actionBody(view);
+    default: {
+      const _exhaustive: never = view.step.kind;
+      throw new Error(`Unhandled task kind: ${_exhaustive}`);
+    }
+  }
+}
+
+function railItem(view: StepView, currentId: string): StepRailItem {
+  const { id } = view.step;
+  return { id, label: "", value: rowText(view), done: isStepDone(view.state), current: id === currentId };
+}
+
+interface Person {
+  userId: Id;
+  first: string;
+  initials: string;
+}
+
+function personOf(session: EnrichedCoachingSession, viewerId: Id): Person {
+  const other = otherParticipantInSession(session, viewerId);
+  if (other.none) return { userId: session.id, first: "", initials: "" };
+  const { id, first_name, last_name } = other.val;
+  return { userId: id, first: first_name, initials: initialsOf(first_name, last_name) };
+}
+
+function startOf(view: StepView, timezone: string): DateTime {
+  return sessionStartIn(view.session.date, timezone);
+}
+
+function groupedRail(window: TaskWindow, views: StepView[], currentId: string, input: TaskInput, onSelect: (id: string) => void): StepRail {
+  const bySession = new Map<Id, StepView[]>();
+  views.forEach((view) => bySession.set(view.step.sessionId, [...(bySession.get(view.step.sessionId) ?? []), view]));
+  const groups = [...bySession.entries()].map(([sessionId, group]) => {
+    const { userId, first, initials } = personOf(group[0].session, input.viewerId);
+    return {
+      id: sessionId,
+      person: { userId, initials },
+      label: `${first} · ${rowTime(window, startOf(group[0], input.timezone))}`,
+      steps: group.map((view) => railItem(view, currentId)),
+    };
+  });
+  return { kind: StepRailKind.Grouped, groups, onSelect };
+}
+
+export function railFor(
+  scope: DialogScope,
+  views: StepView[],
+  currentId: string,
+  input: TaskInput,
+  onSelect: (id: string) => void
+): StepRail {
+  switch (scope.kind) {
+    case DialogScopeKind.Window:
+      return groupedRail(scope.window, views, currentId, input, onSelect);
+    case DialogScopeKind.Session:
+      return flatRail(views.map((view) => railItem(view, currentId)));
+    default: {
+      const _exhaustive: never = scope;
+      throw new Error(`Unhandled dialog scope: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+function indexOfStep(views: StepView[], currentId: string): number {
+  const index = views.findIndex((view) => view.step.id === currentId);
+  if (index < 0) throw new Error(`No step ${currentId}`);
+  return index;
+}
+
+/** 1-based. */
+export function positionOf(views: StepView[], currentId: string): { index: number; total: number } {
+  return { index: indexOfStep(views, currentId) + 1, total: views.length };
+}
+
+export function remainingCount(views: StepView[]): number {
+  return views.filter((view) => !isStepDone(view.state)).length;
+}
+
+function firstNotDone(views: StepView[]): Option<string> {
+  const found = views.find((view) => !isStepDone(view.state));
+  return found ? Some(found.step.id) : None;
+}
+
+export function nextStepAfterConfirm(views: StepView[], currentId: string): Option<string> {
+  const index = indexOfStep(views, currentId);
+  const ahead = firstNotDone(views.slice(index + 1));
+  return ahead.some ? ahead : firstNotDone(views.slice(0, index));
+}
+
+export function adjacentStep(views: StepView[], currentId: string, direction: "prev" | "next"): Option<string> {
+  const target = indexOfStep(views, currentId) + (direction === "next" ? 1 : -1);
+  const view = views[target];
+  return view ? Some(view.step.id) : None;
+}
+
+export enum LeadKind {
+  Confirm = "confirm",
+  Hint = "hint",
+}
+
+export enum ConfirmKind {
+  MarkPrepared = "mark_prepared",
+  MarkCompleted = "mark_completed",
+  Close = "close",
+}
+
+export type LeadView =
+  | { kind: LeadKind.Confirm; confirm: ConfirmKind; label: string; disabled: boolean }
+  | { kind: LeadKind.Hint; text: string };
+
+export interface LeadContext {
+  allDone: boolean;
+  topicCount: number;
+  draftHasText: boolean;
+}
+
+function confirmLead(confirm: ConfirmKind, label: string, disabled = false): LeadView {
+  return { kind: LeadKind.Confirm, confirm, label, disabled };
+}
+
+function hintLead(text: string): LeadView {
+  return { kind: LeadKind.Hint, text };
+}
+
+function prepareLead(state: StepState, ctx: LeadContext): LeadView {
+  switch (state.kind) {
+    case StepStateKind.Done:
+    case StepStateKind.Saving:
+      return hintLead(doneHint(done(DoneReason.Prepared)));
+    case StepStateKind.Open:
+    case StepStateKind.Failed:
+      return confirmLead(ConfirmKind.MarkPrepared, markPreparedLabel, ctx.topicCount === 0 && !ctx.draftHasText);
+    case StepStateKind.Gone:
+      return hintLead(goneHint);
+    default: {
+      const _exhaustive: never = state;
+      throw new Error(`Unhandled step state: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+function actionLead(state: StepState): LeadView {
+  const markCompleted = confirmLead(ConfirmKind.MarkCompleted, markCompletedLabel);
+  switch (state.kind) {
+    case StepStateKind.Done:
+      return hintLead(doneHint(state));
+    case StepStateKind.Saving: {
+      const target = doneFromChange(state.change);
+      return isStepDone(state) && target.some ? hintLead(doneHint(target.val)) : markCompleted;
+    }
+    case StepStateKind.Open:
+    case StepStateKind.Failed:
+      return markCompleted;
+    case StepStateKind.Gone:
+      return hintLead(goneHint);
+    default: {
+      const _exhaustive: never = state;
+      throw new Error(`Unhandled step state: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+export function leadFor(view: StepView, ctx: LeadContext): LeadView {
+  if (ctx.allDone) return confirmLead(ConfirmKind.Close, closeLabel);
+  switch (view.step.kind) {
+    case TaskKind.Prepare:
+      return prepareLead(view.state, ctx);
+    case TaskKind.ActionDue:
+      return actionLead(view.state);
+    default: {
+      const _exhaustive: never = view.step.kind;
+      throw new Error(`Unhandled task kind: ${_exhaustive}`);
+    }
+  }
+}
+
+export function paneTitle(view: StepView, viewerId: Id): string {
+  switch (view.step.kind) {
+    case TaskKind.Prepare:
+      return prepareTitle(view.step.opened.preparation, personOf(view.session, viewerId).first);
+    case TaskKind.ActionDue:
+      return actionBody(view);
+    default: {
+      const _exhaustive: never = view.step.kind;
+      throw new Error(`Unhandled task kind: ${_exhaustive}`);
+    }
+  }
+}
+
+const SOON_MINUTES = 60;
+
+export function paneSubline(_scope: DialogScope, view: StepView, now: DateTime, timezone: string, viewerId: Id): string {
+  const start = startOf(view, timezone);
+  const today = start.hasSame(now.setZone(timezone), "day");
+  switch (view.step.kind) {
+    case TaskKind.Prepare: {
+      const minutes = minutesUntil(start, now);
+      return prepareSubline(start, today, today && minutes <= SOON_MINUTES ? Some(minutes) : None);
+    }
+    case TaskKind.ActionDue:
+      return actionSubline(start, today, personOf(view.session, viewerId).first);
+    default: {
+      const _exhaustive: never = view.step.kind;
+      throw new Error(`Unhandled task kind: ${_exhaustive}`);
+    }
+  }
+}
+
+export function railHeaderText(scope: DialogScope, remaining: number): Option<string> {
+  switch (scope.kind) {
+    case DialogScopeKind.Window:
+      return Some(railHeaderLine(scope.window, remaining));
+    case DialogScopeKind.Session:
+      return None;
+    default: {
+      const _exhaustive: never = scope;
+      throw new Error(`Unhandled dialog scope: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+export function dialogTitle(scope: DialogScope): string {
+  switch (scope.kind) {
+    case DialogScopeKind.Window:
+      return yourTasksTitle;
+    case DialogScopeKind.Session:
+      return prepareDialogTitle;
+    default: {
+      const _exhaustive: never = scope;
+      throw new Error(`Unhandled dialog scope: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
 }

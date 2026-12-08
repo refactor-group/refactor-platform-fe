@@ -1,18 +1,31 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import { TaskWindow } from "@/lib/briefing-window";
+import { PreparationKind } from "@/lib/session-readiness";
+import {
+  ChangeKind,
+  type OpenPreparation,
+  type PendingChange,
+  PrepareStage,
+} from "@/lib/your-tasks-dialog-model";
 import {
   cardLabel,
   emptyLine,
   emptyTitle,
   headline,
   moreText,
+  prepareRowText,
+  prepareTitle,
+  railHeaderLine,
   rowSummaryParts,
   rowTime,
+  saveErrorMessage,
+  topicSaveErrorMessage,
   workThroughLabel,
 } from "@/lib/your-tasks-copy";
 import { type TaskSessionRow, type TopicsSummary, TopicsSummaryKind } from "@/lib/your-tasks";
-import { None, Some } from "@/types/option";
+import { ItemStatus } from "@/types/general";
+import { type Option, None, Some } from "@/types/option";
 import { createMockEnrichedSession } from "../test-utils";
 
 const CHICAGO = "America/Chicago";
@@ -131,5 +144,54 @@ describe("workThroughLabel", () => {
     [3, "Work through them"],
   ])("for %i tasks", (count, label) => {
     expect(workThroughLabel(count)).toBe(label);
+  });
+});
+
+describe("dialog copy", () => {
+  const SET: Option<OpenPreparation> = Some({ kind: PreparationKind.Set });
+  const review = (newCount: number): Option<OpenPreparation> => Some({ kind: PreparationKind.Review, newCount });
+
+  it.each<[string, Option<OpenPreparation>, boolean, string]>([
+    ["Set", SET, false, "Add topics"],
+    ["Review 1", review(1), true, "Review 1 topic"],
+    ["Review 3", review(3), true, "Review 3 topics"],
+    ["Ready at open, no topics", None, false, "Add topics"],
+    ["Ready at open, with topics", None, true, "Review topics"],
+  ])("rail row for %s", (_, preparation, hasTopics, text) => {
+    expect(prepareRowText(preparation, hasTopics)).toBe(text);
+  });
+
+  it.each<[Option<OpenPreparation>, string]>([
+    [SET, "Add topics for Ehab"],
+    [review(1), "Review Ehab's 1 topic"],
+    [review(2), "Review Ehab's 2 topics"],
+    [None, "Prepare for Ehab"],
+  ])("pane title for %o", (preparation, title) => {
+    expect(prepareTitle(preparation, "Ehab")).toBe(title);
+  });
+
+  it.each([
+    [TaskWindow.Today, 2, "Today · 2 remaining"],
+    [TaskWindow.Today, 0, "Today · All done"],
+    [TaskWindow.ThisWeek, 1, "This week · 1 remaining"],
+    [TaskWindow.ThisWeek, 0, "This week · All done"],
+  ])("rail header for %s with %i left", (window, remaining, text) => {
+    expect(railHeaderLine(window, remaining)).toBe(text);
+  });
+});
+
+describe("saveErrorMessage", () => {
+  it.each<[string, PendingChange, string]>([
+    ["adding the topic", { kind: ChangeKind.MarkPrepared, stage: PrepareStage.AddTopic, text: Some("Hiring") }, "Couldn't add the topic"],
+    ["marking viewed", { kind: ChangeKind.MarkPrepared, stage: PrepareStage.MarkViewed, text: None }, "Couldn't mark this prepared"],
+    ["completing", { kind: ChangeKind.Complete }, "Couldn't update the action"],
+    ["a status", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "Couldn't update the action"],
+    ["a due date", { kind: ChangeKind.DueDate, dueBy: FRI_10AM }, "Couldn't update the action"],
+  ])("words %s", (_, change, message) => {
+    expect(saveErrorMessage(change)).toBe(message);
+  });
+
+  it("words a topic edit separately", () => {
+    expect(topicSaveErrorMessage).toBe("Couldn't update the topic");
   });
 });

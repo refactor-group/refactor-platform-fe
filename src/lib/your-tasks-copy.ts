@@ -1,8 +1,17 @@
 import type { DateTime } from "ts-luxon";
 import { TaskWindow } from "@/lib/briefing-window";
-import { timeOfDay, weekdayName, weekdayTime } from "@/lib/session-window";
+import { PreparationKind } from "@/lib/session-readiness";
+import { relativeStartText, shortDate, timeOfDay, weekdayName, weekdayTime } from "@/lib/session-window";
 import { NO_TOPICS_YET } from "@/lib/week-grid/card";
 import { type TaskSessionRow, type TopicsSummary, TopicsSummaryKind } from "@/lib/your-tasks";
+import {
+  ChangeKind,
+  type DoneStepState,
+  DoneReason,
+  type OpenPreparation,
+  type PendingChange,
+  PrepareStage,
+} from "@/lib/your-tasks-dialog-model";
 import { countOf } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
@@ -121,3 +130,119 @@ export function workThroughLabel(taskCount: number): string {
 
 export const settledSummary = "Ready";
 export const settledTag = "Done";
+
+export const yourTasksTitle = "Your tasks";
+export const prepareDialogTitle = "Prepare";
+export const markPreparedLabel = "Mark prepared";
+export const markCompletedLabel = "Mark completed";
+export const closeLabel = "Close";
+export const goneHint = "This no longer needs you.";
+
+function windowName(window: TaskWindow): string {
+  switch (window) {
+    case TaskWindow.Today:
+      return "Today";
+    case TaskWindow.ThisWeek:
+      return "This week";
+    default: {
+      const _exhaustive: never = window;
+      throw new Error(`Unhandled task window: ${_exhaustive}`);
+    }
+  }
+}
+
+export function railHeaderLine(window: TaskWindow, remaining: number): string {
+  return `${windowName(window)} · ${remaining === 0 ? "All done" : `${remaining} remaining`}`;
+}
+
+/** `hasTopics` decides a step that was Ready at open. */
+export function prepareRowText(preparation: Option<OpenPreparation>, hasTopics: boolean): string {
+  if (preparation.none) return hasTopics ? "Review topics" : "Add topics";
+  switch (preparation.val.kind) {
+    case PreparationKind.Set:
+      return "Add topics";
+    case PreparationKind.Review:
+      return `Review ${countOf(preparation.val.newCount, "topic")}`;
+    default: {
+      const _exhaustive: never = preparation.val;
+      throw new Error(`Unhandled preparation: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+export function prepareTitle(preparation: Option<OpenPreparation>, first: string): string {
+  if (preparation.none) return `Prepare for ${first}`;
+  switch (preparation.val.kind) {
+    case PreparationKind.Set:
+      return `Add topics for ${first}`;
+    case PreparationKind.Review:
+      return `Review ${first}'s ${countOf(preparation.val.newCount, "topic")}`;
+    default: {
+      const _exhaustive: never = preparation.val;
+      throw new Error(`Unhandled preparation: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+/** `minutesAway` is Some only within the hour. */
+export function prepareSubline(start: DateTime, today: boolean, minutesAway: Option<number>): string {
+  if (!today) return weekdayTime(start);
+  const time = `Today ${timeOfDay(start)}`;
+  return minutesAway.some ? `${time} · ${relativeStartText(minutesAway.val)}` : time;
+}
+
+export function actionSubline(start: DateTime, today: boolean, first: string): string {
+  const day = today ? "today" : weekdayName(start);
+  return `For ${day}'s ${timeOfDay(start)} session with ${first}`;
+}
+
+const REOPEN = " Change the status to reopen it.";
+
+export function doneHint(state: DoneStepState): string {
+  switch (state.reason) {
+    case DoneReason.Prepared:
+      return "Prepared.";
+    case DoneReason.Completed:
+      return `Completed.${REOPEN}`;
+    case DoneReason.OnHold:
+      return `On hold.${REOPEN}`;
+    case DoneReason.Closed:
+      return `Closed.${REOPEN}`;
+    case DoneReason.Moved:
+      return `Moved to ${shortDate(state.movedTo)}.`;
+    default: {
+      const _exhaustive: never = state;
+      throw new Error(`Unhandled done state: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+export const topicSaveErrorMessage = "Couldn't update the topic";
+
+function prepareErrorMessage(stage: PrepareStage): string {
+  switch (stage) {
+    case PrepareStage.AddTopic:
+      return "Couldn't add the topic";
+    case PrepareStage.MarkViewed:
+      return "Couldn't mark this prepared";
+    default: {
+      const _exhaustive: never = stage;
+      throw new Error(`Unhandled prepare stage: ${_exhaustive}`);
+    }
+  }
+}
+
+export function saveErrorMessage(change: PendingChange): string {
+  switch (change.kind) {
+    case ChangeKind.MarkPrepared:
+      return prepareErrorMessage(change.stage);
+    case ChangeKind.Complete:
+    case ChangeKind.Status:
+    case ChangeKind.DueDate:
+      return "Couldn't update the action";
+    default: {
+      const _exhaustive: never = change;
+      throw new Error(`Unhandled change: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
