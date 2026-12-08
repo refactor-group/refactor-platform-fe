@@ -20,7 +20,10 @@ function viewport(desktop: boolean) {
   );
 }
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const STEPS: StepRailItem[] = [
   { id: "who", label: "Who", value: "Ehab Badawi", done: true, current: false },
@@ -110,7 +113,6 @@ describe("StepDialog on desktop", () => {
     const rows = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
     expect(intoView).toHaveBeenLastCalledWith({ block: "nearest" });
     expect(intoView.mock.contexts.at(-1)).toBe(rows[2]);
-    intoView.mockRestore();
   });
 
   it("renders the rail header and footer slots", () => {
@@ -376,7 +378,6 @@ describe("StepDialog grouped rail", () => {
     props.view.rerender(<StepDialog {...props} rail={{ kind: StepRailKind.Grouped, groups: moved, onSelect: props.onSelect }} />);
     expect(intoView).toHaveBeenLastCalledWith({ block: "nearest" });
     expect(intoView.mock.contexts.at(-1)).toBe(rowFor("Add topics"));
-    intoView.mockRestore();
   });
 
   it("shows no rail on a phone", () => {
@@ -461,23 +462,23 @@ describe.each([true, false])("StepDialog focus key (desktop: %s)", (desktop) => 
 
   it("doesn't focus the heading on open", () => {
     viewport(desktop);
-    renderDialog({ ...base, focusKey: Some("a"), stepTitle: "Step A" });
+    renderDialog({ ...base, focusKey: "a", stepTitle: "Step A" });
     expect(document.activeElement).not.toBe(screen.getByRole("heading", { name: "Step A" }));
   });
 
   it("focuses the heading when the key changes", () => {
     viewport(desktop);
-    const props = renderDialog({ ...base, focusKey: Some("a"), stepTitle: "Step A" });
-    props.view.rerender(<StepDialog {...props} focusKey={Some("b")} stepTitle="Step B" />);
+    const props = renderDialog({ ...base, focusKey: "a", stepTitle: "Step A" });
+    props.view.rerender(<StepDialog {...props} focusKey="b" stepTitle="Step B" />);
     expect(document.activeElement).toBe(screen.getByRole("heading", { name: "Step B" }));
   });
 
   it("keeps focus when only the title changes", () => {
     viewport(desktop);
-    const props = renderDialog({ ...base, focusKey: Some("b"), stepTitle: "Step B" });
+    const props = renderDialog({ ...base, focusKey: "b", stepTitle: "Step B" });
     const next = screen.getByRole("button", { name: "Next step" });
     next.focus();
-    props.view.rerender(<StepDialog {...props} focusKey={Some("b")} stepTitle="Step B (3 topics)" />);
+    props.view.rerender(<StepDialog {...props} focusKey="b" stepTitle="Step B (3 topics)" />);
     expect(document.activeElement).toBe(next);
   });
 
@@ -502,11 +503,12 @@ describe("StepDialog title clamp", () => {
 });
 
 describe("StepDialog grouped rail fixes", () => {
-  it("gives the current row a focus style", () => {
+  it("gives the rows a focus ring", () => {
     viewport(true);
     renderGrouped();
-    expect(screen.getByRole("button", { name: "Send Ehab the notes from Aug 11" }).className).toContain(
-      "focus-visible:bg-fill"
+    expect(screen.getByRole("button", { name: "Send Ehab the notes from Aug 11" })).toHaveClass(
+      "focus-visible:ring-2",
+      "focus-visible:ring-ring"
     );
   });
 
@@ -531,8 +533,8 @@ describe("StepDialog review fixes", () => {
   it("doesn't confirm on Enter from the focused step heading", () => {
     viewport(true);
     const lead = confirm();
-    const props = renderDialog({ lead, focusKey: Some("a"), stepTitle: "Step A" });
-    props.view.rerender(<StepDialog {...props} focusKey={Some("b")} stepTitle="Step B" />);
+    const props = renderDialog({ lead, focusKey: "a", stepTitle: "Step A" });
+    props.view.rerender(<StepDialog {...props} focusKey="b" stepTitle="Step B" />);
     const heading = screen.getByRole("heading", { name: "Step B" });
     expect(document.activeElement).toBe(heading);
     fireEvent.keyDown(heading, { key: "Enter" });
@@ -543,9 +545,9 @@ describe("StepDialog review fixes", () => {
 
   it("leaves focus on a field the new step focused", () => {
     viewport(true);
-    const props = renderDialog({ focusKey: Some("a"), stepTitle: "Step A" });
+    const props = renderDialog({ focusKey: "a", stepTitle: "Step A" });
     props.view.rerender(
-      <StepDialog {...props} focusKey={Some("b")} stepTitle="Step B">
+      <StepDialog {...props} focusKey="b" stepTitle="Step B">
         <input autoFocus aria-label="Search" />
       </StepDialog>
     );
@@ -569,6 +571,36 @@ describe("StepDialog review fixes", () => {
     }));
     props.view.rerender(<StepDialog {...props} rail={{ kind: StepRailKind.Grouped, groups: moved, onSelect: props.onSelect }} />);
     expect(intoView.mock.contexts.at(-1)).toBe(rowFor("Review 2 topics"));
-    intoView.mockRestore();
+  });
+});
+
+describe("StepDialog second review fixes", () => {
+  it("brings a group's header into view with its first row", () => {
+    viewport(true);
+    const intoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    const props = renderGrouped();
+    const moved = GROUPS.map((group) => ({
+      ...group,
+      steps: group.steps.map((step) => ({ ...step, current: step.id === "prepare:s2" })),
+    }));
+    props.view.rerender(<StepDialog {...props} rail={{ kind: StepRailKind.Grouped, groups: moved, onSelect: props.onSelect }} />);
+    const row = rowFor("Add topics");
+    expect(intoView.mock.contexts.at(-1)).toBe(row);
+    expect(row).toHaveClass("first:scroll-mt-9");
+    expect(row?.parentElement?.firstElementChild).toBe(row);
+  });
+
+  it("leaves focus in a portaled layer when the key changes", () => {
+    viewport(true);
+    const props = renderDialog({ focusKey: "a", stepTitle: "Step A" });
+    const portaled = document.createElement("button");
+    // A nested Radix layer pauses the dialog's focus trap; keeping focusin from the document stands in for that.
+    portaled.addEventListener("focusin", (event) => event.stopPropagation());
+    document.body.appendChild(portaled);
+    portaled.focus();
+    expect(document.activeElement).toBe(portaled);
+    props.view.rerender(<StepDialog {...props} focusKey="b" stepTitle="Step B" />);
+    expect(document.activeElement).toBe(portaled);
+    portaled.remove();
   });
 });

@@ -561,8 +561,10 @@ From the Members page, open Add member, Pair (Add relationship) and Change relat
 
 **Pass:** each member dialog's rail shows circles on unfinished rows and checks on finished ones, and nothing else in those dialogs changed. View series shows no step list, as before.
 
-### Case J5: a long rail scrolls
+### Case J5: the rail fits a short window
 
-When a dialog with more steps than fit is available (Your tasks), open it at 1200×520 and step through it with the arrows.
+Open New session at 1200×520 and step through it with the arrows.
 
-**Pass:** the step list scrolls inside the rail while the dialog keeps its size, and the current row stays in view on every step.
+**Pass:** the step list stays inside the rail and the dialog keeps its size on every step.
+
+The long-rail scroll is checked in `your_tasks_manual_testing.md` Part C.

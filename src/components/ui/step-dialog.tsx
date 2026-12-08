@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useMemo, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 
@@ -39,7 +39,6 @@ export type StepRail =
   | { kind: StepRailKind.Flat; steps: StepRailItem[] }
   | { kind: StepRailKind.Grouped; groups: StepRailGroup[]; onSelect: (stepId: string) => void };
 
-/** The rail as every dialog had it before groups: one ordered list of steps. */
 export function flatRail(steps: StepRailItem[]): StepRail {
   return { kind: StepRailKind.Flat, steps };
 }
@@ -91,7 +90,7 @@ interface StepDialogProps {
   variant: StepDialogVariant;
   mobileFooter?: MobileFooterLayout;
   closeLast?: boolean;
-  focusKey?: Option<string>;
+  focusKey?: string;
   titleClamp?: boolean;
 }
 
@@ -279,7 +278,7 @@ function SelectableRailRow({
   onSelect,
 }: { step: StepRailItem; onSelect: (stepId: string) => void } & RowScroll) {
   return (
-    <li ref={scrollRef(step, currentId, currentRef)} className="ml-7">
+    <li ref={scrollRef(step, currentId, currentRef)} className="ml-7 first:scroll-mt-9">
       <button
         type="button"
         aria-current={step.current ? "step" : undefined}
@@ -287,7 +286,7 @@ function SelectableRailRow({
         className={cn(
           "flex w-full text-left",
           ROW,
-          "focus-visible:outline-none focus-visible:bg-fill",
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
           step.current ? "bg-rail-current" : "transition-colors duration-150 hover:bg-well"
         )}
       >
@@ -572,6 +571,12 @@ function fieldHasFocus(content: RefObject<HTMLDivElement | null>): boolean {
   return focused instanceof HTMLElement && isField(focused) && content.current?.contains(focused) === true;
 }
 
+/** Popovers and menus portal outside the dialog content, so focus there belongs to a layer the user opened. */
+function portaledLayerHasFocus(content: RefObject<HTMLDivElement | null>): boolean {
+  const focused = document.activeElement;
+  return focused !== null && focused !== document.body && content.current?.contains(focused) !== true;
+}
+
 /** Focuses the step heading when the caller's step key changes, never on the first render or over a focused field. */
 function useFocusOnKeyChange(
   focusKey: Option<string>,
@@ -583,7 +588,7 @@ function useFocusOnKeyChange(
     const prev = previous.current;
     previous.current = focusKey;
     const changed = focusKey.some && (prev.none || prev.val !== focusKey.val);
-    if (changed && !fieldHasFocus(content)) ref.current?.focus();
+    if (changed && !fieldHasFocus(content) && !portaledLayerHasFocus(content)) ref.current?.focus();
   }, [focusKey, ref, content]);
 }
 
@@ -599,10 +604,11 @@ function StepDialogContent({
   desktop,
   mobileFooter = MobileFooterLayout.Next,
   closeLast = false,
-  focusKey = None,
+  focusKey: rawFocusKey,
   titleClamp = false,
   ...props
 }: StepDialogProps & { desktop: boolean }) {
+  const focusKey = useMemo(() => (rawFocusKey === undefined ? None : Some(rawFocusKey)), [rawFocusKey]);
   const single = props.variant === StepDialogVariant.Single;
   const contentRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);

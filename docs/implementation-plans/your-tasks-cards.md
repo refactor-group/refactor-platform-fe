@@ -180,17 +180,17 @@ export type StepRail =
 export interface StepRailGroup { id: string; person: { userId: Id; initials: string }; label: string; steps: StepRailItem[] }
 ```
 
-- Existing callers pass `{ kind: Flat, steps }`. That is a mechanical change in five files with no change in behavior.
+- Existing callers pass `rail={flatRail(model.rail)}`. That is a mechanical change in five files with no change in behavior.
 - Grouped rows show `value`, on one truncated line. `label` is unused there.
 
 | # | Change | API | Applies to |
 |---|---|---|---|
-| 1 | Selectable rows | Grouped rails only. Each row's content is a `<button>`; `aria-current="step"` stays on the `li` | Your tasks |
+| 1 | Selectable rows | Grouped rails only. Each row's content is a `<button>`. `aria-current="step"` sits on the grouped row's `button`, and on the `li` for flat rows | Your tasks |
 | 2 | Scrolling rail | The list wrapper gets `min-h-0 flex-1 overflow-y-auto` with `-mx-3 px-1`. That keeps today's `-mx-2` row geometry and leaves room for focus rings. The current row scrolls into view (`block: "nearest"`) when the step changes | All (short rails look the same) |
 | 3 | Group headers | One `ol` per group, `aria-labelledby` its header: `PersonAvatar` 20 and `text-xs font-semibold`, `pt-3 pb-1`. Rows indented 28px | Your tasks |
-| 4 | Phone stepper footer | `mobileFooter: MobileFooterLayout` (`Next`, `Stepper`), required. Existing callers pass `Next`. Stepper is the previous arrow, then the confirm or hint at full width, then the next arrow. "Previous step" stays a direct child of the footer | Your tasks |
+| 4 | Phone stepper footer | `mobileFooter?: MobileFooterLayout` (`Next`, `Stepper`), optional and defaulting to `Next`. No existing caller passes it. Stepper is the previous arrow, then the confirm or hint at full width, then the next arrow. "Previous step" stays a direct child of the footer | Your tasks |
 | 5 | Empty circle | A 16px `span` with a 1.5px `border-status-idle` ring, `mt-0.5`, `aria-hidden`, in the `CheckDisc` slot | Every stepped dialog |
-| 6 | Heading focus | `focusKey: Option<string>`. When it changes after open, the `h2` (`tabIndex={-1}`, `outline-none`) takes focus. It is keyed on the step id, not the title, which can change live | Your tasks |
+| 6 | Heading focus | `focusKey?: string`, a plain optional string. When it changes after open, the `h2` (`tabIndex={-1}`, `outline-none`) takes focus. It is keyed on the step id, not the title, which can change live | Your tasks |
 | 7 | Close last | `closeLast: boolean`. The desktop Close renders after the footer in the DOM, so it still sits at the same absolute position | Your tasks |
 
 `step-dialog.test.tsx:78-85` asserts that an unfinished row has no `svg`. The circle is a `span`, so that stays true, and the test gains a positive check.
