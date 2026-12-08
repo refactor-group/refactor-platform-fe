@@ -90,6 +90,12 @@ describe("YourTasksCard", () => {
     expect(screen.getByRole("button", { name: "Work through them" })).toBeInTheDocument();
   });
 
+  it("lets the name truncate before the session time", () => {
+    renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00")]));
+    expect(screen.getByText("Alex")).toHaveClass("min-w-0", "truncate");
+    expect(screen.getByText(/2:00 PM/)).toHaveClass("shrink-0", "whitespace-nowrap");
+  });
+
   it("says 'it' for a single task", () => {
     renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00")]));
     expect(screen.getByRole("button", { name: "Work through it" })).toBeInTheDocument();

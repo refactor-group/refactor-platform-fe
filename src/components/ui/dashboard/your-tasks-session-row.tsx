@@ -39,14 +39,14 @@ function Leading({ person, settled }: { person: Option<Participant>; settled: bo
 
 function NameLine({ person, time, settled }: { person: Option<Participant>; time: string; settled: boolean }) {
   return (
-    <span className="block truncate text-item">
+    <span className="flex min-w-0 text-item">
       {person.some && (
-        <>
-          <span className={cn("font-medium", settled && "text-positive")}>{person.val.first_name}</span>
-          <span className="text-muted-foreground"> · </span>
-        </>
+        <span className={cn("min-w-0 truncate font-medium", settled && "text-positive")}>{person.val.first_name}</span>
       )}
-      <span className="text-muted-foreground">{time}</span>
+      <span className="shrink-0 whitespace-nowrap text-muted-foreground">
+        {person.some && "\u00a0· "}
+        {time}
+      </span>
     </span>
   );
 }
