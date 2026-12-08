@@ -262,6 +262,25 @@ describe("DueDatePicker", () => {
     expect(screen.getByText("February 2025")).toBeInTheDocument();
   });
 
+  it("opens from a custom trigger and reports the picked day", async () => {
+    const onChange = vi.fn();
+    render(
+      <Wrapper>
+        <DueDatePicker
+          value={DateTime.fromISO("2025-02-14")}
+          onChange={onChange}
+          locale="en-US"
+          trigger={<button type="button">Change</button>}
+        />
+      </Wrapper>
+    );
+
+    expect(screen.queryByRole("button", { name: /Feb 14, 2025/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: "Change" }));
+    await userEvent.click(screen.getByRole("gridcell", { name: "20" }));
+    expect(onChange.mock.calls[0][0].toISODate()).toBe("2025-02-20");
+  });
+
   describe("in a profile zone ahead of the browser", () => {
     beforeEach(() => {
       profile.zone = "Asia/Tokyo";

@@ -14,6 +14,7 @@ import {
 } from "@dnd-kit/core";
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import { TextCursorInput, GripVertical, Plus, Trash2 } from "lucide-react";
+import { ResultAsync } from "neverthrow";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -34,7 +35,8 @@ import type { Id } from "@/types/general";
 export interface TopicSectionContentProps {
   topics: CoachingSessionTopic[];
   viewerId: Id;
-  onCreate: (body: string) => void;
+  /** A returned ResultAsync clears the add field only on Ok. */
+  onCreate: (body: string) => void | ResultAsync<unknown, unknown>;
   onEdit: (id: Id, body: string) => void;
   onDelete: (id: Id) => void;
   onReorder: (orderedIds: Id[]) => void;
@@ -52,6 +54,11 @@ export interface TopicSectionContentProps {
   resolveAuthorName?: (userId: Id) => string;
   /** Viewer's read-state for this session; drives the "new since" dot. */
   viewedAnchor?: LastViewedAnchor;
+  /** False hides the Open/Discussed/Deferred controls. */
+  lifecycle?: boolean;
+  emptyText?: string;
+  draft?: { value: string; onChange: (value: string) => void };
+  rowClassName?: string;
 }
 
 function arrayMove<T>(arr: T[], from: number, to: number): T[] {
@@ -96,6 +103,8 @@ const TopicRow = memo(function TopicRow({
   onDelete,
   onStatus,
   onInsertToNotes,
+  lifecycle,
+  rowClassName,
 }: {
   topic: CoachingSessionTopic;
   isAuthor: boolean;
@@ -108,6 +117,8 @@ const TopicRow = memo(function TopicRow({
   onDelete: (id: Id) => void;
   onStatus: (id: Id, status: TopicStatus) => void;
   onInsertToNotes?: (body: string) => void;
+  lifecycle: boolean;
+  rowClassName?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(topic.body);
@@ -152,7 +163,8 @@ const TopicRow = memo(function TopicRow({
       className={cn(
         "group/topic relative flex items-start gap-2 rounded-xl border bg-card px-2 py-2 transition-colors",
         showDropLine ? "border-foreground/30" : "border-border hover:border-border-hover",
-        isDragging && "opacity-40"
+        isDragging && "opacity-40",
+        rowClassName
       )}
     >
       {showDropLine && (
@@ -228,11 +240,13 @@ const TopicRow = memo(function TopicRow({
         {/* Always render the action row — keeping it visible while editing
             keeps the card's footprint stable instead of jumping. */}
         <div className="flex items-center gap-0.5 px-1.5">
-          <TopicStatusControls
-            status={topic.status}
-            editable={!readOnly}
-            onChange={(s) => onStatus(topic.id, s)}
-          />
+          {lifecycle && (
+            <TopicStatusControls
+              status={topic.status}
+              editable={!readOnly}
+              onChange={(s) => onStatus(topic.id, s)}
+            />
+          )}
 
           {!readOnly && onInsertToNotes && (
             <Button
@@ -282,8 +296,15 @@ export function TopicSectionContent({
   onInsertToNotes,
   resolveAuthorName = () => "",
   viewedAnchor = { kind: "loading" },
+  lifecycle = true,
+  emptyText = "No topics yet. Add what you'd like to focus on this session.",
+  draft,
+  rowClassName,
 }: TopicSectionContentProps) {
-  const [newBody, setNewBody] = useState("");
+  const [ownBody, setOwnBody] = useState("");
+  const newBody = draft ? draft.value : ownBody;
+  const setNewBody = draft ? draft.onChange : setOwnBody;
+  const [creating, setCreating] = useState(false);
   const [activeId, setActiveId] = useState<Id | null>(null);
 
   const sensors = useSensors(
@@ -311,11 +332,21 @@ export function TopicSectionContent({
   };
 
   const add = () => {
-    if (addDisabled) return;
+    if (addDisabled || creating) return;
     const trimmed = newBody.trim();
     if (!trimmed) return;
-    onCreate(trimmed);
-    setNewBody("");
+    const result = onCreate(trimmed);
+    if (!(result instanceof ResultAsync)) {
+      setNewBody("");
+      return;
+    }
+    setCreating(true);
+    void result
+      .match(
+        () => setNewBody(""),
+        () => undefined
+      )
+      .finally(() => setCreating(false));
   };
 
   // Grow the add-topic input with its content up to MAX_ADD_ROWS, then scroll.
@@ -337,6 +368,8 @@ export function TopicSectionContent({
       onDelete={onDelete}
       onStatus={onStatus}
       onInsertToNotes={onInsertToNotes}
+      lifecycle={lifecycle}
+      rowClassName={rowClassName}
     />
   ));
 
@@ -344,9 +377,7 @@ export function TopicSectionContent({
     <div className="space-y-2">
       {topics.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border py-6 px-4 text-center">
-          <p className="text-sm text-muted-foreground/60 italic">
-            No topics yet. Add what you&apos;d like to focus on this session.
-          </p>
+          <p className="text-sm text-muted-foreground/60 italic">{emptyText}</p>
         </div>
       ) : readOnly ? (
         <div className="space-y-2">{rows}</div>
@@ -400,7 +431,7 @@ export function TopicSectionContent({
             size="sm"
             className="h-9 shrink-0"
             aria-label="Add topic"
-            disabled={addDisabled || !newBody.trim()}
+            disabled={addDisabled || creating || !newBody.trim()}
             onClick={add}
           >
             <Plus className="h-4 w-4" />
