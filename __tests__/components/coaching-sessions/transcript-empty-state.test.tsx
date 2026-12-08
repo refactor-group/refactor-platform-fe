@@ -46,40 +46,45 @@ describe("TranscriptEmptyState — processing", () => {
 });
 
 describe("TranscriptEmptyState — recording-failed", () => {
-  it("shows the title + error and points to the toast for retry", () => {
+  it("shows plain copy for the code, never the raw code or a retry hint", () => {
     render(
       <TranscriptEmptyState
         variant={{
           kind: "recording-failed",
-          errorMessage: "Bot couldn't join the meeting",
+          errorMessage: "timeout_exceeded_waiting_room",
         }}
       />
     );
     expect(screen.getByText("Recording failed")).toBeInTheDocument();
     expect(
-      screen.getByText("Bot couldn't join the meeting")
+      screen.getByText(/nobody let the recording bot into the meeting/i)
     ).toBeInTheDocument();
-    expect(
-      screen.getByText(/notification for retry options/i)
-    ).toBeInTheDocument();
+    expect(screen.queryByText(/timeout_exceeded/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/retry/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("omits the error description when none is provided", () => {
+  it("shows the generic copy when no code is provided", () => {
     render(
       <TranscriptEmptyState variant={{ kind: "recording-failed" }} />
     );
     expect(screen.getByText("Recording failed")).toBeInTheDocument();
+    expect(
+      screen.getByText("The recording bot couldn't record this session.")
+    ).toBeInTheDocument();
   });
 });
 
 describe("TranscriptEmptyState — transcription-failed", () => {
-  it("shows a distinct title from recording-failed", () => {
+  it("shows a distinct title from recording-failed, with plain copy", () => {
     render(
       <TranscriptEmptyState variant={{ kind: "transcription-failed" }} />
     );
     expect(
       screen.getByText("Transcript generation failed")
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("The transcript couldn't be created from the recording.")
     ).toBeInTheDocument();
   });
 });

@@ -51,6 +51,15 @@ function renderDialog(overrides: Partial<Parameters<typeof StepDialog>[0]> = {})
   return Object.assign(props, { view });
 }
 
+function outsideElement(attributes: Record<string, string>): HTMLElement {
+  const element = document.createElement("div");
+  Object.entries(attributes).forEach(([name, value]) => element.setAttribute(name, value));
+  return document.body.appendChild(element);
+}
+
+/** Radix registers its pointerdown-outside listener on the next tick after opening. */
+const outsideListenerReady = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 const confirm = (overrides: Partial<Extract<StepDialogLead, { kind: "confirm" }>> = {}): StepDialogLead => ({
   kind: "confirm",
   label: "Schedule session",
@@ -223,6 +232,28 @@ describe("StepDialog on desktop", () => {
     renderDialog({ lead, children: <input aria-label="Start time" /> });
     fireEvent.keyDown(screen.getByLabelText("Start time"), { key: "Enter" });
     expect(lead.kind === "confirm" && lead.onConfirm).not.toHaveBeenCalled();
+  });
+
+  it("stays open when a toast's button is clicked", async () => {
+    viewport(true);
+    const props = renderDialog();
+    const toaster = outsideElement({ "data-sonner-toaster": "" });
+    const action = toaster.appendChild(document.createElement("button"));
+    await outsideListenerReady();
+    fireEvent.pointerDown(action);
+    fireEvent.click(action);
+    expect(props.onClose).not.toHaveBeenCalled();
+    toaster.remove();
+  });
+
+  it("closes on a pointerdown outside the dialog and the toaster", async () => {
+    viewport(true);
+    const props = renderDialog();
+    const outside = outsideElement({});
+    await outsideListenerReady();
+    fireEvent.pointerDown(outside);
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    outside.remove();
   });
 
   it("renders nothing when closed", () => {

@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AlertCircle, Loader2, Mic, MicOff, Video } from "lucide-react";
 
+import { describeRecordingFailure } from "@/lib/recording-failure-copy";
 import { formatTimestamp } from "@/lib/utils/transcript-format-timestamp";
 
 /**
@@ -18,7 +19,7 @@ export type TranscriptEmptyStateVariant =
   | { kind: "processing" }
   | { kind: "no-speech" }
   | { kind: "recording-failed"; errorMessage?: string }
-  | { kind: "transcription-failed"; errorMessage?: string };
+  | { kind: "transcription-failed" };
 
 interface TranscriptEmptyStateProps {
   variant: TranscriptEmptyStateVariant;
@@ -40,14 +41,14 @@ export function TranscriptEmptyState({ variant }: TranscriptEmptyStateProps) {
       return (
         <Failed
           title="Recording failed"
-          errorMessage={variant.errorMessage}
+          detail={describeRecordingFailure(variant.errorMessage)}
         />
       );
     case "transcription-failed":
       return (
         <Failed
           title="Transcript generation failed"
-          errorMessage={variant.errorMessage}
+          detail="The transcript couldn't be created from the recording."
         />
       );
     default: {
@@ -153,10 +154,10 @@ function NoSpeech() {
 
 interface FailedProps {
   title: string;
-  errorMessage?: string;
+  detail: string;
 }
 
-function Failed({ title, errorMessage }: FailedProps) {
+function Failed({ title, detail }: FailedProps) {
   return (
     <Shell
       icon={
@@ -164,12 +165,7 @@ function Failed({ title, errorMessage }: FailedProps) {
       }
     >
       <p className="text-sm text-foreground">{title}</p>
-      {errorMessage && (
-        <p className="text-xs text-muted-foreground">{errorMessage}</p>
-      )}
-      <p className="text-xs text-muted-foreground">
-        See the notification for retry options.
-      </p>
+      <p className="text-xs text-muted-foreground">{detail}</p>
     </Shell>
   );
 }
