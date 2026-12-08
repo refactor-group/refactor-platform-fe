@@ -152,15 +152,28 @@ function StepSubline({ text }: { text: string }) {
 
 // ─── Desktop: rail + pane ────────────────────────────────────────────
 
-function RailRow({ step }: { step: StepRailItem }) {
+function StepMark({ done }: { done: boolean }) {
+  return done ? (
+    <span data-step-mark="done" className="contents">
+      <CheckDisc size={16} tone="positive" className="mt-0.5" />
+    </span>
+  ) : (
+    <span
+      aria-hidden
+      data-step-mark="pending"
+      className="mt-0.5 h-4 w-4 shrink-0 rounded-full border-[1.5px] border-status-idle"
+    />
+  );
+}
+
+function RailRow({ step, currentRef }: { step: StepRailItem; currentRef: RefObject<HTMLLIElement | null> }) {
   return (
     <li
+      ref={step.current ? currentRef : undefined}
       aria-current={step.current ? "step" : undefined}
       className={cn("flex gap-2.5 rounded-lg p-2.5", step.current && "bg-rail-current")}
     >
-      {step.done && (
-        <CheckDisc size={16} tone="positive" className="mt-0.5" />
-      )}
+      <StepMark done={step.done} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-medium text-muted-foreground">{step.label}</div>
         <div
@@ -182,16 +195,23 @@ function Rail({
   steps,
   railFooter,
 }: Pick<StepDialogProps, "title" | "railHeader" | "steps" | "railFooter">) {
+  const currentRef = useRef<HTMLLIElement>(null);
+  const currentId = steps.find((step) => step.current)?.id;
+  useEffect(() => {
+    currentRef.current?.scrollIntoView({ block: "nearest" });
+  }, [currentId]);
   return (
     <div className="flex min-h-0 flex-col border-r border-rail-border bg-card pb-6 pl-6 pr-4 pt-7">
       <DialogPrimitive.Title className="text-card-title font-semibold">{title}</DialogPrimitive.Title>
       {railHeader && <div className="mt-3.5">{railHeader}</div>}
       {steps.length > 0 && (
-        <ol aria-label="Steps" className="-mx-2 mt-[18px]">
-          {steps.map((step) => (
-            <RailRow key={step.id} step={step} />
-          ))}
-        </ol>
+        <div className="-mx-3 mt-[18px] min-h-0 flex-1 overflow-y-auto px-1">
+          <ol aria-label="Steps">
+            {steps.map((step) => (
+              <RailRow key={step.id} step={step} currentRef={currentRef} />
+            ))}
+          </ol>
+        </div>
       )}
       {railFooter && <div className="mt-auto border-t border-hairline pt-3.5">{railFooter}</div>}
     </div>

@@ -173,6 +173,20 @@ describe("NewSessionDialog: Who", () => {
     expect(person("Dana Fox")).toHaveTextContent("Last session Jun 1");
   });
 
+  it("marks every rail row: a check when done, an empty circle otherwise", () => {
+    viewport(true);
+    renderDialog();
+    fireEvent.click(person("Sara Lin"));
+    const rows = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
+    const marks = rows.map((row) => [...row.querySelectorAll("[data-step-mark]")].map((m) => m.getAttribute("data-step-mark")));
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^Who/),
+      expect.stringMatching(/^When/),
+      expect.stringMatching(/^Repeats/),
+    ]);
+    expect(marks).toEqual([["done"], ["done"], ["pending"]]);
+  });
+
   it("marks the pick in the rail and summarizes what will be created", () => {
     renderDialog();
     fireEvent.click(person("Sara Lin"));

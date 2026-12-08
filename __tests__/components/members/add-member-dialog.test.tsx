@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
@@ -159,6 +159,20 @@ describe("AddMemberDialog – modes", () => {
 });
 
 describe("AddMemberDialog – creating a member", () => {
+  it("marks every rail row: a check when done, an empty circle otherwise", async () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    );
+    const user = userEvent.setup();
+    renderDialog();
+    await fillNewPerson(user);
+    const rows = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
+    const marks = rows.map((row) => [...row.querySelectorAll("[data-step-mark]")].map((m) => m.getAttribute("data-step-mark")));
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringMatching(/^Person/), expect.stringMatching(/^Relationship/)]);
+    expect(marks).toEqual([["done"], ["pending"]]);
+  });
+
   it("can't move on until the details are filled in", async () => {
     const user = userEvent.setup();
     renderDialog();

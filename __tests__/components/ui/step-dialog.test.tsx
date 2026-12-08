@@ -40,8 +40,8 @@ function renderDialog(overrides: Partial<Parameters<typeof StepDialog>[0]> = {})
     children: <p>Step body</p>,
     ...overrides,
   };
-  render(<StepDialog {...props} />);
-  return props;
+  const view = render(<StepDialog {...props} />);
+  return Object.assign(props, { view });
 }
 
 const confirm = (overrides: Partial<Extract<StepDialogLead, { kind: "confirm" }>> = {}): StepDialogLead => ({
@@ -82,6 +82,31 @@ describe("StepDialog on desktop", () => {
     expect(rows[0].querySelector("svg")).not.toBeNull();
     expect(rows[1].querySelector("svg")).not.toBeNull();
     expect(rows[2].querySelector("svg")).toBeNull();
+    expect(rows[0].querySelector('[data-step-mark="done"]')).not.toBeNull();
+    expect(rows[1].querySelector('[data-step-mark="done"]')).not.toBeNull();
+    const pending = rows[2].querySelector('[data-step-mark="pending"]');
+    expect(pending).not.toBeNull();
+    expect(pending).toHaveAttribute("aria-hidden");
+    expect(rows[2].querySelector('[data-step-mark="done"]')).toBeNull();
+  });
+
+  it("wraps the step list in a scroll region", () => {
+    viewport(true);
+    renderDialog();
+    const region = screen.getByRole("list", { name: "Steps" }).parentElement;
+    expect(region).toHaveClass("overflow-y-auto", "min-h-0", "flex-1");
+  });
+
+  it("scrolls the current row into view when the step changes", () => {
+    viewport(true);
+    const intoView = vi.spyOn(Element.prototype, "scrollIntoView");
+    const props = renderDialog();
+    const moved = STEPS.map((step) => ({ ...step, current: step.id === "repeat" }));
+    props.view.rerender(<StepDialog {...props} steps={moved} />);
+    const rows = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
+    expect(intoView).toHaveBeenLastCalledWith({ block: "nearest" });
+    expect(intoView.mock.contexts.at(-1)).toBe(rows[2]);
+    intoView.mockRestore();
   });
 
   it("renders the rail header and footer slots", () => {
@@ -209,6 +234,7 @@ describe("StepDialog below 900px", () => {
     expect(screen.getByText("2 of 3")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "When" })).toBeInTheDocument();
     expect(screen.queryByRole("list", { name: "Steps" })).not.toBeInTheDocument();
+    expect(document.querySelector("[data-step-mark]")).toBeNull();
   });
 
   it("goes back with the circle and forward with a Next pill", () => {
