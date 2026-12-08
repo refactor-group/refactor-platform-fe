@@ -5,7 +5,7 @@ import { ResultAsync } from "neverthrow";
 import type { DateTime } from "ts-luxon";
 import type { StepDialogLead, StepRail } from "@/components/ui/step-dialog";
 import { useActionMutation } from "@/lib/api/actions";
-import { useCoachingSessionTopicMutation } from "@/lib/api/coaching-session-topics";
+import { useCoachingSessionTopicWrites } from "@/lib/api/coaching-session-topics";
 import { CoachingSessionViewApi } from "@/lib/api/coaching-session-views";
 import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
@@ -373,7 +373,7 @@ function liveActionOf(views: StepView[], step: DialogStep): Action {
 }
 
 interface ChangeEffects {
-  topics: ReturnType<typeof useCoachingSessionTopicMutation>;
+  topics: ReturnType<typeof useCoachingSessionTopicWrites>;
   updateAction: (id: Id, action: Action) => Promise<Action>;
   latestViews: () => StepView[];
   refresh: () => void;
@@ -392,7 +392,7 @@ function changeRunner({ topics, updateAction, latestViews, refresh, clearDraft }
           case PrepareStage.AddTopic: {
             const { text } = change;
             if (text.none) throw new Error(`Step ${step.id} adds a topic without text`);
-            return fromPromise(() => topics.create(text.val.trim())).map(() => clearDraft(step.id));
+            return fromPromise(() => topics.create(step.sessionId, text.val.trim())).map(() => clearDraft(step.id));
           }
           case PrepareStage.MarkViewed:
             return fromPromise(() => CoachingSessionViewApi.markViewed(step.sessionId)).map(() => refresh());
@@ -415,7 +415,7 @@ function changeRunner({ topics, updateAction, latestViews, refresh, clearDraft }
   };
 }
 
-function topicEdits(topics: ChangeEffects["topics"], refresh: () => void) {
+function topicEdits(topics: ChangeEffects["topics"], sessionId: Id, refresh: () => void) {
   const attempt = (call: () => Promise<unknown>) => {
     void fromPromise(call).match(
       () => {
@@ -428,7 +428,7 @@ function topicEdits(topics: ChangeEffects["topics"], refresh: () => void) {
   const addError = saveErrorMessage({ kind: ChangeKind.MarkPrepared, stage: PrepareStage.AddTopic, text: None });
   return {
     onCreate: (body: string) =>
-      fromPromise(() => topics.create(body))
+      fromPromise(() => topics.create(sessionId, body))
         .map(() => {
           dismissSaveError();
           refresh();
@@ -437,9 +437,9 @@ function topicEdits(topics: ChangeEffects["topics"], refresh: () => void) {
           toast.error(addError, { id: YOUR_TASKS_SAVE_TOAST });
           return error;
         }),
-    onEdit: (id: Id, body: string) => attempt(() => topics.update(id, { body })),
-    onDelete: (id: Id) => attempt(() => topics.delete(id)),
-    onReorder: (orderedIds: Id[]) => attempt(() => topics.reorder(orderedIds)),
+    onEdit: (id: Id, body: string) => attempt(() => topics.update(sessionId, id, { body })),
+    onDelete: (id: Id) => attempt(() => topics.delete(sessionId, id)),
+    onReorder: (orderedIds: Id[]) => attempt(() => topics.reorder(sessionId, orderedIds)),
   };
 }
 
@@ -478,9 +478,6 @@ function useLatest<T>(value: T): () => T {
   return () => ref.current;
 }
 
-// The topic mutation is bound before any step exists; it's only called once one does.
-const NO_SESSION = "";
-
 /** The Your tasks dialog's state and side effects; None until its first usable input. */
 export function useYourTasksDialog(request: YourTasksRequest, onClose: () => void): Option<YourTasksDialogModel> {
   const { live, tasks } = useLiveInput(request);
@@ -494,7 +491,7 @@ export function useYourTasksDialog(request: YourTasksRequest, onClose: () => voi
   const currentView = views.find((view) => currentId.some && view.step.id === currentId.val);
   const latestViews = useLatest(views);
   const latestStates = useLatest(snapshot.some ? snapshot.val.states : new Map<string, StepState>());
-  const topics = useCoachingSessionTopicMutation(currentView ? currentView.step.sessionId : NO_SESSION);
+  const topics = useCoachingSessionTopicWrites();
   const { update: updateAction } = useActionMutation();
   const refresh = useRefreshCoachingSessions();
   const runChange = changeRunner({ topics, updateAction, latestViews, refresh, clearDraft: draft.clearFor });
@@ -570,7 +567,7 @@ export function useYourTasksDialog(request: YourTasksRequest, onClose: () => voi
     focusKey: step.id,
     current: currentBody(current, {
       draft: { value: draft.value, onChange: draft.onChange },
-      edits: topicEdits(topics, refresh),
+      edits: topicEdits(topics, step.sessionId, refresh),
       onStatusChange: (status) => bodyChange({ kind: ChangeKind.Status, status }),
       onDueDateChange: (dueBy) => bodyChange({ kind: ChangeKind.DueDate, dueBy }),
     }),

@@ -33,6 +33,7 @@ const h = vi.hoisted(() => ({
   tasks: {} as unknown,
   week: { sessions: [] as unknown[], isLoading: false, isError: false, refresh: () => {} },
   weeks: [] as unknown[],
+  topicHookArgs: [] as unknown[][],
   create: vi.fn(),
   updateTopic: vi.fn(),
   deleteTopic: vi.fn(),
@@ -56,12 +57,14 @@ vi.mock("@/lib/hooks/use-week-sessions", () => ({
   },
 }));
 vi.mock("@/lib/api/coaching-session-topics", () => ({
-  useCoachingSessionTopicMutation: () => ({
-    create: h.create,
-    update: h.updateTopic,
-    delete: h.deleteTopic,
-    reorder: h.reorder,
-  }),
+  useCoachingSessionTopicWrites: (...args: unknown[]) => {
+    h.topicHookArgs.push(args);
+    return { create: h.create, update: h.updateTopic, delete: h.deleteTopic, reorder: h.reorder };
+  },
+  useCoachingSessionTopicMutation: (...args: unknown[]) => {
+    h.topicHookArgs.push(args);
+    throw new Error("The dialog binds topic writes per call");
+  },
 }));
 vi.mock("@/lib/api/coaching-session-views", () => ({ CoachingSessionViewApi: { markViewed: h.markViewed } }));
 vi.mock("@/lib/api/actions", () => ({ useActionMutation: () => ({ update: h.updateAction }) }));
@@ -211,6 +214,7 @@ beforeEach(() => {
   setTasks(loaded());
   h.week = { sessions: [], isLoading: false, isError: false, refresh: () => {} };
   h.weeks = [];
+  h.topicHookArgs = [];
   [h.create, h.updateTopic, h.deleteTopic, h.reorder, h.markViewed, h.updateAction].forEach((fn) =>
     fn.mockReset().mockResolvedValue({})
   );
@@ -244,7 +248,7 @@ describe("useYourTasksDialog", () => {
     typeDraft(model(), "Hiring plan");
     confirm(model());
     await flush();
-    expect(h.create).toHaveBeenCalledWith("Hiring plan");
+    expect(h.create).toHaveBeenCalledWith("ehab", "Hiring plan");
     expect(h.markViewed).toHaveBeenCalledWith("ehab");
     expect(h.create.mock.invocationCallOrder[0]).toBeLessThan(h.markViewed.mock.invocationCallOrder[0]);
     expect(h.refresh).toHaveBeenCalled();
@@ -384,8 +388,15 @@ describe("useYourTasksDialog", () => {
     act(() => lastToastAction()());
     await flush();
     expect(h.updateTopic).toHaveBeenCalledTimes(2);
-    expect(h.updateTopic).toHaveBeenLastCalledWith("t1", { body: "Reworded" });
+    expect(h.updateTopic).toHaveBeenLastCalledWith("ehab", "t1", { body: "Reworded" });
     expect(h.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("binds topic writes per call, never to an empty session id", () => {
+    open();
+    expect(h.topicHookArgs.length).toBeGreaterThan(0);
+    expect(h.topicHookArgs.flat()).not.toContain("");
+    expect(h.topicHookArgs.every((args) => args.length === 0)).toBe(true);
   });
 
   it("toasts a failed topic add with the add copy", async () => {
