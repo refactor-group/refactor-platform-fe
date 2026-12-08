@@ -1,0 +1,135 @@
+import { describe, expect, it } from "vitest";
+import { DateTime } from "ts-luxon";
+import { TaskWindow } from "@/lib/briefing-window";
+import {
+  cardLabel,
+  emptyLine,
+  emptyTitle,
+  headline,
+  moreText,
+  rowSummaryParts,
+  rowTime,
+  workThroughLabel,
+} from "@/lib/your-tasks-copy";
+import { type TaskSessionRow, type TopicsSummary, TopicsSummaryKind } from "@/lib/your-tasks";
+import { None, Some } from "@/types/option";
+import { createMockEnrichedSession } from "../test-utils";
+
+const CHICAGO = "America/Chicago";
+const at = (iso: string) => DateTime.fromISO(iso, { zone: CHICAGO });
+
+const THU_2PM = at("2026-11-19T14:00:00");
+const THU_4PM = at("2026-11-19T16:00:00");
+const FRI_10AM = at("2026-11-20T10:00:00");
+
+describe("cardLabel", () => {
+  it.each([
+    [TaskWindow.Today, "Your tasks today"],
+    [TaskWindow.ThisWeek, "Your tasks this week"],
+  ])("labels %s", (window, label) => {
+    expect(cardLabel(window)).toBe(label);
+  });
+});
+
+describe("headline", () => {
+  it.each([
+    [TaskWindow.Today, 2, [THU_2PM], "2 due before today's session"],
+    [TaskWindow.Today, 3, [THU_2PM, THU_4PM], "3 due before today's sessions"],
+    [TaskWindow.ThisWeek, 1, [FRI_10AM], "1 due before Friday's session"],
+    [TaskWindow.ThisWeek, 2, [THU_2PM, THU_4PM], "2 due before Thursday's sessions"],
+    [TaskWindow.ThisWeek, 4, [THU_2PM, FRI_10AM], "4 due before this week's sessions"],
+  ])("%s with %i tasks reads its row", (window, count, starts, text) => {
+    expect(headline(window, count, starts)).toEqual(Some(text));
+  });
+
+  it.each([TaskWindow.Today, TaskWindow.ThisWeek])("is None in %s with no tasks", (window) => {
+    expect(headline(window, 0, [THU_2PM])).toEqual(None);
+  });
+
+  it("counts Ready sessions, so one task before two sessions says sessions", () => {
+    expect(headline(TaskWindow.Today, 1, [THU_2PM, THU_4PM])).toEqual(Some("1 due before today's sessions"));
+  });
+
+  it("names Monday on Sunday", () => {
+    expect(headline(TaskWindow.ThisWeek, 1, [at("2026-11-23T10:00:00")])).toEqual(Some("1 due before Monday's session"));
+  });
+});
+
+describe("empty state", () => {
+  it.each([
+    [TaskWindow.Today, "Nothing due today"],
+    [TaskWindow.ThisWeek, "Nothing else due this week"],
+  ])("titles %s", (window, title) => {
+    expect(emptyTitle(window)).toBe(title);
+  });
+
+  it.each([
+    [0, None],
+    [1, Some("You're ready for today's session.")],
+    [2, Some("You're ready for today's sessions.")],
+  ])("Today with %i sessions", (count, line) => {
+    expect(emptyLine(TaskWindow.Today, count)).toEqual(line);
+  });
+
+  it.each([0, 1, 2])("ThisWeek with %i sessions has no line", (count) => {
+    expect(emptyLine(TaskWindow.ThisWeek, count)).toEqual(None);
+  });
+});
+
+describe("rowTime", () => {
+  it("is the time of day today", () => {
+    expect(rowTime(TaskWindow.Today, at("2026-11-19T14:30:00"))).toBe("2:30 PM");
+  });
+
+  it("is the weekday and time this week", () => {
+    expect(rowTime(TaskWindow.ThisWeek, FRI_10AM)).toBe("Fri 10:00 AM");
+  });
+});
+
+describe("rowSummaryParts", () => {
+  const row = (topics: TopicsSummary, count = 0, urgent = false): TaskSessionRow => ({
+    session: createMockEnrichedSession(),
+    firstTaskId: "prepare:session-1",
+    topics,
+    actions: { count, urgent },
+  });
+
+  const topicCases: [TopicsSummary, string][] = [
+    [{ kind: TopicsSummaryKind.NoTopics }, "No topics yet"],
+    [{ kind: TopicsSummaryKind.New, count: 1 }, "1 new topic"],
+    [{ kind: TopicsSummaryKind.New, count: 3 }, "3 new topics"],
+    [{ kind: TopicsSummaryKind.Ready }, "Topics ready"],
+  ];
+
+  it.each(topicCases)("states the topics, never urgent: %o", (topics, text) => {
+    expect(rowSummaryParts(row(topics, 0, true))).toEqual([{ text, urgent: false }]);
+  });
+
+  it.each([
+    [1, false, "1 action due"],
+    [2, true, "2 actions due"],
+  ])("adds %i action(s) with urgency %s", (count, urgent, text) => {
+    expect(rowSummaryParts(row({ kind: TopicsSummaryKind.Ready }, count, urgent))).toEqual([
+      { text: "Topics ready", urgent: false },
+      { text, urgent },
+    ]);
+  });
+});
+
+describe("moreText", () => {
+  it.each([
+    [1, "+1 more session"],
+    [2, "+2 more sessions"],
+  ])("for %i", (count, text) => {
+    expect(moreText(count)).toBe(text);
+  });
+});
+
+describe("workThroughLabel", () => {
+  it.each([
+    [1, "Work through it"],
+    [3, "Work through them"],
+  ])("for %i tasks", (count, label) => {
+    expect(workThroughLabel(count)).toBe(label);
+  });
+});

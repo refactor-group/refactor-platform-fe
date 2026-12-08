@@ -55,7 +55,7 @@ export interface GridCard extends CardView {
   highlighted: boolean;
 }
 
-const NO_TOPICS_YET = "No topics yet";
+export const NO_TOPICS_YET = "No topics yet";
 
 export function cardView(session: EnrichedCoachingSession, context: CardContext): CardView {
   const urgency = calculateSessionUrgency(session, context.now);
