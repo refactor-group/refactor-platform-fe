@@ -71,7 +71,7 @@ New code extends what exists. It does not sit beside it. Every handoff quotes th
 | Errors | `CardError` for load failures; `toast.error(message, { id, action })` (`lib/toast.tsx`) for failed saves, with the session page's wording | A banner or a new error surface |
 | Status field | `ActionStatusControl` (already `StatusMenu` around `StatusGlyph` and `StatusPill`) | A recomposed status trigger |
 | Optimistic status | Generalize `useOptimisticStatus` (`components/ui/actions/use-optimistic-status.ts`) from `AssignedActionWithContext` to anything with an `Action`; the Actions page keeps working | A second "override until the server agrees" mechanism |
-| Keep data while reloading | Export `KEEP_WHILE_LOADING` from `use-last-session.ts` to `lib/api/swr-options.ts`. `useWeekSessions`, `useCoachingSessionTopicList`, `useCoachingSession` and `useGoal` gain the optional `options` argument their siblings already have | A redeclared `{ keepPreviousData: true }` |
+| Keep data while reloading | SWR already keeps a list's data while the same key revalidates or errors. `KEEP_WHILE_LOADING` lives in `lib/api/swr-options.ts` for `useLastSession`; per-entity hooks don't take it (a new key is a different entity) | Options params with no caller |
 | Grouped actions | `relationshipActionsUrl`, `transformActionWithAssignees`, `BatchRelationshipActionsResponse`, `useForgetActionsOnOrganizationChange`. A new `useBatchRelationshipActionsGrouped` sits beside `useBatchRelationshipActions`, and both share one fetch | A new URL builder or wire type |
 | Previous sessions | `useNearestEachCoachingSessions`, `nearestEachQuery`, `utcInstant`, `useViewerRelationshipIds` (as `useLastSession`) | A new history endpoint or hook |
 | Refresh | `useRefreshCoachingSessions`, `useActionMutation`, `useCoachingSessionTopicMutation` | New revalidation helpers |
@@ -85,7 +85,7 @@ New code extends what exists. It does not sit beside it. Every handoff quotes th
 
 | File | Holds |
 |---|---|
-| `src/lib/briefing-window.ts` (new) | `lookaheadEnd(now, tz)`: the end of Sunday or the end of tomorrow, whichever is later |
+| `src/lib/briefing-window.ts` (new) | Every day-boundary rule in one place: `lookaheadEnd(now, tz)` (2b); `TaskWindow` and `windowRange(window, now, tz)` (2d) |
 | `src/lib/hooks/use-briefing-sessions.ts` (new) | This week's and next week's `useWeekSessions`, with the Sunday rule for loading and error, and `refresh`. `useNextSession` moves onto it |
 | `src/lib/session-readiness.ts` (new) | `enum PreparationKind { Set, Review, Ready }`; `Preparation = { kind: Set } \| { kind: Review; newCount } \| { kind: Ready }`; `preparationOf(session, viewerId)`; `viewedAnchorOf(session)` |
 | `src/lib/your-tasks.ts` (new) | The pure rules, below |
@@ -100,15 +100,15 @@ New code extends what exists. It does not sit beside it. Every handoff quotes th
 
 ### Pure rules (`src/lib/your-tasks.ts`)
 
+`TaskWindow` and `windowRange` live in `briefing-window.ts` beside `lookaheadEnd`. `your-tasks.ts` holds task rules only.
+
 ```ts
-export enum TaskWindow { Today = "today", ThisWeek = "this_week" }
 export enum TaskKind { Prepare = "prepare", ActionDue = "action_due" }
 
 export type Task =
   | { kind: TaskKind.Prepare; id: string; session: EnrichedCoachingSession; preparation: SetOrReview }
   | { kind: TaskKind.ActionDue; id: string; session: EnrichedCoachingSession; action: Action };
 
-windowRange(window, now, tz): { start: DateTime; end: DateTime }
 windowSessions(sessions, window, now, tz): EnrichedCoachingSession[]   // inside the window, not started, by start
 claimActions(sessions, actionsByRelationship, history, viewerId, tz): Map<Id, Action[]>
 tasksFor(sessions, claims, viewerId): Task[]                           // ordered
@@ -262,7 +262,7 @@ Phase 2f measures it at 1440, 1100 (two by two), 760 and 360. The manual plan re
 ### Steps and done
 
 - **Snapshot.** At open, the dialog freezes each step's id, kind, session id and (for actions) the action id. Everything shown is read live.
-- **Live data.** It holds the last loaded data while a key reloads or errors (`keepPreviousData`), so steps never flip to done while a list loads.
+- **Live data.** SWR keeps each list's data while its key revalidates or errors, so steps don't flip to done mid-load. A list that has never loaded counts as unknown, never as done.
 - **Done**, per step, from live entities:
   - **Prepare.** Mark prepared succeeded in this dialog, or `preparationOf(liveSession)` was already Ready at open and still is (Q5).
   - **Action.** The live action fails `isActionDueAt` for its session. Its status is no longer open, or its due date has left the session's window, or the viewer is no longer an assignee.
@@ -370,11 +370,11 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 1d | Docs: design system, style guide, the two manual plans. Overseer DOM diff at PR head | 1 | done `1e6c4319`, approved |
 | 1e | `/code-review high` fixes: Enter on the focused heading, done state for screen readers, `aria-current` on the row button, no focus steal from a field, empty groups, one scroll target | 1 | done `c5c56726`, pushed |
 | 2a | Manual plan `your_tasks_manual_testing.md` and its README row, written before the UI and frozen | 2 | done `7e9aec0f` + `78d5165d`, approved |
-| 2b | `briefing-window.ts`, `useBriefingSessions`, `useNextSession` onto it; `KEEP_WHILE_LOADING` shared and `options` on the four hooks; `briefing-card.tsx` extracted from the next session card. No visible change | 2 | done `c090273f`, awaiting Jim |
+| 2b | `briefing-window.ts`, `useBriefingSessions` (memoized), `useNextSession` onto it; `KEEP_WHILE_LOADING` shared; `briefing-card.tsx` extracted from the next session card. No visible change | 2 | done `c090273f` + design-review fixes `932b7116`, approved |
 | 2c | `viewer_last_viewed_at`; `session-readiness.ts`; week grid pills onto it. Visible: unseen topics show Prepare. Real backend check | 2 | |
 | 2d | `your-tasks.ts`, `your-tasks-copy.ts`, the grouped actions fetcher, `useYourTasks`, the parity integration test. Real backend check of `assignee={me}` | 2 | |
 | 2e | Card, its states and the settle, with the two motion tokens. `onOpen` is a prop | 2 | |
-| 2f | Four-column panel and goals card fixes | 2 | |
+| 2f | Four-column panel; the goals card adopts `BriefingCard` (Plain) and `PlaceholderBar`, then its narrow-width fixes | 2 | |
 | 3a | `TopicSectionContent` and `DueDatePicker` opt-in props; `useOptimisticStatus` generalized over `Action` (Actions page tests unchanged) | 3 | |
 | 3b | Store, provider and the pure dialog model. Frozen tests | 3 | |
 | 3c | Dialog hook: snapshot, save queue, overrides, error toasts, advance | 3 | |
