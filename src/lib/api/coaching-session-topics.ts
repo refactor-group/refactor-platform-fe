@@ -1,5 +1,6 @@
 // Interacts with the coaching session topics endpoints
 
+import type { SWRConfiguration } from "swr";
 import { siteConfig } from "@/site.config";
 import { Id } from "@/types/general";
 import {
@@ -124,12 +125,16 @@ export const CoachingSessionTopicApi = {
  * `CoachingSessionTopic`s and `topics` keeps a stable reference between renders
  * — letting optimistic writes splice the cache in place (no refetch, no flash).
  */
-export const useCoachingSessionTopicList = (coachingSessionId: Id) => {
+export const useCoachingSessionTopicList = (
+  coachingSessionId: Id,
+  options?: SWRConfiguration
+) => {
   const { entities, isLoading, isError, refresh } =
     EntityApi.useEntityList<CoachingSessionTopic>(
       topicsUrl(coachingSessionId),
       () => CoachingSessionTopicApi.list(coachingSessionId),
-      coachingSessionId
+      coachingSessionId,
+      options
     );
 
   return {

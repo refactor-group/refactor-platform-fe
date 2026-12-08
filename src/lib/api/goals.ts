@@ -1,5 +1,6 @@
 // Interacts with the goal endpoints
 
+import type { SWRConfiguration } from "swr";
 import { useApiSWR } from "@/lib/hooks/use-api-swr";
 import { ResultAsync } from "neverthrow";
 import { siteConfig } from "@/site.config";
@@ -268,7 +269,7 @@ export const useGoalList = (coachingRelationshipId: Id | null) => {
  * * isError: Error object if the fetch operation failed, undefined otherwise
  * * refresh: Function to manually trigger a refresh of the data
  */
-export const useGoal = (id: Id) => {
+export const useGoal = (id: Id, options?: SWRConfiguration) => {
   const url = id ? `${GOALS_BASEURL}/${id}` : null;
   const fetcher = () => GoalApi.get(id);
 
@@ -276,7 +277,8 @@ export const useGoal = (id: Id) => {
     EntityApi.useEntity<Goal>(
       url,
       fetcher,
-      defaultGoal()
+      defaultGoal(),
+      options
     );
 
   return {

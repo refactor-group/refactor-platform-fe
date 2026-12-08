@@ -1,5 +1,6 @@
 import type { DateTime } from "ts-luxon";
 import { nearestEachQuery, useNearestEachCoachingSessions } from "@/lib/api/coaching-sessions";
+import { KEEP_WHILE_LOADING } from "@/lib/api/swr-options";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { useViewerRelationshipIds } from "@/lib/hooks/use-viewer-relationship-ids";
 import { utcInstant } from "@/lib/session-window";
@@ -7,9 +8,6 @@ import type { FilterPerson } from "@/lib/week-grid/filter";
 import { lastSessionBefore } from "@/lib/week-grid/week";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { type Option, None } from "@/types/option";
-
-// The previous answer stays up while the next hour's or person's loads, so the link doesn't blink.
-const KEEP_WHILE_LOADING = { keepPreviousData: true };
 
 /**
  * The viewer's latest session with `person`, or with anyone, that started before

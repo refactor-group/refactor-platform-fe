@@ -382,7 +382,7 @@ export const useCoachingSessionList = (
 /** The SWR key of a single session read. */
 export const coachingSessionKey = (id: Id): string => `${COACHING_SESSIONS_BASEURL}/${id}`;
 
-export const useCoachingSession = (id: Id) => {
+export const useCoachingSession = (id: Id, options?: SWRConfiguration) => {
   const url = id ? coachingSessionKey(id) : null;
   const fetcher = () => CoachingSessionApi.get(id);
 
@@ -390,7 +390,8 @@ export const useCoachingSession = (id: Id) => {
     EntityApi.useEntity<CoachingSession>(
       url,
       fetcher,
-      defaultCoachingSession()
+      defaultCoachingSession(),
+      options
     );
 
   return {

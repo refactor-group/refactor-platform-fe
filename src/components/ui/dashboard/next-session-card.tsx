@@ -1,18 +1,21 @@
 "use client";
 
 import { useEffect } from "react";
-import type { ReactNode } from "react";
 import Link from "next/link";
 import type { DateTime } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
 import { PersonAvatar } from "@/components/ui/avatar";
 import { PulsingDot, PulsingDotTone } from "@/components/ui/pulsing-dot";
 import { CardError } from "@/components/ui/errors/card-error";
 import { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
 import { NextSessionCardEmpty } from "@/components/ui/dashboard/next-session-card-empty";
-import { NextSessionLabel } from "@/components/ui/dashboard/next-session-label";
+import {
+  BriefingCard,
+  BriefingCardLabel,
+  BriefingCardTone,
+  PlaceholderBar,
+} from "@/components/ui/dashboard/briefing-card";
 import {
   NextSessionGlance,
   GlanceValueKind,
@@ -42,48 +45,15 @@ interface NextSessionCardProps {
   onRefreshNeeded?: (refresh: () => void) => void;
 }
 
-enum ShellTone {
-  Hero = "hero",
-  Plain = "plain",
-}
-
-function shellToneClass(tone: ShellTone): string {
-  switch (tone) {
-    case ShellTone.Hero:
-      return "border-brand-border bg-hero-wash";
-    case ShellTone.Plain:
-      return "shadow-none";
-    default: {
-      const _exhaustive: never = tone;
-      throw new Error(`Unhandled shell tone: ${_exhaustive}`);
-    }
-  }
-}
-
-function NextSessionShell({ tone, children }: { tone: ShellTone; children: ReactNode }) {
-  return (
-    <Card
-      data-testid="next-session-card"
-      className={cn("flex min-h-[420px] flex-col p-[22px]", shellToneClass(tone))}
-    >
-      {children}
-    </Card>
-  );
-}
-
-function PlaceholderBar({ className }: { className: string }) {
-  return <span aria-hidden className={cn("block rounded-md bg-fill", className)} />;
-}
-
 // Mirrors NextSessionBody's layout and line heights so the card keeps its height when data lands.
 function NextSessionCardLoading() {
   return (
-    <NextSessionShell tone={ShellTone.Hero}>
+    <BriefingCard tone={BriefingCardTone.Hero} testId="next-session-card">
       <div aria-busy="true" className="flex flex-1 flex-col">
         <span className="sr-only">Loading your next session</span>
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <NextSessionLabel />
+            <BriefingCardLabel text="Next session" />
             <div className="mt-2.5 text-subhead leading-[1.12]">
               <PlaceholderBar className="h-[1.12em] w-4/5" />
               <PlaceholderBar className="h-[1.12em] w-3/5" />
@@ -111,16 +81,16 @@ function NextSessionCardLoading() {
           <PlaceholderBar className="h-10 min-h-11 rounded-full sm:min-h-10" />
         </div>
       </div>
-    </NextSessionShell>
+    </BriefingCard>
   );
 }
 
 function NextSessionCardError({ retry }: { retry: () => void }) {
   return (
-    <NextSessionShell tone={ShellTone.Plain}>
-      <NextSessionLabel />
+    <BriefingCard tone={BriefingCardTone.Plain} testId="next-session-card">
+      <BriefingCardLabel text="Next session" />
       <CardError title="Couldn't load your next session" retry={Some(retry)} />
-    </NextSessionShell>
+    </BriefingCard>
   );
 }
 
@@ -209,7 +179,7 @@ function NextSessionBody({
     <>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <NextSessionLabel />
+          <BriefingCardLabel text="Next session" />
           <h3 className="mt-2.5 text-subhead leading-[1.12] break-words">{headline}</h3>
         </div>
         {other.some && (
@@ -252,12 +222,12 @@ export function NextSessionCard({ onCreateSession, onRefreshNeeded }: NextSessio
   if (isError) return <NextSessionCardError retry={refresh} />;
 
   return (
-    <NextSessionShell tone={ShellTone.Hero}>
+    <BriefingCard tone={BriefingCardTone.Hero} testId="next-session-card">
       {session.none ? (
         <NextSessionCardEmpty canSchedule={canSchedule} onCreateSession={onCreateSession} />
       ) : (
         <NextSessionBody session={session.val} viewerId={userId} now={now} />
       )}
-    </NextSessionShell>
+    </BriefingCard>
   );
 }

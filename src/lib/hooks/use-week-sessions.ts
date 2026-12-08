@@ -1,4 +1,5 @@
 import { useMemo } from "react";
+import type { SWRConfiguration } from "swr";
 import type { DateTime } from "ts-luxon";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import {
@@ -24,7 +25,7 @@ const WEEK_INCLUDES = [
 ];
 
 /** The viewer's sessions for one week, Monday through Sunday in the week's zone. */
-export function useWeekSessions(week: Week): WeekSessions {
+export function useWeekSessions(week: Week, options?: SWRConfiguration): WeekSessions {
   const userId = useAuthStore((s) => s.userId);
   const { currentOrganizationId } = useCurrentOrganization();
 
@@ -38,7 +39,8 @@ export function useWeekSessions(week: Week): WeekSessions {
     "asc",
     undefined,
     week.start.zoneName,
-    currentOrganizationId ?? undefined
+    currentOrganizationId ?? undefined,
+    options
   );
 
   return { sessions: enrichedSessions, isLoading, isError, refresh };
