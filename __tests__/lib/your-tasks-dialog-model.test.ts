@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import { PreparationKind } from "@/lib/session-readiness";
 import { toSessionDate } from "@/lib/session-window";
-import { type Task, type TaskInput, TaskKind } from "@/lib/your-tasks";
+import { type Task, type TaskInput, TaskKind, actionTaskId, prepareTaskId } from "@/lib/your-tasks";
 import {
   ChangeKind,
   type DialogStep,
@@ -71,8 +71,8 @@ function input(sessions: EnrichedCoachingSession[], actions: Action[]): TaskInpu
   };
 }
 
-const PREPARE: DialogStep = { id: "prepare:s1", kind: TaskKind.Prepare, sessionId: "s1", actionId: None, readyAtOpen: false };
-const ACTION: DialogStep = { id: "action:a1", kind: TaskKind.ActionDue, sessionId: "s1", actionId: Some("a1"), readyAtOpen: false };
+const PREPARE: DialogStep = { id: prepareTaskId("s1"), kind: TaskKind.Prepare, sessionId: "s1", actionId: None, readyAtOpen: false };
+const ACTION: DialogStep = { id: actionTaskId("a1"), kind: TaskKind.ActionDue, sessionId: "s1", actionId: Some("a1"), readyAtOpen: false };
 
 const markPrepared = (stage: PrepareStage, text: Option<string> = None): PendingChange => ({
   kind: ChangeKind.MarkPrepared,
@@ -84,11 +84,8 @@ const DUE_CHANGE: PendingChange = { kind: ChangeKind.DueDate, dueBy: NEXT_WEEK }
 
 const saving = (change: PendingChange, acknowledged = false): StepState => ({ kind: StepStateKind.Saving, change, acknowledged });
 const failed = (change: PendingChange): StepState => ({ kind: StepStateKind.Failed, change });
-const done = (reason: DoneReason, movedTo: Option<DateTime> = None): StepState => ({
-  kind: StepStateKind.Done,
-  reason,
-  movedTo,
-});
+const done = (reason: Exclude<DoneReason, DoneReason.Moved>): StepState => ({ kind: StepStateKind.Done, reason });
+const moved = (movedTo: DateTime): StepState => ({ kind: StepStateKind.Done, reason: DoneReason.Moved, movedTo });
 const OPEN: StepState = { kind: StepStateKind.Open };
 const GONE: StepState = { kind: StepStateKind.Gone };
 
@@ -241,17 +238,25 @@ describe("Action step", () => {
   });
 
   it("is done as Moved when the due date moved elsewhere", () => {
-    const moved = action({ due_by: Some(NEXT_WEEK) });
-    expect(stepTransition(ACTION, OPEN, liveEvent(present(moved, false)))).toEqual(
-      done(DoneReason.Moved, Some(NEXT_WEEK))
+    const rescheduled = action({ due_by: Some(NEXT_WEEK) });
+    expect(stepTransition(ACTION, OPEN, liveEvent(present(rescheduled, false)))).toEqual(
+      moved(NEXT_WEEK)
     );
   });
 
   it("takes the done reason from the pending change while the action isn't loaded", () => {
     const facts: LiveFacts = { kind: LiveKind.Present, action: None, stillDue: false };
     expect(stepTransition(ACTION, saving(DUE_CHANGE, true), liveEvent(facts))).toEqual(
-      done(DoneReason.Moved, Some(NEXT_WEEK))
+      moved(NEXT_WEEK)
     );
+  });
+
+  it("always gives Moved a date", () => {
+    // @ts-expect-error Moved requires movedTo
+    const undated: StepState = { kind: StepStateKind.Done, reason: DoneReason.Moved };
+    expect(undated.kind).toBe(StepStateKind.Done);
+    const next = stepTransition(ACTION, OPEN, liveEvent(present(action({ due_by: Some(NEXT_WEEK) }), false)));
+    expect(next.kind === StepStateKind.Done && next.reason === DoneReason.Moved && next.movedTo).toEqual(NEXT_WEEK);
   });
 
   it("reopens when live data says it's due again", () => {
@@ -273,6 +278,14 @@ describe("liveFacts", () => {
 
   it("is Gone when the action is missing", () => {
     expect(liveFacts(ACTION, input([S1], []))).toEqual({ kind: LiveKind.Gone });
+  });
+
+  it("is Gone when the viewer is no longer assigned", () => {
+    expect(liveFacts(ACTION, input([S1], [action({ assignee_ids: ["coachee-1"] })]))).toEqual({ kind: LiveKind.Gone });
+  });
+
+  it("is Gone when the due date was cleared", () => {
+    expect(liveFacts(ACTION, input([S1], [action({ due_by: None })]))).toEqual({ kind: LiveKind.Gone });
   });
 
   it("reads the live action and whether it is still due", () => {
@@ -307,11 +320,11 @@ describe("snapshots", () => {
   it("keeps task order, ids and kinds", () => {
     const s2 = session("s2", "2026-11-21T14:00:00", { topics: None });
     const tasks: Task[] = [
-      { kind: TaskKind.Prepare, id: "prepare:s2", session: s2, preparation: { kind: PreparationKind.Set } },
-      { kind: TaskKind.ActionDue, id: "action:a1", session: S1, action: action() },
+      { kind: TaskKind.Prepare, id: prepareTaskId("s2"), session: s2, preparation: { kind: PreparationKind.Set } },
+      { kind: TaskKind.ActionDue, id: actionTaskId("a1"), session: S1, action: action() },
     ];
     expect(snapshotSteps(tasks)).toEqual([
-      { id: "prepare:s2", kind: TaskKind.Prepare, sessionId: "s2", actionId: None, readyAtOpen: false },
+      { id: prepareTaskId("s2"), kind: TaskKind.Prepare, sessionId: "s2", actionId: None, readyAtOpen: false },
       ACTION,
     ]);
   });

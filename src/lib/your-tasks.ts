@@ -58,6 +58,14 @@ export interface TaskSessionRow {
   actions: { count: number; urgent: boolean };
 }
 
+export function prepareTaskId(sessionId: Id): string {
+  return `prepare:${sessionId}`;
+}
+
+export function actionTaskId(actionId: Id): string {
+  return `action:${actionId}`;
+}
+
 type Clock = Pick<TaskInput, "now" | "timezone">;
 
 function startOf(session: EnrichedCoachingSession, timezone: string): DateTime {
@@ -80,8 +88,12 @@ function dueSetAt(session: EnrichedCoachingSession, input: TaskInput): Action[] 
   return actionsDueAt(actions, input.history, session.id, input.timezone);
 }
 
+export function isAssignedTo(action: Action, viewerId: Id): boolean {
+  return (action.assignee_ids ?? []).includes(viewerId);
+}
+
 function isViewersOpenAction(action: Action, viewerId: Id): boolean {
-  return (action.assignee_ids ?? []).includes(viewerId) && isOpenAction(action);
+  return isAssignedTo(action, viewerId) && isOpenAction(action);
 }
 
 /** Whether `action` is still a task at `session`. */
@@ -99,7 +111,7 @@ function prepareTasks(session: EnrichedCoachingSession, viewerId: Id): PrepareTa
       return [];
     case PreparationKind.Set:
     case PreparationKind.Review:
-      return [{ kind: TaskKind.Prepare, id: `prepare:${session.id}`, session, preparation }];
+      return [{ kind: TaskKind.Prepare, id: prepareTaskId(session.id), session, preparation }];
     default: {
       const _exhaustive: never = preparation;
       throw new Error(`Unhandled preparation: ${JSON.stringify(_exhaustive)}`);
@@ -120,7 +132,7 @@ function claimActionTasks(session: EnrichedCoachingSession, input: TaskInput, cl
     .filter((action) => isViewersOpenAction(action, input.viewerId) && !claimed.has(action.id))
     .sort(byDueThenCreated);
   actions.forEach((action) => claimed.add(action.id));
-  return actions.map((action) => ({ kind: TaskKind.ActionDue, id: `action:${action.id}`, session, action }));
+  return actions.map((action) => ({ kind: TaskKind.ActionDue, id: actionTaskId(action.id), session, action }));
 }
 
 export function tasksByWindow(input: TaskInput): Record<TaskWindow, Task[]> {

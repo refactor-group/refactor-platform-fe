@@ -1,7 +1,14 @@
 import type { DateTime } from "ts-luxon";
 import { isOpenAction } from "@/lib/actions-due";
 import { PreparationKind, preparationOf } from "@/lib/session-readiness";
-import { type Task, type TaskInput, TaskKind, isActionDueAt } from "@/lib/your-tasks";
+import {
+  type Task,
+  type TaskInput,
+  TaskKind,
+  isActionDueAt,
+  isAssignedTo,
+  prepareTaskId,
+} from "@/lib/your-tasks";
 import type { Action } from "@/types/action";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { type Id, ItemStatus } from "@/types/general";
@@ -38,7 +45,7 @@ export function snapshotSteps(tasks: Task[]): DialogStep[] {
 export function sessionSnapshot(session: EnrichedCoachingSession, viewerId: Id): DialogStep[] {
   return [
     {
-      id: `prepare:${session.id}`,
+      id: prepareTaskId(session.id),
       kind: TaskKind.Prepare,
       sessionId: session.id,
       actionId: None,
@@ -68,7 +75,7 @@ export function liveFacts(step: DialogStep, input: TaskInput): LiveFacts {
       const actions = input.actionsByRelationship.get(session.coaching_relationship_id) ?? [];
       const { actionId } = step;
       const action = actionId.some ? actions.find((candidate) => candidate.id === actionId.val) : undefined;
-      if (!action) return GONE;
+      if (!action || !isAssignedTo(action, input.viewerId) || action.due_by.none) return GONE;
       return { kind: LiveKind.Present, action: Some(action), stillDue: isActionDueAt(action, session, input) };
     }
     default: {
@@ -94,6 +101,8 @@ export enum DoneReason {
   Moved = "moved",
 }
 
+type SettledReason = Exclude<DoneReason, DoneReason.Moved>;
+
 export enum ChangeKind {
   MarkPrepared = "mark_prepared",
   Complete = "complete",
@@ -117,7 +126,8 @@ export type StepState =
   | { kind: StepStateKind.Open }
   /** `acknowledged`: the request succeeded; waiting for live data to agree. */
   | { kind: StepStateKind.Saving; change: PendingChange; acknowledged: boolean }
-  | { kind: StepStateKind.Done; reason: DoneReason; movedTo: Option<DateTime> }
+  | { kind: StepStateKind.Done; reason: SettledReason }
+  | { kind: StepStateKind.Done; reason: DoneReason.Moved; movedTo: DateTime }
   | { kind: StepStateKind.Failed; change: PendingChange }
   | { kind: StepStateKind.Gone };
 
@@ -145,12 +155,21 @@ const GONE_STATE: StepState = { kind: StepStateKind.Gone };
 
 export function initialState(step: DialogStep, facts: LiveFacts): StepState {
   if (facts.kind === LiveKind.Gone) return GONE_STATE;
-  if (step.kind === TaskKind.Prepare && step.readyAtOpen) return doneWith(DoneReason.Prepared, None);
+  if (step.kind === TaskKind.Prepare && step.readyAtOpen) return done(DoneReason.Prepared);
   return OPEN;
 }
 
-function doneWith(reason: DoneReason, movedTo: Option<DateTime>): StepState {
-  return { kind: StepStateKind.Done, reason, movedTo };
+function done(reason: SettledReason): StepState {
+  return { kind: StepStateKind.Done, reason };
+}
+
+function moved(movedTo: DateTime): StepState {
+  return { kind: StepStateKind.Done, reason: DoneReason.Moved, movedTo };
+}
+
+function doneOf(reason: DoneReason, dueBy: Option<DateTime>): Option<StepState> {
+  if (reason !== DoneReason.Moved) return Some(done(reason));
+  return dueBy.some ? Some(moved(dueBy.val)) : None;
 }
 
 function saving(change: PendingChange): StepState {
@@ -176,21 +195,16 @@ export function doneReasonOf(action: Pick<Action, "status">): DoneReason {
   }
 }
 
-function doneFromAction(action: Action): StepState {
-  const reason = doneReasonOf(action);
-  return doneWith(reason, reason === DoneReason.Moved ? action.due_by : None);
-}
-
-function doneFromChange(change: PendingChange): StepState {
+function doneFromChange(change: PendingChange): Option<StepState> {
   switch (change.kind) {
     case ChangeKind.MarkPrepared:
-      return doneWith(DoneReason.Prepared, None);
+      return Some(done(DoneReason.Prepared));
     case ChangeKind.Complete:
-      return doneWith(DoneReason.Completed, None);
+      return Some(done(DoneReason.Completed));
     case ChangeKind.Status:
-      return doneWith(doneReasonOf(change), None);
+      return doneOf(doneReasonOf(change), None);
     case ChangeKind.DueDate:
-      return doneWith(DoneReason.Moved, Some(change.dueBy));
+      return Some(moved(change.dueBy));
     default: {
       const _exhaustive: never = change;
       throw new Error(`Unhandled change: ${JSON.stringify(_exhaustive)}`);
@@ -217,14 +231,18 @@ function agrees(change: PendingChange, action: Action): boolean {
 
 function sameDone(a: StepState, b: StepState): boolean {
   if (a.kind !== StepStateKind.Done || b.kind !== StepStateKind.Done) return false;
-  const sameMove = a.movedTo.some && b.movedTo.some ? a.movedTo.val.equals(b.movedTo.val) : a.movedTo.none && b.movedTo.none;
-  return a.reason === b.reason && sameMove;
+  if (a.reason === DoneReason.Moved && b.reason === DoneReason.Moved) return a.movedTo.equals(b.movedTo);
+  return a.reason === b.reason;
 }
 
 function settle(state: StepState, facts: { action: Option<Action>; stillDue: boolean }, fallback: Option<PendingChange>): StepState {
   if (facts.stillDue) return state.kind === StepStateKind.Open ? state : OPEN;
-  const next = facts.action.some ? doneFromAction(facts.action.val) : fallback.some ? doneFromChange(fallback.val) : state;
-  return sameDone(state, next) ? state : next;
+  const next = facts.action.some
+    ? doneOf(doneReasonOf(facts.action.val), facts.action.val.due_by)
+    : fallback.some
+      ? doneFromChange(fallback.val)
+      : None;
+  return next.none || sameDone(state, next.val) ? state : next.val;
 }
 
 function prepareTransition(state: StepState, event: StepEvent): StepState {
@@ -239,7 +257,7 @@ function prepareTransition(state: StepState, event: StepEvent): StepState {
       if (state.kind !== StepStateKind.Saving || state.change.kind !== ChangeKind.MarkPrepared) return state;
       return state.change.stage === PrepareStage.AddTopic
         ? saving({ kind: ChangeKind.MarkPrepared, stage: PrepareStage.MarkViewed, text: None })
-        : doneWith(DoneReason.Prepared, None);
+        : done(DoneReason.Prepared);
     }
     case StepEventKind.BodyChange:
     case StepEventKind.SaveFailed:
