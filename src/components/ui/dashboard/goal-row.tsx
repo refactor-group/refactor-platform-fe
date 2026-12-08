@@ -25,14 +25,14 @@ export function GoalRow({
         <p className="text-[13px] font-medium truncate text-foreground">
           {title}
         </p>
-        <p className="text-xs text-muted-foreground mt-0.5">
+        <p className="text-xs text-muted-foreground mt-0.5 truncate">
           {actionsCompleted}/{actionsTotal} actions &middot;{" "}
           {linkedSessionCount}{" "}
           {linkedSessionCount === 1 ? "session" : "sessions"}
         </p>
       </div>
 
-      <div className="w-20 shrink-0 hidden sm:block">
+      <div className="w-20 shrink-0 hidden sm:block xl:hidden">
         <Progress
           value={percent}
           className="h-1 [&>div]:bg-foreground/25"
