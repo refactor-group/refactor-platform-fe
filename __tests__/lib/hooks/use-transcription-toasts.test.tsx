@@ -121,17 +121,23 @@ describe("useTranscriptionToasts — failures", () => {
     );
 
     const logged = vi.spyOn(console, "error").mockImplementation(() => {});
-    setRecording(MeetingRecordingStatus.Failed, "Bot couldn't join");
+    setRecording(MeetingRecordingStatus.Failed, "timeout_exceeded_waiting_room");
     rerender();
 
-    expect(logged).toHaveBeenCalledWith(expect.stringContaining(SESSION_ID), "Bot couldn't join");
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining(SESSION_ID),
+      "timeout_exceeded_waiting_room"
+    );
     logged.mockRestore();
 
     expect(toastError).toHaveBeenCalledTimes(1);
     const [title, opts] = toastError.mock.calls[0];
-    expect(title).toBe("Recording failed · The recording bot couldn't finish this session");
+    expect(title).toBe(
+      "Recording failed · Nobody let the recording bot into the meeting. Next time, admit it from the waiting room."
+    );
     expect(opts.duration).toBe(Infinity);
     expect(opts).not.toHaveProperty("description");
+    expect(opts).not.toHaveProperty("action");
   });
 
   it("fires a persistent error toast on transcription.status → Failed", () => {

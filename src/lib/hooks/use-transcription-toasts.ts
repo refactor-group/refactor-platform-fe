@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { toast } from "@/lib/toast";
 
+import { describeRecordingFailure } from "@/lib/meeting-recording-failure";
 import { useMeetingRecording } from "@/lib/api/meeting-recordings";
 import { useTranscription } from "@/lib/api/transcriptions";
 import { MeetingRecordingStatus } from "@/types/meeting-recording";
@@ -87,21 +88,13 @@ export function useTranscriptionToasts({
       recordingStatus === MeetingRecordingStatus.Failed
     ) {
       console.error(`Recording failed for session ${sessionId}:`, recordingError);
-      toast.error("Recording failed · The recording bot couldn't finish this session", {
+      // No Retry: a new bot can't record a meeting that already ended.
+      toast.error(`Recording failed · ${describeRecordingFailure(recordingError)}`, {
         id: `recording-failed-${sessionId}`,
         duration: Infinity,
-        ...(onRetryTranscription
-          ? { action: { label: "Retry", onClick: onRetryTranscription } }
-          : {}),
       });
     }
-  }, [
-    sessionId,
-    recordingStatus,
-    prevRecordingStatus,
-    recordingError,
-    onRetryTranscription,
-  ]);
+  }, [sessionId, recordingStatus, prevRecordingStatus, recordingError]);
 
   useEffect(() => {
     if (!sessionId) return;

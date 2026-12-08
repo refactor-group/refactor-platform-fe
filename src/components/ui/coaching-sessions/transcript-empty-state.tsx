@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AlertCircle, Loader2, Mic, MicOff, Video } from "lucide-react";
 
+import { describeRecordingFailure } from "@/lib/meeting-recording-failure";
 import { formatTimestamp } from "@/lib/utils/transcript-format-timestamp";
 
 /**
@@ -40,7 +41,7 @@ export function TranscriptEmptyState({ variant }: TranscriptEmptyStateProps) {
       return (
         <Failed
           title="Recording failed"
-          errorMessage={variant.errorMessage}
+          errorMessage={describeRecordingFailure(variant.errorMessage)}
         />
       );
     case "transcription-failed":
@@ -167,9 +168,6 @@ function Failed({ title, errorMessage }: FailedProps) {
       {errorMessage && (
         <p className="text-xs text-muted-foreground">{errorMessage}</p>
       )}
-      <p className="text-xs text-muted-foreground">
-        See the notification for retry options.
-      </p>
     </Shell>
   );
 }
