@@ -577,6 +577,24 @@ describe("StepDialog title clamp", () => {
   });
 });
 
+describe.each([true, false])("StepDialog subline adornment (desktop: %s)", (desktop) => {
+  it("sits in the subline's row", () => {
+    viewport(desktop);
+    renderDialog({ stepSubline: "Due Friday.", sublineAdornment: <span>Changed</span> });
+    const row = screen.getByText("Due Friday.").parentElement;
+    expect(row).toContainElement(screen.getByText("Changed"));
+    expect(row).toHaveClass("flex", "items-center");
+  });
+
+  it("adds nothing when omitted", () => {
+    viewport(desktop);
+    renderDialog({ stepSubline: "Due Friday." });
+    const subline = screen.getByText("Due Friday.");
+    expect(subline).toHaveClass("mt-2");
+    expect(subline.parentElement?.children).toHaveLength(2);
+  });
+});
+
 describe("StepDialog grouped rail fixes", () => {
   it("gives the rows a focus ring", () => {
     viewport(true);
