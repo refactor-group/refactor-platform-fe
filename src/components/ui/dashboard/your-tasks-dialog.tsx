@@ -1,19 +1,20 @@
 "use client";
 
+import { PlaceholderBar } from "@/components/ui/dashboard/briefing-card";
 import { ChangedPill, YourTasksActionStep } from "@/components/ui/dashboard/your-tasks-action-step";
 import { YourTasksPrepareStep } from "@/components/ui/dashboard/your-tasks-prepare-step";
 import { PersonHeader } from "@/components/ui/person-header";
-import { MobileFooterLayout, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
+import { MobileFooterLayout, StepDialog, StepDialogHeight, StepDialogVariant, flatRail } from "@/components/ui/step-dialog";
 import { type YourTasksDialogModel, useYourTasksDialog } from "@/lib/hooks/use-your-tasks-dialog";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { TaskKind } from "@/lib/your-tasks";
 import { goneLine } from "@/lib/your-tasks-copy";
-import { type RailHeader, RailHeaderKind } from "@/lib/your-tasks-dialog-model";
+import { type RailHeader, RailHeaderKind, dialogTitle } from "@/lib/your-tasks-dialog-model";
 import { isStepDone, shownAction, StepStateKind } from "@/lib/your-tasks-dialog-state";
 import type { Id } from "@/types/general";
-import { Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 
 interface YourTasksDialogProps {
   request: YourTasksRequest;
@@ -84,21 +85,62 @@ function StepBody({ model, viewerId, timezone, locale }: StepBodyProps) {
   }
 }
 
+function LoadingRailHeader() {
+  return (
+    <div className="flex items-center gap-3">
+      <PlaceholderBar className="h-9 w-9 shrink-0 rounded-full" />
+      <div className="flex-1 space-y-2">
+        <PlaceholderBar className="h-3 w-3/5" />
+        <PlaceholderBar className="h-2.5 w-2/5" />
+      </div>
+    </div>
+  );
+}
+
+function LoadingBody() {
+  return (
+    <div data-testid="your-tasks-dialog-placeholder" aria-busy="true" className="space-y-2">
+      <PlaceholderBar className="h-12 w-full rounded-xl" />
+      <PlaceholderBar className="h-12 w-full rounded-xl" />
+    </div>
+  );
+}
+
+const SHELL = {
+  open: true,
+  height: StepDialogHeight.Standard,
+  variant: StepDialogVariant.Steps,
+  mobileFooter: MobileFooterLayout.Stepper,
+  closeLast: true,
+} as const;
+
+const LOADING_STEP = {
+  rail: flatRail([]),
+  stepTitle: "",
+  lead: { kind: "none" },
+  position: { index: 0, total: 0 },
+  onPrev: None,
+  onNext: None,
+} as const;
+
 /** The Your tasks work-through dialog: one step per task. */
 export function YourTasksDialog({ request, onClose, locale }: YourTasksDialogProps) {
   const model = useYourTasksDialog(request, onClose);
   const viewerId = useAuthStore((state) => state.userId);
   const timezone = useUserTimezone();
-  if (model.none) return null;
+  if (model.none) {
+    if (request.kind !== "session") return null;
+    return (
+      <StepDialog {...SHELL} onClose={onClose} title={dialogTitle(request)} railHeader={<LoadingRailHeader />} {...LOADING_STEP}>
+        <LoadingBody />
+      </StepDialog>
+    );
+  }
   const { dialog, railHeader } = model.val;
   return (
     <StepDialog
-      open
+      {...SHELL}
       onClose={onClose}
-      height={StepDialogHeight.Standard}
-      variant={StepDialogVariant.Steps}
-      mobileFooter={MobileFooterLayout.Stepper}
-      closeLast
       railHeader={<YourTasksRailHeader header={railHeader} />}
       {...dialog}
       sublineAdornment={model.val.view.changed && <ChangedPill />}
