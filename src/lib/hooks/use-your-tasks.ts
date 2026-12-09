@@ -13,7 +13,7 @@ import { utcInstant } from "@/lib/session-window";
 import { type Task, type TaskInput, tasksByWindow, windowSessions } from "@/lib/your-tasks";
 import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
-import { None } from "@/types/option";
+import { None, Some } from "@/types/option";
 
 export enum YourTasksStateKind {
   Loading = "loading",
@@ -45,7 +45,7 @@ function windowRelationshipIds(
 ): Id[] {
   const clock: TaskInput = { sessions, actionsByRelationship: new Map(), history: [], viewerId, now, timezone };
   const inWindows = [TaskWindow.Today, TaskWindow.ThisWeek].flatMap((w) => windowSessions(w, clock));
-  return [...new Set(inWindows.map((s) => s.coaching_relationship_id))];
+  return [...new Set(inWindows.map((s) => s.coaching_relationship_id))].sort();
 }
 
 function coversAll(covered: Id[], ids: Id[]): boolean {
@@ -60,11 +60,14 @@ function useCoveredRelationshipIds(queried: Id[], isLoading: boolean): Id[] {
   return covered;
 }
 
-/** The last Loaded state, so tasks can hold on it while their history loads. */
-function useLastLoaded(state: YourTasksState): YourTasksState {
-  const [last, setLast] = useState<YourTasksState>(LOADING);
-  if (state.kind === YourTasksStateKind.Loaded && state !== last) setLast(state);
-  return state.kind === YourTasksStateKind.Loaded ? state : last;
+/** The last Loaded state in `scope`, so tasks can hold on it while their history loads or a refetch fails. */
+function useLastLoaded(scope: string, state: YourTasksState): YourTasksState {
+  const [last, setLast] = useState({ scope, state: LOADING });
+  if (state.kind === YourTasksStateKind.Loaded && (state !== last.state || scope !== last.scope)) {
+    setLast({ scope, state });
+  }
+  if (state.kind === YourTasksStateKind.Loaded) return state;
+  return last.scope === scope ? last.state : LOADING;
 }
 
 function mergeHistory(...lists: CoachingSession[][]): CoachingSession[] {
@@ -80,19 +83,20 @@ export function useYourTasks(): YourTasks {
   const { now, sessions } = briefing;
 
   const ready = !!viewerId && !!currentOrganizationId;
+  const scope = `${viewerId}:${currentOrganizationId}`;
   const relationshipIds = useMemo(
     () => windowRelationshipIds(sessions, viewerId, now, timezone),
     [sessions, viewerId, now, timezone]
   );
-  const actions = useUserActionsByRelationship(ready ? viewerId : null, relationshipIds, KEEP_WHILE_LOADING);
+  const actions = useUserActionsByRelationship(ready ? Some(viewerId) : None, relationshipIds, KEEP_WHILE_LOADING);
   // Its key moves with the window's relationships; a refetch after the first load keeps the last lists.
-  const actionsLoadedOnce = useHasLoadedOnce(ready, actions.isLoading);
+  const actionsLoadedOnce = useHasLoadedOnce(scope, ready, actions.isLoading);
   const nearestQuery = ready
     ? nearestEachQuery(viewerId, relationshipIds, utcInstant(now.startOf("hour")))
     : None;
   const nearest = useNearestEachCoachingSessions(nearestQuery, KEEP_WHILE_LOADING);
   // Its key moves hourly; a refetch after the first load keeps the kept sessions.
-  const nearestLoadedOnce = useHasLoadedOnce(nearestQuery.some, nearest.isLoading);
+  const nearestLoadedOnce = useHasLoadedOnce(scope, nearestQuery.some, nearest.isLoading);
   const coveredIds = useCoveredRelationshipIds(nearestQuery.some ? relationshipIds : [], nearest.isLoading);
   const historyComplete = !nearest.isLoading || coversAll(coveredIds, relationshipIds);
 
@@ -110,13 +114,13 @@ export function useYourTasks(): YourTasks {
     !ready || briefing.isLoading || (actions.isLoading && !actionsLoadedOnce) || (nearest.isLoading && !nearestLoadedOnce);
   const settled = !isError && !isLoading;
   const computed = useMemo<YourTasksState>(() => {
-    if (isError) return ERROR;
     if (!settled || !complete) return LOADING;
     return { kind: YourTasksStateKind.Loaded, input, tasks: tasksByWindow(input) };
-  }, [isError, settled, complete, input]);
-  const lastLoaded = useLastLoaded(computed);
+  }, [settled, complete, input]);
+  const lastLoaded = useLastLoaded(scope, computed);
+  const errorState = lastLoaded.kind === YourTasksStateKind.Loaded ? lastLoaded : ERROR;
   // Without a new relationship's previous session or actions, its tasks would be wrong until they land.
-  const state = settled && !complete ? lastLoaded : computed;
+  const state = isError ? errorState : settled && !complete ? lastLoaded : computed;
 
   const { refresh: refreshBriefing } = briefing;
   const { refresh: refreshActions } = actions;

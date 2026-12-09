@@ -4,7 +4,9 @@ import { renderHook } from "@testing-library/react";
 import { useHasLoadedOnce } from "@/lib/hooks/use-has-loaded-once";
 
 function render(active: boolean, isLoading: boolean) {
-  return renderHook(({ a, l }) => useHasLoadedOnce(a, l), { initialProps: { a: active, l: isLoading } });
+  return renderHook(({ s, a, l }) => useHasLoadedOnce(s, a, l), {
+    initialProps: { s: "org-1", a: active, l: isLoading },
+  });
 }
 
 describe("useHasLoadedOnce", () => {
@@ -23,10 +25,20 @@ describe("useHasLoadedOnce", () => {
   it("stays true through a later refetch or going inactive", () => {
     const { result, rerender } = render(true, false);
 
-    rerender({ a: true, l: true });
+    rerender({ s: "org-1", a: true, l: true });
     expect(result.current).toBe(true);
 
-    rerender({ a: false, l: false });
+    rerender({ s: "org-1", a: false, l: false });
+    expect(result.current).toBe(true);
+  });
+
+  it("is false again in a new scope until that scope loads", () => {
+    const { result, rerender } = render(true, false);
+
+    rerender({ s: "org-2", a: true, l: true });
+    expect(result.current).toBe(false);
+
+    rerender({ s: "org-2", a: true, l: false });
     expect(result.current).toBe(true);
   });
 });

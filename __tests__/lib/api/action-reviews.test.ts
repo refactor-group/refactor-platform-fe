@@ -10,14 +10,14 @@ vi.mock("@/site.config", () => ({
 
 const REVIEW_URL = "http://localhost:4000/actions/a-1/review";
 
-const respond = (previous: string | null) => {
+const respond = (previous: string | null, last: object = { last_reviewed_at: "2026-12-09T15:00:00Z" }) => {
   const requests: Request[] = [];
   server.use(
     http.post(REVIEW_URL, ({ request }) => {
       requests.push(request);
       return HttpResponse.json({
         status_code: 200,
-        data: { previous_last_reviewed_at: previous, last_reviewed_at: "2026-12-09T15:00:00Z" },
+        data: { previous_last_reviewed_at: previous, ...last },
       });
     })
   );
@@ -46,4 +46,15 @@ describe("ActionReviewApi.markReviewed", () => {
     const r = await ActionReviewApi.markReviewed("a-1");
     expect(r.previousLastReviewedAt.none).toBe(true);
   });
+
+  it.each([["missing", {}], ["invalid", { last_reviewed_at: "not-a-date" }]])(
+    "rejects a %s last_reviewed_at instead of inventing one",
+    async (_, last) => {
+      respond(null, last);
+      const now = vi.spyOn(DateTime, "now");
+      await expect(ActionReviewApi.markReviewed("a-1")).rejects.toThrow("Invalid last_reviewed_at");
+      expect(now).not.toHaveBeenCalled();
+      now.mockRestore();
+    }
+  );
 });
