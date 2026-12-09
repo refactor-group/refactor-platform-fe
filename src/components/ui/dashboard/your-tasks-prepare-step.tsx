@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { TopicSectionContent } from "@/components/ui/coaching-sessions/topic-section-content";
+import { type Draft, TopicSectionContent } from "@/components/ui/coaching-sessions/topic-section-content";
 import { PlaceholderBar } from "@/components/ui/dashboard/briefing-card";
 import { CardError } from "@/components/ui/errors/card-error";
 import { useCoachingSessionTopicList } from "@/lib/api/coaching-session-topics";
-import type { CurrentBody, CurrentBodyKind } from "@/lib/hooks/use-your-tasks-dialog";
+import type { TopicEdits } from "@/lib/hooks/use-your-tasks-dialog";
 import { otherParticipantInSession, participantName, participantOf } from "@/lib/participants";
 import { viewedAnchorOf } from "@/lib/session-readiness";
 import { getSessionParticipantInfo } from "@/lib/utils/session";
@@ -16,8 +16,6 @@ import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { CoachingSessionTopic } from "@/types/coaching-session-topic";
 import type { Id } from "@/types/general";
 import { Some } from "@/types/option";
-
-type PrepareBody = Extract<CurrentBody, { kind: CurrentBodyKind.Prepare }>;
 
 const PLACEHOLDER_ROWS = 3;
 
@@ -58,13 +56,14 @@ function authorNameIn({ participants }: EnrichedCoachingSession) {
 }
 
 interface TopicListProps {
-  body: PrepareBody;
+  session: EnrichedCoachingSession;
+  draft: Draft;
+  edits: TopicEdits;
   topics: CoachingSessionTopic[];
   viewerId: Id;
 }
 
-function TopicList({ body, topics, viewerId }: TopicListProps) {
-  const { session } = body.view;
+function TopicList({ session, draft, edits, topics, viewerId }: TopicListProps) {
   const other = otherParticipantInSession(session, viewerId);
   const info = getSessionParticipantInfo(session, viewerId);
   return (
@@ -73,11 +72,8 @@ function TopicList({ body, topics, viewerId }: TopicListProps) {
       viewerId={viewerId}
       lifecycle={false}
       emptyText={other.some ? emptyTopicsText(other.val.first_name) : undefined}
-      draft={body.draft}
-      onCreate={body.onCreate}
-      onEdit={body.onEdit}
-      onDelete={body.onDelete}
-      onReorder={body.onReorder}
+      draft={draft}
+      {...edits}
       canDeleteAny={info !== null && info.canSchedule}
       resolveAuthorName={authorNameIn(session)}
       viewedAnchor={viewedAnchorOf(session)}
@@ -98,15 +94,16 @@ function OpenSessionLink({ sessionId, onClose }: { sessionId: Id; onClose: () =>
 }
 
 interface YourTasksPrepareStepProps {
-  body: PrepareBody;
+  session: EnrichedCoachingSession;
+  draft: Draft;
+  edits: TopicEdits;
   viewerId: Id;
   onClose: () => void;
 }
 
 /** A Prepare step's body: the session's topics, editable, then a link to the session. */
-export function YourTasksPrepareStep({ body, viewerId, onClose }: YourTasksPrepareStepProps) {
-  const { sessionId } = body.view.step;
-  const { topics, isLoading, isError, refresh } = useCoachingSessionTopicList(sessionId);
+export function YourTasksPrepareStep({ session, draft, edits, viewerId, onClose }: YourTasksPrepareStepProps) {
+  const { topics, isLoading, isError, refresh } = useCoachingSessionTopicList(session.id);
   return (
     <div className="space-y-3">
       {isError ? (
@@ -114,9 +111,9 @@ export function YourTasksPrepareStep({ body, viewerId, onClose }: YourTasksPrepa
       ) : isLoading ? (
         <TopicsLoading />
       ) : (
-        <TopicList body={body} topics={topics} viewerId={viewerId} />
+        <TopicList session={session} draft={draft} edits={edits} topics={topics} viewerId={viewerId} />
       )}
-      <OpenSessionLink sessionId={sessionId} onClose={onClose} />
+      <OpenSessionLink sessionId={session.id} onClose={onClose} />
     </div>
   );
 }

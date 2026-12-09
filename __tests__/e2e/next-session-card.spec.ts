@@ -2,24 +2,14 @@ import { test, expect, type Page, type BrowserContext, type Locator } from '@pla
 import {
   setupAuthentication,
   mockCommonApiRoutes,
-  mockRelationship,
   sessionParticipants,
   MOCK_USER_ID,
-  COACH_VIEWER,
+  json,
+  relationship,
 } from './helpers'
 
 test.use({ timezoneId: 'America/Chicago', locale: 'en-US', viewport: { width: 1280, height: 900 } })
 
-const seat = (name: string) => {
-  const [first_name, last_name] = name.split(' ')
-  return { first_name, last_name }
-}
-const relationship = (id: string, coacheeId: string, coachee: string) =>
-  mockRelationship(
-    id,
-    { coach_id: MOCK_USER_ID, coachee_id: coacheeId, viewer: COACH_VIEWER },
-    { coach: seat('Test User'), coachee: seat(coachee) }
-  )
 type Relationship = ReturnType<typeof relationship>
 
 const COACHING_JANE = relationship('rel-jane', 'user-jane', 'Jane Smith')
@@ -100,8 +90,6 @@ const JANE_ACTIONS = [
   action('a-done', 'Completed', '2026-11-18T18:00:00Z'),
   action('a-today', 'InProgress', '2026-11-19T18:00:00Z'),
 ]
-
-const json = (data: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
 
 enum ClockMode {
   Fixed = 'fixed',

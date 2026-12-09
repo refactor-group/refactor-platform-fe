@@ -1,17 +1,10 @@
 import type { DateTime } from "ts-luxon";
 import { TaskWindow } from "@/lib/briefing-window";
-import { PreparationKind } from "@/lib/session-readiness";
+import { type Preparation, PreparationKind } from "@/lib/session-readiness";
 import { relativeStartText, shortDate, timeOfDay, weekdayDate, weekdayName, weekdayTime } from "@/lib/session-window";
 import { NO_TOPICS_YET } from "@/lib/week-grid/card";
 import { type TaskSessionRow, type TopicsSummary, TopicsSummaryKind } from "@/lib/your-tasks";
-import {
-  ChangeKind,
-  type DoneStepState,
-  DoneReason,
-  type OpenPreparation,
-  type PendingChange,
-  PrepareStage,
-} from "@/lib/your-tasks-dialog-state";
+import { ChangeKind, type DoneStepState, DoneReason, type PendingChange } from "@/lib/your-tasks-dialog-state";
 import { countOf } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
@@ -161,29 +154,31 @@ export function railHeaderLine(window: TaskWindow, remaining: number): string {
 }
 
 /** `hasTopics` decides a step that was Ready at open. */
-export function prepareRowText(preparation: Option<OpenPreparation>, hasTopics: boolean): string {
-  if (preparation.none) return hasTopics ? "Review topics" : "Add topics";
-  switch (preparation.val.kind) {
+export function prepareRowText(preparation: Preparation, hasTopics: boolean): string {
+  switch (preparation.kind) {
+    case PreparationKind.Ready:
+      return hasTopics ? "Review topics" : "Add topics";
     case PreparationKind.Set:
       return "Add topics";
     case PreparationKind.Review:
-      return `Review ${countOf(preparation.val.newCount, "topic")}`;
+      return `Review ${countOf(preparation.newCount, "topic")}`;
     default: {
-      const _exhaustive: never = preparation.val;
+      const _exhaustive: never = preparation;
       throw new Error(`Unhandled preparation: ${JSON.stringify(_exhaustive)}`);
     }
   }
 }
 
-export function prepareTitle(preparation: Option<OpenPreparation>, first: string): string {
-  if (preparation.none) return `Prepare for ${first}`;
-  switch (preparation.val.kind) {
+export function prepareTitle(preparation: Preparation, first: string): string {
+  switch (preparation.kind) {
+    case PreparationKind.Ready:
+      return `Prepare for ${first}`;
     case PreparationKind.Set:
       return `Add topics for ${first}`;
     case PreparationKind.Review:
-      return `Review ${first}'s ${countOf(preparation.val.newCount, "topic")}`;
+      return `Review ${first}'s ${countOf(preparation.newCount, "topic")}`;
     default: {
-      const _exhaustive: never = preparation.val;
+      const _exhaustive: never = preparation;
       throw new Error(`Unhandled preparation: ${JSON.stringify(_exhaustive)}`);
     }
   }
@@ -223,25 +218,12 @@ export function doneHint(state: DoneStepState): string {
 }
 
 export const topicSaveErrorMessage = "Couldn't update the topic";
-
-function prepareErrorMessage(stage: PrepareStage): string {
-  switch (stage) {
-    case PrepareStage.AddTopic:
-      return "Couldn't add the topic";
-    case PrepareStage.MarkViewed:
-      return "Couldn't mark this prepared";
-    default: {
-      const _exhaustive: never = stage;
-      throw new Error(`Unhandled prepare stage: ${_exhaustive}`);
-    }
-  }
-}
+export const topicAddErrorMessage = "Couldn't add the topic";
 
 export function saveErrorMessage(change: PendingChange): string {
   switch (change.kind) {
     case ChangeKind.MarkPrepared:
-      return prepareErrorMessage(change.stage);
-    case ChangeKind.Complete:
+      return change.text.some ? topicAddErrorMessage : "Couldn't mark this prepared";
     case ChangeKind.Status:
       return "Couldn't update the action";
     case ChangeKind.DueDate:
@@ -253,6 +235,7 @@ export function saveErrorMessage(change: PendingChange): string {
   }
 }
 
+export const tryAgainLabel = "Try again";
 export const topicsLoadErrorTitle = "Couldn't load the topics";
 export const openSessionLabel = "Open session";
 

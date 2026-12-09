@@ -1,13 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import { TaskWindow } from "@/lib/briefing-window";
-import { PreparationKind } from "@/lib/session-readiness";
-import {
-  ChangeKind,
-  type OpenPreparation,
-  type PendingChange,
-  PrepareStage,
-} from "@/lib/your-tasks-dialog-state";
+import { type Preparation, PreparationKind } from "@/lib/session-readiness";
+import { ChangeKind, type PendingChange } from "@/lib/your-tasks-dialog-state";
 import {
   cardLabel,
   emptyLine,
@@ -25,7 +20,7 @@ import {
 } from "@/lib/your-tasks-copy";
 import { type TaskSessionRow, type TopicsSummary, TopicsSummaryKind } from "@/lib/your-tasks";
 import { ItemStatus } from "@/types/general";
-import { type Option, None, Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 import { createMockEnrichedSession } from "../test-utils";
 
 const CHICAGO = "America/Chicago";
@@ -148,24 +143,25 @@ describe("workThroughLabel", () => {
 });
 
 describe("dialog copy", () => {
-  const SET: Option<OpenPreparation> = Some({ kind: PreparationKind.Set });
-  const review = (newCount: number): Option<OpenPreparation> => Some({ kind: PreparationKind.Review, newCount });
+  const SET: Preparation = { kind: PreparationKind.Set };
+  const READY: Preparation = { kind: PreparationKind.Ready };
+  const review = (newCount: number): Preparation => ({ kind: PreparationKind.Review, newCount });
 
-  it.each<[string, Option<OpenPreparation>, boolean, string]>([
+  it.each<[string, Preparation, boolean, string]>([
     ["Set", SET, false, "Add topics"],
     ["Review 1", review(1), true, "Review 1 topic"],
     ["Review 3", review(3), true, "Review 3 topics"],
-    ["Ready at open, no topics", None, false, "Add topics"],
-    ["Ready at open, with topics", None, true, "Review topics"],
+    ["Ready at open, no topics", READY, false, "Add topics"],
+    ["Ready at open, with topics", READY, true, "Review topics"],
   ])("rail row for %s", (_, preparation, hasTopics, text) => {
     expect(prepareRowText(preparation, hasTopics)).toBe(text);
   });
 
-  it.each<[Option<OpenPreparation>, string]>([
+  it.each<[Preparation, string]>([
     [SET, "Add topics for Ehab"],
     [review(1), "Review Ehab's 1 topic"],
     [review(2), "Review Ehab's 2 topics"],
-    [None, "Prepare for Ehab"],
+    [READY, "Prepare for Ehab"],
   ])("pane title for %o", (preparation, title) => {
     expect(prepareTitle(preparation, "Ehab")).toBe(title);
   });
@@ -182,9 +178,8 @@ describe("dialog copy", () => {
 
 describe("saveErrorMessage", () => {
   it.each<[string, PendingChange, string]>([
-    ["adding the topic", { kind: ChangeKind.MarkPrepared, stage: PrepareStage.AddTopic, text: Some("Hiring") }, "Couldn't add the topic"],
-    ["marking viewed", { kind: ChangeKind.MarkPrepared, stage: PrepareStage.MarkViewed, text: None }, "Couldn't mark this prepared"],
-    ["completing", { kind: ChangeKind.Complete }, "Couldn't update the action"],
+    ["adding the topic", { kind: ChangeKind.MarkPrepared, text: Some("Hiring") }, "Couldn't add the topic"],
+    ["marking viewed", { kind: ChangeKind.MarkPrepared, text: None }, "Couldn't mark this prepared"],
     ["a status", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "Couldn't update the action"],
     ["a due date", { kind: ChangeKind.DueDate, dueBy: FRI_10AM }, "Couldn't change the due date"],
   ])("words %s", (_, change, message) => {

@@ -2,11 +2,13 @@ import { render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { YourTasksDialog } from "@/components/ui/dashboard/your-tasks-dialog";
 import { TaskWindow } from "@/lib/briefing-window";
-import { RailHeaderKind, type YourTasksDialogModel } from "@/lib/hooks/use-your-tasks-dialog";
+import type { YourTasksDialogModel } from "@/lib/hooks/use-your-tasks-dialog";
+import { RailHeaderKind } from "@/lib/your-tasks-dialog-model";
 import { StepRailKind } from "@/components/ui/step-dialog";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { type Option, None, Some } from "@/types/option";
-import { CHICAGO, OTHER, VIEWER, actionBody, dialogModel, viewport } from "./your-tasks-dialog-fixtures";
+import { CHICAGO, OTHER, VIEWER, dueAction } from "../../../lib/your-tasks-fixtures";
+import { actionView, dialogModel, viewport } from "./your-tasks-dialog-fixtures";
 
 const h = vi.hoisted(() => ({ model: { none: true, some: false } as unknown }));
 
@@ -58,7 +60,7 @@ describe("YourTasksDialog", () => {
 
   it("renders the action body on an action step", () => {
     viewport(true);
-    renderWith(Some(dialogModel({ current: actionBody(), focusKey: "action:a1" })));
+    renderWith(Some(dialogModel({ view: actionView(dueAction()) }, { focusKey: "action:a1" })));
     expect(screen.getByTestId("action-body")).toBeInTheDocument();
     expect(screen.queryByTestId("prepare-body")).not.toBeInTheDocument();
   });
@@ -67,20 +69,24 @@ describe("YourTasksDialog", () => {
     viewport(true);
     renderWith(
       Some(
-        dialogModel({
-          title: "Prepare",
-          railHeader: {
-            kind: RailHeaderKind.Person,
-            userId: OTHER,
-            initials: "PR",
-            fullName: "Priya Raman",
-            detail: "Tue, Aug 18 · 4:30 PM",
+        dialogModel(
+          {
+            railHeader: {
+              kind: RailHeaderKind.Person,
+              userId: OTHER,
+              initials: "PR",
+              fullName: "Priya Raman",
+              detail: "Tue, Aug 18 · 4:30 PM",
+            },
           },
-          rail: { kind: StepRailKind.Flat, steps: [] },
-          position: { index: 1, total: 1 },
-          onPrev: None,
-          onNext: None,
-        })
+          {
+            title: "Prepare",
+            rail: { kind: StepRailKind.Flat, steps: [] },
+            position: { index: 1, total: 1 },
+            onPrev: None,
+            onNext: None,
+          }
+        )
       )
     );
     const dialog = screen.getByRole("dialog", { name: "Prepare" });

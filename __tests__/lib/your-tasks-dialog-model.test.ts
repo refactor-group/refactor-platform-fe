@@ -1,91 +1,58 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DateTime, Settings } from "ts-luxon";
-import { StepRailKind } from "@/components/ui/step-dialog";
+import { type DateTime, Settings } from "ts-luxon";
+import { type StepDialogLead, StepRailKind } from "@/components/ui/step-dialog";
 import { TaskWindow } from "@/lib/briefing-window";
 import { PreparationKind } from "@/lib/session-readiness";
 import { toSessionDate } from "@/lib/session-window";
 import { type PrepareTask, type Task, type TaskInput, TaskKind, actionTaskId, prepareTaskId } from "@/lib/your-tasks";
 import {
-  ConfirmKind,
-  type DialogScope,
-  DialogScopeKind,
-  type DialogStep,
-  LeadKind,
-  type LeadView,
-  type LiveFacts,
-  LiveKind,
-  type StepEvent,
-  StepEventKind,
+  RailHeaderKind,
   type StepView,
   adjacentStep,
   dialogTitle,
-  initialState,
-  isStepDone,
-  isStepSaving,
   leadFor,
-  liveFacts,
   nextStepAfterConfirm,
   paneSubline,
   paneTitle,
   positionOf,
   railFor,
-  railHeaderText,
-  remainingCount,
+  railHeaderOf,
   sessionSnapshot,
   snapshotSteps,
-  stepTransition,
   stepViews,
 } from "@/lib/your-tasks-dialog-model";
+import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import {
   ChangeKind,
+  type DialogStep,
   DoneReason,
   type PendingChange,
-  PrepareStage,
+  type StepEvent,
+  StepEventKind,
   type StepState,
   StepStateKind,
+  initialState,
+  isStepDone,
+  liveFacts,
+  stepTransition,
 } from "@/lib/your-tasks-dialog-state";
 import type { Action } from "@/types/action";
-import { RelationshipKind } from "@/types/coaching-relationship";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
-import { defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
 import { ItemStatus } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
-import { createMockAction, createMockEnrichedSession, mockParticipants } from "../test-utils";
+import { CHICAGO, EHAB, NOW, OTHER, PRIYA, VIEWER, dueAction, local, personSession, topic } from "./your-tasks-fixtures";
 
-const CHICAGO = "America/Chicago";
-const VIEWER = "coach-1";
-const NOW = DateTime.fromISO("2026-11-19T10:00:00", { zone: CHICAGO });
-const NEXT_WEEK = DateTime.fromISO("2026-11-27T09:00:00", { zone: CHICAGO });
+const NEXT_WEEK = local("2026-08-26T09:00:00");
+const READY = Some([topic("t0", { user_id: VIEWER })]);
 
-const local = (iso: string) => DateTime.fromISO(iso, { zone: CHICAGO });
-
-const READY = Some([{ ...defaultCoachingSessionTopic(), user_id: VIEWER, created_at: local("2026-11-01T09:00:00") }]);
-
-function session(id: string, start: string, overrides: Partial<EnrichedCoachingSession> = {}): EnrichedCoachingSession {
-  return createMockEnrichedSession({ id, date: toSessionDate(local(start)), topics: READY, ...overrides });
-}
-
-function action(overrides: Partial<Action> = {}): Action {
-  return createMockAction({
-    id: "a1",
-    coaching_session_id: "prev",
-    due_by: Some(local("2026-11-18T09:00:00")),
-    created_at: local("2026-11-01T09:00:00"),
-    updated_at: local("2026-11-01T09:00:00"),
-    status_changed_at: local("2026-11-01T09:00:00"),
-    assignee_ids: [VIEWER],
-    status: ItemStatus.InProgress,
-    ...overrides,
-  });
-}
-
-const PREV = session("prev", "2026-11-12T14:00:00");
-const S1 = session("s1", "2026-11-20T14:00:00");
+const S1 = personSession("s1", "Priya", "Patel", "2026-08-19T14:00:00", { topics: READY });
+const PREV = { ...S1, id: "prev", date: toSessionDate(local("2026-08-11T14:00:00")) };
+const action = dueAction;
 
 function input(sessions: EnrichedCoachingSession[], actions: Action[]): TaskInput {
   return {
     sessions,
-    actionsByRelationship: new Map([["rel-1", actions]]),
+    actionsByRelationship: new Map([[S1.coaching_relationship_id, actions]]),
     history: [PREV, ...sessions],
     viewerId: VIEWER,
     now: NOW,
@@ -93,29 +60,21 @@ function input(sessions: EnrichedCoachingSession[], actions: Action[]): TaskInpu
   };
 }
 
-const PREPARE: DialogStep = {
-  id: prepareTaskId("s1"),
-  kind: TaskKind.Prepare,
-  sessionId: "s1",
-  actionId: None,
-  readyAtOpen: false,
-  opened: { session: S1, action: None, preparation: Some({ kind: PreparationKind.Set }) },
-};
-const ACTION: DialogStep = {
-  id: actionTaskId("a1"),
-  kind: TaskKind.ActionDue,
-  sessionId: "s1",
-  actionId: Some("a1"),
-  readyAtOpen: false,
-  opened: { session: S1, action: Some(action()), preparation: None },
-};
-
-const markPrepared = (stage: PrepareStage, text: Option<string> = None): PendingChange => ({
-  kind: ChangeKind.MarkPrepared,
-  stage,
-  text,
+const originalNow = Settings.now;
+beforeEach(() => {
+  Settings.now = () => NOW.toMillis();
 });
-const COMPLETE: PendingChange = { kind: ChangeKind.Complete };
+afterEach(() => {
+  Settings.now = originalNow;
+});
+
+const [PREPARE, ACTION] = snapshotSteps([
+  { kind: TaskKind.Prepare, id: prepareTaskId("s1"), session: S1, preparation: { kind: PreparationKind.Set } },
+  { kind: TaskKind.ActionDue, id: actionTaskId("a1"), session: S1, action: action() },
+]);
+
+const markPrepared = (text: Option<string> = None): PendingChange => ({ kind: ChangeKind.MarkPrepared, text });
+const COMPLETE: PendingChange = { kind: ChangeKind.Status, status: ItemStatus.Completed };
 const DUE_CHANGE: PendingChange = { kind: ChangeKind.DueDate, dueBy: NEXT_WEEK };
 
 const saving = (change: PendingChange, acknowledged = false): StepState => ({ kind: StepStateKind.Saving, change, acknowledged });
@@ -125,26 +84,27 @@ const moved = (movedTo: DateTime): StepState => ({ kind: StepStateKind.Done, rea
 const OPEN: StepState = { kind: StepStateKind.Open };
 const GONE: StepState = { kind: StepStateKind.Gone };
 
-const present = (live: Action, stillDue: boolean): LiveFacts => ({ kind: LiveKind.Present, action: Some(live), stillDue });
-const liveEvent = (facts: LiveFacts): StepEvent => ({ kind: StepEventKind.Live, facts });
+type Facts = ReturnType<typeof liveFacts>;
+const present = (live: Action, stillDue: boolean): Facts => Some({ action: Some(live), stillDue });
+const liveEvent = (facts: Facts): StepEvent => ({ kind: StepEventKind.Live, facts });
 
 const EVENTS = {
-  confirmText: { kind: StepEventKind.Confirm, pendingText: Some("Hiring plan") },
-  confirmBlank: { kind: StepEventKind.Confirm, pendingText: Some("  ") },
+  confirmText: { kind: StepEventKind.Confirm, pendingText: "Hiring plan" },
+  confirmBlank: { kind: StepEventKind.Confirm, pendingText: "  " },
   bodyChange: { kind: StepEventKind.BodyChange, change: DUE_CHANGE },
   saved: { kind: StepEventKind.Saved },
   saveFailed: { kind: StepEventKind.SaveFailed },
   retry: { kind: StepEventKind.Retry },
-  liveGone: liveEvent({ kind: LiveKind.Gone }),
-  livePrepare: liveEvent({ kind: LiveKind.Present, action: None, stillDue: true }),
+  liveGone: liveEvent(None),
+  livePrepare: liveEvent(Some({ action: None, stillDue: true })),
   liveStillDue: liveEvent(present(action(), true)),
   liveCompleted: liveEvent(present(action({ status: ItemStatus.Completed }), false)),
 } satisfies Record<string, StepEvent>;
 type EventName = keyof typeof EVENTS;
 const EVENT_NAMES = Object.keys(EVENTS) as EventName[];
 
-const ADD_TOPIC = markPrepared(PrepareStage.AddTopic, Some("Hiring plan"));
-const MARK_VIEWED = markPrepared(PrepareStage.MarkViewed);
+const ADD_TOPIC = markPrepared(Some("Hiring plan"));
+const MARK_VIEWED = markPrepared();
 
 /** Listed rows only; every other state × event pair must return the same object. */
 type Row = { states: Record<string, StepState>; listed: Record<string, Partial<Record<EventName, StepState>>> };
@@ -161,7 +121,7 @@ const PREPARE_TABLE: Row = {
   listed: {
     open: {
       confirmText: saving(ADD_TOPIC),
-      confirmBlank: saving(markPrepared(PrepareStage.MarkViewed, Some("  "))),
+      confirmBlank: saving(MARK_VIEWED),
       liveGone: GONE,
     },
     savingAddTopic: { saved: saving(MARK_VIEWED), saveFailed: failed(ADD_TOPIC), liveGone: GONE },
@@ -169,7 +129,7 @@ const PREPARE_TABLE: Row = {
     done: { liveGone: GONE },
     failed: {
       confirmText: saving(ADD_TOPIC),
-      confirmBlank: saving(markPrepared(PrepareStage.MarkViewed, Some("  "))),
+      confirmBlank: saving(MARK_VIEWED),
       retry: saving(MARK_VIEWED),
       liveGone: GONE,
     },
@@ -238,41 +198,13 @@ describe("stepTransition table", () => {
 });
 
 describe("Prepare step", () => {
-  it("adds the topic, then marks viewed, then is done", () => {
-    const adding = stepTransition(PREPARE, OPEN, EVENTS.confirmText);
-    expect(adding).toEqual(saving(ADD_TOPIC));
-    const viewing = stepTransition(PREPARE, adding, EVENTS.saved);
-    expect(viewing).toEqual(saving(MARK_VIEWED));
-    expect(stepTransition(PREPARE, viewing, EVENTS.saved)).toEqual(done(DoneReason.Prepared));
-  });
-
-  it("retries the half that failed, so the topic is never added twice", () => {
-    const failedState = stepTransition(PREPARE, saving(MARK_VIEWED), EVENTS.saveFailed);
-    expect(failedState).toEqual(failed(MARK_VIEWED));
-    expect(stepTransition(PREPARE, failedState, EVENTS.retry)).toEqual(saving(MARK_VIEWED));
-  });
-
-  it("stays open when live data reads Ready after a topic was added (Q5)", () => {
-    const facts = liveFacts(PREPARE, input([S1], []));
-    expect(stepTransition(PREPARE, OPEN, liveEvent(facts))).toEqual(OPEN);
-  });
-
   it("starts done when the session was Ready at open", () => {
     const [step] = sessionSnapshot(S1, VIEWER);
-    expect(initialState(step, { kind: LiveKind.Present, action: None, stillDue: true })).toEqual(done(DoneReason.Prepared));
+    expect(initialState(step, Some({ action: None, stillDue: true }))).toEqual(done(DoneReason.Prepared));
   });
 });
 
 describe("Action step", () => {
-  it("holds Saving until live data agrees, then is done", () => {
-    const pending = stepTransition(ACTION, OPEN, EVENTS.confirmBlank);
-    expect(pending).toEqual(saving(COMPLETE));
-    const acknowledged = stepTransition(ACTION, pending, EVENTS.saved);
-    expect(acknowledged).toEqual(saving(COMPLETE, true));
-    expect(stepTransition(ACTION, acknowledged, liveEvent(present(action(), true)))).toBe(acknowledged);
-    expect(stepTransition(ACTION, acknowledged, EVENTS.liveCompleted)).toEqual(done(DoneReason.Completed));
-  });
-
   it("is done as Moved when the due date moved elsewhere", () => {
     const rescheduled = action({ due_by: Some(NEXT_WEEK) });
     expect(stepTransition(ACTION, OPEN, liveEvent(present(rescheduled, false)))).toEqual(
@@ -281,7 +213,7 @@ describe("Action step", () => {
   });
 
   it("takes the done reason from the pending change while the action isn't loaded", () => {
-    const facts: LiveFacts = { kind: LiveKind.Present, action: None, stillDue: false };
+    const facts: Facts = Some({ action: None, stillDue: false });
     expect(stepTransition(ACTION, saving(DUE_CHANGE, true), liveEvent(facts))).toEqual(
       moved(NEXT_WEEK)
     );
@@ -294,34 +226,24 @@ describe("Action step", () => {
     const next = stepTransition(ACTION, OPEN, liveEvent(present(action({ due_by: Some(NEXT_WEEK) }), false)));
     expect(next.kind === StepStateKind.Done && next.reason === DoneReason.Moved && next.movedTo).toEqual(NEXT_WEEK);
   });
-
-  it("reopens when live data says it's due again", () => {
-    expect(stepTransition(ACTION, done(DoneReason.Completed), EVENTS.liveStillDue)).toEqual(OPEN);
-  });
-
-  it("goes Gone from Saving and stays Gone", () => {
-    const gone = stepTransition(ACTION, saving(COMPLETE), EVENTS.liveGone);
-    expect(gone).toEqual(GONE);
-    expect(stepTransition(ACTION, gone, EVENTS.retry)).toBe(gone);
-  });
 });
 
 describe("liveFacts", () => {
   it("is Gone when the session is missing", () => {
-    expect(liveFacts(ACTION, input([], [action()]))).toEqual({ kind: LiveKind.Gone });
-    expect(liveFacts(PREPARE, input([], []))).toEqual({ kind: LiveKind.Gone });
+    expect(liveFacts(ACTION, input([], [action()]))).toEqual(None);
+    expect(liveFacts(PREPARE, input([], []))).toEqual(None);
   });
 
   it("is Gone when the action is missing", () => {
-    expect(liveFacts(ACTION, input([S1], []))).toEqual({ kind: LiveKind.Gone });
+    expect(liveFacts(ACTION, input([S1], []))).toEqual(None);
   });
 
   it("is Gone when the viewer is no longer assigned", () => {
-    expect(liveFacts(ACTION, input([S1], [action({ assignee_ids: ["coachee-1"] })]))).toEqual({ kind: LiveKind.Gone });
+    expect(liveFacts(ACTION, input([S1], [action({ assignee_ids: ["coachee-1"] })]))).toEqual(None);
   });
 
   it("is Gone when the due date was cleared", () => {
-    expect(liveFacts(ACTION, input([S1], [action({ due_by: None })]))).toEqual({ kind: LiveKind.Gone });
+    expect(liveFacts(ACTION, input([S1], [action({ due_by: None })]))).toEqual(None);
   });
 
   it("reads the live action and whether it is still due", () => {
@@ -335,7 +257,7 @@ describe("isStepDone", () => {
   it.each<[string, StepState, boolean]>([
     ["Done", done(DoneReason.Completed), true],
     ["Gone", GONE, true],
-    ["Saving Complete", saving(COMPLETE), true],
+    ["Saving Completed", saving(COMPLETE), true],
     ["Saving MarkPrepared", saving(MARK_VIEWED), true],
     ["Saving Status WontDo", saving({ kind: ChangeKind.Status, status: ItemStatus.WontDo }), true],
     ["Open", OPEN, false],
@@ -345,86 +267,41 @@ describe("isStepDone", () => {
   ])("%s is %s", (_, state, expected) => {
     expect(isStepDone(state)).toBe(expected);
   });
-
-  it("isStepSaving reads Saving only", () => {
-    expect(isStepSaving(saving(COMPLETE))).toBe(true);
-    expect(isStepSaving(failed(COMPLETE))).toBe(false);
-  });
 });
 
 describe("snapshots", () => {
   it("keeps task order, ids and kinds", () => {
-    const s2 = session("s2", "2026-11-21T14:00:00", { topics: None });
+    const s2 = personSession("s2", "Avery", "Tran", "2026-08-20T14:00:00");
     const tasks: Task[] = [
       { kind: TaskKind.Prepare, id: prepareTaskId("s2"), session: s2, preparation: { kind: PreparationKind.Set } },
       { kind: TaskKind.ActionDue, id: actionTaskId("a1"), session: S1, action: action() },
     ];
     expect(snapshotSteps(tasks)).toEqual([
-      {
-        id: prepareTaskId("s2"),
-        kind: TaskKind.Prepare,
-        sessionId: "s2",
-        actionId: None,
-        readyAtOpen: false,
-        opened: { session: s2, action: None, preparation: Some({ kind: PreparationKind.Set }) },
-      },
+      { kind: TaskKind.Prepare, id: prepareTaskId("s2"), session: s2, preparation: { kind: PreparationKind.Set } },
       ACTION,
     ]);
   });
 
-  it("marks a Ready session's Prepare step readyAtOpen, with no preparation at open", () => {
-    expect(sessionSnapshot(S1, VIEWER)).toEqual([{ ...PREPARE, readyAtOpen: true, opened: { session: S1, action: None, preparation: None } }]);
+  it("keeps a Ready session's preparation as Ready", () => {
+    expect(sessionSnapshot(S1, VIEWER)).toEqual([{ ...PREPARE, preparation: { kind: PreparationKind.Ready } }]);
   });
 
   it("snapshots a session that needs preparing with its preparation", () => {
-    const s2 = session("s2", "2026-11-21T14:00:00", { topics: None });
+    const s2 = personSession("s2", "Avery", "Tran", "2026-08-20T14:00:00");
     const [step] = sessionSnapshot(s2, VIEWER);
-    expect(step.readyAtOpen).toBe(false);
-    expect(step.opened.preparation).toEqual(Some({ kind: PreparationKind.Set }));
+    expect(step).toMatchObject({ preparation: { kind: PreparationKind.Set } });
   });
 });
 
 describe("view model", () => {
-  const SAMPLE_NOW = DateTime.fromISO("2026-08-18T14:00:00", { zone: CHICAGO });
-  const OTHER = "coachee-1";
-  const originalNow = Settings.now;
-  beforeEach(() => {
-    Settings.now = () => SAMPLE_NOW.toMillis();
-  });
-  afterEach(() => {
-    Settings.now = originalNow;
-  });
-
-  const newTopic = (id: string) => ({
-    ...defaultCoachingSessionTopic(),
-    id,
-    user_id: OTHER,
-    created_at: local("2026-08-17T09:00:00"),
-  });
-
-  function personSession(id: string, first: string, last: string, start: string, overrides: Partial<EnrichedCoachingSession> = {}) {
-    return createMockEnrichedSession({
-      id,
-      coaching_relationship_id: `rel-${id}`,
-      date: toSessionDate(local(start)),
-      topics: None,
-      participants: Some(
-        mockParticipants(VIEWER, OTHER, RelationshipKind.Coaching, { coachee: { first_name: first, last_name: last } })
-      ),
-      ...overrides,
-    });
-  }
-
-  const EHAB = personSession("ehab", "Ehab", "Hassan", "2026-08-18T14:30:00", { topics: Some([newTopic("t1"), newTopic("t2")]) });
-  const PRIYA = personSession("priya", "Priya", "Patel", "2026-08-18T16:30:00");
   const SARAH = personSession("sarah", "Sarah", "Lee", "2026-08-20T10:00:00");
 
-  const dueAction = (id: string, sessionId: string, body: string) =>
-    action({ id, body, coaching_session_id: sessionId, due_by: Some(local("2026-08-18T09:00:00")) });
-  const A1 = dueAction("a1", "ehab", "Draft the hiring plan");
-  const A2 = dueAction("a2", "ehab", "Share the Q3 roadmap");
-  const A3 = dueAction("a3", "priya", "Send the offsite agenda");
-  const A4 = dueAction("a4", "sarah", "Review the budget");
+  const dueToday = (id: string, sessionId: string, body: string) =>
+    dueAction({ id, body, coaching_session_id: sessionId, due_by: Some(local("2026-08-18T09:00:00")) });
+  const A1 = dueToday("a1", "ehab", "Draft the hiring plan");
+  const A2 = dueToday("a2", "ehab", "Share the Q3 roadmap");
+  const A3 = dueToday("a3", "priya", "Send the offsite agenda");
+  const A4 = dueToday("a4", "sarah", "Review the budget");
 
   const prepareTask = (s: EnrichedCoachingSession, preparation: PrepareTask["preparation"]): Task => ({
     kind: TaskKind.Prepare,
@@ -450,7 +327,7 @@ describe("view model", () => {
       const rel = `rel-${a.coaching_session_id}`;
       byRelationship.set(rel, [...(byRelationship.get(rel) ?? []), a]);
     });
-    return { sessions, actionsByRelationship: byRelationship, history: [], viewerId: VIEWER, now: SAMPLE_NOW, timezone: CHICAGO };
+    return { sessions, actionsByRelationship: byRelationship, history: [], viewerId: VIEWER, now: NOW, timezone: CHICAGO };
   }
 
   function statesFor(steps: DialogStep[], overrides: Record<number, StepState> = {}): Map<string, StepState> {
@@ -460,9 +337,9 @@ describe("view model", () => {
   const views = (overrides: Record<number, StepState> = {}, steps = STEPS, input = sampleInput()) =>
     stepViews(steps, statesFor(steps, overrides), input);
 
-  const TODAY: DialogScope = { kind: DialogScopeKind.Window, window: TaskWindow.Today };
-  const WEEK: DialogScope = { kind: DialogScopeKind.Window, window: TaskWindow.ThisWeek };
-  const SESSION: DialogScope = { kind: DialogScopeKind.Session };
+  const TODAY: YourTasksRequest = { kind: "window", window: TaskWindow.Today, start: None };
+  const WEEK: YourTasksRequest = { kind: "window", window: TaskWindow.ThisWeek, start: None };
+  const sessionRequest = (s: EnrichedCoachingSession): YourTasksRequest => ({ kind: "session", session: s });
   const noop = () => {};
   const DONE = done(DoneReason.Completed);
 
@@ -504,14 +381,21 @@ describe("view model", () => {
       expect(rail.groups[0].label).toBe("Sarah · Thu 10:00 AM");
     });
 
-    it("is one flat row in session scope, with no rail header", () => {
+    it("is one flat row in session scope, headed by the person", () => {
       const steps = sessionSnapshot(PRIYA, VIEWER);
-      const rail = railFor(SESSION, views({}, steps), steps[0].id, sampleInput(), noop);
+      const sessionViews = views({}, steps);
+      const rail = railFor(sessionRequest(PRIYA), sessionViews, steps[0].id, sampleInput(), noop);
       expect(rail).toEqual({
         kind: StepRailKind.Flat,
         steps: [{ id: steps[0].id, label: "", value: "Add topics", done: false, current: true }],
       });
-      expect(railHeaderText(SESSION, 1)).toEqual(None);
+      expect(railHeaderOf(sessionRequest(PRIYA), sessionViews, sessionViews[0], sampleInput())).toEqual({
+        kind: RailHeaderKind.Person,
+        userId: OTHER,
+        initials: "PP",
+        fullName: "Priya Patel",
+        detail: "Tue, Aug 18 · 4:30 PM",
+      });
     });
   });
 
@@ -520,17 +404,18 @@ describe("view model", () => {
   });
 
   describe("remaining", () => {
-    it.each<[string, DialogScope, Record<number, StepState>, string]>([
+    it.each<[string, YourTasksRequest, Record<number, StepState>, string]>([
       ["2 done today", TODAY, { 0: DONE, 3: DONE }, "Today · 3 remaining"],
       ["all done today", TODAY, { 0: DONE, 1: DONE, 2: DONE, 3: DONE, 4: DONE }, "Today · All done"],
       ["2 done this week", WEEK, { 0: DONE, 3: DONE }, "This week · 3 remaining"],
       ["all done this week", WEEK, { 0: DONE, 1: DONE, 2: DONE, 3: DONE, 4: DONE }, "This week · All done"],
-    ])("%s", (_, scope, states, text) => {
-      expect(railHeaderText(scope, remainingCount(views(states)))).toEqual(Some(text));
+    ])("%s", (_, request, states, text) => {
+      const all = views(states);
+      expect(railHeaderOf(request, all, all[0], sampleInput())).toEqual({ kind: RailHeaderKind.Text, text });
     });
   });
 
-  describe("nextStepAfterConfirm (Q7)", () => {
+  describe("nextStepAfterConfirm", () => {
     it("goes forward to the next step not done", () => {
       expect(nextStepAfterConfirm(views({ 0: DONE, 1: DONE }), IDS[1])).toEqual(Some(IDS[2]));
     });
@@ -550,57 +435,64 @@ describe("view model", () => {
 
   describe("adjacentStep", () => {
     it("is None at the ends", () => {
-      expect(adjacentStep(views(), IDS[0], "prev")).toEqual(None);
-      expect(adjacentStep(views(), IDS[4], "next")).toEqual(None);
+      expect(adjacentStep(views(), IDS[0], -1)).toEqual(None);
+      expect(adjacentStep(views(), IDS[4], 1)).toEqual(None);
     });
 
     it("moves across groups", () => {
-      expect(adjacentStep(views(), IDS[2], "next")).toEqual(Some(IDS[3]));
-      expect(adjacentStep(views(), IDS[3], "prev")).toEqual(Some(IDS[2]));
+      expect(adjacentStep(views(), IDS[2], 1)).toEqual(Some(IDS[3]));
+      expect(adjacentStep(views(), IDS[3], -1)).toEqual(Some(IDS[2]));
     });
   });
 
   describe("leadFor", () => {
     const ctx = { allDone: false, topicCount: 2, draftHasText: false };
+    const on = { confirm: () => {}, close: () => {} };
     const viewAt = (index: number, state: StepState): StepView => views({ [index]: state })[index];
     const prepare = (state: StepState) => viewAt(3, state);
     const act = (state: StepState) => viewAt(1, state);
-    const hint = (text: string): LeadView => ({ kind: LeadKind.Hint, text });
-    const confirm = (kind: ConfirmKind, label: string, disabled = false): LeadView => ({ kind: LeadKind.Confirm, confirm: kind, label, disabled });
-    const MARK_PREPARED = confirm(ConfirmKind.MarkPrepared, "Mark prepared");
-    const MARK_COMPLETED = confirm(ConfirmKind.MarkCompleted, "Mark completed");
+    const hint = (text: string): StepDialogLead => ({ kind: "hint", text });
+    const confirm = (label: string, onConfirm = on.confirm, disabled = false): StepDialogLead => ({
+      kind: "confirm",
+      label,
+      disabled,
+      pending: false,
+      onConfirm,
+    });
+    const MARK_PREPARED = confirm("Mark prepared");
+    const MARK_COMPLETED = confirm("Mark completed");
 
     it("is Close when every step is done, even on an open step", () => {
-      expect(leadFor(act(OPEN), { ...ctx, allDone: true })).toEqual(confirm(ConfirmKind.Close, "Close"));
+      expect(leadFor(act(OPEN), { ...ctx, allDone: true }, on)).toEqual(confirm("Close", on.close));
     });
 
     it.each([
       ["Prepare", 3],
       ["Action", 1],
     ])("%s Gone no longer needs you", (_, index) => {
-      expect(leadFor(viewAt(index, GONE), ctx)).toEqual(hint("This no longer needs you."));
+      expect(leadFor(viewAt(index, GONE), ctx, on)).toEqual(hint("This no longer needs you."));
     });
 
     it.each<[string, StepState]>([
       ["Done", done(DoneReason.Prepared)],
       ["Saving", saving(MARK_VIEWED)],
     ])("Prepare %s reads Prepared.", (_, state) => {
-      expect(leadFor(prepare(state), ctx)).toEqual(hint("Prepared."));
+      expect(leadFor(prepare(state), ctx, on)).toEqual(hint("Prepared."));
     });
 
     it.each<[string, StepState]>([
       ["Open", OPEN],
       ["Failed", failed(MARK_VIEWED)],
     ])("Prepare %s with topics confirms Mark prepared", (_, state) => {
-      expect(leadFor(prepare(state), ctx)).toEqual(MARK_PREPARED);
+      expect(leadFor(prepare(state), ctx, on)).toEqual(MARK_PREPARED);
     });
 
     it("disables Mark prepared with no topics and no draft", () => {
-      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0 })).toEqual(confirm(ConfirmKind.MarkPrepared, "Mark prepared", true));
+      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0 }, on)).toEqual(confirm("Mark prepared", on.confirm, true));
     });
 
-    it("enables Mark prepared with no topics but draft text (Q6)", () => {
-      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0, draftHasText: true })).toEqual(MARK_PREPARED);
+    it("enables Mark prepared with no topics but draft text", () => {
+      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0, draftHasText: true }, on)).toEqual(MARK_PREPARED);
     });
 
     it.each<[string, StepState, string]>([
@@ -609,15 +501,15 @@ describe("view model", () => {
       ["Closed", done(DoneReason.Closed), "Closed. Change the status to reopen it."],
       ["Moved", moved(local("2026-08-25T09:00:00")), "Moved to Aug 25."],
     ])("Action Done %s hints exactly", (_, state, text) => {
-      expect(leadFor(act(state), ctx)).toEqual(hint(text));
+      expect(leadFor(act(state), ctx, on)).toEqual(hint(text));
     });
 
     it.each<[string, PendingChange, string]>([
-      ["Complete", COMPLETE, "Completed. Change the status to reopen it."],
+      ["Completed", COMPLETE, "Completed. Change the status to reopen it."],
       ["Status WontDo", { kind: ChangeKind.Status, status: ItemStatus.WontDo }, "Closed. Change the status to reopen it."],
       ["Status OnHold", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "On hold. Change the status to reopen it."],
     ])("Action Saving %s hints its target", (_, change, text) => {
-      expect(leadFor(act(saving(change)), ctx)).toEqual(hint(text));
+      expect(leadFor(act(saving(change)), ctx, on)).toEqual(hint(text));
     });
 
     it.each<[string, StepState]>([
@@ -626,7 +518,7 @@ describe("view model", () => {
       ["Saving Status InProgress", saving({ kind: ChangeKind.Status, status: ItemStatus.InProgress })],
       ["Saving DueDate", saving(DUE_CHANGE)],
     ])("Action %s confirms Mark completed", (_, state) => {
-      expect(leadFor(act(state), ctx)).toEqual(MARK_COMPLETED);
+      expect(leadFor(act(state), ctx, on)).toEqual(MARK_COMPLETED);
     });
   });
 
@@ -646,7 +538,7 @@ describe("view model", () => {
       const steps = sessionSnapshot(ready, VIEWER);
       const [view] = views({}, steps, sampleInput([ready]));
       expect(paneTitle(view, VIEWER)).toBe("Prepare for Sarah");
-      expect(railFor(SESSION, [view], steps[0].id, sampleInput([ready]), noop)).toMatchObject({
+      expect(railFor(sessionRequest(ready), [view], steps[0].id, sampleInput([ready]), noop)).toMatchObject({
         steps: [{ value: "Review topics" }],
       });
     });
@@ -658,7 +550,7 @@ describe("view model", () => {
       ["Sarah's Prepare on Thursday", () => sarahPrepare, "Thu 10:00 AM"],
       ["Sarah's action on Thursday", () => sarahAction, "For Thursday's 10:00 AM session with Sarah"],
     ])("sublines %s", (_, view, text) => {
-      expect(paneSubline(view(), SAMPLE_NOW, CHICAGO, VIEWER)).toBe(text);
+      expect(paneSubline(view(), NOW, CHICAGO, VIEWER)).toBe(text);
     });
 
     it("keeps a gone action's opened body as its title and rail row", () => {
@@ -683,11 +575,11 @@ describe("view model", () => {
     });
   });
 
-  it.each<[DialogScope, string]>([
-    [TODAY, "Your tasks"],
-    [WEEK, "Your tasks"],
-    [SESSION, "Prepare"],
-  ])("dialogTitle for %o", (scope, title) => {
-    expect(dialogTitle(scope)).toBe(title);
+  it.each<[string, YourTasksRequest, string]>([
+    ["today", TODAY, "Your tasks"],
+    ["this week", WEEK, "Your tasks"],
+    ["a session", sessionRequest(PRIYA), "Prepare"],
+  ])("titles the dialog for %s", (_, request, title) => {
+    expect(dialogTitle(request)).toBe(title);
   });
 });

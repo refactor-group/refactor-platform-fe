@@ -449,8 +449,7 @@ export namespace EntityApi {
     };
   };
 
-  /** Whether an SWR key (a URL or a `[url, params]` tuple) targets `baseUrl`. */
-  export const targetsBaseUrl = (key: unknown, baseUrl: string) => {
+  const targetsBaseUrl = (key: unknown, baseUrl: string) => {
     if (typeof key === "string") return key.includes(baseUrl);
     if (Array.isArray(key) && typeof key[0] === "string") {
       return key[0].includes(baseUrl);
@@ -540,10 +539,6 @@ export namespace EntityApi {
     const { run, isLoading, error } = useWriteState();
     const { mutate } = useSWRConfig();
 
-    /**
-     * Executes an async operation while managing loading and error states.
-     * Also invalidates the entity cache after successful operations.
-     */
     const executeWithState = <R>(
       operation: () => Promise<R>,
       deletedId: Option<Id> = None

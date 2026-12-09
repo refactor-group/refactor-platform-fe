@@ -145,7 +145,7 @@ export const useCoachingSessionTopicList = (coachingSessionId: Id) => {
 };
 
 /** `topics` in `orderedIds` order; ids not in the list are skipped. */
-export function reorderedTopics(topics: CoachingSessionTopic[], orderedIds: Id[]): CoachingSessionTopic[] {
+function reorderedTopics(topics: CoachingSessionTopic[], orderedIds: Id[]): CoachingSessionTopic[] {
   const byId = new Map(topics.map((topic) => [topic.id, topic]));
   return orderedIds.flatMap((id) => {
     const topic = byId.get(id);
@@ -153,18 +153,12 @@ export function reorderedTopics(topics: CoachingSessionTopic[], orderedIds: Id[]
   });
 }
 
-/**
- * Topic writes that take the session id per call, so one hook serves many
- * sessions. Each success revalidates that session's topics as
- * useEntityMutation does; a delete drops the topic's own keys unrefetched.
- */
+/** Topic writes that take the session id per call, so one hook serves many sessions. */
 export const useCoachingSessionTopicWrites = () => {
   const { mutate } = useSWRConfig();
   const { run: write, isLoading, error } = EntityApi.useWriteState();
 
   const revalidate = (sessionId: Id) => EntityApi.invalidateEntityCache(mutate, topicsUrl(sessionId));
-  const revalidateAfterDelete = (sessionId: Id, topicId: Id) =>
-    EntityApi.invalidateAfterDelete(mutate, topicsUrl(sessionId), topicId);
 
   return {
     create: (sessionId: Id, body: string) =>
@@ -174,7 +168,7 @@ export const useCoachingSessionTopicWrites = () => {
     delete: (sessionId: Id, topicId: Id) =>
       write(
         () => CoachingSessionTopicApi.delete(sessionId, topicId),
-        () => revalidateAfterDelete(sessionId, topicId)
+        () => EntityApi.invalidateAfterDelete(mutate, topicsUrl(sessionId), topicId)
       ),
     // The response is the authoritative list, so it replaces the optimistic one without a refetch.
     reorder: (sessionId: Id, orderedIds: Id[]) =>

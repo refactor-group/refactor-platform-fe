@@ -2,24 +2,14 @@ import { test, expect, type Page, type BrowserContext, type Request } from '@pla
 import {
   setupAuthentication,
   mockCommonApiRoutes,
-  mockRelationship,
   sessionParticipants,
   MOCK_USER_ID,
-  COACH_VIEWER,
+  json,
+  relationship,
 } from './helpers'
 
 test.use({ timezoneId: 'America/Chicago', locale: 'en-US' })
 
-const seat = (name: string) => {
-  const [first_name, last_name] = name.split(' ')
-  return { first_name, last_name }
-}
-const relationship = (id: string, coacheeId: string, coachee: string) =>
-  mockRelationship(
-    id,
-    { coach_id: MOCK_USER_ID, coachee_id: coacheeId, viewer: COACH_VIEWER },
-    { coach: seat('Test User'), coachee: seat(coachee) }
-  )
 type Relationship = ReturnType<typeof relationship>
 
 const EHAB = relationship('rel-ehab', 'user-ehab', 'Ehab Haddad')
@@ -85,8 +75,6 @@ const GOAL = {
   created_at: '2026-08-01T12:00:00Z',
   updated_at: '2026-08-01T12:00:00Z',
 }
-
-const json = (data: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
 
 interface Backend {
   topics: Map<string, Topic[]>

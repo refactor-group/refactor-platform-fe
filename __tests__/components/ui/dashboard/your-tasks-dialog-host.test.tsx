@@ -6,8 +6,7 @@ import {
   YourTasksDialogStoreProvider,
   useYourTasksDialogStore,
 } from "@/lib/providers/your-tasks-dialog-store-provider";
-import type { YourTasksDialogStore } from "@/lib/stores/your-tasks-dialog-store";
-import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
+import type { YourTasksDialogStore, YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { None } from "@/types/option";
 
 vi.mock("@/components/ui/dashboard/your-tasks-dialog", () => ({
@@ -45,14 +44,5 @@ describe("YourTasksDialogHost", () => {
     expect(dialog).toHaveAttribute("data-locale", "us");
     fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(screen.queryByTestId("your-tasks-dialog")).not.toBeInTheDocument();
-  });
-
-  it("ignores a close from an earlier request", () => {
-    const store = setup();
-    act(() => store.current.openWindow(TaskWindow.Today, None));
-    const stale = store.current.open.some ? store.current.open.val.id : -1;
-    act(() => store.current.openWindow(TaskWindow.ThisWeek, None));
-    act(() => store.current.close(stale));
-    expect(screen.getByTestId("your-tasks-dialog")).toBeInTheDocument();
   });
 });

@@ -2,18 +2,10 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { YourTasksActionStep } from "@/components/ui/dashboard/your-tasks-action-step";
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
-import { DoneReason, StepStateKind } from "@/lib/your-tasks-dialog-state";
 import type { Action } from "@/types/action";
 import { None, Some } from "@/types/option";
-import {
-  CHICAGO,
-  VIEWER,
-  actionBody,
-  actionView,
-  clickLink,
-  dueAction,
-  local,
-} from "./your-tasks-dialog-fixtures";
+import { CHICAGO, NOW, VIEWER, dueAction, local } from "../../../lib/your-tasks-fixtures";
+import { SESSION, clickLink } from "./your-tasks-dialog-fixtures";
 import { createMockGoal } from "../../../test-utils";
 
 const h = vi.hoisted(() => ({
@@ -39,11 +31,23 @@ vi.mock("@/lib/api/coaching-sessions", async (importOriginal) => ({
 }));
 vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO }));
 
-function renderStep(action: Action = dueAction(), view = actionView(action)) {
+function renderStep(action: Action = dueAction(), done = false) {
   const onClose = vi.fn();
-  const body = actionBody(view);
-  render(<YourTasksActionStep body={body} viewerId={VIEWER} timezone={CHICAGO} locale="us" onClose={onClose} />);
-  return { onClose, body };
+  render(
+    <YourTasksActionStep
+      action={action}
+      session={SESSION}
+      done={done}
+      now={NOW}
+      onStatusChange={vi.fn()}
+      onDueDateChange={vi.fn()}
+      viewerId={VIEWER}
+      timezone={CHICAGO}
+      locale="us"
+      onClose={onClose}
+    />
+  );
+  return { onClose };
 }
 
 describe("YourTasksActionStep", () => {
@@ -83,7 +87,7 @@ describe("YourTasksActionStep", () => {
 
   it("mutes the date once the step is done", () => {
     const action = dueAction({ due_by: Some(local("2026-08-21T12:00:00")) });
-    renderStep(action, actionView(action, { kind: StepStateKind.Done, reason: DoneReason.Completed }));
+    renderStep(action, true);
     expect(screen.getByText("Fri, Aug 21")).toHaveClass("text-muted-foreground");
   });
 

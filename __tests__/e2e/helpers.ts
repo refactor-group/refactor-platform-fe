@@ -200,6 +200,22 @@ export function sessionParticipants(
   return relationship.participants
 }
 
+const seat = (name: string) => {
+  const [first_name, last_name] = name.split(' ')
+  return { first_name, last_name }
+}
+
+/** The signed-in user coaching `coachee` ("First Last"). */
+export const relationship = (id: string, coacheeId: string, coachee: string) =>
+  mockRelationship(
+    id,
+    { coach_id: MOCK_USER_ID, coachee_id: coacheeId, viewer: COACH_VIEWER },
+    { coach: seat('Test User'), coachee: seat(coachee) }
+  )
+
+/** A 200 JSON response wrapping `data` the way the backend does. */
+export const json = (data: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
+
 export const SINGLE_RELATIONSHIP = [mockRelationship('rel-1')]
 
 export const MULTIPLE_RELATIONSHIPS = [

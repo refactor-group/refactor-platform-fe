@@ -1,37 +1,17 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DateTime } from "ts-luxon";
+import type { DateTime } from "ts-luxon";
 import { YourTasksCards } from "@/components/ui/dashboard/your-tasks-cards";
 import { YourTasksDialogHost } from "@/components/ui/dashboard/your-tasks-dialog-host";
 import { YourTasksDialogStoreProvider } from "@/lib/providers/your-tasks-dialog-store-provider";
-import { sessionStartIn, toSessionDate } from "@/lib/session-window";
-import { RelationshipKind } from "@/types/coaching-relationship";
-import type { EnrichedCoachingSession } from "@/types/coaching-session";
+import { sessionStartIn } from "@/lib/session-window";
 import { Some } from "@/types/option";
-import { createMockEnrichedSession, mockParticipants } from "../test-utils";
+import { CHICAGO, NOW, VIEWER, personSession } from "../lib/your-tasks-fixtures";
 
-// The real chain: card click → store → host → dialog hook → task data, with only the data hooks mocked.
+const session = (id: string, start: string, first: string) => personSession(id, first, "Tran", start, { topics: Some([]) });
 
-const TZ = "America/Chicago";
-const VIEWER = "coach-1";
-const NOW = DateTime.fromISO("2026-11-19T10:00:00", { zone: TZ });
-const local = (iso: string) => DateTime.fromISO(iso, { zone: TZ });
-
-function session(id: string, start: string, first: string): EnrichedCoachingSession {
-  return createMockEnrichedSession({
-    id,
-    date: toSessionDate(local(start)),
-    topics: Some([]),
-    participants: Some(
-      mockParticipants(VIEWER, "coachee-1", RelationshipKind.Coaching, {
-        coachee: { first_name: first, last_name: "Tran" },
-      })
-    ),
-  });
-}
-
-const TODAY = session("s-today", "2026-11-19T14:00:00", "Priya");
-const FRIDAY = session("s-friday", "2026-11-20T16:30:00", "Avery");
+const TODAY = session("s-today", "2026-08-18T16:30:00", "Priya");
+const FRIDAY = session("s-friday", "2026-08-21T16:30:00", "Avery");
 
 const h = vi.hoisted(() => ({ noop: () => {}, weeks: new Map<number, unknown>(), none: [] as unknown[], actions: new Map() }));
 
@@ -40,7 +20,7 @@ function weekOfSessions(start: DateTime) {
   const key = start.toMillis();
   if (!h.weeks.has(key)) {
     const sessions = [TODAY, FRIDAY].filter((s) => {
-      const at = sessionStartIn(s.date, TZ);
+      const at = sessionStartIn(s.date, CHICAGO);
       return at >= start && at < start.plus({ days: 7 });
     });
     h.weeks.set(key, { sessions, isLoading: false, isError: false, refresh: h.noop });
@@ -49,7 +29,7 @@ function weekOfSessions(start: DateTime) {
 }
 
 vi.mock("@/lib/hooks/use-now", () => ({ useNow: () => NOW }));
-vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => TZ }));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO }));
 vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (select: (s: { userId: string }) => unknown) => select({ userId: VIEWER }),
 }));

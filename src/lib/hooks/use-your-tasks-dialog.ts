@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ResultAsync } from "neverthrow";
 import type { DateTime } from "ts-luxon";
+import type { Draft } from "@/components/ui/coaching-sessions/topic-section-content";
 import type { StepDialogLead, StepRail } from "@/components/ui/step-dialog";
 import { useActionMutation } from "@/lib/api/actions";
 import { useCoachingSessionTopicWrites } from "@/lib/api/coaching-session-topics";
@@ -12,45 +13,44 @@ import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWeekAt } from "@/lib/hooks/use-week-at";
 import { useWeekSessions } from "@/lib/hooks/use-week-sessions";
 import { type YourTasksState, YourTasksStateKind, useYourTasks } from "@/lib/hooks/use-your-tasks";
-import { participantName, otherParticipantInSession } from "@/lib/participants";
-import { initialsOf } from "@/lib/people";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
-import { sessionStartIn } from "@/lib/session-window";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { toast } from "@/lib/toast";
 import { prefersReducedMotion } from "@/lib/utils/motion";
 import { CURRENT_WEEK, weekOffsetOf } from "@/lib/week-grid/week";
-import { type TaskInput, TaskKind } from "@/lib/your-tasks";
-import { personHeaderDetail, saveErrorMessage, topicSaveErrorMessage } from "@/lib/your-tasks-copy";
+import { type TaskInput, TaskKind, startOf } from "@/lib/your-tasks";
+import { saveErrorMessage, topicAddErrorMessage, topicSaveErrorMessage, tryAgainLabel } from "@/lib/your-tasks-copy";
 import {
-  ConfirmKind,
-  type DialogScope,
-  DialogScopeKind,
-  type DialogStep,
-  type LeadView,
-  LeadKind,
-  type StepEvent,
-  StepEventKind,
+  type RailHeader,
   type StepView,
   adjacentStep,
   dialogTitle,
-  initialState,
-  isStepDone,
   leadFor,
-  liveFacts,
   nextStepAfterConfirm,
   paneSubline,
   paneTitle,
   positionOf,
   railFor,
-  railHeaderText,
-  remainingCount,
+  railHeaderOf,
   sessionSnapshot,
   snapshotSteps,
-  stepTransition,
   stepViews,
+  topicCountOf,
 } from "@/lib/your-tasks-dialog-model";
-import { ChangeKind, type PendingChange, PrepareStage, type StepState, StepStateKind } from "@/lib/your-tasks-dialog-state";
+import {
+  ChangeKind,
+  type DialogStep,
+  type PendingChange,
+  type StepEvent,
+  StepEventKind,
+  type StepState,
+  StepStateKind,
+  initialState,
+  isStepDone,
+  liveFacts,
+  stateOf,
+  stepTransition,
+} from "@/lib/your-tasks-dialog-state";
 import type { Action } from "@/types/action";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { type Id, ItemStatus } from "@/types/general";
@@ -58,53 +58,20 @@ import { type Option, None, Some } from "@/types/option";
 
 export const YOUR_TASKS_SAVE_TOAST = "your-tasks-save";
 const ADVANCE_MS = 600;
-const TRY_AGAIN = "Try again";
 
-export enum RailHeaderKind {
-  Text = "text",
-  Person = "person",
+export interface TopicEdits {
+  onCreate: (body: string) => ResultAsync<void, unknown>;
+  onEdit: (id: Id, body: string) => void;
+  onDelete: (id: Id) => void;
+  onReorder: (orderedIds: Id[]) => void;
 }
 
-export type RailHeader =
-  | { kind: RailHeaderKind.Text; text: string }
-  | { kind: RailHeaderKind.Person; userId: Id; initials: string; fullName: string; detail: string };
-
-export enum CurrentBodyKind {
-  Prepare = "prepare",
-  Action = "action",
-}
-
-export interface Draft {
-  value: string;
-  onChange: (value: string) => void;
-}
-
-export type CurrentBody =
-  | {
-      kind: CurrentBodyKind.Prepare;
-      view: StepView;
-      draft: Draft;
-      onCreate: (body: string) => ResultAsync<void, unknown>;
-      onEdit: (id: Id, body: string) => void;
-      onDelete: (id: Id) => void;
-      onReorder: (orderedIds: Id[]) => void;
-    }
-  | {
-      kind: CurrentBodyKind.Action;
-      view: StepView;
-      /** The briefing's clock, in the user's zone. */
-      now: DateTime;
-      onStatusChange: (status: ItemStatus) => void;
-      onDueDateChange: (date: DateTime) => void;
-    };
-
-export interface YourTasksDialogModel {
+/** StepDialog's props for the current step. */
+export interface StepDialogFields {
   title: string;
-  railHeader: RailHeader;
   rail: StepRail;
   stepTitle: string;
   stepSubline: string;
-  /** True on action steps. */
   titleClamp: boolean;
   lead: StepDialogLead;
   position: { index: number; total: number };
@@ -112,7 +79,18 @@ export interface YourTasksDialogModel {
   onNext: Option<() => void>;
   /** The current step id. */
   focusKey: string;
-  current: CurrentBody;
+}
+
+export interface YourTasksDialogModel {
+  dialog: StepDialogFields;
+  railHeader: RailHeader;
+  view: StepView;
+  /** The briefing's clock, in the user's zone. */
+  now: DateTime;
+  draft: Draft;
+  topicEdits: TopicEdits;
+  onStatusChange: (status: ItemStatus) => void;
+  onDueDateChange: (date: DateTime) => void;
 }
 
 type LoadedTasks = Extract<YourTasksState, { kind: YourTasksStateKind.Loaded }>;
@@ -143,18 +121,8 @@ const SAVED: StepEvent = { kind: StepEventKind.Saved };
 const SAVE_FAILED: StepEvent = { kind: StepEventKind.SaveFailed };
 const RETRY: StepEvent = { kind: StepEventKind.Retry };
 
-function scopeOf(request: YourTasksRequest): DialogScope {
-  return request.kind === "window" ? { kind: DialogScopeKind.Window, window: request.window } : { kind: DialogScopeKind.Session };
-}
-
 function sessionOf(request: YourTasksRequest): Option<EnrichedCoachingSession> {
   return request.kind === "session" ? Some(request.session) : None;
-}
-
-function stateOf(states: ReadonlyMap<string, StepState>, stepId: string): StepState {
-  const state = states.get(stepId);
-  if (!state) throw new Error(`No state for step ${stepId}`);
-  return state;
 }
 
 function withStates(snapshot: Snapshot, next: (step: DialogStep, state: StepState) => StepState): Snapshot {
@@ -229,7 +197,7 @@ function useLastLoaded(state: YourTasksState): Option<LoadedTasks> {
 function useSessionScopeInput(session: Option<EnrichedCoachingSession>, now: DateTime): TaskInput {
   const viewerId = useAuthStore((s) => s.userId);
   const timezone = useUserTimezone();
-  const offset = session.some ? weekOffsetOf(sessionStartIn(session.val.date, timezone), now, timezone) : CURRENT_WEEK;
+  const offset = session.some ? weekOffsetOf(startOf(session.val, timezone), now, timezone) : CURRENT_WEEK;
   const week = useWeekSessions(useWeekAt(offset, now, timezone));
   const loaded = !week.isLoading && !week.isError;
   const sessions = useMemo(
@@ -266,14 +234,8 @@ function useSteps(request: YourTasksRequest, live: Option<LiveInput>, tasks: Opt
   return { snapshot, dispatch };
 }
 
-interface PendingAdvance {
-  stepId: string;
-  timer: ReturnType<typeof setTimeout>;
-}
-
-/** The 600ms advance after a footer confirm. */
 function useAdvance() {
-  const pendingRef = useRef<Option<PendingAdvance>>(None);
+  const pendingRef = useRef<Option<{ stepId: string; timer: ReturnType<typeof setTimeout> }>>(None);
   const [pending, setPending] = useState(false);
   const clear = () => {
     if (pendingRef.current.some) clearTimeout(pendingRef.current.val.timer);
@@ -282,9 +244,6 @@ function useAdvance() {
   const cancel = () => {
     clear();
     setPending(false);
-  };
-  const cancelFor = (stepId: string) => {
-    if (pendingRef.current.some && pendingRef.current.val.stepId === stepId) cancel();
   };
   const schedule = (stepId: string, move: () => void) => {
     cancel();
@@ -298,74 +257,52 @@ function useAdvance() {
     pendingRef.current = Some({ stepId, timer });
   };
   useEffect(() => clear, []);
-  return { pending, schedule, cancel, cancelFor };
-}
-
-/** The current step's add-field text, owned by the step it was typed on. */
-function useDraft(currentId: Option<string>) {
-  const [draft, setDraft] = useState({ stepId: "", value: "" });
-  const onStep = currentId.some && draft.stepId === currentId.val;
   return {
-    value: onStep ? draft.value : "",
-    onChange: (value: string) => {
-      if (currentId.some) setDraft({ stepId: currentId.val, value });
+    pending,
+    schedule,
+    cancel,
+    // A failed save stops only its own step's advance.
+    cancelFor: (stepId: string) => {
+      if (pendingRef.current.some && pendingRef.current.val.stepId === stepId) cancel();
     },
-    reset: () => setDraft({ stepId: "", value: "" }),
-    clearFor: (stepId: string) => setDraft((d) => (d.stepId === stepId ? { ...d, value: "" } : d)),
   };
 }
 
-interface Saver {
-  run: (step: DialogStep, state: StepState) => void;
+/** The add field's text, tagged with its step so a late topic save clears only that step's draft. */
+interface DraftState {
+  stepId: Option<string>;
+  value: string;
 }
 
-type ChangeRunner = (step: DialogStep, change: PendingChange) => ResultAsync<void, unknown>;
+const NO_DRAFT: DraftState = { stepId: None, value: "" };
+
+function isFor(draft: DraftState, stepId: string): boolean {
+  return draft.stepId.some && draft.stepId.val === stepId;
+}
+
+function useDraft(currentId: Option<string>) {
+  const [draft, setDraft] = useState<DraftState>(NO_DRAFT);
+  return {
+    value: currentId.some && isFor(draft, currentId.val) ? draft.value : "",
+    onChange: (value: string) => {
+      if (currentId.some) setDraft({ stepId: Some(currentId.val), value });
+    },
+    reset: () => setDraft(NO_DRAFT),
+    clearFor: (stepId: string) => setDraft((d) => (isFor(d, stepId) ? { ...d, value: "" } : d)),
+  };
+}
 
 function fromPromise(promise: () => Promise<unknown>): ResultAsync<void, unknown> {
   return ResultAsync.fromPromise(promise(), (error) => error).map(() => undefined);
 }
 
-function showSaveError(message: string, retry: () => void): void {
-  toast.error(message, { id: YOUR_TASKS_SAVE_TOAST, action: { label: TRY_AGAIN, onClick: retry } });
+function showSaveError(message: string, retry: Option<() => void>): void {
+  const action = retry.some ? { action: { label: tryAgainLabel, onClick: retry.val } } : {};
+  toast.error(message, { id: YOUR_TASKS_SAVE_TOAST, ...action });
 }
 
 function dismissSaveError(): void {
   toast.dismiss(YOUR_TASKS_SAVE_TOAST);
-}
-
-/** Runs a Saving state's change, feeding the result back into the machine. */
-function saverFor(
-  runChange: ChangeRunner,
-  latestStates: () => ReadonlyMap<string, StepState>,
-  dispatch: (action: StepsAction) => void,
-  onFailed: (stepId: string) => void
-): Saver {
-  const send = (step: DialogStep, event: StepEvent) => dispatch({ kind: StepsActionKind.Event, stepId: step.id, event });
-  const retry = (step: DialogStep, self: Saver) => {
-    const state = stateOf(latestStates(), step.id);
-    const next = stepTransition(step, state, RETRY);
-    if (next === state) return;
-    send(step, RETRY);
-    self.run(step, next);
-  };
-  const saver: Saver = {
-    run: (step, state) => {
-      if (state.kind !== StepStateKind.Saving || state.acknowledged) return;
-      runChange(step, state.change).match(
-        () => {
-          dismissSaveError();
-          send(step, SAVED);
-          saver.run(step, stepTransition(step, state, SAVED));
-        },
-        () => {
-          send(step, SAVE_FAILED);
-          onFailed(step.id);
-          showSaveError(saveErrorMessage(state.change), () => retry(step, saver));
-        }
-      );
-    },
-  };
-  return saver;
 }
 
 function liveActionOf(views: StepView[], step: DialogStep): Action {
@@ -374,37 +311,45 @@ function liveActionOf(views: StepView[], step: DialogStep): Action {
   return view.action.val;
 }
 
-interface ChangeEffects {
-  topics: ReturnType<typeof useCoachingSessionTopicWrites>;
-  updateAction: (id: Id, action: Action) => Promise<Action>;
-  latestViews: () => StepView[];
-  refresh: () => void;
-  clearDraft: (stepId: string) => void;
+function useLatest<T>(value: T): () => T {
+  const ref = useRef(value);
+  useEffect(() => {
+    ref.current = value;
+  });
+  return () => ref.current;
 }
 
-function changeRunner({ topics, updateAction, latestViews, refresh, clearDraft }: ChangeEffects): ChangeRunner {
+type Topics = ReturnType<typeof useCoachingSessionTopicWrites>;
+
+interface SaverDeps {
+  topics: Topics;
+  refresh: () => void;
+  latestViews: () => StepView[];
+  latestStates: () => ReadonlyMap<string, StepState>;
+  dispatch: (action: StepsAction) => void;
+  clearDraft: (stepId: string) => void;
+  onFailed: (stepId: string) => void;
+}
+
+/** Runs a Saving state's change, feeding the result back into the machine. */
+function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearDraft, onFailed }: SaverDeps) {
+  const { update: updateAction } = useActionMutation();
+  const send = (step: DialogStep, event: StepEvent) => dispatch({ kind: StepsActionKind.Event, stepId: step.id, event });
+
   const updateWith = (step: DialogStep, fields: Pick<Action, "status"> | Pick<Action, "due_by">) => {
     const action = liveActionOf(latestViews(), step);
     return fromPromise(() => updateAction(action.id, { ...action, ...fields }));
   };
-  return (step, change) => {
+
+  const runChange = (step: DialogStep, change: PendingChange): ResultAsync<void, unknown> => {
     switch (change.kind) {
-      case ChangeKind.MarkPrepared:
-        switch (change.stage) {
-          case PrepareStage.AddTopic: {
-            const { text } = change;
-            if (text.none) throw new Error(`Step ${step.id} adds a topic without text`);
-            return fromPromise(() => topics.create(step.sessionId, text.val.trim())).map(() => clearDraft(step.id));
-          }
-          case PrepareStage.MarkViewed:
-            return fromPromise(() => CoachingSessionViewApi.markViewed(step.sessionId)).map(() => refresh());
-          default: {
-            const _exhaustive: never = change.stage;
-            throw new Error(`Unhandled prepare stage: ${_exhaustive}`);
-          }
-        }
-      case ChangeKind.Complete:
-        return updateWith(step, { status: ItemStatus.Completed });
+      case ChangeKind.MarkPrepared: {
+        const { text } = change;
+        const sessionId = step.session.id;
+        return text.some
+          ? fromPromise(() => topics.create(sessionId, text.val)).map(() => clearDraft(step.id))
+          : fromPromise(() => CoachingSessionViewApi.markViewed(sessionId)).map(() => refresh());
+      }
       case ChangeKind.Status:
         return updateWith(step, { status: change.status });
       case ChangeKind.DueDate:
@@ -415,69 +360,141 @@ function changeRunner({ topics, updateAction, latestViews, refresh, clearDraft }
       }
     }
   };
-}
 
-function topicEdits(topics: ChangeEffects["topics"], sessionId: Id, refresh: () => void) {
-  const attempt = (call: () => Promise<unknown>) => {
-    void fromPromise(call).match(
+  function run(step: DialogStep, state: StepState): void {
+    if (state.kind !== StepStateKind.Saving || state.acknowledged) return;
+    runChange(step, state.change).match(
       () => {
         dismissSaveError();
-        refresh();
+        send(step, SAVED);
+        run(step, stepTransition(step, state, SAVED));
       },
-      () => showSaveError(topicSaveErrorMessage, () => attempt(call))
+      () => {
+        send(step, SAVE_FAILED);
+        onFailed(step.id);
+        showSaveError(saveErrorMessage(state.change), Some(() => retry(step)));
+      }
     );
+  }
+
+  function retry(step: DialogStep): void {
+    const state = stateOf(latestStates(), step.id);
+    const next = stepTransition(step, state, RETRY);
+    if (next === state) return;
+    send(step, RETRY);
+    run(step, next);
+  }
+
+  return run;
+}
+
+function topicEditsFor(topics: Topics, sessionId: Id, refresh: () => void): TopicEdits {
+  const saved = () => {
+    dismissSaveError();
+    refresh();
   };
-  const addError = saveErrorMessage({ kind: ChangeKind.MarkPrepared, stage: PrepareStage.AddTopic, text: None });
+  const attempt = (call: () => Promise<unknown>) => {
+    void fromPromise(call).match(saved, () => showSaveError(topicSaveErrorMessage, Some(() => attempt(call))));
+  };
   return {
-    onCreate: (body: string) =>
+    onCreate: (body) =>
       fromPromise(() => topics.create(sessionId, body))
-        .map(() => {
-          dismissSaveError();
-          refresh();
-        })
+        .map(saved)
         .mapErr((error) => {
-          toast.error(addError, { id: YOUR_TASKS_SAVE_TOAST });
+          showSaveError(topicAddErrorMessage, None);
           return error;
         }),
-    onEdit: (id: Id, body: string) => attempt(() => topics.update(sessionId, id, { body })),
-    onDelete: (id: Id) => attempt(() => topics.delete(sessionId, id)),
-    onReorder: (orderedIds: Id[]) => attempt(() => topics.reorder(sessionId, orderedIds)),
+    onEdit: (id, body) => attempt(() => topics.update(sessionId, id, { body })),
+    onDelete: (id) => attempt(() => topics.delete(sessionId, id)),
+    onReorder: (orderedIds) => attempt(() => topics.reorder(sessionId, orderedIds)),
   };
 }
 
-function topicCountOf(session: EnrichedCoachingSession): number {
-  return session.topics.some ? session.topics.val.length : 0;
+interface HandlerDeps {
+  current: StepView;
+  dispatch: (action: StepsAction) => void;
+  save: (step: DialogStep, state: StepState) => void;
+  advance: ReturnType<typeof useAdvance>;
+  latestViews: () => StepView[];
+  moveTo: (id: string) => void;
+  draftText: string;
+  onClose: () => void;
 }
 
-function railHeaderOf(scope: DialogScope, views: StepView[], current: StepView, input: TaskInput): RailHeader {
-  const text = railHeaderText(scope, remainingCount(views));
-  if (text.some) return { kind: RailHeaderKind.Text, text: text.val };
-  const detail = personHeaderDetail(sessionStartIn(current.session.date, input.timezone));
-  const other = otherParticipantInSession(current.session, input.viewerId);
-  if (other.none) return { kind: RailHeaderKind.Text, text: detail };
-  const { id, first_name, last_name } = other.val;
-  return { kind: RailHeaderKind.Person, userId: id, initials: initialsOf(first_name, last_name), fullName: participantName(other.val), detail };
+function handlersFor({ current, dispatch, save, advance, latestViews, moveTo, draftText, onClose }: HandlerDeps) {
+  const { step } = current;
+  const apply = (event: StepEvent): Option<StepState> => {
+    const next = stepTransition(step, current.state, event);
+    if (next === current.state) return None;
+    dispatch({ kind: StepsActionKind.Event, stepId: step.id, event });
+    return Some(next);
+  };
+  return {
+    confirmStep: () => {
+      const next = apply({ kind: StepEventKind.Confirm, pendingText: draftText });
+      if (next.none) return;
+      if (isStepDone(next.val)) {
+        advance.schedule(step.id, () => {
+          const target = nextStepAfterConfirm(latestViews(), step.id);
+          if (target.some) moveTo(target.val);
+        });
+      }
+      save(step, next.val);
+    },
+    bodyChange: (change: PendingChange) => {
+      const next = apply({ kind: StepEventKind.BodyChange, change });
+      if (next.some) save(step, next.val);
+    },
+    navigate: (id: string) => {
+      advance.cancel();
+      moveTo(id);
+    },
+    close: () => {
+      advance.cancel();
+      onClose();
+    },
+  };
 }
 
-function dialogLead(lead: LeadView, onConfirm: (confirm: ConfirmKind) => void): StepDialogLead {
-  switch (lead.kind) {
-    case LeadKind.Confirm:
-      return { kind: "confirm", label: lead.label, disabled: lead.disabled, pending: false, onConfirm: () => onConfirm(lead.confirm) };
-    case LeadKind.Hint:
-      return { kind: "hint", text: lead.text };
-    default: {
-      const _exhaustive: never = lead;
-      throw new Error(`Unhandled lead: ${JSON.stringify(_exhaustive)}`);
-    }
-  }
+interface ModelInput {
+  request: YourTasksRequest;
+  views: StepView[];
+  current: StepView;
+  live: LiveInput;
+  draft: Draft;
+  advancing: boolean;
+  handlers: ReturnType<typeof handlersFor>;
+  topicEdits: TopicEdits;
 }
 
-function useLatest<T>(value: T): () => T {
-  const ref = useRef(value);
-  useEffect(() => {
-    ref.current = value;
-  });
-  return () => ref.current;
+function dialogModelOf({ request, views, current, live, draft, advancing, handlers, topicEdits }: ModelInput): YourTasksDialogModel {
+  const { input, now } = live;
+  const { step } = current;
+  const allDone = views.every((view) => isStepDone(view.state)) && !advancing;
+  const ctx = { allDone, topicCount: topicCountOf(current.session), draftHasText: draft.value.trim().length > 0 };
+  const prev = adjacentStep(views, step.id, -1);
+  const next = adjacentStep(views, step.id, 1);
+  return {
+    dialog: {
+      title: dialogTitle(request),
+      rail: railFor(request, views, step.id, input, handlers.navigate),
+      stepTitle: paneTitle(current, input.viewerId),
+      stepSubline: paneSubline(current, now, input.timezone, input.viewerId),
+      titleClamp: step.kind === TaskKind.ActionDue,
+      lead: leadFor(current, ctx, { confirm: handlers.confirmStep, close: handlers.close }),
+      position: positionOf(views, step.id),
+      onPrev: prev.some ? Some(() => handlers.navigate(prev.val)) : None,
+      onNext: next.some ? Some(() => handlers.navigate(next.val)) : None,
+      focusKey: step.id,
+    },
+    railHeader: railHeaderOf(request, views, current, input),
+    view: current,
+    now: now.setZone(input.timezone),
+    draft,
+    topicEdits,
+    onStatusChange: (status) => handlers.bodyChange({ kind: ChangeKind.Status, status }),
+    onDueDateChange: (dueBy) => handlers.bodyChange({ kind: ChangeKind.DueDate, dueBy }),
+  };
 }
 
 /** The Your tasks dialog's state and side effects; None until its first usable input. */
@@ -490,116 +507,29 @@ export function useYourTasksDialog(request: YourTasksRequest, onClose: () => voi
   const advance = useAdvance();
 
   const views = snapshot.some && live.some ? stepViews(snapshot.val.steps, snapshot.val.states, live.val.input) : [];
-  const currentView = views.find((view) => currentId.some && view.step.id === currentId.val);
   const latestViews = useLatest(views);
   const latestStates = useLatest(snapshot.some ? snapshot.val.states : new Map<string, StepState>());
   const topics = useCoachingSessionTopicWrites();
-  const { update: updateAction } = useActionMutation();
   const refresh = useRefreshCoachingSessions();
-  const runChange = changeRunner({ topics, updateAction, latestViews, refresh, clearDraft: draft.clearFor });
-  const saver = saverFor(runChange, latestStates, dispatch, advance.cancelFor);
+  const save = useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearDraft: draft.clearFor, onFailed: advance.cancelFor });
 
-  if (live.none || !currentView) return None;
-  const { input, now } = live.val;
-  const current = currentView;
-  const { step } = current;
-  const scope = scopeOf(request);
-
+  const current = views.find((view) => currentId.some && view.step.id === currentId.val);
+  if (live.none || !current) return None;
   const moveTo = (id: string) => {
     setChosen(Some(id));
     draft.reset();
   };
-  const navigate = (id: string) => {
-    advance.cancel();
-    moveTo(id);
-  };
-  const apply = (event: StepEvent): Option<StepState> => {
-    const next = stepTransition(step, current.state, event);
-    if (next === current.state) return None;
-    dispatch({ kind: StepsActionKind.Event, stepId: step.id, event });
-    return Some(next);
-  };
-  const confirmStep = (pendingText: Option<string>) => {
-    const next = apply({ kind: StepEventKind.Confirm, pendingText });
-    if (next.none) return;
-    if (isStepDone(next.val)) {
-      advance.schedule(step.id, () => {
-        const target = nextStepAfterConfirm(latestViews(), step.id);
-        if (target.some) moveTo(target.val);
-      });
-    }
-    saver.run(step, next.val);
-  };
-  const onConfirm = (confirm: ConfirmKind) => {
-    switch (confirm) {
-      case ConfirmKind.MarkPrepared:
-        return confirmStep(Some(draft.value));
-      case ConfirmKind.MarkCompleted:
-        return confirmStep(None);
-      case ConfirmKind.Close:
-        advance.cancel();
-        return onClose();
-      default: {
-        const _exhaustive: never = confirm;
-        throw new Error(`Unhandled confirm: ${_exhaustive}`);
-      }
-    }
-  };
-  const bodyChange = (change: PendingChange) => {
-    const next = apply({ kind: StepEventKind.BodyChange, change });
-    if (next.some) saver.run(step, next.val);
-  };
-
-  const allDone = views.every((view) => isStepDone(view.state)) && !advance.pending;
-  const lead = leadFor(current, { allDone, topicCount: topicCountOf(current.session), draftHasText: draft.value.trim().length > 0 });
-  const prev = adjacentStep(views, step.id, "prev");
-  const next = adjacentStep(views, step.id, "next");
-
-  return Some({
-    title: dialogTitle(scope),
-    railHeader: railHeaderOf(scope, views, current, input),
-    rail: railFor(scope, views, step.id, input, navigate),
-    stepTitle: paneTitle(current, input.viewerId),
-    stepSubline: paneSubline(current, now, input.timezone, input.viewerId),
-    titleClamp: step.kind === TaskKind.ActionDue,
-    lead: dialogLead(lead, onConfirm),
-    position: positionOf(views, step.id),
-    onPrev: prev.some ? Some(() => navigate(prev.val)) : None,
-    onNext: next.some ? Some(() => navigate(next.val)) : None,
-    focusKey: step.id,
-    current: currentBody(current, {
-      now: now.setZone(input.timezone),
+  const handlers = handlersFor({ current, dispatch, save, advance, latestViews, moveTo, draftText: draft.value, onClose });
+  return Some(
+    dialogModelOf({
+      request,
+      views,
+      current,
+      live: live.val,
       draft: { value: draft.value, onChange: draft.onChange },
-      edits: topicEdits(topics, step.sessionId, refresh),
-      onStatusChange: (status) => bodyChange({ kind: ChangeKind.Status, status }),
-      onDueDateChange: (dueBy) => bodyChange({ kind: ChangeKind.DueDate, dueBy }),
-    }),
-  });
-}
-
-interface BodyHandlers {
-  now: DateTime;
-  draft: Draft;
-  edits: ReturnType<typeof topicEdits>;
-  onStatusChange: (status: ItemStatus) => void;
-  onDueDateChange: (date: DateTime) => void;
-}
-
-function currentBody(view: StepView, handlers: BodyHandlers): CurrentBody {
-  switch (view.step.kind) {
-    case TaskKind.Prepare:
-      return { kind: CurrentBodyKind.Prepare, view, draft: handlers.draft, ...handlers.edits };
-    case TaskKind.ActionDue:
-      return {
-        kind: CurrentBodyKind.Action,
-        view,
-        now: handlers.now,
-        onStatusChange: handlers.onStatusChange,
-        onDueDateChange: handlers.onDueDateChange,
-      };
-    default: {
-      const _exhaustive: never = view.step.kind;
-      throw new Error(`Unhandled task kind: ${_exhaustive}`);
-    }
-  }
+      advancing: advance.pending,
+      handlers,
+      topicEdits: topicEditsFor(topics, current.session.id, refresh),
+    })
+  );
 }

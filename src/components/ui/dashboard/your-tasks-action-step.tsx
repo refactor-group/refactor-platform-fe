@@ -13,11 +13,8 @@ import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
 import { isOverdue } from "@/lib/actions-due";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
 import { useGoal } from "@/lib/api/goals";
-import type { CurrentBody, CurrentBodyKind } from "@/lib/hooks/use-your-tasks-dialog";
-import { otherParticipantInSession, participantName } from "@/lib/participants";
-import { initialsOf } from "@/lib/people";
 import { sessionStartIn, weekdayDate } from "@/lib/session-window";
-import { isStepDone } from "@/lib/your-tasks-dialog-model";
+import { personOf } from "@/lib/your-tasks-dialog-model";
 import {
   actionFieldLabel,
   changeDueLabel,
@@ -27,28 +24,47 @@ import {
   sinceText,
 } from "@/lib/your-tasks-copy";
 import type { Action } from "@/types/action";
+import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { Id, ItemStatus } from "@/types/general";
+import { type Option, None, Some } from "@/types/option";
 
-type ActionBody = Extract<CurrentBody, { kind: CurrentBodyKind.Action }>;
-
-const LINK_CLASS =
-  "inline-flex min-w-0 items-center gap-1 rounded-sm text-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const FOCUS_RING = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+const LABEL_COLUMN = "w-[84px]";
 
 function FieldRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex min-h-12 items-center gap-3 px-4 py-2.5 sm:min-h-0">
-      <span className="w-[84px] shrink-0 text-label text-muted-foreground">{label}</span>
+      <span className={`${LABEL_COLUMN} shrink-0 text-label text-muted-foreground`}>{label}</span>
       <div className="flex min-w-0 flex-1 items-center gap-2">{children}</div>
     </div>
   );
 }
 
-function RowLink({ href, onClose, children }: { href: string; onClose: () => void; children: ReactNode }) {
+interface LinkRowProps {
+  label: string;
+  href: string;
+  /** None while loading. */
+  text: Option<string>;
+  placeholderWidth: string;
+  onClose: () => void;
+}
+
+function LinkRow({ label, href, text, placeholderWidth, onClose }: LinkRowProps) {
   return (
-    <Link href={href} onClick={onClose} className={LINK_CLASS}>
-      <span className="truncate">{children}</span>
-      <ChevronRight className="h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />
-    </Link>
+    <FieldRow label={label}>
+      {text.none ? (
+        <PlaceholderBar className={`h-3 ${placeholderWidth}`} />
+      ) : (
+        <Link
+          href={href}
+          onClick={onClose}
+          className={`inline-flex min-w-0 items-center gap-1 rounded-sm text-sm text-foreground underline-offset-4 hover:underline ${FOCUS_RING}`}
+        >
+          <span className="truncate">{text.val}</span>
+          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />
+        </Link>
+      )}
+    </FieldRow>
   );
 }
 
@@ -69,16 +85,12 @@ function StatusRow({ action, timezone, onStatusChange }: StatusRowProps) {
   );
 }
 
-interface DueText {
-  text: string;
-  className: string;
-}
-
-function dueTextOf(action: Action, dueBy: DateTime, now: DateTime, done: boolean): DueText {
-  if (done) return { text: weekdayDate(dueBy.setZone(now.zone)), className: "text-muted-foreground" };
+function dueTextOf(action: Action, dueBy: DateTime, now: DateTime, done: boolean): { text: string; className: string } {
+  const due = dueBy.setZone(now.zone);
+  if (done) return { text: weekdayDate(due), className: "text-muted-foreground" };
   if (isOverdue(action, now)) return { text: overdueText(dueBy, now), className: OVERDUE_META_CLASS };
-  if (dueBy.setZone(now.zone).hasSame(now, "day")) return { text: dueTodayText, className: OVERDUE_META_CLASS };
-  return { text: weekdayDate(dueBy.setZone(now.zone)), className: "text-foreground" };
+  if (due.hasSame(now, "day")) return { text: dueTodayText, className: OVERDUE_META_CLASS };
+  return { text: weekdayDate(due), className: "text-foreground" };
 }
 
 interface DueRowProps {
@@ -103,7 +115,7 @@ function DueRow({ action, dueBy, done, now, locale, onDueDateChange }: DueRowPro
           trigger={
             <button
               type="button"
-              className="rounded-sm text-sm text-ink-2 underline underline-offset-4 transition-colors duration-150 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              className={`rounded-sm text-sm text-ink-2 underline underline-offset-4 transition-colors duration-150 hover:text-foreground ${FOCUS_RING}`}
             >
               {changeDueLabel}
             </button>
@@ -114,14 +126,14 @@ function DueRow({ action, dueBy, done, now, locale, onDueDateChange }: DueRowPro
   );
 }
 
-function WithRow({ body, viewerId }: { body: ActionBody; viewerId: Id }) {
-  const other = otherParticipantInSession(body.view.session, viewerId);
-  if (other.none) return null;
-  const person = other.val;
+function WithRow({ session, viewerId }: { session: EnrichedCoachingSession; viewerId: Id }) {
+  const person = personOf(session, viewerId);
+  if (person.none) return null;
+  const { userId, initials, fullName } = person.val;
   return (
     <FieldRow label={actionFieldLabel.with}>
-      <PersonAvatar userId={person.id} initials={initialsOf(person.first_name, person.last_name)} size={26} />
-      <span className="truncate text-sm text-foreground">{participantName(person)}</span>
+      <PersonAvatar userId={userId} initials={initials} size={26} />
+      <span className="truncate text-sm text-foreground">{fullName}</span>
     </FieldRow>
   );
 }
@@ -130,15 +142,13 @@ function GoalRow({ goalId, sessionId, onClose }: { goalId: Id; sessionId: Id; on
   const { goal, isLoading, isError } = useGoal(goalId);
   if (isError) return null;
   return (
-    <FieldRow label={actionFieldLabel.goal}>
-      {isLoading ? (
-        <PlaceholderBar className="h-3 w-2/5" />
-      ) : (
-        <RowLink href={`/coaching-sessions/${sessionId}?panel=goals`} onClose={onClose}>
-          {goal.title}
-        </RowLink>
-      )}
-    </FieldRow>
+    <LinkRow
+      label={actionFieldLabel.goal}
+      href={`/coaching-sessions/${sessionId}?panel=goals`}
+      text={isLoading ? None : Some(goal.title)}
+      placeholderWidth="w-2/5"
+      onClose={onClose}
+    />
   );
 }
 
@@ -146,20 +156,24 @@ function FromRow({ sourceId, timezone, onClose }: { sourceId: Id; timezone: stri
   const { coachingSession, isLoading, isError } = useCoachingSession(sourceId);
   if (isError) return null;
   return (
-    <FieldRow label={actionFieldLabel.from}>
-      {isLoading ? (
-        <PlaceholderBar className="h-3 w-1/3" />
-      ) : (
-        <RowLink href={`/coaching-sessions/${sourceId}?panel=actions`} onClose={onClose}>
-          {fromSessionText(sessionStartIn(coachingSession.date, timezone))}
-        </RowLink>
-      )}
-    </FieldRow>
+    <LinkRow
+      label={actionFieldLabel.from}
+      href={`/coaching-sessions/${sourceId}?panel=actions`}
+      text={isLoading ? None : Some(fromSessionText(sessionStartIn(coachingSession.date, timezone)))}
+      placeholderWidth="w-1/3"
+      onClose={onClose}
+    />
   );
 }
 
 interface YourTasksActionStepProps {
-  body: ActionBody;
+  action: Action;
+  session: EnrichedCoachingSession;
+  done: boolean;
+  /** In the user's zone. */
+  now: DateTime;
+  onStatusChange: (status: ItemStatus) => void;
+  onDueDateChange: (date: DateTime) => void;
   viewerId: Id;
   timezone: string;
   locale: string;
@@ -167,10 +181,18 @@ interface YourTasksActionStepProps {
 }
 
 /** An Action due step's body: one card of the action's fields. */
-export function YourTasksActionStep({ body, viewerId, timezone, locale, onClose }: YourTasksActionStepProps) {
-  const { view, now, onStatusChange, onDueDateChange } = body;
-  if (view.action.none) return null;
-  const action = view.action.val;
+export function YourTasksActionStep({
+  action,
+  session,
+  done,
+  now,
+  onStatusChange,
+  onDueDateChange,
+  viewerId,
+  timezone,
+  locale,
+  onClose,
+}: YourTasksActionStepProps) {
   return (
     <div className="divide-y divide-hairline rounded-xl border bg-card">
       <StatusRow action={action} timezone={timezone} onStatusChange={onStatusChange} />
@@ -178,14 +200,14 @@ export function YourTasksActionStep({ body, viewerId, timezone, locale, onClose 
         <DueRow
           action={action}
           dueBy={action.due_by.val}
-          done={isStepDone(view.state)}
+          done={done}
           now={now}
           locale={locale}
           onDueDateChange={onDueDateChange}
         />
       )}
-      <WithRow body={body} viewerId={viewerId} />
-      {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={view.step.sessionId} onClose={onClose} />}
+      <WithRow session={session} viewerId={viewerId} />
+      {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={session.id} onClose={onClose} />}
       <FromRow sourceId={action.coaching_session_id} timezone={timezone} onClose={onClose} />
     </div>
   );
