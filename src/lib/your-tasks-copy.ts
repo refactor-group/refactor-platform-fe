@@ -92,7 +92,7 @@ function topicsText(topics: TopicsSummary): string {
     case TopicsSummaryKind.NoTopics:
       return NO_TOPICS_YET;
     case TopicsSummaryKind.New:
-      return countOf(topics.count, "new topic");
+      return `Review ${countOf(topics.count, "new topic")}`;
     case TopicsSummaryKind.Ready:
       return "Topics ready";
     default: {
@@ -105,12 +105,16 @@ function topicsText(topics: TopicsSummary): string {
 export interface SummaryPart {
   text: string;
   urgent: boolean;
+  continues: boolean;
 }
 
 export function rowSummaryParts(row: TaskSessionRow): SummaryPart[] {
-  const topics = { text: topicsText(row.topics), urgent: false };
+  const topics = { text: topicsText(row.topics), urgent: false, continues: false };
   if (row.actions.count === 0) return [topics];
-  return [topics, { text: `${countOf(row.actions.count, "action")} due`, urgent: row.actions.urgent }];
+  const actions = `${countOf(row.actions.count, "action")} due`;
+  const urgent = row.actions.urgent;
+  if (row.topics.kind === TopicsSummaryKind.New) return [topics, { text: `and ${actions}`, urgent, continues: true }];
+  return [topics, { text: `Review ${actions}`, urgent, continues: false }];
 }
 
 export function moreText(count: number): string {

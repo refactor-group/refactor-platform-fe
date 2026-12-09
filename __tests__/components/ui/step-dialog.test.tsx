@@ -431,6 +431,17 @@ describe("StepDialog flat rail", () => {
   });
 });
 
+describe("StepDialog rail type sizes", () => {
+  it("sets grouped headers larger than their rows, leaving flat rows as they were", () => {
+    viewport(true);
+    const props = renderGrouped();
+    expect(screen.getByText("Ehab · 2:30 PM").parentElement).toHaveClass("text-item", "font-semibold");
+    expect(screen.getByText("Add topics")).toHaveClass("text-label");
+    props.view.rerender(<StepDialog {...props} rail={flatRail(STEPS)} />);
+    expect(screen.getByText("Ehab Badawi")).toHaveClass("text-item");
+  });
+});
+
 describe("StepDialog phone stepper footer", () => {
   const footerOf = () => {
     const footer = screen.getByRole("button", { name: "Previous step" }).parentElement as HTMLElement;

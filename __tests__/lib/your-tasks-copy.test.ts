@@ -16,6 +16,7 @@ import {
   railHeaderLine,
   reassignedHint,
   rowSummaryParts,
+  type SummaryPart,
   rowTime,
   saveErrorMessage,
   statusDurationText,
@@ -108,23 +109,37 @@ describe("rowSummaryParts", () => {
 
   const topicCases: [TopicsSummary, string][] = [
     [{ kind: TopicsSummaryKind.NoTopics }, "No topics yet"],
-    [{ kind: TopicsSummaryKind.New, count: 1 }, "1 new topic"],
-    [{ kind: TopicsSummaryKind.New, count: 3 }, "3 new topics"],
+    [{ kind: TopicsSummaryKind.New, count: 1 }, "Review 1 new topic"],
+    [{ kind: TopicsSummaryKind.New, count: 3 }, "Review 3 new topics"],
     [{ kind: TopicsSummaryKind.Ready }, "Topics ready"],
   ];
 
   it.each(topicCases)("states the topics, never urgent: %o", (topics, text) => {
-    expect(rowSummaryParts(row(topics, 0, true))).toEqual([{ text, urgent: false }]);
+    expect(rowSummaryParts(row(topics, 0, true))).toEqual([{ text, urgent: false, continues: false }]);
+  });
+
+  const summaryText = (parts: SummaryPart[]) =>
+    parts.map((part, i) => (i === 0 ? "" : part.continues ? " " : " · ") + part.text).join("");
+
+  const combinedCases: [TopicsSummary, number, string][] = [
+    [{ kind: TopicsSummaryKind.New, count: 2 }, 2, "Review 2 new topics and 2 actions due"],
+    [{ kind: TopicsSummaryKind.New, count: 1 }, 1, "Review 1 new topic and 1 action due"],
+    [{ kind: TopicsSummaryKind.NoTopics }, 1, "No topics yet · Review 1 action due"],
+    [{ kind: TopicsSummaryKind.Ready }, 2, "Topics ready · Review 2 actions due"],
+    [{ kind: TopicsSummaryKind.New, count: 1 }, 0, "Review 1 new topic"],
+  ];
+
+  it.each(combinedCases)("uses one Review verb per row: %o with %i action(s)", (topics, count, text) => {
+    expect(summaryText(rowSummaryParts(row(topics, count)))).toBe(text);
   });
 
   it.each([
-    [1, false, "1 action due"],
-    [2, true, "2 actions due"],
-  ])("adds %i action(s) with urgency %s", (count, urgent, text) => {
-    expect(rowSummaryParts(row({ kind: TopicsSummaryKind.Ready }, count, urgent))).toEqual([
-      { text: "Topics ready", urgent: false },
-      { text, urgent },
-    ]);
+    [{ kind: TopicsSummaryKind.Ready }, false],
+    [{ kind: TopicsSummaryKind.New, count: 2 }, true],
+  ] as [TopicsSummary, boolean][])("marks only the actions part urgent: %o", (topics, continues) => {
+    const [first, actions] = rowSummaryParts(row(topics, 2, true));
+    expect(first.urgent).toBe(false);
+    expect(actions).toMatchObject({ urgent: true, continues });
   });
 });
 
