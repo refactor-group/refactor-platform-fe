@@ -547,7 +547,7 @@ function PaneFooter({
       <PaneLead lead={lead} />
       <div className="flex-1" />
       <span className="mr-1 text-label tabular-nums text-muted-foreground">
-        {positionText(position)}
+        {position.total > 0 && positionText(position)}
       </span>
       <StepArrow direction="prev" onStep={onPrev} />
       <StepArrow direction="next" onStep={onNext} />
@@ -565,7 +565,7 @@ function MobileTopBar({
   return (
     <div className="flex h-14 shrink-0 items-center border-b border-hairline bg-card px-4">
       <DialogPrimitive.Title className="text-item font-medium">{title}</DialogPrimitive.Title>
-      {!single && (
+      {!single && position.total > 0 && (
         <>
           <span aria-hidden className="mx-1.5 text-muted-foreground">
             ·

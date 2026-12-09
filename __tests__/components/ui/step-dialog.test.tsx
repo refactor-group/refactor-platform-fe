@@ -862,3 +862,11 @@ describe("StepDialog title mark", () => {
     expect(heading).not.toHaveClass("min-w-0");
   });
 });
+
+describe("StepDialog with no steps yet", () => {
+  it.each([true, false])("shows no position while total is 0 (desktop: %s)", (desktop) => {
+    viewport(desktop);
+    renderDialog({ position: { index: 0, total: 0 } });
+    expect(screen.queryByText(/\bof 0\b/)).not.toBeInTheDocument();
+  });
+});
