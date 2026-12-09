@@ -614,6 +614,15 @@ describe.each([true, false])("StepDialog subline adornment (desktop: %s)", (desk
     expect(subline).toHaveClass("mt-2");
     expect(subline.parentElement?.children).toHaveLength(2);
   });
+
+  it("shows the adornment below the heading without a subline", () => {
+    viewport(desktop);
+    renderDialog({ sublineAdornment: <span>Changed</span> });
+    const row = screen.getByText("Changed").parentElement;
+    expect(row).toHaveClass("mt-2", "flex", "items-center");
+    expect(row?.children).toHaveLength(1);
+    expect(row?.previousElementSibling).toBe(screen.getByRole("heading", { name: "When" }));
+  });
 });
 
 describe("StepDialog grouped rail fixes", () => {
