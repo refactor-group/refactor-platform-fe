@@ -3,6 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Settings } from "ts-luxon";
+import { errAsync, okAsync } from "neverthrow";
 import { type StepRail, type StepRailItem, StepRailKind } from "@/components/ui/step-dialog";
 import { UserActionsApi } from "@/lib/api/user-actions";
 import { TaskWindow } from "@/lib/briefing-window";
@@ -208,10 +209,12 @@ beforeEach(() => {
   h.weeks = [];
   h.weekEnabled = [];
   h.relationship = { coachingSessions: [], isLoading: false, isError: false, refresh: () => {} };
-  [h.create, h.updateTopic, h.deleteTopic, h.reorder, h.markViewed, h.updateAction, h.markReviewed].forEach((fn) =>
+  [h.create, h.updateTopic, h.deleteTopic, h.reorder, h.markViewed, h.updateAction].forEach((fn) =>
     fn.mockReset().mockResolvedValue({})
   );
-  [h.refresh, h.refreshActions, h.toastError, h.toastDismiss].forEach((fn) => fn.mockReset());
+  h.markReviewed.mockReset().mockReturnValue(okAsync({}));
+  [h.refresh, h.toastError, h.toastDismiss].forEach((fn) => fn.mockReset());
+  h.refreshActions.mockReset().mockResolvedValue(undefined);
   h.reducedMotion.mockReset().mockReturnValue(false);
   vi.spyOn(UserActionsApi, "list").mockResolvedValue([]);
 });
@@ -340,7 +343,7 @@ describe("useYourTasksDialog", () => {
   });
 
   it("rolls back a failed Mark reviewed and retries it", async () => {
-    h.markReviewed.mockRejectedValueOnce(new Error("boom"));
+    h.markReviewed.mockReturnValueOnce(errAsync(new Error("boom")));
     const { model, rerender } = open(windowRequest(Some(STEP_A1)));
     confirm(model());
     await flush();
@@ -551,7 +554,7 @@ describe("useYourTasksDialog", () => {
   });
 
   it("re-shows the toast when a retry fails again", async () => {
-    h.markReviewed.mockRejectedValueOnce(new Error("boom")).mockRejectedValueOnce(new Error("again"));
+    h.markReviewed.mockReturnValueOnce(errAsync(new Error("boom"))).mockReturnValueOnce(errAsync(new Error("again")));
     const { model } = open(windowRequest(Some(STEP_A1)));
     confirm(model());
     await flush();
@@ -569,7 +572,7 @@ describe("useYourTasksDialog", () => {
   });
 
   it("a success dismisses only its own step's error toast", async () => {
-    h.markReviewed.mockRejectedValueOnce(new Error("boom"));
+    h.markReviewed.mockReturnValueOnce(errAsync(new Error("boom")));
     const { model } = open(windowRequest(Some(STEP_A1)));
     confirm(model());
     await flush();
@@ -585,7 +588,7 @@ describe("useYourTasksDialog", () => {
   });
 
   it("dismisses a Try again with nothing left to retry", async () => {
-    h.markReviewed.mockRejectedValueOnce(new Error("boom"));
+    h.markReviewed.mockReturnValueOnce(errAsync(new Error("boom")));
     h.updateAction.mockReturnValueOnce(new Promise(() => {}));
     const { model } = open(windowRequest(Some(STEP_A1)));
     confirm(model());
