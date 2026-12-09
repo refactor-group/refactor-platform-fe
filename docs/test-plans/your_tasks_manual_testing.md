@@ -417,7 +417,7 @@ Go to A1's step.
 - Subline "Action due before today's {time} session with {A}".
 - A field card with five rows:
   - **Status:** the status control reading Not started, then "for {n} days", the calendar days since the status last changed ("since today" on the same day, "for 1 day", and "since {MMM d}" past 30 days).
-  - **Due:** A1's due date in amber with "· 2 days overdue", and "Change" at the right.
+  - **Due:** the action card's date pill (calendar icon, A1's due date, caret), then "2 days overdue" in amber.
   - **Assigned to:** the assignee picker with your avatar and a chevron, then "You". With A also assigned it reads "You and {A's first name}"; with nobody assigned the picker reads "Unassigned" and no names follow. On a phone each picker row is at least 44px tall.
   - **Goal:** the linked goal's title. Clicking it opens that goal.
   - **From:** "Session on {MMM d}", the date of last week's A session. Clicking it opens that session with its Actions panel.
@@ -446,7 +446,7 @@ On A2's step:
 **Pass:**
 - Set On hold from the status menu: the circle becomes a check, the lead empties, and the dialog stays on A2.
 - Set In progress: the step stays done, with its check and an empty lead. A review can't be undone; the dialog doesn't reopen it.
-- On A5's step (still open), change the due date to tomorrow: a check and an empty lead, and the dialog stays. "Change" is still shown.
+- On A5's step (still open), change the due date to tomorrow: a check and an empty lead, and the dialog stays. The date pill is still shown, with no amber text.
 - On A1's step (still open), open Assigned to, add A, then remove yourself: the circle becomes a check and the lead empties. The names read "{A's first name}". The dialog stays on A1. There is no "Reassigned" or "Nobody is assigned" hint.
 - Close and reopen the dialog: A1 is still listed under A, with a check. Removing yourself doesn't take an action out of the set.
 
