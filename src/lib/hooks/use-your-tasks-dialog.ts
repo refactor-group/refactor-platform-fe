@@ -269,16 +269,26 @@ function useAdvance() {
 }
 
 /** The add field's text, tagged with its step so a late topic save clears only that step's draft. */
+interface DraftState {
+  stepId: Option<string>;
+  value: string;
+}
+
+const NO_DRAFT: DraftState = { stepId: None, value: "" };
+
+function isFor(draft: DraftState, stepId: string): boolean {
+  return draft.stepId.some && draft.stepId.val === stepId;
+}
+
 function useDraft(currentId: Option<string>) {
-  const [draft, setDraft] = useState({ stepId: "", value: "" });
-  const onStep = currentId.some && draft.stepId === currentId.val;
+  const [draft, setDraft] = useState<DraftState>(NO_DRAFT);
   return {
-    value: onStep ? draft.value : "",
+    value: currentId.some && isFor(draft, currentId.val) ? draft.value : "",
     onChange: (value: string) => {
-      if (currentId.some) setDraft({ stepId: currentId.val, value });
+      if (currentId.some) setDraft({ stepId: Some(currentId.val), value });
     },
-    reset: () => setDraft({ stepId: "", value: "" }),
-    clearFor: (stepId: string) => setDraft((d) => (d.stepId === stepId ? { ...d, value: "" } : d)),
+    reset: () => setDraft(NO_DRAFT),
+    clearFor: (stepId: string) => setDraft((d) => (isFor(d, stepId) ? { ...d, value: "" } : d)),
   };
 }
 
