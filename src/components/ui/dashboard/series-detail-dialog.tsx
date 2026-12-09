@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { PersonHeader } from "@/components/ui/person-header";
 import { Pill } from "@/components/ui/pill";
 import { Spinner } from "@/components/ui/spinner";
-import { StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
+import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
 import type { MenuPerson } from "@/components/ui/open-session/types";
 import { useCoachingSessionSeries } from "@/lib/api/coaching-session-series";
 import { relativeDayText } from "@/lib/scheduling-copy";
@@ -239,7 +239,7 @@ function SeriesDetailView({
       height={StepDialogHeight.Standard}
       variant={StepDialogVariant.Single}
       railHeader={<SeriesRailHeader person={person} facts={seriesFacts(series, load, userTimezone)} />}
-      steps={[]}
+      rail={flatRail([])}
       stepTitle="Sessions"
       lead={{ kind: "none" }}
       position={{ index: 1, total: 1 }}

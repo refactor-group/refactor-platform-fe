@@ -478,11 +478,42 @@ Desktop (900px and up, the `modal` screen): an 860px-wide dialog,
 over `bg-scrim`. Two columns:
 
 - **Rail** (300px): `bg-card`, `border-r border-rail-border`, title `text-card-title
-  font-semibold`, step rows `rounded-lg p-2.5` (current `bg-rail-current`, done rows lead with
-  a 16px `positive` `CheckDisc`), optional footer pinned to the bottom with a
-  `border-hairline` rule above it (`mt-auto border-t pt-3.5`).
+  font-semibold`, step rows `rounded-lg p-2.5` (current `bg-rail-current`), optional footer
+  pinned to the bottom with a `border-hairline` rule above it (`mt-auto border-t pt-3.5`).
+  Every row leads with a 16px mark: an empty circle (`border-[1.5px] border-status-idle`, no
+  fill, `aria-hidden`) until the step is done, then the `positive` `CheckDisc`. The current
+  row's mark is like any other; its highlight marks it. Text sits right of the mark either
+  way, so finishing a step never shifts it. The step list scrolls on its own (`min-h-0 flex-1
+  overflow-y-auto`), so a long list never grows the dialog, and the current row scrolls into
+  view when the step changes. The `rail` prop takes `flatRail(steps)` for one ordered list
+  (every dialog today) or a grouped rail.
+  - **Grouped rail** (`{ kind: StepRailKind.Grouped, groups, onSelect }`): each group has a
+    header, a 20px `PersonAvatar` (`aria-hidden`) and a `text-item font-semibold
+    text-foreground` label (13.5px / 600), the header above its rows. The header isn't a
+    step, isn't counted in "n of m" (the caller owns position), and names its group's list
+    for screen readers. Rows indent 28px (`ml-7`) so their marks sit under the header text,
+    and show one truncated line, the value, in `text-label` (12.5px). Rows are buttons:
+    hover `bg-well`, keyboard focus an inset ring (`focus-visible:ring-2 ring-inset
+    ring-ring`), and a click calls `onSelect(stepId)`.
+  - **Selectable flat rail** (`flatRail(steps, onSelect)`): rows are the grouped rail's
+    buttons without the 28px indent. Without `onSelect`, flat rows stay plain.
 - **Pane**: `bg-well`, step title `text-headline`, body the only scroll region, footer
-  with the lead (hint or confirm), "n of m" in `text-label tabular-nums`, and step arrows.
+  with the lead (hint, confirm, or none), "n of m" in `text-label tabular-nums`, and step arrows.
+  - **Empty lead** (`{ kind: "none" }`): for a done step. Desktop shows only "n of m" and the
+    arrows, unmoved; the phone stepper footer shows only the arrows.
+- **Opt-ins** (off by default):
+  - `closeLast`: on desktop, Close comes last in the tab order without moving on screen.
+  - `focusKey?: string`: when the key (the caller's step id) changes, focus moves to
+    the step heading so screen readers announce the new step. Never on open, and a title
+    change alone doesn't move it.
+  - `titleClamp`: the step title clamps to three lines (`line-clamp-3`).
+  - `titleMark?: { done, doneLabel, notDoneLabel }`: below 900px only, the rail's mark at 20px
+    sits before the step title in a fixed slot; the caller's label describes the heading.
+  - `sublineAdornment?: ReactNode`: sits inline after the step subline (a wrapping
+    `flex items-center gap-x-2` row), e.g. a "Changed" pill. Without a subline it takes
+    the same row below the step title on its own.
+  - `mobileFooter`: see [Full-screen step view](#full-screen-step-view).
+  - `notice?: string` on a rail step: a 6px `bg-brand` dot at the row's end, read as ", {notice}".
 
 Below 900px it becomes the [full-screen step view](#full-screen-step-view).
 `StepDialogVariant.Single` drops position, arrows, footer and step list. The base `Dialog`,
@@ -521,7 +552,10 @@ heading. An empty day is a `min-h-14 rounded-xl border border-dashed border-bord
 Full-screen `bg-well`; a 56px `bg-card` top bar with a `border-hairline` bottom
 ("Title · n of m" in `text-item`, 44px close); `text-section` step title; a footer
 `border-t border-hairline bg-card` with the back arrow and an `xl` (48px) Next or confirm
-pill, padded for the safe area.
+pill, padded for the safe area. That is `MobileFooterLayout.Next`, the default: the confirm
+shows only on the last step. `mobileFooter: MobileFooterLayout.Stepper` lays the footer out
+as the back arrow, the confirm (or hint) at full width, then a next arrow, so every step can
+be confirmed.
 
 ---
 

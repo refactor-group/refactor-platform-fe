@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ResultAsync } from "neverthrow";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { ChangeRelationshipDialog } from "@/components/ui/members/change-relationship-dialog";
 import { toast } from "@/lib/toast";
 import { EntityApiError } from "@/types/entity-api-error";
@@ -89,6 +89,23 @@ describe("ChangeRelationshipDialog", () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it("marks every rail row: a check when done, an empty circle otherwise", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    );
+    renderDialog();
+    fireEvent.click(screen.getByRole("button", { name: /Pat Coach/ }));
+    const rows = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
+    const marks = rows.map((row) => [...row.querySelectorAll("[data-step-mark]")].map((m) => m.getAttribute("data-step-mark")));
+    expect(rows.map((row) => row.textContent)).toEqual([
+      expect.stringMatching(/^With/),
+      expect.stringMatching(/^Role/),
+      expect.stringMatching(/^Review/),
+    ]);
+    expect(marks).toEqual([["done"], ["pending"], ["pending"]]);
+  });
 
   it("previews the consequences, then confirms the switch", async () => {
     changeKind.mockRejectedValueOnce(NEEDS_CONFIRMATION).mockResolvedValueOnce(PAT_COACHES_CARA);

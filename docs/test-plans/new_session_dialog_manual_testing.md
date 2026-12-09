@@ -27,7 +27,7 @@ Open the dialog from the dashboard: **Schedule session** in the week panel.
 
 At 1440×900, open the dialog.
 
-**Pass:** an 860×560 dialog centered on a dim scrim. A white rail on the left titled "New session", a light grey pane on the right, and × top-right in a 36px circle.
+**Pass:** an 860×560 dialog centered on a dim scrim. A white rail on the left titled "New session", a light grey pane on the right, and × top-right in a 36px circle. Each unfinished rail row shows a small empty grey circle at its left, and the Who row's circle becomes a green check once someone is picked.
 
 ### Case A2: fixed size
 
@@ -63,13 +63,13 @@ Resize to 899px wide, then 375px.
 
 Open the dialog with VoiceOver on.
 
-**Pass:** it announces a dialog named "New session". Rail rows read as steps, with their values, and the current one is announced as the current step.
+**Pass:** it announces a dialog named "New session". The rail's circles and checks aren't announced. Rail rows still read as steps, with their values, and the current one is announced as the current step.
 
 ### Case A8: long values
 
-Pick a person with a long name and a date like "Wednesday, September 30", at 1440px and at 375px.
+Pick a person with a long name and a date like "Wednesday, September 30", at 1440px and at 375px. Then overlap a session of someone with a long first name (as in Case C8) and pick a new time on Resolve overlap, so its rail row reads "Move {long first name} to {Ddd D}, {time}".
 
-**Pass:** rail values and person sub-lines wrap to at most two lines instead of being cut off with "…". The dialog keeps its size.
+**Pass:** rail values and person sub-lines wrap to at most two lines instead of being cut off with "…". Long rail values sit to the right of each row's circle or check. The dialog keeps its size.
 
 ### Case A9: opening focus
 
@@ -101,7 +101,7 @@ With inactive people hidden, type D's first name.
 
 Pick A.
 
-**Pass:** A's card turns white with a 20px accent check. The rail's Who row shows a green check and A's name. The rail footer reads "Scheduling will create", then "1 session with {A's first name}" and "Google Meet link included".
+**Pass:** A's card turns white with a 20px accent check. The rail's Who row's empty circle turns into a green check, its text doesn't move sideways, and it shows A's name. The rail footer reads "Scheduling will create", then "1 session with {A's first name}" and "Google Meet link included".
 
 ### Case B5: nobody to schedule
 

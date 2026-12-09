@@ -1,17 +1,19 @@
 "use client";
 
-import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useMemo, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 
 import { cn } from "@/components/lib/utils";
+import { PersonAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CheckDisc } from "@/components/ui/check-disc";
 import { Spinner } from "@/components/ui/spinner";
 import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useVisibleViewport, type VisibleViewport } from "@/lib/hooks/use-visible-viewport";
-import { type Option, unwrapOr } from "@/types/option";
+import { type Id } from "@/types/general";
+import { None, type Option, Some, unwrapOr } from "@/types/option";
 
 export interface StepRailItem {
   id: string;
@@ -19,6 +21,29 @@ export interface StepRailItem {
   value: string;
   done: boolean;
   current: boolean;
+  notice?: string;
+}
+
+export enum StepRailKind {
+  Flat = "flat",
+  Grouped = "grouped",
+}
+
+export interface StepRailGroup {
+  id: string;
+  person: { userId: Id; initials: string };
+  label: string;
+  steps: StepRailItem[];
+}
+
+export type StepRail =
+  | { kind: StepRailKind.Flat; steps: StepRailItem[]; onSelect: Option<SelectStep> }
+  | { kind: StepRailKind.Grouped; groups: StepRailGroup[]; onSelect: SelectStep };
+
+type SelectStep = (stepId: string) => void;
+
+export function flatRail(steps: StepRailItem[], onSelect?: SelectStep): StepRail {
+  return { kind: StepRailKind.Flat, steps, onSelect: onSelect ? Some(onSelect) : None };
 }
 
 /** Tall is 560px (New session), Standard is 520px. */
@@ -33,12 +58,23 @@ export enum StepDialogVariant {
   Single = "single",
 }
 
+export enum MobileFooterLayout {
+  Next = "next",
+  Stepper = "stepper",
+}
+
 export type StepDialogLead =
   | { kind: "confirm"; label: string; disabled: boolean; pending: boolean; onConfirm: () => void }
   | { kind: "hint"; text: string }
   | { kind: "none" };
 
 type ConfirmLead = Extract<StepDialogLead, { kind: "confirm" }>;
+
+export interface StepTitleMark {
+  done: boolean;
+  doneLabel: string;
+  notDoneLabel: string;
+}
 
 interface StepPosition {
   index: number;
@@ -50,10 +86,11 @@ interface StepDialogProps {
   onClose: () => void;
   title: string;
   railHeader?: ReactNode;
-  steps: StepRailItem[];
+  rail: StepRail;
   railFooter?: ReactNode;
   stepTitle: string;
   stepSubline?: string;
+  sublineAdornment?: ReactNode;
   children: ReactNode;
   lead: StepDialogLead;
   position: StepPosition;
@@ -61,9 +98,15 @@ interface StepDialogProps {
   onNext: Option<() => void>;
   height: StepDialogHeight;
   variant: StepDialogVariant;
+  mobileFooter?: MobileFooterLayout;
+  closeLast?: boolean;
+  focusKey?: string;
+  titleClamp?: boolean;
+  titleMark?: StepTitleMark;
 }
 
-const TYPING_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT", "BUTTON", "A"]);
+const FIELD_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+const CONTROL_TAGS = new Set(["BUTTON", "A"]);
 
 function heightClass(height: StepDialogHeight): string {
   switch (height) {
@@ -82,19 +125,26 @@ function isEnabledConfirm(lead: StepDialogLead): lead is ConfirmLead {
   return lead.kind === "confirm" && !lead.disabled && !lead.pending;
 }
 
-function ownsEnter(target: EventTarget): boolean {
-  if (!(target instanceof HTMLElement)) return false;
+function isField(element: HTMLElement): boolean {
   return (
-    TYPING_TAGS.has(target.tagName) ||
-    target.isContentEditable ||
-    target.closest('[contenteditable]:not([contenteditable="false"])') !== null
+    FIELD_TAGS.has(element.tagName) ||
+    element.isContentEditable ||
+    element.closest('[contenteditable]:not([contenteditable="false"])') !== null
   );
+}
+
+function ownsEnter(target: EventTarget): boolean {
+  return target instanceof HTMLElement && (CONTROL_TAGS.has(target.tagName) || isField(target));
+}
+
+function isStepHeading(target: EventTarget): boolean {
+  return target instanceof HTMLElement && target.hasAttribute("data-step-heading");
 }
 
 function confirmOnEnter(lead: StepDialogLead) {
   return (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-    if (!isEnabledConfirm(lead) || ownsEnter(event.target)) return;
+    if (!isEnabledConfirm(lead) || ownsEnter(event.target) || isStepHeading(event.target)) return;
     event.preventDefault();
     lead.onConfirm();
   };
@@ -106,15 +156,44 @@ function focusContent(event: Event) {
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
 }
 
+function activeElement(): Option<HTMLElement> {
+  const focused = document.activeElement;
+  return focused instanceof HTMLElement && focused !== document.body ? Some(focused) : None;
+}
+
+/** No Dialog.Trigger opens these dialogs, so Radix has nothing to refocus on close. */
+function useReturnFocus() {
+  const opener = useRef<Option<HTMLElement>>(None);
+  return {
+    onOpenAutoFocus(event: Event) {
+      opener.current = activeElement();
+      focusContent(event);
+    },
+    onCloseAutoFocus(event: Event) {
+      event.preventDefault();
+      const target = opener.current;
+      if (target.some && target.val.isConnected) target.val.focus();
+    },
+  };
+}
+
+function isInsideToaster(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
+}
+
+function keepOpenForToasts(event: Event) {
+  if (isInsideToaster(event.target)) event.preventDefault();
+}
+
 function positionText({ index, total }: StepPosition): string {
   return `${index} of ${total}`;
 }
 
 // ─── Shared pieces ───────────────────────────────────────────────────
 
-function ConfirmButton({ lead, size }: { lead: ConfirmLead; size: "lg" | "xl" }) {
+function ConfirmButton({ lead, size, className }: { lead: ConfirmLead; size: "lg" | "xl"; className?: string }) {
   return (
-    <Button size={size} disabled={lead.disabled || lead.pending} onClick={lead.onConfirm}>
+    <Button size={size} className={className} disabled={lead.disabled || lead.pending} onClick={lead.onConfirm}>
       {lead.pending && <Spinner aria-hidden />}
       {lead.label}
     </Button>
@@ -146,54 +225,258 @@ function StepArrow({ direction, onStep }: { direction: "prev" | "next"; onStep: 
   );
 }
 
-function StepSubline({ text }: { text: string }) {
-  return <p className="mt-2 text-sm text-ink-2">{text}</p>;
+function StepSubline({ text, adornment }: { text?: string; adornment?: ReactNode }) {
+  if (!adornment) return text ? <p className="mt-2 text-sm text-ink-2">{text}</p> : null;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+      {text && <p className="text-sm text-ink-2">{text}</p>}
+      {adornment}
+    </div>
+  );
 }
 
 // ─── Desktop: rail + pane ────────────────────────────────────────────
 
-function RailRow({ step }: { step: StepRailItem }) {
+type MarkSize = 16 | 20;
+
+const MARK_CLASSES: Record<MarkSize, { offset: string; ring: string }> = {
+  16: { offset: "mt-0.5", ring: "h-4 w-4" },
+  20: { offset: "mt-1.5", ring: "h-5 w-5" },
+};
+
+function StepMark({ done, size }: { done: boolean; size: MarkSize }) {
+  const { offset, ring } = MARK_CLASSES[size];
+  return done ? (
+    <span data-step-mark="done" className="contents">
+      <CheckDisc size={size} tone="positive" className={offset} />
+    </span>
+  ) : (
+    <span
+      aria-hidden
+      data-step-mark="pending"
+      className={cn(offset, ring, "shrink-0 rounded-full border-[1.5px] border-status-idle")}
+    />
+  );
+}
+
+function RowNotice({ notice }: { notice?: string }) {
+  if (notice === undefined) return null;
+  return (
+    <>
+      <span aria-hidden data-step-notice className="size-1.5 shrink-0 self-center rounded-full bg-brand" />
+      <span className="sr-only">, {notice}</span>
+    </>
+  );
+}
+
+type CurrentRef = RefObject<HTMLLIElement | null>;
+
+const ROW = "gap-2.5 rounded-lg p-2.5";
+
+function valueTone(done: boolean): string {
+  return done ? "text-foreground" : "text-muted-foreground";
+}
+
+function hasRailSteps(rail: StepRail): boolean {
+  switch (rail.kind) {
+    case StepRailKind.Flat:
+      return rail.steps.length > 0;
+    case StepRailKind.Grouped:
+      return rail.groups.length > 0;
+    default: {
+      const _exhaustive: never = rail;
+      throw new Error(`Unhandled StepRail: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+function railSteps(rail: StepRail): StepRailItem[] {
+  switch (rail.kind) {
+    case StepRailKind.Flat:
+      return rail.steps;
+    case StepRailKind.Grouped:
+      return rail.groups.flatMap((group) => group.steps);
+    default: {
+      const _exhaustive: never = rail;
+      throw new Error(`Unhandled StepRail: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+function firstCurrentId(rail: StepRail): Option<string> {
+  const current = railSteps(rail).find((step) => step.current);
+  return current ? Some(current.id) : None;
+}
+
+function scrollRef(step: StepRailItem, currentId: Option<string>, currentRef: CurrentRef): CurrentRef | undefined {
+  return currentId.some && currentId.val === step.id ? currentRef : undefined;
+}
+
+interface RowScroll {
+  currentId: Option<string>;
+  currentRef: CurrentRef;
+}
+
+function RailRow({ step, currentId, currentRef }: { step: StepRailItem } & RowScroll) {
   return (
     <li
+      ref={scrollRef(step, currentId, currentRef)}
       aria-current={step.current ? "step" : undefined}
-      className={cn("flex gap-2.5 rounded-lg p-2.5", step.current && "bg-rail-current")}
+      className={cn("flex", ROW, step.current && "bg-rail-current")}
     >
-      {step.done && (
-        <CheckDisc size={16} tone="positive" className="mt-0.5" />
-      )}
+      <StepMark done={step.done} size={16} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-medium text-muted-foreground">{step.label}</div>
-        <div
-          className={cn(
-            "line-clamp-2 break-words text-item font-medium",
-            step.done ? "text-foreground" : "text-muted-foreground"
-          )}
-        >
+        <div className={cn("line-clamp-2 break-words text-item font-medium", valueTone(step.done))}>
           {step.value}
         </div>
       </div>
+      <RowNotice notice={step.notice} />
     </li>
   );
+}
+
+function SelectableRailRow({
+  step,
+  currentId,
+  currentRef,
+  onSelect,
+  className,
+}: { step: StepRailItem; onSelect: SelectStep; className?: string } & RowScroll) {
+  return (
+    <li ref={scrollRef(step, currentId, currentRef)} className={className}>
+      <button
+        type="button"
+        aria-current={step.current ? "step" : undefined}
+        onClick={() => onSelect(step.id)}
+        className={cn(
+          "flex w-full text-left",
+          ROW,
+          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+          step.current ? "bg-rail-current" : "transition-colors duration-150 hover:bg-well"
+        )}
+      >
+        <StepMark done={step.done} size={16} />
+        <span className={cn("min-w-0 flex-1 truncate text-label font-medium", valueTone(step.done))}>
+          {step.value}
+        </span>
+        {step.done && <span className="sr-only">, done</span>}
+        <RowNotice notice={step.notice} />
+      </button>
+    </li>
+  );
+}
+
+function FlatSteps({
+  steps,
+  onSelect,
+  ...scroll
+}: { steps: StepRailItem[]; onSelect: Option<SelectStep> } & RowScroll) {
+  return (
+    <ol aria-label="Steps">
+      {steps.map((step) =>
+        onSelect.some ? (
+          <SelectableRailRow key={step.id} step={step} onSelect={onSelect.val} {...scroll} />
+        ) : (
+          <RailRow key={step.id} step={step} {...scroll} />
+        )
+      )}
+    </ol>
+  );
+}
+
+function GroupedSteps({
+  groups,
+  onSelect,
+  ...scroll
+}: { groups: StepRailGroup[]; onSelect: SelectStep } & RowScroll) {
+  const baseId = useId();
+  return (
+    <div role="group" aria-label="Steps">
+      {groups.map((group, index) => {
+        const headerId = `${baseId}-${index}`;
+        return (
+          <div key={group.id}>
+            <div className="flex items-center gap-2 px-2.5 pb-1 pt-3 text-item font-semibold text-foreground">
+              <span aria-hidden className="inline-flex shrink-0">
+                <PersonAvatar userId={group.person.userId} initials={group.person.initials} size={20} />
+              </span>
+              <span id={headerId} className="min-w-0 truncate">
+                {group.label}
+              </span>
+            </div>
+            <ol aria-labelledby={headerId}>
+              {group.steps.map((step) => (
+                <SelectableRailRow
+                  key={step.id}
+                  step={step}
+                  onSelect={onSelect}
+                  className="ml-7 first:scroll-mt-9"
+                  {...scroll}
+                />
+              ))}
+            </ol>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function RailSteps({ rail, ...scroll }: { rail: StepRail } & RowScroll) {
+  switch (rail.kind) {
+    case StepRailKind.Flat:
+      return <FlatSteps steps={rail.steps} onSelect={rail.onSelect} {...scroll} />;
+    case StepRailKind.Grouped:
+      return <GroupedSteps groups={rail.groups} onSelect={rail.onSelect} {...scroll} />;
+    default: {
+      const _exhaustive: never = rail;
+      throw new Error(`Unhandled StepRail: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
 }
 
 function Rail({
   title,
   railHeader,
-  steps,
+  rail,
   railFooter,
-}: Pick<StepDialogProps, "title" | "railHeader" | "steps" | "railFooter">) {
+}: Pick<StepDialogProps, "title" | "railHeader" | "rail" | "railFooter">) {
+  const currentRef = useRef<HTMLLIElement>(null);
+  const currentId = firstCurrentId(rail);
+  const scrollKey = currentId.some && currentId.val;
+  useEffect(() => {
+    currentRef.current?.scrollIntoView({ block: "nearest" });
+  }, [scrollKey]);
   return (
     <div className="flex min-h-0 flex-col border-r border-rail-border bg-card pb-6 pl-6 pr-4 pt-7">
       <DialogPrimitive.Title className="text-card-title font-semibold">{title}</DialogPrimitive.Title>
       {railHeader && <div className="mt-3.5">{railHeader}</div>}
-      {steps.length > 0 && (
-        <ol aria-label="Steps" className="-mx-2 mt-[18px]">
-          {steps.map((step) => (
-            <RailRow key={step.id} step={step} />
-          ))}
-        </ol>
+      {hasRailSteps(rail) && (
+        <div className="-mx-3 mt-[18px] min-h-0 flex-1 overflow-y-auto px-1">
+          <RailSteps rail={rail} currentId={currentId} currentRef={currentRef} />
+        </div>
       )}
       {railFooter && <div className="mt-auto border-t border-hairline pt-3.5">{railFooter}</div>}
+    </div>
+  );
+}
+
+function MarkedTitle({
+  mark,
+  renderHeading,
+}: {
+  mark: StepTitleMark;
+  renderHeading: (describedBy: Option<string>) => ReactNode;
+}) {
+  const labelId = useId();
+  return (
+    <div className="flex items-start gap-2.5">
+      <StepMark done={mark.done} size={20} />
+      <span id={labelId} className="sr-only">
+        {mark.done ? mark.doneLabel : mark.notDoneLabel}
+      </span>
+      {renderHeading(Some(labelId))}
     </div>
   );
 }
@@ -202,11 +485,38 @@ function StepHeading({
   desktop,
   stepTitle,
   stepSubline,
-}: Pick<StepDialogProps, "stepTitle" | "stepSubline"> & { desktop: boolean }) {
+  sublineAdornment,
+  focusable,
+  clamp,
+  mark,
+  headingRef,
+}: Pick<StepDialogProps, "stepTitle" | "stepSubline" | "sublineAdornment"> & {
+  desktop: boolean;
+  focusable: boolean;
+  clamp: boolean;
+  mark: Option<StepTitleMark>;
+  headingRef: RefObject<HTMLHeadingElement | null>;
+}) {
+  const heading = (describedBy: Option<string>) => (
+    <h2
+      ref={headingRef}
+      tabIndex={focusable ? -1 : undefined}
+      data-step-heading={focusable ? "" : undefined}
+      aria-describedby={describedBy.some ? describedBy.val : undefined}
+      className={cn(
+        desktop ? "text-headline leading-[1.15]" : "text-section",
+        focusable && "outline-none",
+        clamp && "line-clamp-3 break-words",
+        mark.some && "min-w-0"
+      )}
+    >
+      {stepTitle}
+    </h2>
+  );
   return (
     <div>
-      <h2 className={desktop ? "text-headline leading-[1.15]" : "text-section"}>{stepTitle}</h2>
-      {stepSubline && <StepSubline text={stepSubline} />}
+      {mark.some ? <MarkedTitle mark={mark.val} renderHeading={heading} /> : heading(None)}
+      <StepSubline text={stepSubline} adornment={sublineAdornment} />
     </div>
   );
 }
@@ -237,7 +547,7 @@ function PaneFooter({
       <PaneLead lead={lead} />
       <div className="flex-1" />
       <span className="mr-1 text-label tabular-nums text-muted-foreground">
-        {positionText(position)}
+        {position.total > 0 && positionText(position)}
       </span>
       <StepArrow direction="prev" onStep={onPrev} />
       <StepArrow direction="next" onStep={onNext} />
@@ -255,7 +565,7 @@ function MobileTopBar({
   return (
     <div className="flex h-14 shrink-0 items-center border-b border-hairline bg-card px-4">
       <DialogPrimitive.Title className="text-item font-medium">{title}</DialogPrimitive.Title>
-      {!single && (
+      {!single && position.total > 0 && (
         <>
           <span aria-hidden className="mx-1.5 text-muted-foreground">
             ·
@@ -294,6 +604,47 @@ function MobileFooter({ lead, onPrev, onNext }: Pick<StepDialogProps, "lead" | "
   );
 }
 
+function MobileStepperLead({ lead }: { lead: StepDialogLead }) {
+  switch (lead.kind) {
+    case "confirm":
+      return <ConfirmButton lead={lead} size="xl" className="flex-1" />;
+    case "hint":
+      return <p className="flex-1 text-[13px] text-muted-foreground">{lead.text}</p>;
+    case "none":
+      return <div className="flex-1" />;
+    default: {
+      const _exhaustive: never = lead;
+      throw new Error(`Unhandled StepDialogLead: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+function MobileStepperFooter({ lead, onPrev, onNext }: Pick<StepDialogProps, "lead" | "onPrev" | "onNext">) {
+  return (
+    <div className="flex shrink-0 items-center gap-3 border-t border-hairline bg-card px-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
+      <StepArrow direction="prev" onStep={onPrev} />
+      <MobileStepperLead lead={lead} />
+      <StepArrow direction="next" onStep={onNext} />
+    </div>
+  );
+}
+
+function MobileStepFooter({
+  layout,
+  ...props
+}: Pick<StepDialogProps, "lead" | "onPrev" | "onNext"> & { layout: MobileFooterLayout }) {
+  switch (layout) {
+    case MobileFooterLayout.Next:
+      return <MobileFooter {...props} />;
+    case MobileFooterLayout.Stepper:
+      return <MobileStepperFooter {...props} />;
+    default: {
+      const _exhaustive: never = layout;
+      throw new Error(`Unhandled MobileFooterLayout: ${_exhaustive}`);
+    }
+  }
+}
+
 // ─── One tree for both layouts ──────────────────────────────────────
 
 const ANIMATE =
@@ -323,6 +674,32 @@ function useAboveKeyboard(desktop: boolean, ref: RefObject<HTMLDivElement | null
   return visible.some ? visibleStyle(visible.val) : undefined;
 }
 
+function fieldHasFocus(content: RefObject<HTMLDivElement | null>): boolean {
+  const focused = document.activeElement;
+  return focused instanceof HTMLElement && isField(focused) && content.current?.contains(focused) === true;
+}
+
+/** Popovers and menus portal outside the dialog content, so focus there belongs to a layer the user opened. */
+function portaledLayerHasFocus(content: RefObject<HTMLDivElement | null>): boolean {
+  const focused = document.activeElement;
+  return focused !== null && focused !== document.body && content.current?.contains(focused) !== true;
+}
+
+/** Focuses the step heading when the caller's step key changes, never on the first render or over a focused field. */
+function useFocusOnKeyChange(
+  focusKey: Option<string>,
+  ref: RefObject<HTMLHeadingElement | null>,
+  content: RefObject<HTMLDivElement | null>
+) {
+  const previous = useRef(focusKey);
+  useEffect(() => {
+    const prev = previous.current;
+    previous.current = focusKey;
+    const changed = focusKey.some && (prev.none || prev.val !== focusKey.val);
+    if (changed && !fieldHasFocus(content) && !portaledLayerHasFocus(content)) ref.current?.focus();
+  }, [focusKey, ref, content]);
+}
+
 function visibleStyle({ top, height }: VisibleViewport): CSSProperties {
   return { top, height, bottom: "auto" };
 }
@@ -331,16 +708,31 @@ function visibleStyle({ top, height }: VisibleViewport): CSSProperties {
  * Both layouts share one element tree, so crossing 900px restyles the step body instead of
  * remounting it, and anything held in it (a search, a half-typed value) survives.
  */
-function StepDialogContent({ desktop, ...props }: StepDialogProps & { desktop: boolean }) {
+function StepDialogContent({
+  desktop,
+  mobileFooter = MobileFooterLayout.Next,
+  closeLast = false,
+  focusKey: rawFocusKey,
+  titleClamp = false,
+  titleMark,
+  ...props
+}: StepDialogProps & { desktop: boolean }) {
+  const focusKey = useMemo(() => (rawFocusKey === undefined ? None : Some(rawFocusKey)), [rawFocusKey]);
+  const phoneTitleMark = !desktop && titleMark !== undefined ? Some(titleMark) : None;
   const single = props.variant === StepDialogVariant.Single;
   const contentRef = useRef<HTMLDivElement>(null);
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const aboveKeyboard = useAboveKeyboard(desktop, contentRef);
+  useFocusOnKeyChange(focusKey, headingRef, contentRef);
+  const returnFocus = useReturnFocus();
   return (
     <DialogPrimitive.Content
       ref={contentRef}
       style={aboveKeyboard}
       tabIndex={-1}
-      onOpenAutoFocus={focusContent}
+      onOpenAutoFocus={returnFocus.onOpenAutoFocus}
+      onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+      onInteractOutside={keepOpenForToasts}
       aria-describedby={undefined}
       onKeyDown={single ? undefined : confirmOnEnter(props.lead)}
       className={contentClass(desktop, props.height)}
@@ -349,7 +741,7 @@ function StepDialogContent({ desktop, ...props }: StepDialogProps & { desktop: b
         <Rail
           title={props.title}
           railHeader={props.railHeader}
-          steps={single ? [] : props.steps}
+          rail={single ? flatRail([]) : props.rail}
           railFooter={props.railFooter}
         />
       ) : (
@@ -362,9 +754,18 @@ function StepDialogContent({ desktop, ...props }: StepDialogProps & { desktop: b
             : "min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-6"
         }
       >
-        {desktop && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
+        {desktop && !closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
         {!desktop && props.railHeader && <div className="mb-6">{props.railHeader}</div>}
-        <StepHeading desktop={desktop} stepTitle={props.stepTitle} stepSubline={props.stepSubline} />
+        <StepHeading
+          desktop={desktop}
+          stepTitle={props.stepTitle}
+          stepSubline={props.stepSubline}
+          sublineAdornment={props.sublineAdornment}
+          focusable={focusKey.some}
+          clamp={titleClamp}
+          mark={phoneTitleMark}
+          headingRef={headingRef}
+        />
         {/* Desktop insets the scroll box by its negative margins so edge focus rings aren't clipped. */}
         <div className={desktop ? "-mx-1 -mb-1 mt-5 min-h-0 flex-1 overflow-y-auto p-1" : "mt-6"}>
           {props.children}
@@ -374,9 +775,10 @@ function StepDialogContent({ desktop, ...props }: StepDialogProps & { desktop: b
               <PaneFooter lead={props.lead} position={props.position} onPrev={props.onPrev} onNext={props.onNext} />
             )
           : props.railFooter && <div className="mt-8">{props.railFooter}</div>}
+        {desktop && closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
       </div>
       {!desktop && !single && (
-        <MobileFooter lead={props.lead} onPrev={props.onPrev} onNext={props.onNext} />
+        <MobileStepFooter layout={mobileFooter} lead={props.lead} onPrev={props.onPrev} onNext={props.onNext} />
       )}
     </DialogPrimitive.Content>
   );

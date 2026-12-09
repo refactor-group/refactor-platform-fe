@@ -3,7 +3,7 @@
 import { PersonHeader } from "@/components/ui/person-header";
 import { PersonPicker } from "@/components/ui/person-picker";
 import { RadioCardItem, RadioGroup } from "@/components/ui/radio-group";
-import { StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
+import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
 import { MEMBER_ROLES, type MemberRole } from "@/lib/add-relationship-dialog-model";
 import { ChangeRelationshipStep, roleDescription } from "@/lib/change-relationship-dialog-model";
 import {
@@ -118,7 +118,7 @@ export function ChangeRelationshipDialog(props: ChangeRelationshipDialogProps) {
       height={StepDialogHeight.Standard}
       variant={StepDialogVariant.Steps}
       railHeader={<PersonHeader userId={userId} initials={initials} fullName={fullName} detail={Some(email)} />}
-      steps={model.rail}
+      rail={flatRail(model.rail)}
       stepTitle={model.stepTitle}
       lead={model.lead}
       position={model.position}

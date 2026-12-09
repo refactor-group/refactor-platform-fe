@@ -122,7 +122,10 @@ Looks and values: `docs/design-system.md` › [Surfaces](../docs/design-system.m
   ends, except `StepDialogVariant.Single` (a read-only view) shows no position, arrows,
   footer or step list (`series-detail-dialog.tsx`). While an on-screen keyboard is up, the
   phone view shrinks to the visible area and scrolls the focused field into it
-  (`useVisibleViewport`). Layout and sizes:
+  (`useVisibleViewport`). Every rail row carries a mark: an empty circle until done, then a
+  check. Group steps under headers, with selectable rows, the Stepper phone footer and
+  heading focus, only for a list of independent tasks the user works through in any order,
+  not for a sequence where each step depends on the last. Layout and sizes:
   [Stepped modal](../docs/design-system.md#stepped-modal) and
   [Full-screen step view](../docs/design-system.md#full-screen-step-view).
 - Page width comes from `PageContainer` (`max-w-screen-2xl`); don't set your own max width.

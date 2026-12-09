@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen } from "@testing-library/react";
-import { StepDialog, StepDialogHeight, StepDialogVariant, type StepDialogLead } from "@/components/ui/step-dialog";
+import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant, type StepDialogLead } from "@/components/ui/step-dialog";
 import { None } from "@/types/option";
 
 // iOS keeps the layout viewport when its keyboard opens and shrinks only the visual viewport.
@@ -39,7 +39,7 @@ function renderDialog() {
       open
       onClose={vi.fn()}
       title="New session"
-      steps={[]}
+      rail={flatRail([])}
       stepTitle="Repeat"
       position={{ index: 3, total: 3 }}
       lead={{ kind: "none" } as StepDialogLead}

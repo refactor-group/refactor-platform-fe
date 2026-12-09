@@ -532,3 +532,43 @@ Open a session's Actions panel with suggested actions from a transcript, one wit
 3. Open the Topics panel and mark a topic discussed; hover a topic.
 
 **Pass:** agreement and goal cards share the action card's flat shape (radius 12, border that darkens on hover), 14px title and 28px ⓘ button. Their backs show the Done link and pill-shaped Edit and Delete (Remove for goals) buttons; the agreement back says "Agreed …". Their edit forms use the 14px, 10px-radius fields and pill Save and Cancel. Topic rows have the same border and radius; a discussed topic is faded, not struck through; the insert and delete buttons appear on hover as 28px round buttons.
+
+## 11. Part J: stepped modal rail (#604)
+
+Open New session from the dashboard's **Schedule session**, and the member dialogs from the Members page.
+
+### Case J1: marks in light
+
+In Light at 1440×900, open New session and pick a person.
+
+**Pass:** every unfinished rail row shows a 16px empty grey ring, and the finished Who row shows a green check, both in the same column.
+
+### Case J2: marks in dark
+
+Repeat J1 in Dark.
+
+**Pass:** the same marks show. The ring is visible but quiet against the rail.
+
+### Case J3: no shift on completion
+
+Open New session and pick a person.
+
+**Pass:** the Who row's text doesn't move sideways when its circle becomes a check.
+
+### Case J4: every stepped dialog
+
+From the Members page, open Add member, Pair (Add relationship) and Change relationship. Then open View series on a recurring session.
+
+**Pass:** each member dialog's rail shows circles on unfinished rows and checks on finished ones, and nothing else in those dialogs changed. View series shows no step list, as before.
+
+### Case J5: the rail fits a short window
+
+Open New session at 1200×520 and step through it with the arrows.
+
+**Pass:** the step list stays inside the rail and the dialog keeps its size on every step.
+
+### Case J6: a long rail scrolls
+
+Open New session at 1200×400, a window too short to show every rail row. Step through it with the arrows to the last step, then back to the first.
+
+**Pass:** the step list scrolls inside the rail while the dialog stays within the window, and on every step change the current row scrolls into view.

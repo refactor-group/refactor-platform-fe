@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { AddRelationshipDialog } from "@/components/ui/members/add-relationship-dialog";
 import { toast } from "@/lib/toast";
 import { EntityApiError } from "@/types/entity-api-error";
@@ -57,6 +57,19 @@ describe("AddRelationshipDialog", () => {
   });
 
   afterEach(() => vi.unstubAllGlobals());
+
+  it("marks every rail row: a check when done, an empty circle otherwise", () => {
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => ({ matches: true, addEventListener: vi.fn(), removeEventListener: vi.fn() }))
+    );
+    renderDialog();
+    fireEvent.click(screen.getByRole("radio", { name: "Coachee" }));
+    const rows = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
+    const marks = rows.map((row) => [...row.querySelectorAll("[data-step-mark]")].map((m) => m.getAttribute("data-step-mark")));
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringMatching(/^Role/), expect.stringMatching(/^With/)]);
+    expect(marks).toEqual([["done"], ["pending"]]);
+  });
 
   it("adds a coach for the member", async () => {
     const { onClose, onRelationshipsChanged } = renderDialog();

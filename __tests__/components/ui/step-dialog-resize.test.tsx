@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
-import { StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
+import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
 import { Some } from "@/types/option";
 
 /** A matchMedia whose answer the test can flip, notifying the hook like a real resize. */
@@ -32,7 +32,7 @@ function renderDialog() {
       open
       onClose={vi.fn()}
       title="New session"
-      steps={[{ id: "who", label: "Who", value: "Choose a person", done: false, current: true }]}
+      rail={flatRail([{ id: "who", label: "Who", value: "Choose a person", done: false, current: true }])}
       stepTitle="Who this session is with"
       position={{ index: 1, total: 3 }}
       lead={{ kind: "none" }}
