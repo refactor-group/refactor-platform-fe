@@ -421,7 +421,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 3e | View, both step bodies, host, card wiring, phone | 3 | done `b3df4c77` + `ff00b385` + integration test, approved |
 | 3f | Mocked e2e `your-tasks.spec.ts` (cards and dialog) | 3 | done, 13 passed / 1 skipped (phone-only on chromium); found the toast-closes-dialog bug fixed in #604 `b382c012`, approved |
 | 3k | Assigned to in the Action due card, Reassigned done reason with the own-write overlay, status duration, picker phone rows | 3 | done, approved |
-| 3l | A session request's dialog lists that session's actions due after Prepare; claim logic shared with `tasksByWindow`. The pill e2e and pill docs follow in PR 4 | 3 | done |
+| 3l | A session request's dialog lists that session's actions due after Prepare; claim logic shared with `tasksByWindow`. PR 4 part done: pill e2e, pill docs, one-step assertions | 3 | done |
 | 4a | Prepare pill opens the one-step dialog; its e2e cases; updates to the week grid plan and test plan | 4 | done, approved; live-checked on :3007 |
 | 4c | Ready pill on an upcoming session opens the same one-step dialog; unit and e2e cases; plan and test plan updates | 4 | done, approved |
 | — | Overseer: run the manual plan against the real backend, take light, dark and phone screenshots, open draft PRs | all | |

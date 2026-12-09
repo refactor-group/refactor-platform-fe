@@ -163,6 +163,17 @@ async function mockBackend(page: Page, backend: Backend, sessions = SESSIONS) {
     (route) => route.fulfill(json([EHAB_PREV, PRIYA_PREV].map((s) => sessionJson(s, backend))))
   )
   await page.route(
+    (url) => url.pathname === '/coaching_sessions',
+    (route) => {
+      const relId = new URL(route.request().url()).searchParams.get('coaching_relationship_id')
+      const ofRelationship = sessions.filter((s) => s.rel.id === relId)
+      return route.fulfill(json(ofRelationship.map((s) => {
+        const { relationship: _r, participants: _p, ...plain } = sessionJson(s, backend)
+        return plain
+      })))
+    }
+  )
+  await page.route(
     (url) => url.pathname === '/organizations/org-1/coaching_relationships/actions',
     (route) => route.fulfill(json(actionsByRelationship(backend, new URL(route.request().url()).searchParams.get('assignee'))))
   )
@@ -456,10 +467,22 @@ test.describe('Week grid Prepare pill', () => {
     await expect(prepareDialog(page).locator('[data-step-heading]')).toHaveText('Add topics for Priya')
   }
 
-  test('an upcoming session opens the one-step dialog', async ({ page, context }) => {
+  test("an upcoming session opens on its topics step, then lists that session's actions due", async ({ page, context, isMobile }) => {
     await openGrid(page, context)
     await sessionCard(page, PRIYA_TODAY).getByRole('button', { name: 'Prepare for Priya Shah' }).click()
-    await expectOneStepDialog(page)
+    const dialog = prepareDialog(page)
+    await expect(dialog.locator('[data-step-heading]')).toHaveText('Add topics for Priya')
+    await expect(dialog.getByText('1 of 2', { exact: true })).toBeVisible()
+    if (!isMobile) {
+      const rows = dialog.getByRole('list', { name: 'Steps' }).getByRole('listitem')
+      await expect(rows).toHaveCount(2)
+      await expect(rows).toContainText(['Add topics', P1])
+    }
+    await expect(dialog.getByRole('button', { name: 'Previous step' })).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Next step' }).click()
+    await expect(dialog.locator('[data-step-heading]')).toHaveText(P1)
+    await expect(dialog.getByText('2 of 2', { exact: true })).toBeVisible()
+    await expect(dialog.getByText(/^Due before /)).toBeVisible()
   })
 
   test('a Ready upcoming session opens the one-step dialog to add more topics', async ({ page, context }) => {

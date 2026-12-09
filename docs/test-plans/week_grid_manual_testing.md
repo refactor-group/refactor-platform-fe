@@ -239,7 +239,8 @@ Use a session from earlier today that has already ended.
 Click **Prepare** on A's card.
 
 **Pass:**
-- The one-step Prepare dialog opens for A's session; neither the reschedule dialog nor a drag starts.
+- The Prepare dialog opens for A's session on its topics step; neither the reschedule dialog nor a drag starts.
+- After the topics step, the rail lists the session's actions due, oldest due first, and the position reads "1 of {n}" (n is 1 with none).
 - Screen readers announce the pill as "Prepare for {name}".
 
 ### Case 3.1b: a session under way
@@ -260,7 +261,7 @@ Add a topic in the Prepare dialog that 3.1 opened, then close it.
 
 Click A's **✓ Ready** pill, add another topic, then close the dialog.
 
-**Pass:** the Prepare dialog opens with A's topics, the new topic saves, and A's card reads "2 topics" and stays **✓ Ready**.
+**Pass:** the Prepare dialog opens on A's topics step, followed by any actions due, with "1 of {n}". The new topic saves, and A's card reads "2 topics" and stays **✓ Ready**.
 
 ### Case 3.3: other weeks
 

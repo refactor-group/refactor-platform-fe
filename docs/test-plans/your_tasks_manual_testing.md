@@ -542,6 +542,16 @@ Click **Prepare** on B's week grid card.
 - The body, Mark prepared and the done state are as in section 4 (Part C). After Mark prepared, the lead reads "Prepared.", then "Close".
 - Close the dialog: B's pill shows **✓ Ready** without a reload.
 
+### Case 5.1b: a session with actions due
+
+Click **Prepare** on A's week grid card.
+
+**Pass:**
+- The dialog opens on the topics step, "Review 2 topics", with the position "1 of 3".
+- The flat rail lists the topics row, then A1 and A2, oldest due first: the same actions as A's row on the today card.
+- Next goes to A1, an Action due step as in section 4, with "Due before today's {time} session with A". Both arrows work.
+- On G's day-X card, the dialog doesn't list G1, since G's today session claims it.
+
 ### Case 5.2: another week
 
 Page the week grid to next week and click **Prepare** on J's card.
@@ -557,7 +567,7 @@ Reschedule B to have started 5 minutes ago, with no topics.
 ### Case 5.4: the Ready pill
 
 **Pass:**
-- C's **✓ Ready** pill opens the same one-step dialog for C: "Prepare for C", its rail row checked, the topics editable, and the lead "Close". Add a topic and close: C stays Ready.
+- C's **✓ Ready** pill opens the dialog for C on its topics step: "Prepare for C", its rail row checked and the topics editable. C1 follows it in the rail, the position reads "1 of 2", and the lead isn't "Close" while C1 is open. Add a topic and close: C stays Ready.
 - Both pills look as before, including the arrow.
 
 ## 6. Part E: regression
