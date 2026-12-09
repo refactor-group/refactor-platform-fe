@@ -193,7 +193,7 @@ export function prepareSubline(start: DateTime, today: boolean, minutesAway: Opt
 
 export function actionSubline(start: DateTime, today: boolean, first: string): string {
   const day = today ? "today" : weekdayName(start);
-  return `For ${day}'s ${timeOfDay(start)} session with ${first}`;
+  return `Due before ${day}'s ${timeOfDay(start)} session with ${first}`;
 }
 
 const REOPEN = " Change the status to reopen it.";
@@ -251,6 +251,7 @@ export const actionFieldLabel = {
   from: "From",
 } as const;
 
+export const fromSessionTooltip = "Open the session this action came from";
 export const changeDueLabel = "Change";
 export const dueTodayText = "Today";
 

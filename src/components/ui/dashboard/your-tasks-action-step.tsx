@@ -10,6 +10,7 @@ import { DueDatePicker } from "@/components/ui/coaching-sessions/action-card-par
 import { PlaceholderBar } from "@/components/ui/dashboard/briefing-card";
 import { ActionStatusControl } from "@/components/ui/status/action-status-control";
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { isOverdue } from "@/lib/actions-due";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
 import { useGoal } from "@/lib/api/goals";
@@ -20,6 +21,7 @@ import {
   changeDueLabel,
   dueTodayText,
   fromSessionText,
+  fromSessionTooltip,
   overdueText,
   sinceText,
 } from "@/lib/your-tasks-copy";
@@ -46,23 +48,38 @@ interface LinkRowProps {
   /** None while loading. */
   text: Option<string>;
   placeholderWidth: string;
+  tooltip: Option<string>;
   onClose: () => void;
 }
 
-function LinkRow({ label, href, text, placeholderWidth, onClose }: LinkRowProps) {
+function WithTooltip({ tooltip, children }: { tooltip: Option<string>; children: ReactNode }) {
+  if (tooltip.none) return children;
+  return (
+    <TooltipProvider delayDuration={300}>
+      <Tooltip>
+        <TooltipTrigger asChild>{children}</TooltipTrigger>
+        <TooltipContent>{tooltip.val}</TooltipContent>
+      </Tooltip>
+    </TooltipProvider>
+  );
+}
+
+function LinkRow({ label, href, text, placeholderWidth, tooltip, onClose }: LinkRowProps) {
   return (
     <FieldRow label={label}>
       {text.none ? (
         <PlaceholderBar className={`h-3 ${placeholderWidth}`} />
       ) : (
-        <Link
-          href={href}
-          onClick={onClose}
-          className={`inline-flex min-w-0 items-center gap-1 rounded-sm text-sm text-foreground underline-offset-4 hover:underline ${FOCUS_RING}`}
-        >
-          <span className="truncate">{text.val}</span>
-          <ChevronRight className="h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />
-        </Link>
+        <WithTooltip tooltip={tooltip}>
+          <Link
+            href={href}
+            onClick={onClose}
+            className={`inline-flex min-w-0 items-center gap-1 rounded-sm text-sm text-foreground underline-offset-4 hover:underline ${FOCUS_RING}`}
+          >
+            <span className="truncate">{text.val}</span>
+            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />
+          </Link>
+        </WithTooltip>
       )}
     </FieldRow>
   );
@@ -147,6 +164,7 @@ function GoalRow({ goalId, sessionId, onClose }: { goalId: Id; sessionId: Id; on
       href={`/coaching-sessions/${sessionId}?panel=goals`}
       text={isLoading ? None : Some(goal.title)}
       placeholderWidth="w-2/5"
+      tooltip={None}
       onClose={onClose}
     />
   );
@@ -161,6 +179,7 @@ function FromRow({ sourceId, timezone, onClose }: { sourceId: Id; timezone: stri
       href={`/coaching-sessions/${sourceId}?panel=actions`}
       text={isLoading ? None : Some(fromSessionText(sessionStartIn(coachingSession.date, timezone)))}
       placeholderWidth="w-1/3"
+      tooltip={Some(fromSessionTooltip)}
       onClose={onClose}
     />
   );

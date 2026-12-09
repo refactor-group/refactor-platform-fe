@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { YourTasksActionStep } from "@/components/ui/dashboard/your-tasks-action-step";
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
@@ -121,6 +121,14 @@ describe("YourTasksActionStep", () => {
     expect(h.sourceIds.at(-1)).toBe("prev");
     const link = screen.getByRole("link", { name: "Session on Aug 11" });
     expect(link).toHaveAttribute("href", "/coaching-sessions/prev?panel=actions");
+  });
+
+  it("explains the From link in a tooltip on focus, and leaves the Goal link without one", async () => {
+    renderStep(dueAction({ goal_id: Some("g1") }));
+    act(() => screen.getByRole("link", { name: "Hand off the ops review" }).focus());
+    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    act(() => screen.getByRole("link", { name: "Session on Aug 11" }).focus());
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Open the session this action came from");
   });
 
   it("closes the dialog when a link is followed", () => {

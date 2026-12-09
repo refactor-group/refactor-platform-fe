@@ -8,8 +8,8 @@
 // sends. It fails if a partial/wrong order (or only the moved id) is sent.
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen } from "@testing-library/react";
-import type { DragEndEvent } from "@dnd-kit/core";
+import { act, render, screen } from "@testing-library/react";
+import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import { defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
 import type { CoachingSessionTopic } from "@/types/coaching-session-topic";
 import { TopicSectionContent } from "@/components/ui/coaching-sessions/topic-section-content";
@@ -19,19 +19,25 @@ import { TopicSectionContent } from "@/components/ui/coaching-sessions/topic-sec
 // overlay, sensors, and collision detection are no-ops here — the contract
 // under test is the data computed at drag-end, not dnd-kit's own behaviour.
 let capturedOnDragEnd: ((e: DragEndEvent) => void) | undefined;
+let capturedOnDragStart: ((e: DragStartEvent) => void) | undefined;
 
 vi.mock("@dnd-kit/core", () => ({
   DndContext: ({
     children,
+    onDragStart,
     onDragEnd,
   }: {
     children: React.ReactNode;
+    onDragStart?: (e: DragStartEvent) => void;
     onDragEnd?: (e: DragEndEvent) => void;
   }) => {
+    capturedOnDragStart = onDragStart;
     capturedOnDragEnd = onDragEnd;
     return <div data-testid="dnd-context">{children}</div>;
   },
-  DragOverlay: ({ children }: { children: React.ReactNode }) => <>{children}</>,
+  DragOverlay: ({ children }: { children: React.ReactNode }) => (
+    <div data-testid="drag-overlay">{children}</div>
+  ),
   useDraggable: () => ({
     attributes: {},
     listeners: {},
@@ -66,6 +72,29 @@ describe("TopicSectionContent — drag-reorder wiring", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     capturedOnDragEnd = undefined;
+    capturedOnDragStart = undefined;
+  });
+
+  it("renders the drag overlay under document.body, outside a transformed host such as a dialog", () => {
+    render(
+      <div data-testid="dialog-content" className="-translate-x-1/2 -translate-y-1/2">
+        <TopicSectionContent
+          topics={topics}
+          viewerId="me"
+          onCreate={noop}
+          onEdit={noop}
+          onDelete={noop}
+          onReorder={noop}
+        />
+      </div>
+    );
+
+    act(() => capturedOnDragStart!({ active: { id: "b" } } as unknown as DragStartEvent));
+
+    const overlay = screen.getByTestId("drag-overlay");
+    expect(overlay).toHaveTextContent("Second");
+    expect(overlay.parentElement).toBe(document.body);
+    expect(screen.getByTestId("dialog-content")).not.toContainElement(overlay);
   });
 
   it("calls onReorder with the FULL reordered id list when an item is dropped on another", () => {
