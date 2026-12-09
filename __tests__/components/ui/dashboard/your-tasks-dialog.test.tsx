@@ -3,7 +3,9 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { YourTasksDialog } from "@/components/ui/dashboard/your-tasks-dialog";
 import { TaskWindow } from "@/lib/briefing-window";
 import type { YourTasksDialogModel } from "@/lib/hooks/use-your-tasks-dialog";
-import { RailHeaderKind } from "@/lib/your-tasks-dialog-model";
+import { RailHeaderKind, type StepView } from "@/lib/your-tasks-dialog-model";
+import { StepStateKind } from "@/lib/your-tasks-dialog-state";
+import { goneHint } from "@/lib/your-tasks-copy";
 import { StepRailKind } from "@/components/ui/step-dialog";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { type Option, None, Some } from "@/types/option";
@@ -28,6 +30,12 @@ vi.mock("@/components/ui/dashboard/your-tasks-action-step", () => ({
 }));
 
 const WINDOW: YourTasksRequest = { kind: "window", window: TaskWindow.Today, start: None };
+
+const GONE_LEAD = { lead: { kind: "hint", text: goneHint } } as const;
+
+function gone(view: StepView): StepView {
+  return { ...view, state: { kind: StepStateKind.Gone } };
+}
 
 function renderWith(model: Option<YourTasksDialogModel>) {
   h.model = model;
@@ -63,6 +71,29 @@ describe("YourTasksDialog", () => {
     renderWith(Some(dialogModel({ view: actionView(dueAction()) }, { focusKey: "action:a1" })));
     expect(screen.getByTestId("action-body")).toBeInTheDocument();
     expect(screen.queryByTestId("prepare-body")).not.toBeInTheDocument();
+  });
+
+  it("shows no body on a prepare step that no longer needs you", () => {
+    viewport(true);
+    const model = dialogModel();
+    renderWith(Some(dialogModel({ view: gone(model.view) }, GONE_LEAD)));
+    const dialog = screen.getByRole("dialog", { name: "Your tasks" });
+    expect(within(dialog).getByRole("heading", { name: "Add topics for Priya" })).toBeInTheDocument();
+    expect(within(dialog).getByText(goneHint)).toBeInTheDocument();
+    expect(screen.queryByTestId("prepare-body")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole("link", { name: /Open session/ })).not.toBeInTheDocument();
+  });
+
+  it("shows no fields on an action step that no longer needs you", () => {
+    viewport(true);
+    renderWith(Some(dialogModel({ view: gone(actionView(dueAction())) }, { ...GONE_LEAD, focusKey: "action:a1" })));
+    const dialog = screen.getByRole("dialog", { name: "Your tasks" });
+    expect(within(dialog).getByText(goneHint)).toBeInTheDocument();
+    expect(screen.queryByTestId("action-body")).not.toBeInTheDocument();
+    for (const row of ["Status", "Due", "With"]) {
+      expect(within(dialog).queryByText(row)).not.toBeInTheDocument();
+    }
   });
 
   it("titles a session-scope dialog Prepare, with the person in the rail header", () => {

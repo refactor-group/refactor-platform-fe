@@ -10,7 +10,7 @@ import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { TaskKind } from "@/lib/your-tasks";
 import { type RailHeader, RailHeaderKind } from "@/lib/your-tasks-dialog-model";
-import { isStepDone } from "@/lib/your-tasks-dialog-state";
+import { isStepDone, StepStateKind } from "@/lib/your-tasks-dialog-state";
 import type { Id } from "@/types/general";
 import { Some } from "@/types/option";
 
@@ -49,6 +49,7 @@ interface StepBodyProps {
 
 function StepBody({ model, viewerId, timezone, locale, onClose }: StepBodyProps) {
   const { view } = model;
+  if (view.state.kind === StepStateKind.Gone) return null;
   switch (view.step.kind) {
     case TaskKind.Prepare:
       return (
