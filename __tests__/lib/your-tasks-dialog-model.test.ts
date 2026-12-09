@@ -4,7 +4,7 @@ import { type StepDialogLead, StepRailKind } from "@/components/ui/step-dialog";
 import { TaskWindow } from "@/lib/briefing-window";
 import { PreparationKind } from "@/lib/session-readiness";
 import { toSessionDate } from "@/lib/session-window";
-import { type PrepareTask, type Task, type TaskInput, TaskKind, actionTaskId, prepareTaskId } from "@/lib/your-tasks";
+import { type PrepareTask, type Task, type TaskInput, TaskKind, actionTaskId, prepareTaskId, tasksByWindow } from "@/lib/your-tasks";
 import {
   RailHeaderKind,
   type StepView,
@@ -282,7 +282,7 @@ describe("stepTransition table", () => {
 
 describe("Prepare step", () => {
   it("starts done when the session was Ready at open", () => {
-    const [step] = sessionSnapshot(S1, VIEWER);
+    const [step] = sessionSnapshot(S1, input([S1], []));
     expect(initialState(step, Some({ action: None, stillDue: true, viewerAssigned: true }))).toEqual(done(DoneReason.Prepared));
   });
 });
@@ -393,13 +393,26 @@ describe("snapshots", () => {
   });
 
   it("keeps a Ready session's preparation as Ready", () => {
-    expect(sessionSnapshot(S1, VIEWER)).toEqual([{ ...PREPARE, preparation: { kind: PreparationKind.Ready } }]);
+    expect(sessionSnapshot(S1, input([S1], []))).toEqual([{ ...PREPARE, preparation: { kind: PreparationKind.Ready } }]);
   });
 
   it("snapshots a session that needs preparing with its preparation", () => {
     const s2 = personSession("s2", "Avery", "Tran", "2026-08-20T14:00:00");
-    const [step] = sessionSnapshot(s2, VIEWER);
+    const [step] = sessionSnapshot(s2, input([s2], []));
     expect(step).toMatchObject({ preparation: { kind: PreparationKind.Set } });
+  });
+
+  it("follows Prepare with the actions the cards list under the session", () => {
+    const earlier = { ...S1, id: "s1-wed", date: toSessionDate(local("2026-08-19T09:00:00")) };
+    const target = { ...S1, id: "s1-thu", date: toSessionDate(local("2026-08-20T14:00:00")) };
+    const claimed = action({ id: "c", due_by: Some(local("2026-08-19T12:00:00")) });
+    const b = action({ id: "b", due_by: Some(local("2026-08-20T11:00:00")), created_at: local("2026-08-10T09:00:00") });
+    const a = action({ id: "a", due_by: Some(local("2026-08-20T09:00:00")) });
+    const data = input([earlier, target], [b, claimed, a]);
+    const steps = sessionSnapshot(target, data);
+    expect(steps.map((step) => step.id)).toEqual([prepareTaskId("s1-thu"), actionTaskId("a"), actionTaskId("b")]);
+    const listed = tasksByWindow(data)[TaskWindow.ThisWeek].filter((task) => task.session.id === "s1-thu");
+    expect(steps.slice(1)).toEqual(listed.filter((task) => task.kind === TaskKind.ActionDue));
   });
 });
 
@@ -492,7 +505,7 @@ describe("view model", () => {
     });
 
     it("is one flat row in session scope, headed by the person", () => {
-      const steps = sessionSnapshot(PRIYA, VIEWER);
+      const steps = sessionSnapshot(PRIYA, sampleInput());
       const sessionViews = views({}, steps);
       const rail = railFor(sessionRequest(PRIYA), sessionViews, steps[0].id, sampleInput(), noop);
       expect(rail).toEqual({
@@ -651,7 +664,7 @@ describe("view model", () => {
 
     it("titles a session that was Ready at open", () => {
       const ready = { ...SARAH, topics: READY };
-      const steps = sessionSnapshot(ready, VIEWER);
+      const steps = sessionSnapshot(ready, sampleInput([ready]));
       const [view] = views({}, steps, sampleInput([ready]));
       expect(paneTitle(view, VIEWER)).toBe("Prepare for Sarah");
       expect(railFor(sessionRequest(ready), [view], steps[0].id, sampleInput([ready]), noop)).toMatchObject({

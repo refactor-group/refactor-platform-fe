@@ -14,12 +14,13 @@ import type { Action } from "@/types/action";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { ItemStatus } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
-import { CHICAGO, EHAB, NOW, OTHER, PRIYA, VIEWER, dueAction, local, personSession } from "../your-tasks-fixtures";
+import { CHICAGO, EHAB, NOW, OTHER, PRIYA, VIEWER, dueAction, local, personSession, topic } from "../your-tasks-fixtures";
 
 const h = vi.hoisted(() => ({
   tasks: {} as unknown,
   week: { sessions: [] as unknown[], isLoading: false, isError: false, refresh: () => {} },
   weeks: [] as unknown[],
+  relationship: { coachingSessions: [] as unknown[], isLoading: false, isError: false, refresh: () => {} },
   create: vi.fn(),
   updateTopic: vi.fn(),
   deleteTopic: vi.fn(),
@@ -41,6 +42,10 @@ vi.mock("@/lib/hooks/use-week-sessions", () => ({
     h.weeks.push(week);
     return h.week;
   },
+}));
+vi.mock("@/lib/api/coaching-sessions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/coaching-sessions")>()),
+  useCoachingSessionList: () => h.relationship,
 }));
 vi.mock("@/lib/api/coaching-session-topics", () => ({
   useCoachingSessionTopicWrites: () => ({ create: h.create, update: h.updateTopic, delete: h.deleteTopic, reorder: h.reorder }),
@@ -168,6 +173,7 @@ beforeEach(() => {
   setTasks(loaded());
   h.week = { sessions: [], isLoading: false, isError: false, refresh: () => {} };
   h.weeks = [];
+  h.relationship = { coachingSessions: [], isLoading: false, isError: false, refresh: () => {} };
   [h.create, h.updateTopic, h.deleteTopic, h.reorder, h.markViewed, h.updateAction].forEach((fn) =>
     fn.mockReset().mockResolvedValue({})
   );
@@ -370,6 +376,7 @@ describe("useYourTasksDialog", () => {
   });
 
   it("shows Close only after the advance delay", async () => {
+    setTasks(loaded([EHAB], {}));
     h.week = { ...h.week, sessions: [EHAB] };
     const { model, onClose } = open({ kind: "session", session: EHAB });
     confirm(model());
@@ -504,6 +511,40 @@ describe("useYourTasksDialog", () => {
     });
     const weeks = h.weeks as Week[];
     expect(weeks.at(-1)?.start.toISODate()).toBe("2026-08-24");
+  });
+
+  it("opens a Ready session on its done Prepare step, ahead of its actions due", () => {
+    const ready = { ...EHAB, topics: Some([topic("t0", { user_id: VIEWER })]) };
+    h.week = { ...h.week, sessions: [ready] };
+    const { model } = open({ kind: "session", session: ready });
+    const { dialog } = model();
+    expect(railSteps(dialog.rail).map(({ id, done }) => [id, done])).toEqual([
+      [EHAB_PREPARE, true],
+      [STEP_A1, false],
+      [STEP_A2, false],
+    ]);
+    expect(dialog.focusKey).toBe(EHAB_PREPARE);
+    expect(dialog.position).toEqual({ index: 1, total: 3 });
+    expect(leadText(model())).not.toBe("confirm:Close");
+  });
+
+  it("advances past a completed action step in session scope", async () => {
+    h.reducedMotion.mockReturnValue(true);
+    h.week = { ...h.week, sessions: [EHAB] };
+    const { model } = open({ kind: "session", session: EHAB });
+    const onNext = model().dialog.onNext;
+    if (onNext.none) throw new Error("No next step");
+    act(() => onNext.val());
+    expect(model().dialog.focusKey).toBe(STEP_A1);
+    confirm(model());
+    await flush();
+    expect(model().dialog.focusKey).toBe(STEP_A2);
+  });
+
+  it("waits for the relationship's sessions before opening a session", () => {
+    h.relationship = { ...h.relationship, isLoading: true };
+    h.week = { ...h.week, sessions: [EHAB] };
+    expect(open({ kind: "session", session: EHAB }).result.current).toEqual(None);
   });
 
   it("reads a step whose session is gone as no longer needed", () => {

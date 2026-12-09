@@ -70,7 +70,7 @@ function useLastLoaded(state: YourTasksState): YourTasksState {
   return state.kind === YourTasksStateKind.Loaded ? state : last;
 }
 
-function mergeHistory(...lists: CoachingSession[][]): CoachingSession[] {
+export function mergeHistory(...lists: CoachingSession[][]): CoachingSession[] {
   return [...new Map(lists.flat().map((s) => [s.id, s])).values()];
 }
 

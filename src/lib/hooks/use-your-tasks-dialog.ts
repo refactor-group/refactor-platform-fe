@@ -2,17 +2,19 @@
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ResultAsync } from "neverthrow";
-import type { DateTime } from "ts-luxon";
+import { DateTime } from "ts-luxon";
 import type { Draft } from "@/components/ui/coaching-sessions/topic-section-content";
 import type { StepDialogLead, StepRail } from "@/components/ui/step-dialog";
+import { SESSION_LIST_LOOKAHEAD, SESSION_LIST_LOOKBACK } from "@/lib/actions-due";
 import { useActionMutation } from "@/lib/api/actions";
+import { useCoachingSessionList } from "@/lib/api/coaching-sessions";
 import { useCoachingSessionTopicWrites } from "@/lib/api/coaching-session-topics";
 import { CoachingSessionViewApi } from "@/lib/api/coaching-session-views";
 import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWeekAt } from "@/lib/hooks/use-week-at";
 import { useWeekSessions } from "@/lib/hooks/use-week-sessions";
-import { type YourTasksState, YourTasksStateKind, useYourTasks } from "@/lib/hooks/use-your-tasks";
+import { type YourTasksState, YourTasksStateKind, mergeHistory, useYourTasks } from "@/lib/hooks/use-your-tasks";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { toast } from "@/lib/toast";
@@ -167,7 +169,8 @@ function stepsReducer(snapshot: Option<Snapshot>, action: StepsAction): Option<S
 }
 
 function startStep(request: YourTasksRequest, steps: DialogStep[], states: ReadonlyMap<string, StepState>): string {
-  if (request.kind === "window" && request.start.some) {
+  if (request.kind === "session") return steps[0].id;
+  if (request.start.some) {
     const start = request.start.val;
     if (steps.some((step) => step.id === start)) return start;
   }
@@ -175,15 +178,15 @@ function startStep(request: YourTasksRequest, steps: DialogStep[], states: Reado
   return (undone ?? steps[0]).id;
 }
 
-function snapshotFor(request: YourTasksRequest, tasks: Option<LoadedTasks>, viewerId: Id): DialogStep[] {
-  if (request.kind === "session") return sessionSnapshot(request.session, viewerId);
+function snapshotFor(request: YourTasksRequest, tasks: Option<LoadedTasks>, input: TaskInput): DialogStep[] {
+  if (request.kind === "session") return sessionSnapshot(request.session, input);
   return tasks.some ? snapshotSteps(tasks.val.tasks[request.window]) : [];
 }
 
 function takeSnapshot(request: YourTasksRequest, live: Option<LiveInput>, tasks: Option<LoadedTasks>): Option<Snapshot> {
   if (live.none) return None;
   const { input } = live.val;
-  const steps = snapshotFor(request, tasks, input.viewerId);
+  const steps = snapshotFor(request, tasks, input);
   if (steps.length === 0) return None;
   const states = new Map(steps.map((step) => [step.id, initialState(step, liveFacts(step, input))]));
   return Some({ steps, states, startId: startStep(request, steps, states) });
@@ -196,8 +199,23 @@ function useLastLoaded(state: YourTasksState): Option<LoadedTasks> {
   return last;
 }
 
-/** The session's week as a task input; Prepare steps only need the session to exist. */
-function useSessionScopeInput(session: Option<EnrichedCoachingSession>, now: DateTime): TaskInput {
+const NO_ACTIONS: ReadonlyMap<Id, Action[]> = new Map();
+
+/** The viewer's actions once the cards load them; none if they fail. */
+function useLoadedActions(state: YourTasksState, tasks: Option<LoadedTasks>): Option<ReadonlyMap<Id, Action[]>> {
+  const failed = state.kind === YourTasksStateKind.Error;
+  return useMemo(
+    () => (tasks.some ? Some(tasks.val.input.actionsByRelationship) : failed ? Some(NO_ACTIONS) : None),
+    [tasks, failed]
+  );
+}
+
+/** The session's week and its relationship's sessions as a task input, once the viewer's actions load. */
+function useSessionScopeInput(
+  session: Option<EnrichedCoachingSession>,
+  now: DateTime,
+  actions: Option<ReadonlyMap<Id, Action[]>>
+): Option<TaskInput> {
   const viewerId = useAuthStore((s) => s.userId);
   const timezone = useUserTimezone();
   const offset = session.some ? weekOffsetOf(startOf(session.val, timezone), now, timezone) : CURRENT_WEEK;
@@ -207,19 +225,31 @@ function useSessionScopeInput(session: Option<EnrichedCoachingSession>, now: Dat
     () => (loaded || session.none ? week.sessions : [session.val]),
     [loaded, session, week.sessions]
   );
-  return useMemo(
-    () => ({ sessions, actionsByRelationship: new Map<Id, Action[]>(), history: sessions, viewerId, now, timezone }),
-    [sessions, viewerId, now, timezone]
+  // The Actions panel's window, so they share a cache entry.
+  const fromDate = useMemo(() => DateTime.now().minus(SESSION_LIST_LOOKBACK), []);
+  const toDate = useMemo(() => DateTime.now().plus(SESSION_LIST_LOOKAHEAD), []);
+  const relationship = useCoachingSessionList(
+    session.some ? session.val.coaching_relationship_id : null,
+    fromDate,
+    toDate,
+    "date",
+    "asc"
   );
+  const { coachingSessions, isLoading } = relationship;
+  return useMemo(() => {
+    if (actions.none || isLoading) return None;
+    const history = mergeHistory(coachingSessions, sessions);
+    return Some({ sessions, actionsByRelationship: actions.val, history, viewerId, now, timezone });
+  }, [actions, isLoading, coachingSessions, sessions, viewerId, now, timezone]);
 }
 
 function useLiveInput(request: YourTasksRequest): { live: Option<LiveInput>; tasks: Option<LoadedTasks> } {
   const { state, now } = useYourTasks();
   const tasks = useLastLoaded(state);
   const session = useMemo(() => sessionOf(request), [request]);
-  const sessionInput = useSessionScopeInput(session, now);
+  const sessionInput = useSessionScopeInput(session, now, useLoadedActions(state, tasks));
   const live = useMemo<Option<LiveInput>>(() => {
-    if (request.kind === "session") return Some({ input: sessionInput, now });
+    if (request.kind === "session") return sessionInput.some ? Some({ input: sessionInput.val, now }) : None;
     return tasks.some ? Some({ input: tasks.val.input, now }) : None;
   }, [request.kind, sessionInput, tasks, now]);
   return { live, tasks };

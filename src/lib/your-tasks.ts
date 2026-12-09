@@ -83,7 +83,7 @@ export function windowSessions(window: TaskWindow, input: TaskInput): EnrichedCo
     .sort((a, b) => at(a) - at(b));
 }
 
-function dueSetAt(session: EnrichedCoachingSession, input: TaskInput): Action[] {
+function dueSetAt(session: CoachingSession, input: TaskInput): Action[] {
   const actions = input.actionsByRelationship.get(session.coaching_relationship_id) ?? [];
   return actionsDueAt(actions, input.history, session.id, input.timezone);
 }
@@ -127,24 +127,46 @@ function byDueThenCreated(a: Action, b: Action): number {
   return dueMillis(a) - dueMillis(b) || a.created_at.toMillis() - b.created_at.toMillis();
 }
 
-function claimActionTasks(session: EnrichedCoachingSession, input: TaskInput, claimed: Set<Id>): ActionDueTask[] {
-  const actions = dueSetAt(session, input)
-    .filter((action) => isViewersOpenAction(action, input.viewerId) && !claimed.has(action.id))
-    .sort(byDueThenCreated);
-  actions.forEach((action) => claimed.add(action.id));
-  return actions.map((action) => ({ kind: TaskKind.ActionDue, id: actionTaskId(action.id), session, action }));
+/** Each session's open actions for the viewer, oldest due first; `sessions` in start order, so the earliest session claims an action. */
+function claimActions(sessions: CoachingSession[], input: TaskInput): Map<Id, Action[]> {
+  const claimed = new Set<Id>();
+  return new Map(
+    sessions.map((session) => {
+      const actions = dueSetAt(session, input)
+        .filter((action) => isViewersOpenAction(action, input.viewerId) && !claimed.has(action.id))
+        .sort(byDueThenCreated);
+      actions.forEach((action) => claimed.add(action.id));
+      return [session.id, actions];
+    })
+  );
+}
+
+function actionTasks(session: EnrichedCoachingSession, claims: ReadonlyMap<Id, Action[]>): ActionDueTask[] {
+  return (claims.get(session.id) ?? []).map((action) => ({ kind: TaskKind.ActionDue, id: actionTaskId(action.id), session, action }));
 }
 
 export function tasksByWindow(input: TaskInput): Record<TaskWindow, Task[]> {
-  const claimed = new Set<Id>();
-  // Today's sessions all start before this week's, so walking today first keeps start order for claims.
-  const tasksIn = (window: TaskWindow): Task[] =>
-    windowSessions(window, input).flatMap((session) => [
-      ...prepareTasks(session, input.viewerId),
-      ...claimActionTasks(session, input, claimed),
-    ]);
-  const today = tasksIn(TaskWindow.Today);
-  return { [TaskWindow.Today]: today, [TaskWindow.ThisWeek]: tasksIn(TaskWindow.ThisWeek) };
+  const today = windowSessions(TaskWindow.Today, input);
+  const thisWeek = windowSessions(TaskWindow.ThisWeek, input);
+  // Today's sessions all start before this week's, so this keeps start order for claims.
+  const claims = claimActions([...today, ...thisWeek], input);
+  const tasksIn = (sessions: EnrichedCoachingSession[]): Task[] =>
+    sessions.flatMap((session) => [...prepareTasks(session, input.viewerId), ...actionTasks(session, claims)]);
+  return { [TaskWindow.Today]: tasksIn(today), [TaskWindow.ThisWeek]: tasksIn(thisWeek) };
+}
+
+/** The action tasks the cards list under `session`; `input.history` must hold its relationship's upcoming sessions before it. */
+export function sessionActionTasks(session: EnrichedCoachingSession, input: TaskInput): ActionDueTask[] {
+  const at = (candidate: CoachingSession) => sessionStartIn(candidate.date, input.timezone).toMillis();
+  const earlier = input.history
+    .filter(
+      (candidate) =>
+        candidate.coaching_relationship_id === session.coaching_relationship_id &&
+        at(candidate) > input.now.toMillis() &&
+        at(candidate) < at(session)
+    )
+    .sort((a, b) => at(a) - at(b));
+  return actionTasks(session, claimActions([...earlier, session], input));
 }
 
 function topicsOf(tasks: Task[]): TopicsSummary {
