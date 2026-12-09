@@ -27,7 +27,7 @@ Living plan for the Your tasks build.
 | Action tasks | Follow the session page's Due tab. Long-overdue actions are handled elsewhere |
 | Grouping | The card lists sessions; the dialog lists tasks under session headers |
 | Rail marks | An empty circle on every step not done, in every stepped dialog |
-| Layout | Four columns, goals in the fourth; test the goals card on desktop and phone |
+| Layout | Four columns: next session, goals, then the two task cards. DOM order is visual order at every width. Test the goals card on desktop and phone (Jim, 2026-12-09) |
 | Button label | "Work through them" ("Work through it" for one) |
 | Seen topics | Recorded only when "Mark reviewed" is pressed on the topics step. Opening the step does not count |
 | Session rows on phones | Below `sm`: name alone on line 1; time, then the summary on line 2, wrapping between parts and never truncating; no chevron; avatar kept (Claude Design, Dec 8) |
@@ -137,13 +137,13 @@ isActionDueAt(action, session, history, viewerId, tz): boolean         // the li
 - **Window.** Today runs from now to the end of today. This week runs from the start of tomorrow to `lookaheadEnd`, so on Sunday it holds Monday only.
 - **Window session.** A session the viewer is in (from `useBriefingSessions`, current organization) that starts inside the window and has not started.
 - **Prepare.** One task per window session whose `preparationOf` is not Ready. Review counts the other person's topics that `isTopicNew` with the anchor from `viewer_last_viewed_at` (None means never viewed).
-- **Action due.** For each session in today ∪ week, run `actionsDueAt(relationshipActions, history, session.id, tz)` with no sticky ids. Keep an action only when the viewer is in `assignee_ids` and its status is Not started or In progress.
+- **Action due.** For each session in today ∪ week, run `actionsDueAt(relationshipActions, history, session.id, tz)` with no sticky ids. Every action in that Due set is a task, whatever its status or assignee. It counts on the cards until the viewer reviews it (`isReviewed`).
   - When several sessions claim the same action, the earliest keeps it. This is computed across both windows at once, so an action shows on one card only.
 - **Order.** Sessions by start. Within one session: Prepare first, then actions by `due_by` ascending, ties by `created_at`.
 - **Ids.** `prepare:{sessionId}` and `action:{actionId}`.
 - **Rows.** One per window session with a task. Summary parts:
   - topics: "No topics yet", "Review {n} new topics" or "Review 1 new topic", "Topics ready";
-  - actions: "Review {n} actions due" or "Review 1 action due", amber when any is overdue (`isOverdue`) or due today.
+  - actions: "Review {n} actions due" or "Review 1 action due", amber only when an open action is overdue (`isOverdue`) or due today. A completed action awaiting review never is.
   - after new topics, one verb: "Review 2 new topics and 2 actions due". Other pairs keep " · ".
   - at every width the summary wraps between parts and never truncates.
 - **Headline.** N is the number of tasks. S is the number of window sessions, Ready ones included. Wording follows the README table.
@@ -155,7 +155,7 @@ Every switch on `PreparationKind`, `TaskKind`, `TaskWindow` and the lead states 
 | Need | Source | Requests |
 |---|---|---|
 | Window sessions: topics, `viewer_last_viewed_at`, participants | `useBriefingSessions()` (`/users/{me}/coaching_sessions`, include `relationship,series,topics,goal`) | None new. Shared with the next session card, the goals card and the week panel |
-| The viewer's actions, by relationship | `GET /organizations/{org}/coaching_relationships/actions?assignee={me}`, through a new fetcher that keeps `actions_by_relationship` grouped (today `fetchBatchRelationshipActions` flattens it, `relationship-actions.ts:94-98`) | 1, scoped to the organization. Its key contains `/actions`, so every mutation and action event refreshes it |
+| Each window relationship's Due-tab actions | `useUserActionsByRelationship`: `GET /users/{me}/actions?scope=sessions&coaching_relationship_id`, the Due tab's request, per window relationship under one SWR key, grouped by relationship | 1 per window relationship. The key's URL is the user actions endpoint, so every mutation and action event refreshes it |
 | Previous session for each window session | `useNearestEachCoachingSessions(nearestEachQuery(me, windowRelationshipIds, now.startOf("hour")))`, merged with the briefing sessions. Same pattern as `use-last-session.ts:29-32` | 1 per 50 relationships |
 | "From" session date (dialog) | `useCoachingSession(action.coaching_session_id)` in the Action step body | 1 per step shown |
 | Goal title (dialog) | `useGoal(goalId)` in the Action step body | 1 per step shown |
@@ -164,14 +164,14 @@ Every switch on `PreparationKind`, `TaskKind`, `TaskWindow` and the lead states 
 
 - The actions list is already grouped by relationship, so `actionsDueAt` gets one relationship's actions with no session-date bound.
 - This departs from the README's pointer to `useAllActionsWithContext`. That hook flattens the batch response and joins a ±1-year session list, so it would cost a second large request and lose the grouping.
-- The Due tab reads `/users/{id}/actions?scope=sessions&coaching_relationship_id`. The parity integration test runs both endpoints over one MSW fixture to prove the sets match.
+- The cards read the Due tab's own request, so the sets match by construction. The parity integration test checks it over one MSW fixture.
 - **Why the previous session is always found.** The previous session of any window session is one of two things:
   - a session in the briefing list (the whole current week, plus next week on Sunday);
   - the relationship's last session before now, from `/nearest`.
   - If the true predecessor started before this week, no session in that relationship falls between it and now. So `/nearest`'s "last before now" is that predecessor.
 - `useNearestEachCoachingSessions` has no `refresh`. Its key carries `now.startOf("hour")`, and a newly finished session moves it.
 - All three fetches wait until the organization and viewer are known, as `useWeekSessions` does.
-- **Real backend check, in phase 2d before commit:** `assignee={me}` must return the viewer's actions in relationships where they coach and in ones where they are coached.
+- **Real backend check:** `scope=sessions` must return each relationship's Due-tab actions whether the viewer coaches or is coached there.
 
 Freshness:
 
@@ -258,9 +258,11 @@ export interface StepRailGroup { id: string; person: { userId: Id; initials: str
 
 | Width | Grid |
 |---|---|
-| `xl` and up | `xl:grid-cols-4`, 16px gap. About 300px per card at full width |
-| `md` to `xl` | `md:grid-cols-2`: next session and today on top, this week and goals below |
+| `xl` and up | `xl:grid-cols-4`, 16px gap, in the order next session, goals, today, this week. About 300px per card at full width |
+| `md` to `xl` | `md:grid-cols-2`: next session and goals on top, today and this week below |
 | Below `md` | One column, same order |
+
+The goals card uses the `Standard` tone, as the task cards do, so it carries the same card shadow. Its error state stays `Plain`, like theirs.
 
 The goals card's header is `flex justify-between gap-4 p-6`. It holds a `shrink-0` health signal and a label with no `min-w-0` (`goals-overview-card.tsx:250-285`). At about 250px of inner width, "{Name}'s active goals" and the badge collide. Expected fixes:
 
@@ -449,10 +451,10 @@ PRs stack: 2 on 1, 3 on 2, 4 on 3. PRs 2 and 3 merge together, because cards wit
 | Unit: the four dialog test files | Circle on unfinished rows, check on done rows |
 | Unit: `session-readiness.test.ts` | Set; Review never viewed; Review viewed before and after; only the viewer's own topics; Ready |
 | Unit: `briefing-window.test.ts` | A weekday and Sunday; a zone other than the machine's; a DST week |
-| Unit: `your-tasks.test.ts` | Each Prepare state; a started session; the week window on a weekday and on Sunday; assignee and open filters; one action claimed by a today session and a week session (one card only); an action with no window session; ordering; the day boundary in a zone other than the browser's |
+| Unit: `your-tasks.test.ts` | Each Prepare state; a started session; the week window on a weekday and on Sunday; every Due-set action a task whatever its status or assignee; reviewed actions counted out; one action claimed by a today session and a week session (one card only); an action with no window session; ordering; the day boundary in a zone other than the browser's |
 | Unit: `your-tasks-copy.test.ts` | Every headline row for both windows; each summary part; the amber rule |
 | Unit: `week-grid/card.test.ts` | Pills under the shared rule, including unseen topics showing Prepare |
-| Integration | `useYourTasks` action tasks equal `usePanelActions`'s Due set filtered by assignee and open status. Fixture: two relationships; an action from another organization; an undated action; an action assigned to both people; sessions on the same day; an old source session |
+| Integration | `useYourTasks` action tasks equal `usePanelActions`'s Due set. Fixture: two relationships; an action from another organization; an undated action; an action assigned to both people; sessions on the same day; an old source session |
 | Component: card | The headline table; more than three sessions; each control's `onOpen` argument; loading and error; settle with and without reduced motion; settle from a server event |
 | Unit: dialog model | `stepTransition` transition table: every state × event, the disallowed ones unchanged; fixed step list; grouping; lead by state; next after a confirm across a group and wrapping; all done; gone; a started session's steps unchanged |
 | Hook: dialog | Override held until the live data agrees; rollback and error toast; Try again resumes a topics step's Mark reviewed at the failed step; the 600ms advance and its cancel cases (fake timers); draft dropped on step change; Close lead only after the delay |

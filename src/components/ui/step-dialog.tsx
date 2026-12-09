@@ -225,11 +225,11 @@ function StepArrow({ direction, onStep }: { direction: "prev" | "next"; onStep: 
   );
 }
 
-function StepSubline({ text, adornment }: { text: string; adornment?: ReactNode }) {
-  if (!adornment) return <p className="mt-2 text-sm text-ink-2">{text}</p>;
+function StepSubline({ text, adornment }: { text?: string; adornment?: ReactNode }) {
+  if (!adornment) return text ? <p className="mt-2 text-sm text-ink-2">{text}</p> : null;
   return (
     <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
-      <p className="text-sm text-ink-2">{text}</p>
+      {text && <p className="text-sm text-ink-2">{text}</p>}
       {adornment}
     </div>
   );
@@ -516,7 +516,7 @@ function StepHeading({
   return (
     <div>
       {mark.some ? <MarkedTitle mark={mark.val} renderHeading={heading} /> : heading(None)}
-      {stepSubline && <StepSubline text={stepSubline} adornment={sublineAdornment} />}
+      <StepSubline text={stepSubline} adornment={sublineAdornment} />
     </div>
   );
 }

@@ -38,6 +38,7 @@ import { useRefreshActionLists } from "@/lib/api/actions";
 import { useSuggestionReview } from "@/lib/hooks/use-suggestion-review";
 import { useSuggestionScan } from "@/lib/hooks/use-suggestion-scan";
 import { CoachingSessionViewApi } from "@/lib/api/coaching-session-views";
+import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { getCoachName, getCoacheeName, participantNameOf } from "@/lib/utils/relationship";
@@ -459,6 +460,7 @@ export function CoachingSessionPanel({
     kind: "loading",
   });
   const markedViewedRef = useRef<Id | null>(null);
+  const refreshCoachingSessions = useRefreshCoachingSessions();
   useEffect(() => {
     if (readOnly || !coachingSessionId || markedViewedRef.current === coachingSessionId) return;
     markedViewedRef.current = coachingSessionId;
@@ -467,12 +469,13 @@ export function CoachingSessionPanel({
     setViewedAnchor({ kind: "loading" });
     CoachingSessionViewApi.markViewed(coachingSessionId)
       .then((result) => {
+        refreshCoachingSessions();
         if (markedViewedRef.current === coachingSessionId) {
           setViewedAnchor(resolveLastViewedAnchor(result.previousLastViewedAt));
         }
       })
       .catch((err) => console.error("Failed to mark session viewed:", err));
-  }, [coachingSessionId, readOnly]);
+  }, [coachingSessionId, readOnly, refreshCoachingSessions]);
 
   // ── Section state ────────────────────────────────────────────────
   const [activeSection, setActiveSection] = useState<PanelSection>(defaultSection);
