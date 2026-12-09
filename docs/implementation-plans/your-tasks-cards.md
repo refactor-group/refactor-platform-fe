@@ -126,8 +126,9 @@ isActionDueAt(action, session, history, viewerId, tz): boolean         // the li
 - **Order.** Sessions by start. Within one session: Prepare first, then actions by `due_by` ascending, ties by `created_at`.
 - **Ids.** `prepare:{sessionId}` and `action:{actionId}`.
 - **Rows.** One per window session with a task. Summary parts:
-  - topics: "No topics yet", "{n} new topics" or "1 new topic", "Topics ready";
-  - actions: "{n} actions due" or "1 action due", amber when any is overdue (`isOverdue`) or due today.
+  - topics: "No topics yet", "Review {n} new topics" or "Review 1 new topic", "Topics ready";
+  - actions: "Review {n} actions due" or "Review 1 action due", amber when any is overdue (`isOverdue`) or due today.
+  - after new topics, one verb: "Review 2 new topics and 2 actions due". Other pairs keep " · ".
 - **Headline.** N is the number of tasks. S is the number of window sessions, Ready ones included. Wording follows the README table.
 
 Every switch on `PreparationKind`, `TaskKind`, `TaskWindow` and the lead and hint states is exhaustive, with the `never` default.
