@@ -5,6 +5,7 @@
 import { siteConfig } from "@/site.config";
 import { EntityApiError, Id, parseViewerMarker } from "@/types/general";
 import { DateTime } from "ts-luxon";
+import { ResultAsync, err, ok } from "neverthrow";
 import type { Option } from "@/types/option";
 import type { WireInstant } from "@/types/wire-instant";
 import { sessionGuard } from "@/lib/auth/session-guard";
@@ -34,19 +35,21 @@ export const ActionReviewApi = {
    * backend sets the caller's marker to the earlier of that and the action's
    * current `updated_at`; returns the prior value atomically.
    */
-  markReviewed: async (actionId: Id, version: WireInstant): Promise<MarkActionReviewed> => {
-    const res = await sessionGuard.post<ApiResponse<MarkActionReviewedWire>>(
-      `${ACTIONS_BASEURL}/${actionId}/review`,
-      { updated_at: version }
-    );
-    const data = res.data.data;
-    const last = parseViewerMarker(data.last_reviewed_at);
-    if (last.none) {
-      throw new EntityApiError("POST", `${ACTIONS_BASEURL}/${actionId}/review`, new Error("Invalid last_reviewed_at"));
-    }
-    return {
-      previousLastReviewedAt: parseViewerMarker(data.previous_last_reviewed_at),
-      lastReviewedAt: last.val,
-    };
+  markReviewed: (actionId: Id, version: WireInstant): ResultAsync<MarkActionReviewed, EntityApiError> => {
+    const url = `${ACTIONS_BASEURL}/${actionId}/review`;
+    return ResultAsync.fromPromise(
+      sessionGuard.post<ApiResponse<MarkActionReviewedWire>>(url, { updated_at: version }),
+      (e) => EntityApiError.from("POST", url, e)
+    ).andThen((res) => {
+      const data = res.data.data;
+      const last = parseViewerMarker(data.last_reviewed_at);
+      if (last.none) {
+        return err(new EntityApiError("POST", url, new Error("Invalid last_reviewed_at")));
+      }
+      return ok({
+        previousLastReviewedAt: parseViewerMarker(data.previous_last_reviewed_at),
+        lastReviewedAt: last.val,
+      });
+    });
   },
 };
