@@ -1,3 +1,4 @@
+import type { ReactElement } from "react";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
@@ -265,6 +266,58 @@ describe("YourTasksCard", () => {
       mockReducedMotion.mockReturnValue(true);
       finishLast();
       expect(screen.getByText("Nothing due today")).toBeInTheDocument();
+    });
+  });
+
+  describe("when a focused control inside the card goes away", () => {
+    const pending = loaded([session("a", "2026-11-19T14:00:00")]);
+    const finished = loaded([session("a", "2026-11-19T14:00:00", "Alex", { topics: READY })]);
+    const props = { window: TaskWindow.Today, retry: vi.fn(), onOpen: vi.fn(), held: false };
+
+    afterEach(() => mockReducedMotion.mockReturnValue(false));
+
+    function renderWithOutside() {
+      mockReducedMotion.mockReturnValue(true);
+      return render(
+        <>
+          <button type="button">Outside</button>
+          <YourTasksCard {...props} state={pending} />
+        </>
+      );
+    }
+
+    function rerenderWith(rerender: (ui: ReactElement) => void, state: YourTasksState) {
+      rerender(
+        <>
+          <button type="button">Outside</button>
+          <YourTasksCard {...props} state={state} />
+        </>
+      );
+    }
+
+    it("moves focus to the card label when the work-through button unmounts", () => {
+      const { rerender } = renderWithOutside();
+      act(() => screen.getByRole("button", { name: "Work through it" }).focus());
+      rerenderWith(rerender, finished);
+      expect(screen.getByText("Nothing due today")).toBeInTheDocument();
+      expect(screen.getByText("Your tasks today")).toHaveFocus();
+    });
+
+    it("leaves focus outside the card alone", () => {
+      const { rerender } = renderWithOutside();
+      const outside = screen.getByRole("button", { name: "Outside" });
+      act(() => outside.focus());
+      rerenderWith(rerender, finished);
+      expect(outside).toHaveFocus();
+    });
+
+    it("keeps focus on a button that stays mounted", () => {
+      const { rerender } = renderWithOutside();
+      const button = screen.getByRole("button", { name: "Work through it" });
+      act(() => button.focus());
+      rerenderWith(rerender, loaded([session("a", "2026-11-19T14:00:00"), session("b", "2026-11-19T16:30:00", "Priya")]));
+      expect(screen.getByRole("button", { name: "Work through them" })).toBe(button);
+      expect(button).toHaveFocus();
     });
   });
 });

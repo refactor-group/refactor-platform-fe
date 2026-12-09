@@ -462,6 +462,7 @@ Open the dialog. In another tab, as the coach, cancel G's today session and dele
 **Pass:**
 - G's steps and C1's step stay in the rail and count as done (checks).
 - Each reads "This no longer needs you.".
+- Those steps show no topic list or fields.
 
 Restore G's session and C1.
 
