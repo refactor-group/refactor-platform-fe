@@ -271,8 +271,12 @@ const dialog = (page: Page) => page.getByRole('dialog', { name: 'Your tasks' })
 const stepHeading = (page: Page) => dialog(page).locator('[data-step-heading]')
 const confirm = (page: Page, name: string) => dialog(page).getByRole('button', { name, exact: true })
 const toast = (page: Page) => page.locator('[data-sonner-toast]')
-const REVIEWED_HINT = 'Reviewed.'
-const reviewedHint = (page: Page) => dialog(page).getByText(REVIEWED_HINT, { exact: true })
+async function expectStepDone(page: Page, isMobile: boolean) {
+  if (isMobile) await expect(stepHeading(page)).toHaveAccessibleDescription('Done')
+  else await expect(dialog(page).locator('button[aria-current="step"] [data-step-mark="done"]')).toBeVisible()
+  await expect(confirm(page, 'Mark reviewed')).toHaveCount(0)
+  await expect(confirm(page, 'Close').filter({ hasText: 'Close' })).toHaveCount(0)
+}
 const changedPill = (page: Page) => dialog(page).getByText('Changed', { exact: true })
 
 async function openFromEhab(page: Page) {
@@ -294,11 +298,11 @@ const reviewPost = (page: Page, id: string) =>
 
 async function finishEveryStep(page: Page) {
   const steps = [
-    { title: "Review Ehab's 1 topic", lead: 'Mark prepared' },
+    { title: "Review Ehab's 1 topic", lead: 'Mark reviewed' },
     { title: A1, lead: 'Mark reviewed' },
     { title: A3, lead: 'Mark reviewed' },
     { title: A2, lead: 'Mark reviewed' },
-    { title: 'Add topics for Priya', lead: 'Mark prepared' },
+    { title: 'Add topics for Priya', lead: 'Mark reviewed' },
     { title: P1, lead: 'Mark reviewed' },
   ]
   for (const step of steps) {
@@ -327,7 +331,7 @@ test.describe('Your tasks cards and dialog', () => {
     }
   })
 
-  test('Mark reviewed, then advance', async ({ page, context }) => {
+  test('Mark reviewed, then advance', async ({ page, context, isMobile }) => {
     const backend = await open(page, context)
     await openFromEhab(page)
     await goTo(page, A1)
@@ -335,7 +339,7 @@ test.describe('Your tasks cards and dialog', () => {
     const review = reviewPost(page, 'a1')
     await confirm(page, 'Mark reviewed').click()
     await review
-    await expect(reviewedHint(page)).toBeVisible()
+    await expectStepDone(page, isMobile)
 
     await page.clock.runFor(600)
     await expect(stepHeading(page)).toHaveText(A3)
@@ -343,7 +347,7 @@ test.describe('Your tasks cards and dialog', () => {
     expect(puts(backend, 'a1')).toHaveLength(0)
   })
 
-  test('an unreviewed completed action is open until reviewed', async ({ page, context }) => {
+  test('an unreviewed completed action is open until reviewed', async ({ page, context, isMobile }) => {
     const backend = await open(page, context)
     await openFromEhab(page)
     await goTo(page, A3)
@@ -353,7 +357,7 @@ test.describe('Your tasks cards and dialog', () => {
     const review = reviewPost(page, 'a3')
     await confirm(page, 'Mark reviewed').click()
     await review
-    await expect(reviewedHint(page)).toBeVisible()
+    await expectStepDone(page, isMobile)
     expect(puts(backend, 'a3')).toHaveLength(0)
 
     await page.keyboard.press('Escape')
@@ -362,7 +366,7 @@ test.describe('Your tasks cards and dialog', () => {
     await expect(todayCard(page)).toContainText("5 due before today's sessions")
   })
 
-  test('a status change reviews the step without advancing', async ({ page, context }) => {
+  test('a status change reviews the step without advancing', async ({ page, context, isMobile }) => {
     const backend = await open(page, context)
     await openFromEhab(page)
     await goTo(page, A2)
@@ -371,7 +375,7 @@ test.describe('Your tasks cards and dialog', () => {
     await dialog(page).getByRole('button', { name: 'Status: Not Started' }).click()
     await page.getByRole('menuitemradio', { name: /Completed/ }).click()
     expect((await put).postDataJSON()).toMatchObject({ id: 'a2', status: 'Completed' })
-    await expect(reviewedHint(page)).toBeVisible()
+    await expectStepDone(page, isMobile)
 
     await page.clock.runFor(600)
     await expect(stepHeading(page)).toHaveText(A2)
@@ -393,12 +397,12 @@ test.describe('Your tasks cards and dialog', () => {
     const review = reviewPost(page, 'p1')
     await confirm(page, 'Mark reviewed').click()
     await review
-    await expect(reviewedHint(page)).toBeVisible()
+    await expectStepDone(page, isMobile)
     await expect(changedPill(page)).toHaveCount(0)
     if (!isMobile) await expect(currentNotice).toHaveCount(0)
   })
 
-  test('a failed review, then Try again', async ({ page, context }) => {
+  test('a failed review, then Try again', async ({ page, context, isMobile }) => {
     const backend = await open(page, context)
     await openFromEhab(page)
     await goTo(page, A2)
@@ -411,7 +415,7 @@ test.describe('Your tasks cards and dialog', () => {
 
     backend.failPut.value = false
     await toast(page).locator('button', { hasText: 'Try again' }).click()
-    await expect(reviewedHint(page)).toBeVisible()
+    await expectStepDone(page, isMobile)
     expect(backend.reviews).toEqual(['a2', 'a2'])
   })
 
@@ -427,27 +431,24 @@ test.describe('Your tasks cards and dialog', () => {
     expect((await removed).postDataJSON()).toMatchObject({ id: 'a1', assignee_ids: ['user-ehab'] })
     await page.keyboard.press('Escape')
 
-    await expect(reviewedHint(page)).toBeVisible()
+    await expectStepDone(page, isMobile)
     await expect(dialog(page).getByText('Ehab', { exact: true })).toBeVisible()
     await page.clock.runFor(600)
     await expect(stepHeading(page)).toHaveText(A1)
-    await expect(reviewedHint(page)).toBeVisible()
-    if (!isMobile) {
-      await expect(dialog(page).locator('button[aria-current="step"] [data-step-mark="done"]')).toBeVisible()
-    }
+    await expectStepDone(page, isMobile)
   })
 
-  test('Mark prepared with a draft', async ({ page, context }) => {
+  test('Mark reviewed on a topics step with a draft', async ({ page, context, isMobile }) => {
     const backend = await open(page, context)
     await openFromEhab(page)
     await goTo(page, 'Add topics for Priya')
 
-    await expect(confirm(page, 'Mark prepared')).toBeDisabled()
+    await expect(confirm(page, 'Mark reviewed')).toBeDisabled()
     await dialog(page).getByPlaceholder('Add a topic…').fill('Hiring plan')
-    await expect(confirm(page, 'Mark prepared')).toBeEnabled()
+    await expect(confirm(page, 'Mark reviewed')).toBeEnabled()
 
-    await confirm(page, 'Mark prepared').click()
-    await expect(dialog(page).getByText('Prepared.', { exact: true })).toBeVisible()
+    await confirm(page, 'Mark reviewed').click()
+    await expectStepDone(page, isMobile)
     await expect
       .poll(() => backend.writes)
       .toEqual([
@@ -498,7 +499,7 @@ test.describe('Your tasks cards and dialog', () => {
     const [prev, lead, next] = await Promise.all(
       [
         dialog(page).getByRole('button', { name: 'Previous step' }),
-        confirm(page, 'Mark prepared'),
+        confirm(page, 'Mark reviewed'),
         dialog(page).getByRole('button', { name: 'Next step' }),
       ].map(async (target) => (await target.boundingBox())!)
     )

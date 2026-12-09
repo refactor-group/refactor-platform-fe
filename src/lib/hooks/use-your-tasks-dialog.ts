@@ -4,7 +4,7 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ResultAsync } from "neverthrow";
 import { DateTime } from "ts-luxon";
 import type { Draft } from "@/components/ui/coaching-sessions/topic-section-content";
-import type { StepDialogLead, StepRail } from "@/components/ui/step-dialog";
+import type { StepDialogLead, StepRail, StepTitleMark } from "@/components/ui/step-dialog";
 import { SESSION_LIST_LOOKAHEAD, SESSION_LIST_LOOKBACK } from "@/lib/actions-due";
 import { ActionReviewApi } from "@/lib/api/action-reviews";
 import { useActionMutation, useRefetchActionLists } from "@/lib/api/actions";
@@ -38,6 +38,7 @@ import {
   sessionSnapshot,
   snapshotSteps,
   stepViews,
+  titleMarkFor,
   topicCountOf,
 } from "@/lib/your-tasks-dialog-model";
 import {
@@ -77,6 +78,7 @@ export interface StepDialogFields {
   stepTitle: string;
   stepSubline: string;
   titleClamp: boolean;
+  titleMark: StepTitleMark;
   lead: StepDialogLead;
   position: { index: number; total: number };
   onPrev: Option<() => void>;
@@ -392,7 +394,7 @@ function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearD
 
   const runChange = (step: DialogStep, change: PendingChange): ResultAsync<void, unknown> => {
     switch (change.kind) {
-      case ChangeKind.MarkPrepared: {
+      case ChangeKind.MarkViewed: {
         const { text } = change;
         const sessionId = step.session.id;
         return text.some
@@ -576,6 +578,7 @@ function dialogModelOf({ request, views, current, live, draft, advancing, handle
       stepTitle: paneTitle(current, input.viewerId),
       stepSubline: paneSubline(current, now, input.timezone, input.viewerId),
       titleClamp: step.kind === TaskKind.ActionDue,
+      titleMark: titleMarkFor(current),
       lead: leadFor(current, ctx, { confirm: handlers.confirmStep, close: handlers.close }),
       position: positionOf(views, step.id),
       onPrev: prev.some ? Some(() => handlers.navigate(prev.val)) : None,

@@ -4,7 +4,7 @@ import { type Preparation, PreparationKind } from "@/lib/session-readiness";
 import { relativeStartText, shortDate, timeOfDay, weekdayDate, weekdayName, weekdayTime } from "@/lib/session-window";
 import { NO_TOPICS_YET } from "@/lib/week-grid/card";
 import { type TaskSessionRow, type TopicsSummary, TopicsSummaryKind } from "@/lib/your-tasks";
-import { ChangeKind, DoneReason, type PendingChange } from "@/lib/your-tasks-dialog-state";
+import { ChangeKind, type PendingChange } from "@/lib/your-tasks-dialog-state";
 import { countOf } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
@@ -130,12 +130,13 @@ export const settledTag = "Done";
 
 export const yourTasksTitle = "Your tasks";
 export const prepareDialogTitle = "Prepare";
-export const markPreparedLabel = "Mark prepared";
 export const markReviewedLabel = "Mark reviewed";
 export const changedLabel = "Changed";
 export const changedNotice = "changed";
 export const closeLabel = "Close";
-export const goneHint = "This no longer needs you.";
+export const goneLine = "This no longer needs you.";
+export const titleMarkDoneLabel = "Done";
+export const titleMarkNotDoneLabel = "Not done";
 
 /** "Tue, Aug 18 · 2:30 PM". */
 export function personHeaderDetail(start: DateTime): string {
@@ -212,28 +213,16 @@ export function assigneesText(viewerAssigned: boolean, otherFirstNames: string[]
   return names.length === 0 ? None : Some(namesText(names));
 }
 
-export function doneHint(reason: DoneReason): string {
-  switch (reason) {
-    case DoneReason.Prepared:
-      return "Prepared.";
-    case DoneReason.Reviewed:
-      return "Reviewed.";
-    default: {
-      const _exhaustive: never = reason;
-      throw new Error(`Unhandled done reason: ${_exhaustive}`);
-    }
-  }
-}
-
 export const topicSaveErrorMessage = "Couldn't update the topic";
 export const topicAddErrorMessage = "Couldn't add the topic";
+const markReviewedErrorMessage = "Couldn't mark this reviewed";
 
 export function saveErrorMessage(change: PendingChange): string {
   switch (change.kind) {
-    case ChangeKind.MarkPrepared:
-      return change.text.some ? topicAddErrorMessage : "Couldn't mark this prepared";
+    case ChangeKind.MarkViewed:
+      return change.text.some ? topicAddErrorMessage : markReviewedErrorMessage;
     case ChangeKind.MarkReviewed:
-      return "Couldn't mark this reviewed";
+      return markReviewedErrorMessage;
     case ChangeKind.Status:
       return "Couldn't update the action";
     case ChangeKind.Assignees:

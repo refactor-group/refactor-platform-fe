@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import { TaskWindow } from "@/lib/briefing-window";
 import { type Preparation, PreparationKind } from "@/lib/session-readiness";
-import { ChangeKind, DoneReason, type PendingChange } from "@/lib/your-tasks-dialog-state";
+import { ChangeKind, type PendingChange } from "@/lib/your-tasks-dialog-state";
 import {
   actionSubline,
   assigneesText,
@@ -14,7 +14,6 @@ import {
   prepareRowText,
   prepareTitle,
   railHeaderLine,
-  doneHint,
   rowSummaryParts,
   type SummaryPart,
   rowTime,
@@ -204,8 +203,8 @@ describe("dialog copy", () => {
 
 describe("saveErrorMessage", () => {
   it.each<[string, PendingChange, string]>([
-    ["adding the topic", { kind: ChangeKind.MarkPrepared, text: Some("Hiring") }, "Couldn't add the topic"],
-    ["marking viewed", { kind: ChangeKind.MarkPrepared, text: None }, "Couldn't mark this prepared"],
+    ["adding the topic", { kind: ChangeKind.MarkViewed, text: Some("Hiring") }, "Couldn't add the topic"],
+    ["marking viewed", { kind: ChangeKind.MarkViewed, text: None }, "Couldn't mark this reviewed"],
     ["a status", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "Couldn't update the action"],
     ["a due date", { kind: ChangeKind.DueDate, dueBy: FRI_10AM }, "Couldn't change the due date"],
     ["the assignees", { kind: ChangeKind.Assignees, assigneeIds: [] }, "Couldn't change who is assigned"],
@@ -216,15 +215,6 @@ describe("saveErrorMessage", () => {
 
   it("words a topic edit separately", () => {
     expect(topicSaveErrorMessage).toBe("Couldn't update the topic");
-  });
-});
-
-describe("doneHint", () => {
-  it.each<[DoneReason, string]>([
-    [DoneReason.Prepared, "Prepared."],
-    [DoneReason.Reviewed, "Reviewed."],
-  ])("reads %s", (reason, text) => {
-    expect(doneHint(reason)).toBe(text);
   });
 });
 
