@@ -3,8 +3,10 @@ import { RelationshipRole } from "@/types/relationship-role";
 import {
   LockExtent,
   isLockedFor,
+  addLockedSections,
   NO_AFTER_SESSION_LOCK,
 } from "@/types/after-session-lock";
+import { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
 
 describe("isLockedFor", () => {
   it("None locks neither role", () => {
@@ -37,5 +39,21 @@ describe("isLockedFor", () => {
       expect(isLockedFor(NO_AFTER_SESSION_LOCK.sections, role)).toBe(false);
       expect(isLockedFor(NO_AFTER_SESSION_LOCK.newTopic, role)).toBe(false);
     }
+  });
+});
+
+describe("addLockedSections", () => {
+  const ended = { sections: RelationshipRole.Coachee, newTopic: LockExtent.Both };
+
+  it("locks only Agreements for the coachee once the session ends", () => {
+    expect(addLockedSections(ended, RelationshipRole.Coachee)).toEqual([PanelSection.Agreements]);
+  });
+
+  it("locks nothing for the coach", () => {
+    expect(addLockedSections(ended, RelationshipRole.Coach)).toEqual([]);
+  });
+
+  it("locks nothing before the session ends", () => {
+    expect(addLockedSections(NO_AFTER_SESSION_LOCK, RelationshipRole.Coachee)).toEqual([]);
   });
 });
