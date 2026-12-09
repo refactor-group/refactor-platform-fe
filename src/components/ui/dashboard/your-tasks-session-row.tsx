@@ -60,7 +60,7 @@ function Summary({ time, parts }: { time: string; parts: SummaryPart[] }) {
     ...parts.map((part) => ({ ...part, phoneOnly: false })),
   ];
   return (
-    <span className="block text-xs text-muted-foreground sm:truncate">
+    <span className="block text-xs text-muted-foreground">
       {items.map((item, i) => (
         <span key={item.text} className={cn(item.phoneOnly && "sm:hidden")} aria-hidden={item.phoneOnly || undefined}>
           <span className={cn("whitespace-nowrap", item.urgent && OVERDUE_META_CLASS)}>{item.text}</span>

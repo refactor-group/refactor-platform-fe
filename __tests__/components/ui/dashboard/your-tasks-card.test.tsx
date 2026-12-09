@@ -99,6 +99,16 @@ describe("YourTasksCard", () => {
     expect(screen.getByText(/· 2:00 PM/)).toHaveClass("shrink-0", "sm:whitespace-nowrap");
   });
 
+  it("wraps a long summary on desktop instead of truncating it", () => {
+    const ready = session("a", "2026-11-19T14:00:00", "Alex", { topics: READY });
+    const due = ["x", "y", "z"].map((id) => action(id, "2026-11-19T12:00:00"));
+    renderCard(TaskWindow.Today, loaded([ready], due));
+    const parts = ["Topics ready", "Review 3 actions due"].map((text) => screen.getByText(text));
+    const summary = parts[0].parentElement!.parentElement!;
+    expect(summary).toContainElement(parts[1]);
+    expect(summary.className).not.toMatch(/truncate/);
+  });
+
   describe("on phones", () => {
     const renderWeekRow = () =>
       renderCard(TaskWindow.ThisWeek, loaded([session("a", "2026-11-20T16:30:00")], [action("x", "2026-11-17T12:00:00")]));
@@ -117,7 +127,6 @@ describe("YourTasksCard", () => {
       const line2 = parts[1].parentElement!.parentElement!;
       expect(line2).toContainElement(parts[0]);
       expect(line2).toContainElement(parts[2]);
-      expect(line2).toHaveClass("sm:truncate");
       expect(line2).not.toHaveClass("truncate");
     });
 
