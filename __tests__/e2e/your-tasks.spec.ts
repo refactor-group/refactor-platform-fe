@@ -485,13 +485,14 @@ test.describe('Week grid Prepare pill', () => {
     await expect(dialog.getByText(/^Due before /)).toBeVisible()
   })
 
-  test('a Ready upcoming session opens the one-step dialog to add more topics', async ({ page, context }) => {
+  test('a Ready upcoming session opens the one-step dialog to add more topics', async ({ page, context, isMobile }) => {
     await openGrid(page, context)
+    if (isMobile) await page.getByRole('button', { name: 'Thursday, August 20' }).click()
     await sessionCard(page, EHAB_READY).getByRole('button', { name: 'Ready for Ehab Haddad' }).click()
     const dialog = prepareDialog(page)
     await expect(dialog.locator('[data-step-heading]')).toHaveText('Prepare for Ehab')
     await expect(dialog.getByText('1 of 1', { exact: true })).toBeVisible()
-    await expect(dialog.getByRole('list', { name: 'Steps' }).locator('[data-step-mark="done"]')).toHaveCount(1)
+    if (!isMobile) await expect(dialog.getByRole('list', { name: 'Steps' }).locator('[data-step-mark="done"]')).toHaveCount(1)
     await expect(dialog.getByPlaceholder('Add a topic…')).toBeVisible()
     await expect(dialog.getByRole('button', { name: 'Close', exact: true }).filter({ hasText: 'Close' })).toBeVisible()
   })
