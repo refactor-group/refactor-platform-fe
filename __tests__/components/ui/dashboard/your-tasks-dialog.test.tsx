@@ -119,6 +119,7 @@ describe("YourTasksDialog", () => {
   const SAVING_PREPARE: StepState = {
     kind: StepStateKind.Saving,
     change: { kind: ChangeKind.MarkViewed, text: None },
+    base: None,
     acknowledged: false,
     queued: None,
   };

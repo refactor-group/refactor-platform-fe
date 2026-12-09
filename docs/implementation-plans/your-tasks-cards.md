@@ -302,7 +302,7 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 - A step reaches `Done` only from `Saving` once the live data agrees, or from a `Live` event that the rules allow:
   - **Prepare:** never from a live topic change (Q5). Readiness at open is decided when the snapshot is taken.
   - **Action (3m):** live data showing the action reviewed moves an open step to `Done`; live data showing it changed since the review reopens a done step. Status plays no part.
-- **`Saving` holds the optimistic state** until the live data agrees, so a step can't flicker back while `/actions` revalidates. Once the write is acknowledged and the list shows the change but no review, the step settles `Open`: the change saved, the review didn't. Once acknowledged, newer live data settles it even if it disagrees (someone else's edit), with no toast.
+- **`Saving` holds the optimistic state** until the live data agrees, so a step can't flicker back while `/actions` revalidates. Once the write is acknowledged and the list shows the change but no review, the step settles `Open`: the change saved, the review didn't. `Saving` carries the action's version at save start; an acknowledged body write settles, and releases its queued change, only once the live action reads a newer version (a 30s clock rebuild of the same data never does), even if it disagrees (someone else's edit), with no toast. The queued PUT is built from that newer action.
 - **`PendingChange`** records the topics step's Mark reviewed half that failed (topic add, or mark viewed). `Retry` resumes there, so the topic is never added twice.
 - **`Gone`** is reached from a `Live` event saying the entity no longer exists, and it is final.
 - A session starting changes nothing (Q8).
@@ -338,7 +338,7 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 | Prepare, has topics | Confirm "Mark reviewed" (3p) |
 | Action, not reviewed | Confirm "Mark reviewed" (3m; was "Mark completed") |
 | Any step done, saving or gone | Empty (3p; was the hints "Prepared.", "Reviewed." and "This no longer needs you.") |
-| Every step done | Confirm "Close", shown only after the advance delay so a double click can't close |
+| Every step done or gone (none `Saving`) | Confirm "Close", shown only after the advance delay so a double click can't close |
 
 ### Saving
 
@@ -349,7 +349,8 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
   - The step shows done as soon as step 1 succeeds, or at once when there is no text. The confirm shows `pending` only if step 1 is still running after 300ms.
   - Try again resumes at the step that failed, so a topic that was already added is never added twice.
 - **Mark reviewed (3m; replaces Mark completed).** `Saving`, then `ActionReviewApi.markReviewed` and a refresh of the action lists. It is acknowledged only after that refresh. The step stays `Saving` (shown done) until then; if the refreshed action still reads unreviewed, it settles `Open` with the "Couldn't mark this reviewed" toast and Try again.
-- **Advance.** After a confirm succeeds, the dialog waits 600ms and moves to the next step that isn't done (Q7). With reduced motion it moves at once. Navigating by hand, a new confirm, close or unmount cancels the timer.
+- **Advance.** A confirm arms the advance; only once its save succeeds does the dialog wait 600ms and move to the next step that isn't done (Q7), so a slow or failed save never moves the user or drops their draft. With reduced motion it moves at once. A failed save, navigating by hand, a new confirm, close or unmount cancels it.
+- **After close.** A save that fails after the dialog unmounts shows its error toast without Try again, and closing strips Try again from a toast the dialog owns.
 - **Body changes:**
   - status, due date, topic add, edit, remove and reorder use the same optimistic path and the same error toast;
   - a change made while the step is `Saving` is queued (latest wins) and sent once the current save settles or fails, so PUTs never overlap; the controls show the latest chosen value;
