@@ -19,7 +19,7 @@ interface RenderArgs {
   kind?: ToastKind;
   message?: string;
   durationMs?: Option<number>;
-  action?: Option<{ label: string; onClick: () => void }>;
+  action?: Option<{ label: string; onClick: () => void; keepOpen?: boolean }>;
   cancel?: Option<{ label: string; onClick: () => void }>;
 }
 
@@ -91,6 +91,14 @@ describe("ToastPill", () => {
     fireEvent.click(screen.getByRole("button", { name: "Undo" }));
     expect(onClick).toHaveBeenCalledTimes(1);
     expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it("runs a keepOpen action without dismissing", () => {
+    const onClick = vi.fn();
+    const { onDismiss } = renderPill({ action: Some({ label: "Try again", onClick, keepOpen: true }) });
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it("runs only the cancel handler when cancel is clicked", () => {
