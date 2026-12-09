@@ -45,10 +45,9 @@ interface StepBodyProps {
   viewerId: Id;
   timezone: string;
   locale: string;
-  onClose: () => void;
 }
 
-function StepBody({ model, viewerId, timezone, locale, onClose }: StepBodyProps) {
+function StepBody({ model, viewerId, timezone, locale }: StepBodyProps) {
   const { view } = model;
   if (view.state.kind === StepStateKind.Gone) return <p className="text-sm text-muted-foreground">{goneLine}</p>;
   switch (view.step.kind) {
@@ -59,7 +58,6 @@ function StepBody({ model, viewerId, timezone, locale, onClose }: StepBodyProps)
           draft={model.draft}
           edits={model.topicEdits}
           viewerId={viewerId}
-          onClose={onClose}
         />
       );
     case TaskKind.ActionDue:
@@ -76,7 +74,6 @@ function StepBody({ model, viewerId, timezone, locale, onClose }: StepBodyProps)
           viewerId={viewerId}
           timezone={timezone}
           locale={locale}
-          onClose={onClose}
         />
       );
     default: {
@@ -105,7 +102,7 @@ export function YourTasksDialog({ request, onClose, locale }: YourTasksDialogPro
       {...dialog}
       sublineAdornment={model.val.view.changed && <ChangedPill />}
     >
-      <StepBody key={dialog.focusKey} model={model.val} viewerId={viewerId} timezone={timezone} locale={locale} onClose={onClose} />
+      <StepBody key={dialog.focusKey} model={model.val} viewerId={viewerId} timezone={timezone} locale={locale} />
     </StepDialog>
   );
 }

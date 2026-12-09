@@ -1,8 +1,9 @@
 "use client";
 
-import { ExternalLink, TriangleAlert } from "lucide-react";
+import { TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { PersonAvatar } from "@/components/ui/avatar";
+import { NEW_TAB_LINK_PROPS, NewTabMark } from "@/components/ui/new-tab-mark";
 import type { SummaryModel } from "@/lib/new-session-dialog-model";
 import type { MeetingLink } from "@/lib/scheduling";
 import { createsLine, meetingLine, noMeetingLead } from "@/lib/scheduling-copy";
@@ -46,13 +47,11 @@ function NoMeetingLink() {
         {noMeetingLead()}{" "}
         <Link
           href="/settings/integrations"
-          target="_blank"
-          rel="noopener noreferrer"
+          {...NEW_TAB_LINK_PROPS}
           className="inline-flex items-center gap-0.5 font-medium underline underline-offset-2 hover:text-foreground"
         >
           Settings
-          <ExternalLink className="h-3 w-3" aria-hidden="true" />
-          <span className="sr-only">(opens in a new tab)</span>
+          <NewTabMark />
         </Link>
         .
       </span>

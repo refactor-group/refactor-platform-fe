@@ -276,7 +276,7 @@ Phase 2g measures it at 1440, 1100 (two by two), 760 and 360. The manual plan re
 
 - **Requests.** `YourTasksRequest = { kind: "window"; window; start: Option<string> } | { kind: "session"; session: EnrichedCoachingSession }`. It mirrors `NewSessionRequest`.
 - **Store and host.** Both are app-level, beside the New session ones.
-- **Closing on leave.** The host closes the request when a body link is followed and when the dashboard unmounts, so a stale dialog never reopens.
+- **Closing on leave.** The host closes the request when the dashboard unmounts, so a stale dialog never reopens. Body links open in a new tab and leave the dialog open (Jim, Dec 9).
 
 ### Step lifecycle: a state machine (Jim, Dec 8)
 
@@ -371,7 +371,7 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 - Insert to notes is already opt-in, and the dialog doesn't pass it.
 - `canDeleteAny` is `getSessionParticipantInfo(...).canSchedule`, the same right the session page uses.
 - Author names come from the participants. `viewedAnchor` comes from `viewedAnchorOf(session)`.
-- Below the list sits a tertiary "Open session" link with an arrow.
+- Below the list sits a tertiary "Open session" link that opens in a new tab, marked as in `schedule-summary.tsx`.
 - Loading shows three placeholder rows; a failure shows `CardError` with Try again.
 
 ### Action due body
@@ -381,8 +381,8 @@ A `rounded-xl border bg-card` field card with hairline rows and an 84px label co
 - **Status:** `ActionStatusControl`, then "since {MMM d}" (`shortDate(status_changed_at)`).
 - **Due:** the action card's `DueDatePicker` pill (`variant="button"`), shown in every state. After it, amber "{n} days overdue" when overdue or "Today" when due today; nothing otherwise or when the step is done.
 - **With:** `PersonAvatar` and the full name.
-- **Goal:** the goal's title, linking to the goal (from `useGoal`). The row is left out when the action has no goal.
-- **From:** "Session on {MMM d}", from `useCoachingSession`, linking to `?panel=actions`.
+- **Goal:** the goal's title, linking to the goal in a new tab (from `useGoal`). The row is left out when the action has no goal.
+- **From:** "Session on {MMM d}", from `useCoachingSession`, linking to `?panel=actions` in a new tab.
 
 ### Phone
 

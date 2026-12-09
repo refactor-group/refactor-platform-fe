@@ -358,7 +358,7 @@ Go to A's "Review 2 topics" step.
 - Reschedule A to 30 minutes from now and reopen: the subline reads "Today {time} · in 30 min" (or the current minutes).
 - The topic list matches A's session page: the same topics, author badges and "new" marker. Add, edit, remove and reorder all work.
 - There are no Open, Discussed or Deferred controls, and no insert-to-notes.
-- Below the list, an "Open session" link.
+- Below the list, an "Open session" link with the external-link icon.
 - Opened from the this week card, a Prepare subline reads like "Thu 10:00 AM".
 
 ### Case 4.4: Prepare, Set
@@ -419,8 +419,8 @@ Go to A1's step.
   - **Status:** the status control reading Not started, then "for {n} days", the calendar days since the status last changed ("since today" on the same day, "for 1 day", and "since {MMM d}" past 30 days).
   - **Due:** the action card's date pill (calendar icon, A1's due date, caret), then "2 days overdue" in amber.
   - **Assigned to:** the assignee picker with your avatar and a chevron, then "You". With A also assigned it reads "You and {A's first name}"; with nobody assigned the picker reads "Unassigned" and no names follow. On a phone each picker row is at least 44px tall.
-  - **Goal:** the linked goal's title. Clicking it opens that goal.
-  - **From:** "Session on {MMM d}", the date of last week's A session. Clicking it opens that session with its Actions panel.
+  - **Goal:** the linked goal's title. Clicking it opens that goal in a new tab.
+  - **From:** "Session on {MMM d}", the date of last week's A session. Clicking it opens that session with its Actions panel in a new tab.
 - On A2's step: Due reads the date with amber "Today". There is no Goal row.
 - On A3's step: Status reads Completed, and the lead is still "Mark reviewed": a completed action is a task until it's reviewed.
 - On A4's step: the circle is a check and the lead is empty.
@@ -528,7 +528,7 @@ Run the Starting soon variant and open the dialog before B starts. Wait until B 
 **Pass:**
 - The Close button, Escape and a click on the scrim each close the dialog, with no confirmation.
 - Type text into an add field, don't add it, close and reopen: the text is gone.
-- Clicking "Open session", the Goal link or the From link leaves the dashboard and closes the dialog.
+- "Open session", the Goal link and the From link each show the external-link icon and open in a new tab. The dialog stays open on the same step.
 - Going back to the dashboard: the dialog doesn't reopen.
 
 ### Case 4.18: keyboard and screen reader

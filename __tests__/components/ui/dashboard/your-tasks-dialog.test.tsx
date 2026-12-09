@@ -12,7 +12,7 @@ import { type Option, None, Some } from "@/types/option";
 import { CHICAGO, OTHER, VIEWER, dueAction } from "../../../lib/your-tasks-fixtures";
 import { actionView, dialogModel, viewport } from "./your-tasks-dialog-fixtures";
 
-const h = vi.hoisted(() => ({ model: { none: true, some: false } as unknown }));
+const h = vi.hoisted(() => ({ model: { none: true, some: false } as unknown, bodyProps: {} as object }));
 
 vi.mock("@/lib/hooks/use-your-tasks-dialog", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/hooks/use-your-tasks-dialog")>()),
@@ -23,11 +23,17 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
 }));
 vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO }));
 vi.mock("@/components/ui/dashboard/your-tasks-prepare-step", () => ({
-  YourTasksPrepareStep: () => <div data-testid="prepare-body" />,
+  YourTasksPrepareStep: (props: object) => {
+    h.bodyProps = props;
+    return <div data-testid="prepare-body" />;
+  },
 }));
 vi.mock("@/components/ui/dashboard/your-tasks-action-step", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/ui/dashboard/your-tasks-action-step")>()),
-  YourTasksActionStep: () => <div data-testid="action-body" />,
+  YourTasksActionStep: (props: object) => {
+    h.bodyProps = props;
+    return <div data-testid="action-body" />;
+  },
 }));
 
 const WINDOW: YourTasksRequest = { kind: "window", window: TaskWindow.Today, start: None };
@@ -82,6 +88,15 @@ describe("YourTasksDialog", () => {
     renderWith(Some(dialogModel({ view: actionView(dueAction()) }, { focusKey: "action:a1" })));
     expect(screen.getByTestId("action-body")).toBeInTheDocument();
     expect(screen.queryByTestId("prepare-body")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["prepare", {}],
+    ["action", { view: actionView(dueAction()) }],
+  ])("leaves the dialog open when a %s body's new-tab link is followed", (_kind, overrides) => {
+    viewport(true);
+    renderWith(Some(dialogModel(overrides)));
+    expect(h.bodyProps).not.toHaveProperty("onClose");
   });
 
   it("shows the gone line in place of the body on a prepare step that no longer needs you", () => {
