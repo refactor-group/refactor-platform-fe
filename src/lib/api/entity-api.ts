@@ -449,8 +449,7 @@ export namespace EntityApi {
     };
   };
 
-  /** Whether an SWR key (a URL or a `[url, params]` tuple) targets `baseUrl`. */
-  export const targetsBaseUrl = (key: unknown, baseUrl: string) => {
+  const targetsBaseUrl = (key: unknown, baseUrl: string) => {
     if (typeof key === "string") return key.includes(baseUrl);
     if (Array.isArray(key) && typeof key[0] === "string") {
       return key[0].includes(baseUrl);

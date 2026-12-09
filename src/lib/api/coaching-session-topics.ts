@@ -145,7 +145,7 @@ export const useCoachingSessionTopicList = (coachingSessionId: Id) => {
 };
 
 /** `topics` in `orderedIds` order; ids not in the list are skipped. */
-export function reorderedTopics(topics: CoachingSessionTopic[], orderedIds: Id[]): CoachingSessionTopic[] {
+function reorderedTopics(topics: CoachingSessionTopic[], orderedIds: Id[]): CoachingSessionTopic[] {
   const byId = new Map(topics.map((topic) => [topic.id, topic]));
   return orderedIds.flatMap((id) => {
     const topic = byId.get(id);

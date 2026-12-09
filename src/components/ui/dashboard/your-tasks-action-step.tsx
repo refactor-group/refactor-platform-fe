@@ -14,10 +14,9 @@ import { isOverdue } from "@/lib/actions-due";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
 import { useGoal } from "@/lib/api/goals";
 import type { CurrentBody, CurrentBodyKind } from "@/lib/hooks/use-your-tasks-dialog";
-import { otherParticipantInSession, participantName } from "@/lib/participants";
-import { initialsOf } from "@/lib/people";
 import { sessionStartIn, weekdayDate } from "@/lib/session-window";
-import { isStepDone } from "@/lib/your-tasks-dialog-model";
+import { personOf } from "@/lib/your-tasks-dialog-model";
+import { isStepDone } from "@/lib/your-tasks-dialog-state";
 import {
   actionFieldLabel,
   changeDueLabel,
@@ -115,13 +114,13 @@ function DueRow({ action, dueBy, done, now, locale, onDueDateChange }: DueRowPro
 }
 
 function WithRow({ body, viewerId }: { body: ActionBody; viewerId: Id }) {
-  const other = otherParticipantInSession(body.view.session, viewerId);
-  if (other.none) return null;
-  const person = other.val;
+  const person = personOf(body.view.session, viewerId);
+  if (person.none) return null;
+  const { userId, initials, fullName } = person.val;
   return (
     <FieldRow label={actionFieldLabel.with}>
-      <PersonAvatar userId={person.id} initials={initialsOf(person.first_name, person.last_name)} size={26} />
-      <span className="truncate text-sm text-foreground">{participantName(person)}</span>
+      <PersonAvatar userId={userId} initials={initials} size={26} />
+      <span className="truncate text-sm text-foreground">{fullName}</span>
     </FieldRow>
   );
 }
@@ -185,7 +184,7 @@ export function YourTasksActionStep({ body, viewerId, timezone, locale, onClose 
         />
       )}
       <WithRow body={body} viewerId={viewerId} />
-      {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={view.step.sessionId} onClose={onClose} />}
+      {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={view.session.id} onClose={onClose} />}
       <FromRow sourceId={action.coaching_session_id} timezone={timezone} onClose={onClose} />
     </div>
   );

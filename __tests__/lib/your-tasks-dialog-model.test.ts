@@ -9,21 +9,12 @@ import {
   ConfirmKind,
   type DialogScope,
   DialogScopeKind,
-  type DialogStep,
   LeadKind,
   type LeadView,
-  type LiveFacts,
-  LiveKind,
-  type StepEvent,
-  StepEventKind,
   type StepView,
   adjacentStep,
   dialogTitle,
-  initialState,
-  isStepDone,
-  isStepSaving,
   leadFor,
-  liveFacts,
   nextStepAfterConfirm,
   paneSubline,
   paneTitle,
@@ -33,16 +24,21 @@ import {
   remainingCount,
   sessionSnapshot,
   snapshotSteps,
-  stepTransition,
   stepViews,
 } from "@/lib/your-tasks-dialog-model";
 import {
   ChangeKind,
+  type DialogStep,
   DoneReason,
   type PendingChange,
-  PrepareStage,
+  type StepEvent,
+  StepEventKind,
   type StepState,
   StepStateKind,
+  initialState,
+  isStepDone,
+  liveFacts,
+  stepTransition,
 } from "@/lib/your-tasks-dialog-state";
 import type { Action } from "@/types/action";
 import { RelationshipKind } from "@/types/coaching-relationship";
@@ -93,29 +89,13 @@ function input(sessions: EnrichedCoachingSession[], actions: Action[]): TaskInpu
   };
 }
 
-const PREPARE: DialogStep = {
-  id: prepareTaskId("s1"),
-  kind: TaskKind.Prepare,
-  sessionId: "s1",
-  actionId: None,
-  readyAtOpen: false,
-  opened: { session: S1, action: None, preparation: Some({ kind: PreparationKind.Set }) },
-};
-const ACTION: DialogStep = {
-  id: actionTaskId("a1"),
-  kind: TaskKind.ActionDue,
-  sessionId: "s1",
-  actionId: Some("a1"),
-  readyAtOpen: false,
-  opened: { session: S1, action: Some(action()), preparation: None },
-};
+const [PREPARE, ACTION] = snapshotSteps([
+  { kind: TaskKind.Prepare, id: prepareTaskId("s1"), session: S1, preparation: { kind: PreparationKind.Set } },
+  { kind: TaskKind.ActionDue, id: actionTaskId("a1"), session: S1, action: action() },
+]);
 
-const markPrepared = (stage: PrepareStage, text: Option<string> = None): PendingChange => ({
-  kind: ChangeKind.MarkPrepared,
-  stage,
-  text,
-});
-const COMPLETE: PendingChange = { kind: ChangeKind.Complete };
+const markPrepared = (text: Option<string> = None): PendingChange => ({ kind: ChangeKind.MarkPrepared, text });
+const COMPLETE: PendingChange = { kind: ChangeKind.Status, status: ItemStatus.Completed };
 const DUE_CHANGE: PendingChange = { kind: ChangeKind.DueDate, dueBy: NEXT_WEEK };
 
 const saving = (change: PendingChange, acknowledged = false): StepState => ({ kind: StepStateKind.Saving, change, acknowledged });
@@ -125,8 +105,9 @@ const moved = (movedTo: DateTime): StepState => ({ kind: StepStateKind.Done, rea
 const OPEN: StepState = { kind: StepStateKind.Open };
 const GONE: StepState = { kind: StepStateKind.Gone };
 
-const present = (live: Action, stillDue: boolean): LiveFacts => ({ kind: LiveKind.Present, action: Some(live), stillDue });
-const liveEvent = (facts: LiveFacts): StepEvent => ({ kind: StepEventKind.Live, facts });
+type Facts = ReturnType<typeof liveFacts>;
+const present = (live: Action, stillDue: boolean): Facts => Some({ action: Some(live), stillDue });
+const liveEvent = (facts: Facts): StepEvent => ({ kind: StepEventKind.Live, facts });
 
 const EVENTS = {
   confirmText: { kind: StepEventKind.Confirm, pendingText: Some("Hiring plan") },
@@ -135,16 +116,16 @@ const EVENTS = {
   saved: { kind: StepEventKind.Saved },
   saveFailed: { kind: StepEventKind.SaveFailed },
   retry: { kind: StepEventKind.Retry },
-  liveGone: liveEvent({ kind: LiveKind.Gone }),
-  livePrepare: liveEvent({ kind: LiveKind.Present, action: None, stillDue: true }),
+  liveGone: liveEvent(None),
+  livePrepare: liveEvent(Some({ action: None, stillDue: true })),
   liveStillDue: liveEvent(present(action(), true)),
   liveCompleted: liveEvent(present(action({ status: ItemStatus.Completed }), false)),
 } satisfies Record<string, StepEvent>;
 type EventName = keyof typeof EVENTS;
 const EVENT_NAMES = Object.keys(EVENTS) as EventName[];
 
-const ADD_TOPIC = markPrepared(PrepareStage.AddTopic, Some("Hiring plan"));
-const MARK_VIEWED = markPrepared(PrepareStage.MarkViewed);
+const ADD_TOPIC = markPrepared(Some("Hiring plan"));
+const MARK_VIEWED = markPrepared();
 
 /** Listed rows only; every other state × event pair must return the same object. */
 type Row = { states: Record<string, StepState>; listed: Record<string, Partial<Record<EventName, StepState>>> };
@@ -161,7 +142,7 @@ const PREPARE_TABLE: Row = {
   listed: {
     open: {
       confirmText: saving(ADD_TOPIC),
-      confirmBlank: saving(markPrepared(PrepareStage.MarkViewed, Some("  "))),
+      confirmBlank: saving(MARK_VIEWED),
       liveGone: GONE,
     },
     savingAddTopic: { saved: saving(MARK_VIEWED), saveFailed: failed(ADD_TOPIC), liveGone: GONE },
@@ -169,7 +150,7 @@ const PREPARE_TABLE: Row = {
     done: { liveGone: GONE },
     failed: {
       confirmText: saving(ADD_TOPIC),
-      confirmBlank: saving(markPrepared(PrepareStage.MarkViewed, Some("  "))),
+      confirmBlank: saving(MARK_VIEWED),
       retry: saving(MARK_VIEWED),
       liveGone: GONE,
     },
@@ -259,7 +240,7 @@ describe("Prepare step", () => {
 
   it("starts done when the session was Ready at open", () => {
     const [step] = sessionSnapshot(S1, VIEWER);
-    expect(initialState(step, { kind: LiveKind.Present, action: None, stillDue: true })).toEqual(done(DoneReason.Prepared));
+    expect(initialState(step, Some({ action: None, stillDue: true }))).toEqual(done(DoneReason.Prepared));
   });
 });
 
@@ -281,7 +262,7 @@ describe("Action step", () => {
   });
 
   it("takes the done reason from the pending change while the action isn't loaded", () => {
-    const facts: LiveFacts = { kind: LiveKind.Present, action: None, stillDue: false };
+    const facts: Facts = Some({ action: None, stillDue: false });
     expect(stepTransition(ACTION, saving(DUE_CHANGE, true), liveEvent(facts))).toEqual(
       moved(NEXT_WEEK)
     );
@@ -308,20 +289,20 @@ describe("Action step", () => {
 
 describe("liveFacts", () => {
   it("is Gone when the session is missing", () => {
-    expect(liveFacts(ACTION, input([], [action()]))).toEqual({ kind: LiveKind.Gone });
-    expect(liveFacts(PREPARE, input([], []))).toEqual({ kind: LiveKind.Gone });
+    expect(liveFacts(ACTION, input([], [action()]))).toEqual(None);
+    expect(liveFacts(PREPARE, input([], []))).toEqual(None);
   });
 
   it("is Gone when the action is missing", () => {
-    expect(liveFacts(ACTION, input([S1], []))).toEqual({ kind: LiveKind.Gone });
+    expect(liveFacts(ACTION, input([S1], []))).toEqual(None);
   });
 
   it("is Gone when the viewer is no longer assigned", () => {
-    expect(liveFacts(ACTION, input([S1], [action({ assignee_ids: ["coachee-1"] })]))).toEqual({ kind: LiveKind.Gone });
+    expect(liveFacts(ACTION, input([S1], [action({ assignee_ids: ["coachee-1"] })]))).toEqual(None);
   });
 
   it("is Gone when the due date was cleared", () => {
-    expect(liveFacts(ACTION, input([S1], [action({ due_by: None })]))).toEqual({ kind: LiveKind.Gone });
+    expect(liveFacts(ACTION, input([S1], [action({ due_by: None })]))).toEqual(None);
   });
 
   it("reads the live action and whether it is still due", () => {
@@ -335,7 +316,7 @@ describe("isStepDone", () => {
   it.each<[string, StepState, boolean]>([
     ["Done", done(DoneReason.Completed), true],
     ["Gone", GONE, true],
-    ["Saving Complete", saving(COMPLETE), true],
+    ["Saving Completed", saving(COMPLETE), true],
     ["Saving MarkPrepared", saving(MARK_VIEWED), true],
     ["Saving Status WontDo", saving({ kind: ChangeKind.Status, status: ItemStatus.WontDo }), true],
     ["Open", OPEN, false],
@@ -344,11 +325,6 @@ describe("isStepDone", () => {
     ["Saving DueDate", saving(DUE_CHANGE), false],
   ])("%s is %s", (_, state, expected) => {
     expect(isStepDone(state)).toBe(expected);
-  });
-
-  it("isStepSaving reads Saving only", () => {
-    expect(isStepSaving(saving(COMPLETE))).toBe(true);
-    expect(isStepSaving(failed(COMPLETE))).toBe(false);
   });
 });
 
@@ -360,27 +336,19 @@ describe("snapshots", () => {
       { kind: TaskKind.ActionDue, id: actionTaskId("a1"), session: S1, action: action() },
     ];
     expect(snapshotSteps(tasks)).toEqual([
-      {
-        id: prepareTaskId("s2"),
-        kind: TaskKind.Prepare,
-        sessionId: "s2",
-        actionId: None,
-        readyAtOpen: false,
-        opened: { session: s2, action: None, preparation: Some({ kind: PreparationKind.Set }) },
-      },
+      { kind: TaskKind.Prepare, id: prepareTaskId("s2"), session: s2, preparation: { kind: PreparationKind.Set } },
       ACTION,
     ]);
   });
 
-  it("marks a Ready session's Prepare step readyAtOpen, with no preparation at open", () => {
-    expect(sessionSnapshot(S1, VIEWER)).toEqual([{ ...PREPARE, readyAtOpen: true, opened: { session: S1, action: None, preparation: None } }]);
+  it("keeps a Ready session's preparation as Ready", () => {
+    expect(sessionSnapshot(S1, VIEWER)).toEqual([{ ...PREPARE, preparation: { kind: PreparationKind.Ready } }]);
   });
 
   it("snapshots a session that needs preparing with its preparation", () => {
     const s2 = session("s2", "2026-11-21T14:00:00", { topics: None });
     const [step] = sessionSnapshot(s2, VIEWER);
-    expect(step.readyAtOpen).toBe(false);
-    expect(step.opened.preparation).toEqual(Some({ kind: PreparationKind.Set }));
+    expect(step).toMatchObject({ preparation: { kind: PreparationKind.Set } });
   });
 });
 
@@ -613,7 +581,7 @@ describe("view model", () => {
     });
 
     it.each<[string, PendingChange, string]>([
-      ["Complete", COMPLETE, "Completed. Change the status to reopen it."],
+      ["Completed", COMPLETE, "Completed. Change the status to reopen it."],
       ["Status WontDo", { kind: ChangeKind.Status, status: ItemStatus.WontDo }, "Closed. Change the status to reopen it."],
       ["Status OnHold", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "On hold. Change the status to reopen it."],
     ])("Action Saving %s hints its target", (_, change, text) => {

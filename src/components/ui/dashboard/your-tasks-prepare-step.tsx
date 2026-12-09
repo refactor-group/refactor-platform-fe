@@ -105,7 +105,7 @@ interface YourTasksPrepareStepProps {
 
 /** A Prepare step's body: the session's topics, editable, then a link to the session. */
 export function YourTasksPrepareStep({ body, viewerId, onClose }: YourTasksPrepareStepProps) {
-  const { sessionId } = body.view.step;
+  const sessionId = body.view.step.session.id;
   const { topics, isLoading, isError, refresh } = useCoachingSessionTopicList(sessionId);
   return (
     <div className="space-y-3">

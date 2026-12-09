@@ -12,45 +12,50 @@ import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWeekAt } from "@/lib/hooks/use-week-at";
 import { useWeekSessions } from "@/lib/hooks/use-week-sessions";
 import { type YourTasksState, YourTasksStateKind, useYourTasks } from "@/lib/hooks/use-your-tasks";
-import { participantName, otherParticipantInSession } from "@/lib/participants";
-import { initialsOf } from "@/lib/people";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
-import { sessionStartIn } from "@/lib/session-window";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { toast } from "@/lib/toast";
 import { prefersReducedMotion } from "@/lib/utils/motion";
 import { CURRENT_WEEK, weekOffsetOf } from "@/lib/week-grid/week";
-import { type TaskInput, TaskKind } from "@/lib/your-tasks";
-import { personHeaderDetail, saveErrorMessage, topicSaveErrorMessage } from "@/lib/your-tasks-copy";
+import { type TaskInput, TaskKind, startOf } from "@/lib/your-tasks";
+import { personHeaderDetail, saveErrorMessage, topicAddErrorMessage, topicSaveErrorMessage } from "@/lib/your-tasks-copy";
 import {
   ConfirmKind,
   type DialogScope,
   DialogScopeKind,
-  type DialogStep,
   type LeadView,
   LeadKind,
-  type StepEvent,
-  StepEventKind,
   type StepView,
   adjacentStep,
   dialogTitle,
-  initialState,
-  isStepDone,
   leadFor,
-  liveFacts,
   nextStepAfterConfirm,
   paneSubline,
   paneTitle,
+  personOf,
   positionOf,
   railFor,
   railHeaderText,
   remainingCount,
   sessionSnapshot,
   snapshotSteps,
-  stepTransition,
   stepViews,
+  topicCountOf,
 } from "@/lib/your-tasks-dialog-model";
-import { ChangeKind, type PendingChange, PrepareStage, type StepState, StepStateKind } from "@/lib/your-tasks-dialog-state";
+import {
+  ChangeKind,
+  type DialogStep,
+  type PendingChange,
+  type StepEvent,
+  StepEventKind,
+  type StepState,
+  StepStateKind,
+  initialState,
+  isStepDone,
+  liveFacts,
+  stateOf,
+  stepTransition,
+} from "@/lib/your-tasks-dialog-state";
 import type { Action } from "@/types/action";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { type Id, ItemStatus } from "@/types/general";
@@ -151,12 +156,6 @@ function sessionOf(request: YourTasksRequest): Option<EnrichedCoachingSession> {
   return request.kind === "session" ? Some(request.session) : None;
 }
 
-function stateOf(states: ReadonlyMap<string, StepState>, stepId: string): StepState {
-  const state = states.get(stepId);
-  if (!state) throw new Error(`No state for step ${stepId}`);
-  return state;
-}
-
 function withStates(snapshot: Snapshot, next: (step: DialogStep, state: StepState) => StepState): Snapshot {
   let changed = false;
   const states = new Map(
@@ -229,7 +228,7 @@ function useLastLoaded(state: YourTasksState): Option<LoadedTasks> {
 function useSessionScopeInput(session: Option<EnrichedCoachingSession>, now: DateTime): TaskInput {
   const viewerId = useAuthStore((s) => s.userId);
   const timezone = useUserTimezone();
-  const offset = session.some ? weekOffsetOf(sessionStartIn(session.val.date, timezone), now, timezone) : CURRENT_WEEK;
+  const offset = session.some ? weekOffsetOf(startOf(session.val, timezone), now, timezone) : CURRENT_WEEK;
   const week = useWeekSessions(useWeekAt(offset, now, timezone));
   const loaded = !week.isLoading && !week.isError;
   const sessions = useMemo(
@@ -389,22 +388,13 @@ function changeRunner({ topics, updateAction, latestViews, refresh, clearDraft }
   };
   return (step, change) => {
     switch (change.kind) {
-      case ChangeKind.MarkPrepared:
-        switch (change.stage) {
-          case PrepareStage.AddTopic: {
-            const { text } = change;
-            if (text.none) throw new Error(`Step ${step.id} adds a topic without text`);
-            return fromPromise(() => topics.create(step.sessionId, text.val.trim())).map(() => clearDraft(step.id));
-          }
-          case PrepareStage.MarkViewed:
-            return fromPromise(() => CoachingSessionViewApi.markViewed(step.sessionId)).map(() => refresh());
-          default: {
-            const _exhaustive: never = change.stage;
-            throw new Error(`Unhandled prepare stage: ${_exhaustive}`);
-          }
-        }
-      case ChangeKind.Complete:
-        return updateWith(step, { status: ItemStatus.Completed });
+      case ChangeKind.MarkPrepared: {
+        const { text } = change;
+        const sessionId = step.session.id;
+        return text.some
+          ? fromPromise(() => topics.create(sessionId, text.val)).map(() => clearDraft(step.id))
+          : fromPromise(() => CoachingSessionViewApi.markViewed(sessionId)).map(() => refresh());
+      }
       case ChangeKind.Status:
         return updateWith(step, { status: change.status });
       case ChangeKind.DueDate:
@@ -427,7 +417,6 @@ function topicEdits(topics: ChangeEffects["topics"], sessionId: Id, refresh: () 
       () => showSaveError(topicSaveErrorMessage, () => attempt(call))
     );
   };
-  const addError = saveErrorMessage({ kind: ChangeKind.MarkPrepared, stage: PrepareStage.AddTopic, text: None });
   return {
     onCreate: (body: string) =>
       fromPromise(() => topics.create(sessionId, body))
@@ -436,7 +425,7 @@ function topicEdits(topics: ChangeEffects["topics"], sessionId: Id, refresh: () 
           refresh();
         })
         .mapErr((error) => {
-          toast.error(addError, { id: YOUR_TASKS_SAVE_TOAST });
+          toast.error(topicAddErrorMessage, { id: YOUR_TASKS_SAVE_TOAST });
           return error;
         }),
     onEdit: (id: Id, body: string) => attempt(() => topics.update(sessionId, id, { body })),
@@ -445,18 +434,14 @@ function topicEdits(topics: ChangeEffects["topics"], sessionId: Id, refresh: () 
   };
 }
 
-function topicCountOf(session: EnrichedCoachingSession): number {
-  return session.topics.some ? session.topics.val.length : 0;
-}
-
 function railHeaderOf(scope: DialogScope, views: StepView[], current: StepView, input: TaskInput): RailHeader {
   const text = railHeaderText(scope, remainingCount(views));
   if (text.some) return { kind: RailHeaderKind.Text, text: text.val };
-  const detail = personHeaderDetail(sessionStartIn(current.session.date, input.timezone));
-  const other = otherParticipantInSession(current.session, input.viewerId);
-  if (other.none) return { kind: RailHeaderKind.Text, text: detail };
-  const { id, first_name, last_name } = other.val;
-  return { kind: RailHeaderKind.Person, userId: id, initials: initialsOf(first_name, last_name), fullName: participantName(other.val), detail };
+  const detail = personHeaderDetail(startOf(current.session, input.timezone));
+  const person = personOf(current.session, input.viewerId);
+  if (person.none) return { kind: RailHeaderKind.Text, text: detail };
+  const { userId, initials, fullName } = person.val;
+  return { kind: RailHeaderKind.Person, userId, initials, fullName, detail };
 }
 
 function dialogLead(lead: LeadView, onConfirm: (confirm: ConfirmKind) => void): StepDialogLead {
@@ -570,7 +555,7 @@ export function useYourTasksDialog(request: YourTasksRequest, onClose: () => voi
     current: currentBody(current, {
       now: now.setZone(input.timezone),
       draft: { value: draft.value, onChange: draft.onChange },
-      edits: topicEdits(topics, step.sessionId, refresh),
+      edits: topicEdits(topics, step.session.id, refresh),
       onStatusChange: (status) => bodyChange({ kind: ChangeKind.Status, status }),
       onDueDateChange: (dueBy) => bodyChange({ kind: ChangeKind.DueDate, dueBy }),
     }),
@@ -598,8 +583,8 @@ function currentBody(view: StepView, handlers: BodyHandlers): CurrentBody {
         onDueDateChange: handlers.onDueDateChange,
       };
     default: {
-      const _exhaustive: never = view.step.kind;
-      throw new Error(`Unhandled task kind: ${_exhaustive}`);
+      const _exhaustive: never = view.step;
+      throw new Error(`Unhandled step: ${JSON.stringify(_exhaustive)}`);
     }
   }
 }

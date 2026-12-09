@@ -10,9 +10,9 @@ import {
 } from "@/lib/hooks/use-your-tasks-dialog";
 import { PreparationKind } from "@/lib/session-readiness";
 import { toSessionDate } from "@/lib/session-window";
-import type { StepView } from "@/lib/your-tasks-dialog-model";
+import { type StepView, snapshotSteps } from "@/lib/your-tasks-dialog-model";
 import { type StepState, StepStateKind } from "@/lib/your-tasks-dialog-state";
-import { TaskKind } from "@/lib/your-tasks";
+import { TaskKind, actionTaskId, prepareTaskId } from "@/lib/your-tasks";
 import type { Action } from "@/types/action";
 import { RelationshipKind } from "@/types/coaching-relationship";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
@@ -41,19 +41,10 @@ export const SESSION: EnrichedCoachingSession = createMockEnrichedSession({
 export const OPEN: StepState = { kind: StepStateKind.Open };
 
 export function prepareView(session = SESSION): StepView {
-  return {
-    step: {
-      id: `prepare:${session.id}`,
-      kind: TaskKind.Prepare,
-      sessionId: session.id,
-      actionId: None,
-      readyAtOpen: false,
-      opened: { session, action: None, preparation: Some({ kind: PreparationKind.Set }) },
-    },
-    state: OPEN,
-    session,
-    action: None,
-  };
+  const [step] = snapshotSteps([
+    { kind: TaskKind.Prepare, id: prepareTaskId(session.id), session, preparation: { kind: PreparationKind.Set } },
+  ]);
+  return { step, state: OPEN, session, action: None };
 }
 
 export function dueAction(overrides: Partial<Action> = {}): Action {
@@ -70,19 +61,8 @@ export function dueAction(overrides: Partial<Action> = {}): Action {
 }
 
 export function actionView(action: Action, state: StepState = OPEN, session = SESSION): StepView {
-  return {
-    step: {
-      id: `action:${action.id}`,
-      kind: TaskKind.ActionDue,
-      sessionId: session.id,
-      actionId: Some(action.id),
-      readyAtOpen: false,
-      opened: { session, action: Some(action), preparation: None },
-    },
-    state,
-    session,
-    action: Some(action),
-  };
+  const [step] = snapshotSteps([{ kind: TaskKind.ActionDue, id: actionTaskId(action.id), session, action }]);
+  return { step, state, session, action: Some(action) };
 }
 
 export type PrepareBody = Extract<CurrentBody, { kind: CurrentBodyKind.Prepare }>;

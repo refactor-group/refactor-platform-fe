@@ -68,7 +68,7 @@ export function actionTaskId(actionId: Id): string {
 
 type Clock = Pick<TaskInput, "now" | "timezone">;
 
-function startOf(session: EnrichedCoachingSession, timezone: string): DateTime {
+export function startOf(session: EnrichedCoachingSession, timezone: string): DateTime {
   return sessionStartIn(session.date, timezone);
 }
 
