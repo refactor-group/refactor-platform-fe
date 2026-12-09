@@ -502,7 +502,7 @@ over `bg-scrim`. Two columns:
   with the lead (hint or confirm), "n of m" in `text-label tabular-nums`, and step arrows.
 - **Opt-ins** (off by default):
   - `closeLast`: on desktop, Close comes last in the tab order without moving on screen.
-  - `focusKey: Option<string>`: when the key (the caller's step id) changes, focus moves to
+  - `focusKey?: string`: when the key (the caller's step id) changes, focus moves to
     the step heading so screen readers announce the new step. Never on open, and a title
     change alone doesn't move it.
   - `titleClamp`: the step title clamps to three lines (`line-clamp-3`).
