@@ -49,14 +49,14 @@ function keyUrl(key: unknown): Option<string> {
  * default) would empty lists for a beat and remount their subtrees, a visible flash.
  */
 function revalidateWhere(mutate: ScopedMutator, matches: (url: string) => boolean) {
-  return mutate(
-    (key) => {
-      const url = keyUrl(key);
-      return url.some && matches(url.val);
-    },
-    undefined,
-    { revalidate: true, populateCache: false }
-  );
+  return mutate(keyMatcher(matches), undefined, { revalidate: true, populateCache: false });
+}
+
+function keyMatcher(matches: (url: string) => boolean) {
+  return (key: unknown) => {
+    const url = keyUrl(key);
+    return url.some && matches(url.val);
+  };
 }
 
 /** Revalidates every SWR cache entry whose URL matches `endpointPath` at any depth (see {@link matchesEndpoint}). */
@@ -66,6 +66,11 @@ export function revalidateEndpointCaches(
   endpointPath: string,
 ) {
   return revalidateWhere(mutate, (url) => matchesEndpoint(url, baseUrl, endpointPath));
+}
+
+/** As {@link revalidateEndpointCaches}, but resolves only once every refetch has landed. */
+export function refetchEndpointCaches(mutate: ScopedMutator, baseUrl: string, endpointPath: string) {
+  return mutate(keyMatcher((url) => matchesEndpoint(url, baseUrl, endpointPath)));
 }
 
 /** Covers both goal progress endpoints: one goal's, and a relationship's goal list. */

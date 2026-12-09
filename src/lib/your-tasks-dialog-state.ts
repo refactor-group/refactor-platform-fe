@@ -20,14 +20,8 @@ export enum StepStateKind {
   Gone = "gone",
 }
 
-/** A Prepare step is Prepared; an action step is Reviewed, whatever its status. */
-export enum DoneReason {
-  Prepared = "prepared",
-  Reviewed = "reviewed",
-}
-
 export enum ChangeKind {
-  MarkPrepared = "mark_prepared",
+  MarkViewed = "mark_viewed",
   MarkReviewed = "mark_reviewed",
   Status = "status",
   DueDate = "due_date",
@@ -36,7 +30,7 @@ export enum ChangeKind {
 
 export type PendingChange =
   /** `text`: a topic to add before marking viewed. */
-  | { kind: ChangeKind.MarkPrepared; text: Option<string> }
+  | { kind: ChangeKind.MarkViewed; text: Option<string> }
   | { kind: ChangeKind.MarkReviewed }
   | { kind: ChangeKind.Status; status: ItemStatus }
   | { kind: ChangeKind.DueDate; dueBy: DateTime }
@@ -46,7 +40,7 @@ export type StepState =
   | { kind: StepStateKind.Open }
   /** `acknowledged`: the request succeeded; waiting for live data to agree. */
   | { kind: StepStateKind.Saving; change: PendingChange; acknowledged: boolean }
-  | { kind: StepStateKind.Done; reason: DoneReason }
+  | { kind: StepStateKind.Done }
   | { kind: StepStateKind.Failed; change: PendingChange }
   | { kind: StepStateKind.Gone };
 
@@ -107,8 +101,7 @@ export type StepEvent =
 
 const OPEN: StepState = { kind: StepStateKind.Open };
 const GONE: StepState = { kind: StepStateKind.Gone };
-const PREPARED: StepState = { kind: StepStateKind.Done, reason: DoneReason.Prepared };
-const REVIEWED: StepState = { kind: StepStateKind.Done, reason: DoneReason.Reviewed };
+const DONE: StepState = { kind: StepStateKind.Done };
 
 function saving(change: PendingChange): StepState {
   return { kind: StepStateKind.Saving, change, acknowledged: false };
@@ -118,11 +111,11 @@ export function initialState(step: DialogStep, facts: Option<Live>): StepState {
   if (facts.none) return GONE;
   switch (step.kind) {
     case TaskKind.Prepare:
-      return step.preparation.kind === PreparationKind.Ready ? PREPARED : OPEN;
+      return step.preparation.kind === PreparationKind.Ready ? DONE : OPEN;
     case TaskKind.ActionDue: {
       const { action, stillDue } = facts.val;
       if (!stillDue) return GONE;
-      return action.some && isReviewed(action.val) ? REVIEWED : OPEN;
+      return action.some && isReviewed(action.val) ? DONE : OPEN;
     }
     default: {
       const _exhaustive: never = step;
@@ -131,14 +124,9 @@ export function initialState(step: DialogStep, facts: Option<Live>): StepState {
   }
 }
 
-/** Every change finishes its step: Mark prepared prepares it, and any action write reviews it. */
-export function doneReasonOf(change: PendingChange): DoneReason {
-  return change.kind === ChangeKind.MarkPrepared ? DoneReason.Prepared : DoneReason.Reviewed;
-}
-
 function agrees(change: PendingChange, action: Action): boolean {
   switch (change.kind) {
-    case ChangeKind.MarkPrepared:
+    case ChangeKind.MarkViewed:
       return false;
     case ChangeKind.MarkReviewed:
       return true;
@@ -168,11 +156,11 @@ function prepareTransition(state: StepState, event: StepEvent): StepState {
     case StepEventKind.Confirm: {
       if (!canSave(state)) return state;
       const text = event.pendingText.trim();
-      return saving({ kind: ChangeKind.MarkPrepared, text: text ? Some(text) : None });
+      return saving({ kind: ChangeKind.MarkViewed, text: text ? Some(text) : None });
     }
     case StepEventKind.Saved:
-      if (state.kind !== StepStateKind.Saving || state.change.kind !== ChangeKind.MarkPrepared) return state;
-      return state.change.text.some ? saving({ kind: ChangeKind.MarkPrepared, text: None }) : PREPARED;
+      if (state.kind !== StepStateKind.Saving || state.change.kind !== ChangeKind.MarkViewed) return state;
+      return state.change.text.some ? saving({ kind: ChangeKind.MarkViewed, text: None }) : DONE;
     case StepEventKind.BodyChange:
     case StepEventKind.SaveFailed:
     case StepEventKind.Retry:
@@ -185,17 +173,19 @@ function prepareTransition(state: StepState, event: StepEvent): StepState {
   }
 }
 
-/** Live data for an action step: a saved write settles once the list shows it and the review it made. */
+/** Live data for an action step: a saved write settles once the list shows it, reviewed or not. */
 function actionLive(state: StepState, { action, stillDue }: Live): StepState {
   switch (state.kind) {
     case StepStateKind.Saving: {
-      if (!state.acknowledged || action.none) return state;
-      return agrees(state.change, action.val) && isReviewed(action.val) ? REVIEWED : state;
+      if (!state.acknowledged || action.none || !agrees(state.change, action.val)) return state;
+      if (isReviewed(action.val)) return DONE;
+      // The write saved but the review didn't record.
+      return stillDue ? OPEN : GONE;
     }
     case StepStateKind.Open:
       if (!stillDue) return GONE;
-      return action.some && isReviewed(action.val) ? REVIEWED : state;
-    // A reviewed step keeps "Reviewed." even if the viewer's own change moved it out of the set.
+      return action.some && isReviewed(action.val) ? DONE : state;
+    // A reviewed step stays done even if the viewer's own change moved it out of the set.
     case StepStateKind.Done:
       return action.some && !isReviewed(action.val) ? (stillDue ? OPEN : GONE) : state;
     case StepStateKind.Failed:
@@ -250,6 +240,15 @@ export function stepTransition(step: DialogStep, state: StepState, event: StepEv
       throw new Error(`Unhandled step: ${JSON.stringify(_exhaustive)}`);
     }
   }
+}
+
+/** A Mark reviewed that saved but whose refetch still read unreviewed: the only way it reopens. */
+export function reviewNotRecorded(before: StepState, after: StepState): boolean {
+  return (
+    before.kind === StepStateKind.Saving &&
+    before.change.kind === ChangeKind.MarkReviewed &&
+    after.kind === StepStateKind.Open
+  );
 }
 
 /** Saving counts as done: the write it waits on finishes the step. */

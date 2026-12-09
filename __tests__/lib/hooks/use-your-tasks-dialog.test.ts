@@ -7,7 +7,7 @@ import { YourTasksStateKind, type YourTasksState } from "@/lib/hooks/use-your-ta
 import { YOUR_TASKS_SAVE_TOAST, type YourTasksDialogModel, useYourTasksDialog } from "@/lib/hooks/use-your-tasks-dialog";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { RailHeaderKind } from "@/lib/your-tasks-dialog-model";
-import { DoneReason, StepStateKind } from "@/lib/your-tasks-dialog-state";
+import { StepStateKind } from "@/lib/your-tasks-dialog-state";
 import type { Week } from "@/lib/week-grid/week";
 import { type TaskInput, actionTaskId, prepareTaskId, tasksByWindow } from "@/lib/your-tasks";
 import type { Action } from "@/types/action";
@@ -55,7 +55,7 @@ vi.mock("@/lib/api/coaching-session-topics", () => ({
 vi.mock("@/lib/api/coaching-session-views", () => ({ CoachingSessionViewApi: { markViewed: h.markViewed } }));
 vi.mock("@/lib/api/actions", () => ({
   useActionMutation: () => ({ update: h.updateAction }),
-  useRefreshActionLists: () => h.refreshActions,
+  useRefetchActionLists: () => h.refreshActions,
 }));
 vi.mock("@/lib/api/action-reviews", () => ({ ActionReviewApi: { markReviewed: h.markReviewed } }));
 vi.mock("@/lib/hooks/use-sse-cache-invalidation", () => ({ useRefreshCoachingSessions: () => h.refresh }));
@@ -92,7 +92,7 @@ function changedSinceReview(action: Action): Action {
   return { ...action, viewer_last_reviewed_at: Some(action.updated_at), updated_at: action.updated_at.plus({ hours: 1 }) };
 }
 
-const REVIEWED_HINT = "hint:Reviewed.";
+const NO_LEAD = "none";
 const MARK_REVIEWED = "confirm:Mark reviewed";
 
 const EHAB_PREPARE = prepareTaskId("ehab");
@@ -238,7 +238,7 @@ describe("useYourTasksDialog", () => {
     expect(model().dialog.focusKey).toBe(STEP_A1);
   });
 
-  it("marks prepared without adding a topic when the draft is empty", async () => {
+  it("marks the session viewed without adding a topic when the draft is empty", async () => {
     const { model } = open();
     confirm(model());
     await flush();
@@ -246,17 +246,17 @@ describe("useYourTasksDialog", () => {
     expect(h.markViewed).toHaveBeenCalledWith("ehab");
   });
 
-  it("retries Mark prepared from the stage that failed", async () => {
+  it("retries a topics step's Mark reviewed from the stage that failed", async () => {
     h.markViewed.mockRejectedValueOnce(new Error("boom"));
     const { model } = open();
     typeDraft(model(), "Hiring plan");
     confirm(model());
     await flush();
     expect(h.toastError).toHaveBeenCalledWith(
-      "Couldn't mark this prepared",
+      "Couldn't mark this reviewed",
       expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST, action: expect.objectContaining({ label: "Try again" }) })
     );
-    expect(leadText(model())).toBe("confirm:Mark prepared");
+    expect(leadText(model())).toBe(MARK_REVIEWED);
     expect(row(model(), EHAB_PREPARE).done).toBe(false);
     const retry = lastToastAction();
     act(() => retry());
@@ -266,13 +266,15 @@ describe("useYourTasksDialog", () => {
     expect(row(model(), EHAB_PREPARE).done).toBe(true);
   });
 
-  it("marks an action reviewed and holds it done while live data catches up", async () => {
+  it("marks an action reviewed and holds it done until the refetch lands", async () => {
+    let finishRefetch = () => {};
+    h.refreshActions.mockReturnValueOnce(new Promise<void>((resolve) => (finishRefetch = resolve)));
     const { model, rerender } = open(windowRequest(Some(STEP_A1)));
     expect(leadText(model())).toBe(MARK_REVIEWED);
     confirm(model());
     expect(h.markReviewed).toHaveBeenCalledWith("a1");
     expect(h.updateAction).not.toHaveBeenCalled();
-    expect(leadText(model())).toBe(REVIEWED_HINT);
+    expect(leadText(model())).toBe(NO_LEAD);
     await flush();
     expect(h.refreshActions).toHaveBeenCalled();
     setTasks(loaded());
@@ -281,22 +283,42 @@ describe("useYourTasksDialog", () => {
     expect(model().view.state.kind).toBe(StepStateKind.Saving);
     setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [reviewed(A1), A2], "rel-priya": [A3] }));
     rerender({ req: windowRequest(Some(STEP_A1)) });
-    expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reviewed });
-    expect(leadText(model())).toBe(REVIEWED_HINT);
+    act(() => finishRefetch());
+    await flush();
+    expect(model().view.state).toEqual({ kind: StepStateKind.Done });
+    expect(leadText(model())).toBe(NO_LEAD);
+    expect(h.toastError).not.toHaveBeenCalled();
+  });
+
+  it("reopens a Mark reviewed the refetch shows unrecorded, and offers Try again", async () => {
+    const { model } = open(windowRequest(Some(STEP_A1)));
+    confirm(model());
+    await flush();
+    expect(model().view.state.kind).toBe(StepStateKind.Open);
+    expect(row(model(), STEP_A1).done).toBe(false);
+    expect(leadText(model())).toBe(MARK_REVIEWED);
+    expect(h.toastError).toHaveBeenCalledWith("Couldn't mark this reviewed", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
+    advance(600);
+    expect(model().dialog.focusKey).toBe(STEP_A1);
+    act(() => lastToastAction()());
+    await flush();
+    expect(h.markReviewed).toHaveBeenCalledTimes(2);
   });
 
   it("rolls back a failed Mark reviewed and retries it", async () => {
     h.markReviewed.mockRejectedValueOnce(new Error("boom"));
-    const { model } = open(windowRequest(Some(STEP_A1)));
+    const { model, rerender } = open(windowRequest(Some(STEP_A1)));
     confirm(model());
     await flush();
     expect(h.toastError).toHaveBeenCalledWith("Couldn't mark this reviewed", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
     expect(leadText(model())).toBe(MARK_REVIEWED);
     expect(row(model(), STEP_A1).done).toBe(false);
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [reviewed(A1), A2], "rel-priya": [A3] }));
+    rerender({ req: windowRequest(Some(STEP_A1)) });
     act(() => lastToastAction()());
     await flush();
     expect(h.markReviewed).toHaveBeenCalledTimes(2);
-    expect(row(model(), STEP_A1).done).toBe(true);
+    expect(model().view.state).toEqual({ kind: StepStateKind.Done });
   });
 
   it("reviews through a body status change without advancing", async () => {
@@ -305,20 +327,34 @@ describe("useYourTasksDialog", () => {
     await flush();
     expect(h.updateAction).toHaveBeenCalledWith("a1", { ...A1, status: ItemStatus.OnHold });
     expect(h.markReviewed).not.toHaveBeenCalled();
-    expect(leadText(model())).toBe(REVIEWED_HINT);
+    expect(leadText(model())).toBe(NO_LEAD);
     advance(600);
     expect(model().dialog.focusKey).toBe(STEP_A1);
     const onHold = reviewed({ ...A1, status: ItemStatus.OnHold });
     setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [onHold, A2], "rel-priya": [A3] }));
     rerender({ req: windowRequest(Some(STEP_A1)) });
-    expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reviewed });
-    expect(leadText(model())).toBe(REVIEWED_HINT);
+    expect(model().view.state).toEqual({ kind: StepStateKind.Done });
+    expect(leadText(model())).toBe(NO_LEAD);
+  });
+
+  it("reopens a status change whose refetch shows no review", async () => {
+    const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+    act(() => model().onStatusChange(ItemStatus.OnHold));
+    await flush();
+    expect(model().view.state.kind).toBe(StepStateKind.Saving);
+    const onHold = { ...A1, status: ItemStatus.OnHold, updated_at: A1.updated_at.plus({ minutes: 1 }) };
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [onHold, A2], "rel-priya": [A3] }));
+    rerender({ req: windowRequest(Some(STEP_A1)) });
+    expect(model().view.state.kind).toBe(StepStateKind.Open);
+    expect(row(model(), STEP_A1).done).toBe(false);
+    expect(leadText(model())).toBe(MARK_REVIEWED);
+    expect(h.toastError).not.toHaveBeenCalled();
   });
 
   it("reopens a reviewed action the other person changed, and flags it changed", () => {
     setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [reviewed(A1), A2], "rel-priya": [A3] }));
     const { model, rerender } = open(windowRequest(Some(STEP_A1)));
-    expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reviewed });
+    expect(model().view.state).toEqual({ kind: StepStateKind.Done });
     expect(model().view.changed).toBe(false);
     setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [changedSinceReview(A1), A2], "rel-priya": [A3] }));
     rerender({ req: windowRequest(Some(STEP_A1)) });
@@ -328,18 +364,18 @@ describe("useYourTasksDialog", () => {
   });
 
   describe("reassigning", () => {
-    it("removes the viewer, keeps the action in the set, reads Reviewed and stays on the step", async () => {
+    it("removes the viewer, keeps the action in the set, empties the lead and stays on the step", async () => {
       const { model, rerender } = open(windowRequest(Some(STEP_A1)));
       act(() => model().onAssigneesChange([OTHER]));
       expect(h.updateAction).toHaveBeenCalledWith("a1", { ...A1, assignee_ids: [OTHER] });
       expect(model().view.state.kind).toBe(StepStateKind.Saving);
-      expect(leadText(model())).toBe(REVIEWED_HINT);
+      expect(leadText(model())).toBe(NO_LEAD);
       await flush();
       const theirs = reviewed({ ...A1, assignee_ids: [OTHER] });
       setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [theirs, A2], "rel-priya": [A3] }));
       rerender({ req: windowRequest(Some(STEP_A1)) });
-      expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reviewed });
-      expect(leadText(model())).toBe(REVIEWED_HINT);
+      expect(model().view.state).toEqual({ kind: StepStateKind.Done });
+      expect(leadText(model())).toBe(NO_LEAD);
       expect(row(model(), STEP_A1).done).toBe(true);
       expect(model().view.action).toEqual(Some(theirs));
       advance(600);
@@ -364,7 +400,7 @@ describe("useYourTasksDialog", () => {
     const { model, rerender } = open(windowRequest(Some(STEP_A1)));
     setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [A2], "rel-priya": [A3] }));
     rerender({ req: windowRequest(Some(STEP_A1)) });
-    expect(leadText(model())).toBe("hint:This no longer needs you.");
+    expect(leadText(model())).toBe(NO_LEAD);
   });
 
   it("cancels the advance when the person moves first", async () => {
@@ -393,9 +429,9 @@ describe("useYourTasksDialog", () => {
     const { model, onClose } = open({ kind: "session", session: EHAB });
     confirm(model());
     await flush();
-    expect(leadText(model())).toBe("hint:Prepared.");
+    expect(leadText(model())).toBe(NO_LEAD);
     advance(599);
-    expect(leadText(model())).toBe("hint:Prepared.");
+    expect(leadText(model())).toBe(NO_LEAD);
     advance(1);
     expect(leadText(model())).toBe("confirm:Close");
     confirm(model());
@@ -553,6 +589,25 @@ describe("useYourTasksDialog", () => {
     expect(model().dialog.focusKey).toBe(STEP_A2);
   });
 
+  it("navigates from a session-scope rail row", () => {
+    h.week = { ...h.week, sessions: [EHAB] };
+    const { model } = open({ kind: "session", session: EHAB });
+    const { rail } = model().dialog;
+    if (rail.kind !== StepRailKind.Flat || rail.onSelect.none) throw new Error("expected a selectable flat rail");
+    const select = rail.onSelect.val;
+    act(() => select(STEP_A2));
+    expect(model().dialog.focusKey).toBe(STEP_A2);
+  });
+
+  it("flips the title mark from not done to done on confirm", async () => {
+    const { model } = open();
+    expect(model().dialog.titleMark).toEqual({ done: false, doneLabel: "Done", notDoneLabel: "Not done" });
+    confirm(model());
+    await flush();
+    expect(model().view.state.kind).toBe(StepStateKind.Done);
+    expect(model().dialog.titleMark.done).toBe(true);
+  });
+
   it("waits for the relationship's sessions before opening a session", () => {
     h.relationship = { ...h.relationship, isLoading: true };
     h.week = { ...h.week, sessions: [EHAB] };
@@ -563,7 +618,7 @@ describe("useYourTasksDialog", () => {
     const { model, rerender } = open(windowRequest(Some(STEP_A3)));
     setTasks(loaded([EHAB], { "rel-ehab": [A1, A2], "rel-priya": [A3] }));
     rerender({ req: windowRequest(Some(STEP_A3)) });
-    expect(leadText(model())).toBe("hint:This no longer needs you.");
+    expect(leadText(model())).toBe(NO_LEAD);
     expect(row(model(), STEP_A3).done).toBe(true);
   });
 });

@@ -20,12 +20,12 @@ import {
   sessionSnapshot,
   snapshotSteps,
   stepViews,
+  titleMarkFor,
 } from "@/lib/your-tasks-dialog-model";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import {
   ChangeKind,
   type DialogStep,
-  DoneReason,
   type PendingChange,
   type StepEvent,
   StepEventKind,
@@ -34,6 +34,7 @@ import {
   initialState,
   isStepDone,
   liveFacts,
+  reviewNotRecorded,
   stepTransition,
 } from "@/lib/your-tasks-dialog-state";
 import type { Action } from "@/types/action";
@@ -73,7 +74,7 @@ const [PREPARE, ACTION] = snapshotSteps([
   { kind: TaskKind.ActionDue, id: actionTaskId("a1"), session: S1, action: action() },
 ]);
 
-const markPrepared = (text: Option<string> = None): PendingChange => ({ kind: ChangeKind.MarkPrepared, text });
+const markViewed = (text: Option<string> = None): PendingChange => ({ kind: ChangeKind.MarkViewed, text });
 const MARK_REVIEWED: PendingChange = { kind: ChangeKind.MarkReviewed };
 const COMPLETE: PendingChange = { kind: ChangeKind.Status, status: ItemStatus.Completed };
 const DUE_CHANGE: PendingChange = { kind: ChangeKind.DueDate, dueBy: NEXT_WEEK };
@@ -81,8 +82,7 @@ const REASSIGN: PendingChange = { kind: ChangeKind.Assignees, assigneeIds: [OTHE
 
 const saving = (change: PendingChange, acknowledged = false): StepState => ({ kind: StepStateKind.Saving, change, acknowledged });
 const failed = (change: PendingChange): StepState => ({ kind: StepStateKind.Failed, change });
-const done = (reason: DoneReason): StepState => ({ kind: StepStateKind.Done, reason });
-const REVIEWED = done(DoneReason.Reviewed);
+const REVIEWED: StepState = { kind: StepStateKind.Done };
 const OPEN: StepState = { kind: StepStateKind.Open };
 const GONE: StepState = { kind: StepStateKind.Gone };
 
@@ -110,6 +110,7 @@ const EVENTS = {
   liveUnreviewed: liveEvent(present(action(), true)),
   liveChanged: liveEvent(present(changed(action()), true)),
   liveReviewed: liveEvent(present(reviewed(action()), true)),
+  liveCompleted: liveEvent(present(action({ status: ItemStatus.Completed }), true)),
   liveCompletedReviewed: liveEvent(present(reviewed(action({ status: ItemStatus.Completed })), true)),
   liveLeftReviewed: liveEvent(present(reviewed(MOVED_AWAY), false)),
   liveLeftUnreviewed: liveEvent(present(MOVED_AWAY, false)),
@@ -117,8 +118,8 @@ const EVENTS = {
 type EventName = keyof typeof EVENTS;
 const EVENT_NAMES = Object.keys(EVENTS) as EventName[];
 
-const ADD_TOPIC = markPrepared(Some("Hiring plan"));
-const MARK_VIEWED = markPrepared();
+const ADD_TOPIC = markViewed(Some("Hiring plan"));
+const MARK_VIEWED = markViewed();
 
 /** Listed rows only; every other state × event pair must return the same object. */
 type Row = { states: Record<string, StepState>; listed: Record<string, Partial<Record<EventName, StepState>>> };
@@ -128,7 +129,7 @@ const PREPARE_TABLE: Row = {
     open: OPEN,
     savingAddTopic: saving(ADD_TOPIC),
     savingMarkViewed: saving(MARK_VIEWED),
-    done: done(DoneReason.Prepared),
+    done: REVIEWED,
     failed: failed(MARK_VIEWED),
     gone: GONE,
   },
@@ -139,7 +140,7 @@ const PREPARE_TABLE: Row = {
       liveGone: GONE,
     },
     savingAddTopic: { saved: saving(MARK_VIEWED), saveFailed: failed(ADD_TOPIC), liveGone: GONE },
-    savingMarkViewed: { saved: done(DoneReason.Prepared), saveFailed: failed(MARK_VIEWED), liveGone: GONE },
+    savingMarkViewed: { saved: REVIEWED, saveFailed: failed(MARK_VIEWED), liveGone: GONE },
     done: { liveGone: GONE },
     failed: {
       confirmText: saving(ADD_TOPIC),
@@ -185,16 +186,23 @@ const ACTION_TABLE: Row = {
       liveReviewed: REVIEWED,
       liveCompletedReviewed: REVIEWED,
       liveLeftReviewed: REVIEWED,
+      // The refetch shows no review: it didn't record.
+      liveUnreviewed: OPEN,
+      liveChanged: OPEN,
+      liveCompleted: OPEN,
+      liveLeftUnreviewed: GONE,
     },
-    // Settles only once the list shows both the status and the review.
+    // Settles once the list shows the status: Done with the review, Open without.
     savingStatusAcknowledged: {
       saveFailed: failed(COMPLETE),
       liveGone: GONE,
       liveCompletedReviewed: REVIEWED,
+      liveCompleted: OPEN,
     },
     done: {
       ...BODY_WRITES,
       liveGone: GONE,
+      liveCompleted: OPEN,
       liveUnreviewed: OPEN,
       liveChanged: OPEN,
       liveLeftUnreviewed: GONE,
@@ -230,7 +238,7 @@ describe("stepTransition table", () => {
 describe("Prepare step", () => {
   it("starts done when the session was Ready at open", () => {
     const [step] = sessionSnapshot(S1, input([S1], []));
-    expect(initialState(step, Some({ action: None, stillDue: true }))).toEqual(done(DoneReason.Prepared));
+    expect(initialState(step, Some({ action: None, stillDue: true }))).toEqual(REVIEWED);
   });
 });
 
@@ -257,15 +265,30 @@ describe("Action step", () => {
     expect(pending).toEqual(saving(MARK_REVIEWED));
     expect(isStepDone(pending)).toBe(true);
     const acknowledged = stepTransition(ACTION, pending, EVENTS.saved);
-    expect(stepTransition(ACTION, acknowledged, EVENTS.liveUnreviewed)).toBe(acknowledged);
+    expect(stepTransition(ACTION, pending, EVENTS.liveUnreviewed)).toBe(pending);
     expect(stepTransition(ACTION, acknowledged, EVENTS.liveReviewed)).toEqual(REVIEWED);
+  });
+
+  it("reopens a saved Mark reviewed whose review didn't record", () => {
+    const acknowledged = stepTransition(ACTION, confirmed(OPEN), EVENTS.saved);
+    const settled = stepTransition(ACTION, acknowledged, EVENTS.liveUnreviewed);
+    expect(settled).toEqual(OPEN);
+    expect(reviewNotRecorded(acknowledged, settled)).toBe(true);
   });
 
   it("reviews through a status change, settling once the list agrees", () => {
     const pending = stepTransition(ACTION, OPEN, EVENTS.bodyStatus);
     expect(pending).toEqual(saving(COMPLETE));
     const acknowledged = stepTransition(ACTION, pending, EVENTS.saved);
+    expect(stepTransition(ACTION, acknowledged, EVENTS.liveUnreviewed)).toBe(acknowledged);
     expect(stepTransition(ACTION, acknowledged, EVENTS.liveCompletedReviewed)).toEqual(REVIEWED);
+  });
+
+  it("reopens a saved status change whose review didn't record", () => {
+    const acknowledged = stepTransition(ACTION, stepTransition(ACTION, OPEN, EVENTS.bodyStatus), EVENTS.saved);
+    const settled = stepTransition(ACTION, acknowledged, EVENTS.liveCompleted);
+    expect(settled).toEqual(OPEN);
+    expect(reviewNotRecorded(acknowledged, settled)).toBe(false);
   });
 
   it("reopens a reviewed step when the other person changes the action", () => {
@@ -305,7 +328,7 @@ describe("isStepDone", () => {
     ["Done", REVIEWED, true],
     ["Gone", GONE, true],
     ["Saving Mark reviewed", saving(MARK_REVIEWED), true],
-    ["Saving MarkPrepared", saving(MARK_VIEWED), true],
+    ["Saving MarkViewed", saving(MARK_VIEWED), true],
     ["Saving Status InProgress", saving({ kind: ChangeKind.Status, status: ItemStatus.InProgress }), true],
     ["Saving DueDate", saving(DUE_CHANGE), true],
     ["Saving reassign", saving(REASSIGN), true],
@@ -448,6 +471,7 @@ describe("view model", () => {
       expect(rail).toEqual({
         kind: StepRailKind.Flat,
         steps: [{ id: steps[0].id, label: "", value: "Add topics", done: false, current: true }],
+        onSelect: Some(noop),
       });
       expect(railHeaderOf(sessionRequest(PRIYA), sessionViews, sessionViews[0], sampleInput())).toEqual({
         kind: RailHeaderKind.Person,
@@ -511,7 +535,6 @@ describe("view model", () => {
     const viewAt = (index: number, state: StepState): StepView => views({ [index]: state })[index];
     const prepare = (state: StepState) => viewAt(3, state);
     const act = (state: StepState) => viewAt(1, state);
-    const hint = (text: string): StepDialogLead => ({ kind: "hint", text });
     const confirm = (label: string, onConfirm = on.confirm, disabled = false): StepDialogLead => ({
       kind: "confirm",
       label,
@@ -519,40 +542,48 @@ describe("view model", () => {
       pending: false,
       onConfirm,
     });
-    const MARK_PREPARED = confirm("Mark prepared");
     const MARK_REVIEWED_LEAD = confirm("Mark reviewed");
+    const NO_LEAD: StepDialogLead = { kind: "none" };
 
     it("is Close when every step is done, even on an open step", () => {
       expect(leadFor(act(OPEN), { ...ctx, allDone: true }, on)).toEqual(confirm("Close", on.close));
     });
 
+    it.each<[string, () => StepView]>([
+      ["a done topics step", () => prepare(REVIEWED)],
+      ["a done action step", () => act(REVIEWED)],
+      ["a Gone step", () => act(GONE)],
+    ])("is Close on %s when every step is done", (_, view) => {
+      expect(leadFor(view(), { ...ctx, allDone: true }, on)).toEqual(confirm("Close", on.close));
+    });
+
     it.each([
       ["Prepare", 3],
       ["Action", 1],
-    ])("%s Gone no longer needs you", (_, index) => {
-      expect(leadFor(viewAt(index, GONE), ctx, on)).toEqual(hint("This no longer needs you."));
+    ])("%s Gone has an empty lead", (_, index) => {
+      expect(leadFor(viewAt(index, GONE), ctx, on)).toEqual(NO_LEAD);
     });
 
     it.each<[string, StepState]>([
-      ["Done", done(DoneReason.Prepared)],
+      ["Done", REVIEWED],
       ["Saving", saving(MARK_VIEWED)],
-    ])("Prepare %s reads Prepared.", (_, state) => {
-      expect(leadFor(prepare(state), ctx, on)).toEqual(hint("Prepared."));
+    ])("Prepare %s has an empty lead", (_, state) => {
+      expect(leadFor(prepare(state), ctx, on)).toEqual(NO_LEAD);
     });
 
     it.each<[string, StepState]>([
       ["Open", OPEN],
       ["Failed", failed(MARK_VIEWED)],
-    ])("Prepare %s with topics confirms Mark prepared", (_, state) => {
-      expect(leadFor(prepare(state), ctx, on)).toEqual(MARK_PREPARED);
+    ])("Prepare %s with topics confirms Mark reviewed", (_, state) => {
+      expect(leadFor(prepare(state), ctx, on)).toEqual(MARK_REVIEWED_LEAD);
     });
 
-    it("disables Mark prepared with no topics and no draft", () => {
-      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0 }, on)).toEqual(confirm("Mark prepared", on.confirm, true));
+    it("disables Mark reviewed on a topics step with no topics and no draft", () => {
+      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0 }, on)).toEqual(confirm("Mark reviewed", on.confirm, true));
     });
 
-    it("enables Mark prepared with no topics but draft text", () => {
-      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0, draftHasText: true }, on)).toEqual(MARK_PREPARED);
+    it("enables Mark reviewed on a topics step with no topics but draft text", () => {
+      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0, draftHasText: true }, on)).toEqual(MARK_REVIEWED_LEAD);
     });
 
     it.each<[string, StepState]>([
@@ -563,8 +594,8 @@ describe("view model", () => {
       ["Saving Status InProgress", saving({ kind: ChangeKind.Status, status: ItemStatus.InProgress })],
       ["Saving DueDate", saving(DUE_CHANGE)],
       ["Saving reassign", saving(REASSIGN)],
-    ])("Action %s reads Reviewed.", (_, state) => {
-      expect(leadFor(act(state), ctx, on)).toEqual(hint("Reviewed."));
+    ])("Action %s has an empty lead", (_, state) => {
+      expect(leadFor(act(state), ctx, on)).toEqual(NO_LEAD);
     });
 
     it.each<[string, StepState]>([
@@ -573,6 +604,18 @@ describe("view model", () => {
       ["Failed reassign", failed(REASSIGN)],
     ])("Action %s confirms Mark reviewed", (_, state) => {
       expect(leadFor(act(state), ctx, on)).toEqual(MARK_REVIEWED_LEAD);
+    });
+  });
+
+  describe("titleMarkFor", () => {
+    it.each<[string, StepState, boolean]>([
+      ["Open", OPEN, false],
+      ["Failed", failed(MARK_REVIEWED), false],
+      ["Saving", saving(MARK_REVIEWED), true],
+      ["Done", REVIEWED, true],
+      ["Gone", GONE, true],
+    ])("marks %s as done: %s", (_, state, done) => {
+      expect(titleMarkFor(views({ 1: state })[1])).toEqual({ done, doneLabel: "Done", notDoneLabel: "Not done" });
     });
   });
 
@@ -593,10 +636,10 @@ describe("view model", () => {
       expect(railHeaderOf(TODAY, all, all[0], data)).toEqual({ kind: RailHeaderKind.Text, text: "Today · 2 remaining" });
     });
 
-    it("confirms Mark reviewed on the open steps and hints Reviewed. on the reviewed one", () => {
+    it("confirms Mark reviewed on the open steps and leaves the reviewed one empty", () => {
       expect(all.map((view) => leadFor(view, ctx, on))).toEqual([
         { kind: "confirm", label: "Mark reviewed", disabled: false, pending: false, onConfirm: on.confirm },
-        { kind: "hint", text: "Reviewed." },
+        { kind: "none" },
         { kind: "confirm", label: "Mark reviewed", disabled: false, pending: false, onConfirm: on.confirm },
       ]);
     });
@@ -637,9 +680,9 @@ describe("view model", () => {
     it.each<[string, () => StepView, string]>([
       ["Ehab, within the hour", () => ehabPrepare, "Today 2:30 PM · in 30 min"],
       ["Priya, over an hour away", () => priyaPrepare, "Today 4:30 PM"],
-      ["an action today", () => a1, "Due before today's 2:30 PM session with Ehab"],
+      ["an action today", () => a1, "Action due before today's 2:30 PM session with Ehab"],
       ["Sarah's Prepare on Thursday", () => sarahPrepare, "Thu 10:00 AM"],
-      ["Sarah's action on Thursday", () => sarahAction, "Due before Thursday's 10:00 AM session with Sarah"],
+      ["Sarah's action on Thursday", () => sarahAction, "Action due before Thursday's 10:00 AM session with Sarah"],
     ])("sublines %s", (_, view, text) => {
       expect(paneSubline(view(), NOW, CHICAGO, VIEWER)).toBe(text);
     });

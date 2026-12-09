@@ -1,12 +1,12 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { YourTasksDialog } from "@/components/ui/dashboard/your-tasks-dialog";
 import { TaskWindow } from "@/lib/briefing-window";
 import type { YourTasksDialogModel } from "@/lib/hooks/use-your-tasks-dialog";
 import { RailHeaderKind, type StepView } from "@/lib/your-tasks-dialog-model";
 import { StepStateKind } from "@/lib/your-tasks-dialog-state";
-import { changedLabel, goneHint } from "@/lib/your-tasks-copy";
-import { StepRailKind } from "@/components/ui/step-dialog";
+import { changedLabel, goneLine } from "@/lib/your-tasks-copy";
+import { flatRail } from "@/components/ui/step-dialog";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { type Option, None, Some } from "@/types/option";
 import { CHICAGO, OTHER, VIEWER, dueAction } from "../../../lib/your-tasks-fixtures";
@@ -32,7 +32,7 @@ vi.mock("@/components/ui/dashboard/your-tasks-action-step", async (importOrigina
 
 const WINDOW: YourTasksRequest = { kind: "window", window: TaskWindow.Today, start: None };
 
-const GONE_LEAD = { lead: { kind: "hint", text: goneHint } } as const;
+const GONE_LEAD = { lead: { kind: "none" } } as const;
 
 function gone(view: StepView): StepView {
   return { ...view, state: { kind: StepStateKind.Gone } };
@@ -41,6 +41,16 @@ function gone(view: StepView): StepView {
 function renderWith(model: Option<YourTasksDialogModel>) {
   h.model = model;
   return render(<YourTasksDialog request={WINDOW} onClose={vi.fn()} locale="us" />);
+}
+
+function expectGoneLineInBody(dialog: HTMLElement) {
+  const line = within(dialog).getByText(goneLine);
+  expect(line.tagName).toBe("P");
+  expect(line).toHaveClass("text-muted-foreground");
+  expect(within(dialog).getAllByText(goneLine)).toHaveLength(1);
+  const footer = within(dialog).getByRole("button", { name: "Previous step" }).parentElement as HTMLElement;
+  expect(footer).not.toContainElement(line);
+  expect(within(dialog).queryByRole("button", { name: "Mark reviewed" })).not.toBeInTheDocument();
 }
 
 afterEach(() => {
@@ -74,13 +84,13 @@ describe("YourTasksDialog", () => {
     expect(screen.queryByTestId("prepare-body")).not.toBeInTheDocument();
   });
 
-  it("shows no body on a prepare step that no longer needs you", () => {
+  it("shows the gone line in place of the body on a prepare step that no longer needs you", () => {
     viewport(true);
     const model = dialogModel();
     renderWith(Some(dialogModel({ view: gone(model.view) }, GONE_LEAD)));
     const dialog = screen.getByRole("dialog", { name: "Your tasks" });
     expect(within(dialog).getByRole("heading", { name: "Add topics for Priya" })).toBeInTheDocument();
-    expect(within(dialog).getByText(goneHint)).toBeInTheDocument();
+    expectGoneLineInBody(dialog);
     expect(screen.queryByTestId("prepare-body")).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("link", { name: /Open session/ })).not.toBeInTheDocument();
@@ -101,11 +111,11 @@ describe("YourTasksDialog", () => {
     expect(within(dialog).queryByText(changedLabel)).not.toBeInTheDocument();
   });
 
-  it("shows no fields on an action step that no longer needs you", () => {
+  it("shows the gone line in place of the fields on an action step that no longer needs you", () => {
     viewport(true);
     renderWith(Some(dialogModel({ view: gone(actionView(dueAction())) }, { ...GONE_LEAD, focusKey: "action:a1" })));
     const dialog = screen.getByRole("dialog", { name: "Your tasks" });
-    expect(within(dialog).getByText(goneHint)).toBeInTheDocument();
+    expectGoneLineInBody(dialog);
     expect(screen.queryByTestId("action-body")).not.toBeInTheDocument();
     for (const row of ["Status", "Due", "Assigned to"]) {
       expect(within(dialog).queryByText(row)).not.toBeInTheDocument();
@@ -128,7 +138,7 @@ describe("YourTasksDialog", () => {
           },
           {
             title: "Prepare",
-            rail: { kind: StepRailKind.Flat, steps: [] },
+            rail: flatRail([]),
             position: { index: 1, total: 1 },
             onPrev: None,
             onNext: None,
@@ -141,7 +151,30 @@ describe("YourTasksDialog", () => {
     expect(within(dialog).getByText("Tue, Aug 18 · 4:30 PM")).toBeInTheDocument();
   });
 
+  it("makes a session-scope dialog's rail rows buttons that navigate", () => {
+    viewport(true);
+    const onSelect = vi.fn();
+    const steps = [
+      { id: "prepare:s1", label: "", value: "Add topics", done: false, current: true },
+      { id: "action:a1", label: "", value: "Send Priya the notes", done: true, current: false },
+    ];
+    renderWith(Some(dialogModel({}, { title: "Prepare", rail: flatRail(steps, onSelect) })));
+    const dialog = screen.getByRole("dialog", { name: "Prepare" });
+    expect(within(dialog).getByRole("button", { name: /Add topics/ })).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Send Priya the notes/ }));
+    expect(onSelect).toHaveBeenCalledWith("action:a1");
+  });
+
   describe("on a phone", () => {
+    it("marks the step title Not done, then Done once confirmed", () => {
+      viewport(false);
+      const { rerender } = renderWith(Some(dialogModel()));
+      expect(screen.getByRole("heading", { name: "Add topics for Priya" })).toHaveAccessibleDescription("Not done");
+      h.model = Some(dialogModel({}, { titleMark: { done: true, doneLabel: "Done", notDoneLabel: "Not done" }, lead: { kind: "none" } }));
+      rerender(<YourTasksDialog request={WINDOW} onClose={vi.fn()} locale="us" />);
+      expect(screen.getByRole("heading", { name: "Add topics for Priya" })).toHaveAccessibleDescription("Done");
+    });
+
     it("puts the confirm between the step arrows", () => {
       viewport(false);
       renderWith(Some(dialogModel()));
@@ -149,7 +182,7 @@ describe("YourTasksDialog", () => {
       const names = within(footer)
         .getAllByRole("button")
         .map((button) => button.getAttribute("aria-label") ?? button.textContent);
-      expect(names).toEqual(["Previous step", "Mark prepared", "Next step"]);
+      expect(names).toEqual(["Previous step", "Mark reviewed", "Next step"]);
     });
 
     it("reads Your tasks with the position in the top bar", () => {

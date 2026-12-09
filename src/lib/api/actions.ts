@@ -4,7 +4,7 @@
 import { useCallback } from "react";
 import { useSWRConfig } from "swr";
 import { siteConfig } from "@/site.config";
-import { revalidateEndpointCaches } from "@/lib/hooks/use-sse-cache-invalidation";
+import { refetchEndpointCaches, revalidateEndpointCaches } from "@/lib/hooks/use-sse-cache-invalidation";
 import { Id } from "@/types/general";
 import { Action, defaultAction, serializeAction, type ActionWire } from "@/types/action";
 import { EntityApi } from "./entity-api";
@@ -110,6 +110,15 @@ export const useRefreshActionLists = () => {
   const { mutate } = useSWRConfig();
   return useCallback(
     () => revalidateEndpointCaches(mutate, siteConfig.env.backendServiceURL, "/actions"),
+    [mutate]
+  );
+};
+
+/** As {@link useRefreshActionLists}, but resolves once the refetched lists are in the cache. */
+export const useRefetchActionLists = () => {
+  const { mutate } = useSWRConfig();
+  return useCallback(
+    () => refetchEndpointCaches(mutate, siteConfig.env.backendServiceURL, "/actions"),
     [mutate]
   );
 };

@@ -1,5 +1,12 @@
 import type { DateTime } from "ts-luxon";
-import { type StepDialogLead, type StepRail, type StepRailItem, StepRailKind, flatRail } from "@/components/ui/step-dialog";
+import {
+  type StepDialogLead,
+  type StepRail,
+  type StepRailItem,
+  StepRailKind,
+  type StepTitleMark,
+  flatRail,
+} from "@/components/ui/step-dialog";
 import { isChanged } from "@/lib/actions-due";
 import type { TaskWindow } from "@/lib/briefing-window";
 import { otherParticipantInSession, participantName } from "@/lib/participants";
@@ -11,9 +18,6 @@ import {
   actionSubline,
   changedNotice,
   closeLabel,
-  doneHint,
-  goneHint,
-  markPreparedLabel,
   markReviewedLabel,
   personHeaderDetail,
   prepareRowText,
@@ -22,14 +26,13 @@ import {
   prepareTitle,
   railHeaderLine,
   rowTime,
+  titleMarkDoneLabel,
+  titleMarkNotDoneLabel,
   yourTasksTitle,
 } from "@/lib/your-tasks-copy";
 import {
   type DialogStep,
-  DoneReason,
   type StepState,
-  StepStateKind,
-  doneReasonOf,
   findAction,
   isStepDone,
   stateOf,
@@ -155,7 +158,7 @@ export function railFor(
     case "window":
       return groupedRail(request.window, views, currentId, input, onSelect);
     case "session":
-      return flatRail(views.map((view) => railItem(view, currentId)));
+      return flatRail(views.map((view) => railItem(view, currentId)), onSelect);
     default: {
       const _exhaustive: never = request;
       throw new Error(`Unhandled request: ${JSON.stringify(_exhaustive)}`);
@@ -205,61 +208,24 @@ interface LeadHandlers {
   close: () => void;
 }
 
-function hint(text: string): StepDialogLead {
-  return { kind: "hint", text };
-}
+const NO_LEAD: StepDialogLead = { kind: "none" };
 
 function confirmWith(label: string, onConfirm: () => void, disabled = false): StepDialogLead {
   return { kind: "confirm", label, disabled, pending: false, onConfirm };
 }
 
-function prepareLead(state: StepState, ctx: LeadContext, confirm: () => void): StepDialogLead {
-  switch (state.kind) {
-    case StepStateKind.Done:
-    case StepStateKind.Saving:
-      return hint(doneHint(DoneReason.Prepared));
-    case StepStateKind.Open:
-    case StepStateKind.Failed:
-      return confirmWith(markPreparedLabel, confirm, ctx.topicCount === 0 && !ctx.draftHasText);
-    case StepStateKind.Gone:
-      return hint(goneHint);
-    default: {
-      const _exhaustive: never = state;
-      throw new Error(`Unhandled step state: ${JSON.stringify(_exhaustive)}`);
-    }
-  }
-}
-
-function actionLead(state: StepState, confirm: () => void): StepDialogLead {
-  switch (state.kind) {
-    case StepStateKind.Done:
-      return hint(doneHint(state.reason));
-    case StepStateKind.Saving:
-      return hint(doneHint(doneReasonOf(state.change)));
-    case StepStateKind.Open:
-    case StepStateKind.Failed:
-      return confirmWith(markReviewedLabel, confirm);
-    case StepStateKind.Gone:
-      return hint(goneHint);
-    default: {
-      const _exhaustive: never = state;
-      throw new Error(`Unhandled step state: ${JSON.stringify(_exhaustive)}`);
-    }
-  }
+function stepDisabled(step: DialogStep, ctx: LeadContext): boolean {
+  return step.kind === TaskKind.Prepare && ctx.topicCount === 0 && !ctx.draftHasText;
 }
 
 export function leadFor(view: StepView, ctx: LeadContext, on: LeadHandlers): StepDialogLead {
   if (ctx.allDone) return confirmWith(closeLabel, on.close);
-  switch (view.step.kind) {
-    case TaskKind.Prepare:
-      return prepareLead(view.state, ctx, on.confirm);
-    case TaskKind.ActionDue:
-      return actionLead(view.state, on.confirm);
-    default: {
-      const _exhaustive: never = view.step;
-      throw new Error(`Unhandled step: ${JSON.stringify(_exhaustive)}`);
-    }
-  }
+  if (isStepDone(view.state)) return NO_LEAD;
+  return confirmWith(markReviewedLabel, on.confirm, stepDisabled(view.step, ctx));
+}
+
+export function titleMarkFor(view: StepView): StepTitleMark {
+  return { done: isStepDone(view.state), doneLabel: titleMarkDoneLabel, notDoneLabel: titleMarkNotDoneLabel };
 }
 
 export function paneTitle(view: StepView, viewerId: Id): string {

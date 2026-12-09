@@ -4,10 +4,10 @@ import { useEffect, useMemo, useReducer, useRef, useState } from "react";
 import { ResultAsync } from "neverthrow";
 import { DateTime } from "ts-luxon";
 import type { Draft } from "@/components/ui/coaching-sessions/topic-section-content";
-import type { StepDialogLead, StepRail } from "@/components/ui/step-dialog";
+import type { StepDialogLead, StepRail, StepTitleMark } from "@/components/ui/step-dialog";
 import { SESSION_LIST_LOOKAHEAD, SESSION_LIST_LOOKBACK } from "@/lib/actions-due";
 import { ActionReviewApi } from "@/lib/api/action-reviews";
-import { useActionMutation, useRefreshActionLists } from "@/lib/api/actions";
+import { useActionMutation, useRefetchActionLists } from "@/lib/api/actions";
 import { useCoachingSessionList } from "@/lib/api/coaching-sessions";
 import { useCoachingSessionTopicWrites } from "@/lib/api/coaching-session-topics";
 import { CoachingSessionViewApi } from "@/lib/api/coaching-session-views";
@@ -38,6 +38,7 @@ import {
   sessionSnapshot,
   snapshotSteps,
   stepViews,
+  titleMarkFor,
   topicCountOf,
 } from "@/lib/your-tasks-dialog-model";
 import {
@@ -51,6 +52,7 @@ import {
   initialState,
   isStepDone,
   liveFacts,
+  reviewNotRecorded,
   stateOf,
   stepTransition,
 } from "@/lib/your-tasks-dialog-state";
@@ -76,6 +78,7 @@ export interface StepDialogFields {
   stepTitle: string;
   stepSubline: string;
   titleClamp: boolean;
+  titleMark: StepTitleMark;
   lead: StepDialogLead;
   position: { index: number; total: number };
   onPrev: Option<() => void>;
@@ -124,6 +127,7 @@ type StepsAction =
 const SAVED: StepEvent = { kind: StepEventKind.Saved };
 const SAVE_FAILED: StepEvent = { kind: StepEventKind.SaveFailed };
 const RETRY: StepEvent = { kind: StepEventKind.Retry };
+const REVIEW_AGAIN: StepEvent = { kind: StepEventKind.Confirm, pendingText: "" };
 
 function sessionOf(request: YourTasksRequest): Option<EnrichedCoachingSession> {
   return request.kind === "session" ? Some(request.session) : None;
@@ -254,15 +258,27 @@ function useLiveInput(request: YourTasksRequest): { live: Option<LiveInput>; tas
   return { live, tasks };
 }
 
+function acknowledgedIds({ steps, states }: Snapshot): string {
+  return steps
+    .filter((step) => {
+      const state = stateOf(states, step.id);
+      return state.kind === StepStateKind.Saving && state.acknowledged;
+    })
+    .map((step) => step.id)
+    .join(" ");
+}
+
 function useSteps(request: YourTasksRequest, live: Option<LiveInput>, tasks: Option<LoadedTasks>) {
   const [snapshot, dispatch] = useReducer(stepsReducer, undefined, () => takeSnapshot(request, live, tasks));
   if (snapshot.none) {
     const opened = takeSnapshot(request, live, tasks);
     if (opened.some) dispatch({ kind: StepsActionKind.Open, snapshot: opened.val });
   }
+  // An ack re-reads live data too: a refetch that changed nothing never changes `live`.
+  const acknowledged = snapshot.some ? acknowledgedIds(snapshot.val) : "";
   useEffect(() => {
     if (live.some) dispatch({ kind: StepsActionKind.Live, input: live.val.input });
-  }, [live]);
+  }, [live, acknowledged]);
   return { snapshot, dispatch };
 }
 
@@ -368,7 +384,7 @@ interface SaverDeps {
 /** Runs a Saving state's change, feeding the result back into the machine. */
 function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearDraft, onFailed }: SaverDeps) {
   const { update: updateAction } = useActionMutation();
-  const refreshActionLists = useRefreshActionLists();
+  const refetchActionLists = useRefetchActionLists();
   const send = (step: DialogStep, event: StepEvent) => dispatch({ kind: StepsActionKind.Event, stepId: step.id, event });
 
   const updateWith = (step: DialogStep, fields: Pick<Action, "status"> | Pick<Action, "due_by"> | Pick<Action, "assignee_ids">) => {
@@ -378,7 +394,7 @@ function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearD
 
   const runChange = (step: DialogStep, change: PendingChange): ResultAsync<void, unknown> => {
     switch (change.kind) {
-      case ChangeKind.MarkPrepared: {
+      case ChangeKind.MarkViewed: {
         const { text } = change;
         const sessionId = step.session.id;
         return text.some
@@ -387,7 +403,10 @@ function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearD
       }
       case ChangeKind.MarkReviewed: {
         const { id } = liveActionOf(latestViews(), step);
-        return fromPromise(() => ActionReviewApi.markReviewed(id)).map(() => void refreshActionLists());
+        return fromPromise(async () => {
+          await ActionReviewApi.markReviewed(id);
+          await refetchActionLists();
+        });
       }
       case ChangeKind.Status:
         return updateWith(step, { status: change.status });
@@ -418,15 +437,37 @@ function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearD
     );
   }
 
-  function retry(step: DialogStep): void {
+  function resend(step: DialogStep, event: StepEvent): void {
     const state = stateOf(latestStates(), step.id);
-    const next = stepTransition(step, state, RETRY);
+    const next = stepTransition(step, state, event);
     if (next === state) return;
-    send(step, RETRY);
+    send(step, event);
     run(step, next);
   }
 
-  return run;
+  const retry = (step: DialogStep) => resend(step, RETRY);
+
+  const reviewLost = (step: DialogStep) => {
+    onFailed(step.id);
+    showSaveError(saveErrorMessage({ kind: ChangeKind.MarkReviewed }), Some(() => resend(step, REVIEW_AGAIN)));
+  };
+
+  return { run, reviewLost };
+}
+
+/** Calls `onLost` for each step whose Mark reviewed saved but didn't record. */
+function useReviewNotRecorded(snapshot: Option<Snapshot>, onLost: (step: DialogStep) => void): void {
+  const previous = useRef<ReadonlyMap<string, StepState>>(new Map());
+  useEffect(() => {
+    if (snapshot.none) return;
+    const { steps, states } = snapshot.val;
+    const before = previous.current;
+    previous.current = states;
+    steps.filter((step) => {
+      const was = before.get(step.id);
+      return was !== undefined && reviewNotRecorded(was, stateOf(states, step.id));
+    }).forEach(onLost);
+  });
 }
 
 interface TopicTarget {
@@ -537,6 +578,7 @@ function dialogModelOf({ request, views, current, live, draft, advancing, handle
       stepTitle: paneTitle(current, input.viewerId),
       stepSubline: paneSubline(current, now, input.timezone, input.viewerId),
       titleClamp: step.kind === TaskKind.ActionDue,
+      titleMark: titleMarkFor(current),
       lead: leadFor(current, ctx, { confirm: handlers.confirmStep, close: handlers.close }),
       position: positionOf(views, step.id),
       onPrev: prev.some ? Some(() => handlers.navigate(prev.val)) : None,
@@ -568,7 +610,16 @@ export function useYourTasksDialog(request: YourTasksRequest, onClose: () => voi
   const latestStates = useLatest(snapshot.some ? snapshot.val.states : new Map<string, StepState>());
   const topics = useCoachingSessionTopicWrites();
   const refresh = useRefreshCoachingSessions();
-  const save = useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearDraft: draft.clearFor, onFailed: advance.cancelFor });
+  const { run: save, reviewLost } = useSaver({
+    topics,
+    refresh,
+    latestViews,
+    latestStates,
+    dispatch,
+    clearDraft: draft.clearFor,
+    onFailed: advance.cancelFor,
+  });
+  useReviewNotRecorded(snapshot, reviewLost);
 
   const current = views.find((view) => currentId.some && view.step.id === currentId.val);
   if (live.none || !current) return None;
