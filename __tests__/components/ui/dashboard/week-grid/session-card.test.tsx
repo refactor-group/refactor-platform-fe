@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { useRouter } from "next/navigation";
 import { DateTime } from "ts-luxon";
 import { Some } from "@/types/option";
 import { defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
@@ -18,6 +19,15 @@ const topics = (n: number, user_id: string) =>
   Array.from({ length: n }, () => ({ ...defaultCoachingSessionTopic(), user_id }));
 
 const BASE = createMockEnrichedSession();
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW.toJSDate());
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 function view(utc: string, topicCount: number, context = COACH, series = false) {
   return cardView(
@@ -216,6 +226,26 @@ describe("SessionCard", () => {
   });
 });
 
+describe("SessionCard pill once the session starts", () => {
+  it("goes to the session page instead of the dialog when the start passed since the last tick", () => {
+    const push = vi.fn();
+    vi.mocked(useRouter).mockReturnValueOnce({ push } as unknown as ReturnType<typeof useRouter>);
+    const { card, onPrepare } = renderCard(view("2026-08-18T19:30:00", 0));
+    vi.setSystemTime(new Date("2026-08-18T19:30:10Z"));
+    fireEvent.click(within(card).getByRole("button", { name: /Prepare/ }));
+    expect(onPrepare).not.toHaveBeenCalled();
+    expect(push).toHaveBeenCalledWith("/coaching-sessions/s-1");
+  });
+
+  it.each([
+    ["Prepare", 0],
+    ["Ready", 3],
+  ])("marks the %s button as opening a dialog", (name, topicCount) => {
+    const { card } = renderCard(view("2026-08-19T15:00:00", topicCount));
+    expect(within(card).getByRole("button", { name: new RegExp(name) })).toHaveAttribute("aria-haspopup", "dialog");
+  });
+});
+
 describe("SessionCard context menu", () => {
   it("offers the coach's upcoming actions, with Cancel instead of Delete", () => {
     const { card } = renderCard();
@@ -308,6 +338,21 @@ describe("SessionCard clicks", () => {
     fireEvent.keyDown(prepare, { key: "Enter" });
     fireEvent.click(prepare);
     expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("ignores the pill click that ends a drag", () => {
+    const onPrepare = vi.fn();
+    render(
+      <SessionCard
+        view={view("2026-08-19T15:00:00", 0)}
+        justDragged={Some({ current: true })}
+        onAction={vi.fn()}
+        onOpen={vi.fn()}
+        onPrepare={onPrepare}
+      />
+    );
+    fireEvent.click(screen.getByRole("button", { name: /Prepare/ }));
+    expect(onPrepare).not.toHaveBeenCalled();
   });
 
   it("does not open on a right-click", () => {

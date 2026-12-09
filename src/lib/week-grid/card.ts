@@ -57,6 +57,10 @@ export interface GridCard extends CardView {
 
 export const NO_TOPICS_YET = "No topics yet";
 
+export function startedBy(start: DateTime, now: DateTime): boolean {
+  return start.toMillis() <= now.toMillis();
+}
+
 export function cardView(session: EnrichedCoachingSession, context: CardContext): CardView {
   const urgency = calculateSessionUrgency(session, context.now);
   const start = sessionStartIn(session.date, context.timezone);
@@ -68,7 +72,7 @@ export function cardView(session: EnrichedCoachingSession, context: CardContext)
     start,
     name: participant?.participantName ?? "Unknown",
     tense,
-    started: start.toMillis() <= context.now.toMillis(),
+    started: startedBy(start, context.now),
     elapsed: nowLineProgress(start, session.duration_minutes, context.now),
     note: noteOf(urgency, minutesUntil(start, context.now), topicCount),
     footer: footerOf(urgency, session, context.viewerId),

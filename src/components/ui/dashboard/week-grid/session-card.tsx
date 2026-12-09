@@ -3,6 +3,8 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef } from "react";
 import type { AnimationEvent, CSSProperties, KeyboardEvent, ReactNode, RefObject, SyntheticEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { DateTime } from "ts-luxon";
 import { useDraggable } from "@dnd-kit/core";
 import { ArrowRight, Check } from "lucide-react";
 import { cn } from "@/components/lib/utils";
@@ -15,6 +17,7 @@ import {
   CardTense,
   cardNoteText,
   liveTopicsText,
+  startedBy,
   type CardNote,
   type CardView,
 } from "@/lib/week-grid/card";
@@ -34,6 +37,8 @@ export enum SessionCardLayout {
   Agenda = "agenda",
 }
 
+type JustDragged = Option<RefObject<boolean>>;
+
 export interface SessionCardProps extends SessionCardHandlers {
   view: CardView;
   dimmed?: boolean;
@@ -41,7 +46,7 @@ export interface SessionCardProps extends SessionCardHandlers {
   highlighted?: boolean;
   layout?: SessionCardLayout;
   /** Present where cards drag; true just after a drag, so its trailing click is ignored. */
-  justDragged?: Option<RefObject<boolean>>;
+  justDragged?: JustDragged;
 }
 
 const HIGHLIGHT_CLASS = "animate-week-highlight motion-reduce:animate-week-highlight-still";
@@ -109,7 +114,7 @@ export function SessionCard({
   const length = durationText(view.session.duration_minutes);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: view.session.id, disabled: !draggable });
   const onClick = () => {
-    if (justDragged.some && justDragged.val.current) return;
+    if (wasJustDragged(justDragged)) return;
     onOpen(view);
   };
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -181,7 +186,7 @@ export function SessionCard({
           <CardNoteLine note={view.note} />
           {view.elapsed.some && <NowDot elapsed={view.elapsed.val} />}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5">
-            <CardFooterLine view={view} onPrepare={onPrepare} />
+            <CardFooterLine view={view} onPrepare={onPrepare} justDragged={justDragged} />
             {isAgenda && (
               <div className="ml-auto flex items-center gap-1.5">
                 {canMove && onMove && <CardButton label="Move" name="Move" onClick={() => onMove(view)} />}
@@ -196,6 +201,12 @@ export function SessionCard({
     </>
   );
 }
+
+function wasJustDragged(justDragged: JustDragged): boolean {
+  return justDragged.some && justDragged.val.current;
+}
+
+const sessionHref = (sessionId: string) => `/coaching-sessions/${sessionId}`;
 
 function stopPropagation(e: SyntheticEvent) {
   e.stopPropagation();
@@ -274,7 +285,7 @@ function SessionLinkPill({
 }) {
   return (
     <Link
-      href={`/coaching-sessions/${sessionId}`}
+      href={sessionHref(sessionId)}
       aria-label={label}
       onClick={stopPropagation}
       onKeyDown={stopPropagation}
@@ -288,19 +299,17 @@ function SessionLinkPill({
 
 type PrepareHandler = SessionCardHandlers["onPrepare"];
 
-function FooterPill({
-  view,
-  onPrepare,
-  tone,
-  label,
-  children,
-}: {
+interface FooterPillProps {
   view: CardView;
   onPrepare: PrepareHandler;
+  justDragged: JustDragged;
   tone: PillTone;
   label: string;
   children: ReactNode;
-}) {
+}
+
+function FooterPill({ view, onPrepare, justDragged, tone, label, children }: FooterPillProps) {
+  const router = useRouter();
   if (view.started || !onPrepare) {
     return (
       <SessionLinkPill sessionId={view.session.id} tone={tone} label={label}>
@@ -312,9 +321,12 @@ function FooterPill({
     <button
       type="button"
       aria-label={label}
+      aria-haspopup="dialog"
       onClick={(e) => {
         e.stopPropagation();
-        onPrepare(view);
+        if (wasJustDragged(justDragged)) return;
+        if (startedBy(view.start, DateTime.now())) router.push(sessionHref(view.session.id));
+        else onPrepare(view);
       }}
       onKeyDown={stopPropagation}
       className={pillClass(tone)}
@@ -325,18 +337,26 @@ function FooterPill({
   );
 }
 
-function CardFooterLine({ view, onPrepare }: { view: CardView; onPrepare: PrepareHandler }) {
+function CardFooterLine({
+  view,
+  onPrepare,
+  justDragged,
+}: {
+  view: CardView;
+  onPrepare: PrepareHandler;
+  justDragged: JustDragged;
+}) {
   switch (view.footer) {
     case CardFooter.Ready:
       return (
-        <FooterPill view={view} onPrepare={onPrepare} tone={PillTone.Positive} label={`Ready for ${view.name}`}>
+        <FooterPill view={view} onPrepare={onPrepare} justDragged={justDragged} tone={PillTone.Positive} label={`Ready for ${view.name}`}>
           <Check className="h-3 w-3" aria-hidden />
           Ready
         </FooterPill>
       );
     case CardFooter.Prepare:
       return (
-        <FooterPill view={view} onPrepare={onPrepare} tone={PillTone.Neutral} label={`Prepare for ${view.name}`}>
+        <FooterPill view={view} onPrepare={onPrepare} justDragged={justDragged} tone={PillTone.Neutral} label={`Prepare for ${view.name}`}>
           Prepare
         </FooterPill>
       );
