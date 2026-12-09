@@ -498,7 +498,8 @@ over `bg-scrim`. Two columns:
     step, isn't counted in "n of m" (the caller owns position), and names its group's list
     for screen readers. Rows indent 28px (`ml-7`) so their marks sit under the header text,
     and show one truncated line, the value, in `text-label` (12.5px). Rows are buttons:
-    hover `bg-well`, keyboard focus `bg-fill`, and a click calls `onSelect(stepId)`.
+    hover `bg-well`, keyboard focus an inset ring (`focus-visible:ring-2 ring-inset
+    ring-ring`), and a click calls `onSelect(stepId)`.
   - **Selectable flat rail** (`flatRail(steps, onSelect)`): rows are the grouped rail's
     buttons without the 28px indent. Without `onSelect`, flat rows stay plain.
 - **Pane**: `bg-well`, step title `text-headline`, body the only scroll region, footer
@@ -514,7 +515,8 @@ over `bg-scrim`. Two columns:
   - `titleMark?: { done, doneLabel, notDoneLabel }`: below 900px only, the rail's mark at 20px
     sits before the step title in a fixed slot; the caller's label describes the heading.
   - `sublineAdornment?: ReactNode`: sits inline after the step subline (a wrapping
-    `flex items-center gap-x-2` row), e.g. a "Changed" pill. Needs `stepSubline`.
+    `flex items-center gap-x-2` row), e.g. a "Changed" pill. Without a subline it takes
+    the same row below the step title on its own.
   - `mobileFooter`: see [Full-screen step view](#full-screen-step-view).
   - `notice?: string` on a rail step: a 6px `bg-brand` dot at the row's end, read as ", {notice}".
 
