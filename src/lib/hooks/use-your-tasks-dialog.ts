@@ -127,7 +127,7 @@ type StepsAction =
 const SAVED: StepEvent = { kind: StepEventKind.Saved };
 const SAVE_FAILED: StepEvent = { kind: StepEventKind.SaveFailed };
 const RETRY: StepEvent = { kind: StepEventKind.Retry };
-const review = (action: Action): StepEvent => ({ kind: StepEventKind.Review, version: action.updated_at });
+const review = (action: Action): StepEvent => ({ kind: StepEventKind.Review, version: action.updated_at_wire });
 
 function sessionOf(request: YourTasksRequest): Option<EnrichedCoachingSession> {
   return request.kind === "session" ? Some(request.session) : None;

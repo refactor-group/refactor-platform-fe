@@ -42,6 +42,7 @@ import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { ItemStatus } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 import { CHICAGO, EHAB, NOW, OTHER, PRIYA, VIEWER, dueAction, local, personSession, topic } from "./your-tasks-fixtures";
+import { microsWireOf } from "../test-utils";
 
 const NEXT_WEEK = local("2026-08-26T09:00:00");
 const READY = Some([topic("t0", { user_id: VIEWER })]);
@@ -75,7 +76,7 @@ const [PREPARE, ACTION] = snapshotSteps([
 ]);
 
 const markViewed = (text: Option<string> = None): PendingChange => ({ kind: ChangeKind.MarkViewed, text });
-const MARK_REVIEWED: PendingChange = { kind: ChangeKind.MarkReviewed, version: action().updated_at };
+const MARK_REVIEWED: PendingChange = { kind: ChangeKind.MarkReviewed, version: action().updated_at_wire };
 const COMPLETE: PendingChange = { kind: ChangeKind.Status, status: ItemStatus.Completed };
 const DUE_CHANGE: PendingChange = { kind: ChangeKind.DueDate, dueBy: NEXT_WEEK };
 const REASSIGN: PendingChange = { kind: ChangeKind.Assignees, assigneeIds: [OTHER] };
@@ -87,13 +88,14 @@ const OPEN: StepState = { kind: StepStateKind.Open };
 const GONE: StepState = { kind: StepStateKind.Gone };
 
 /** Reviewed since it last changed. */
-const reviewed = (a: Action): Action => ({ ...a, viewer_last_reviewed_at: Some(a.updated_at.plus({ minutes: 1 })) });
+const reviewed = (a: Action): Action => ({ ...a, viewer_last_reviewed_at: Some(a.updated_at_wire) });
 /** Reviewed before, changed since. */
-const changed = (a: Action): Action => ({ ...a, viewer_last_reviewed_at: Some(a.updated_at.minus({ hours: 1 })) });
+const changed = (a: Action): Action => ({ ...a, viewer_last_reviewed_at: Some(microsWireOf(a.updated_at.minus({ hours: 1 }))) });
 const changedAfterReview = (a: Action): Action => ({
   ...a,
   updated_at: a.updated_at.plus({ minutes: 5 }),
-  viewer_last_reviewed_at: Some(a.updated_at),
+  updated_at_wire: microsWireOf(a.updated_at.plus({ minutes: 5 })),
+  viewer_last_reviewed_at: Some(a.updated_at_wire),
 });
 
 type Facts = ReturnType<typeof liveFacts>;
@@ -104,7 +106,7 @@ const MOVED_AWAY = action({ due_by: Some(NEXT_WEEK) });
 const EVENTS = {
   confirmText: { kind: StepEventKind.Confirm, pendingText: "Hiring plan" },
   confirmBlank: { kind: StepEventKind.Confirm, pendingText: "  " },
-  review: { kind: StepEventKind.Review, version: action().updated_at },
+  review: { kind: StepEventKind.Review, version: action().updated_at_wire },
   bodyChange: { kind: StepEventKind.BodyChange, change: DUE_CHANGE },
   bodyStatus: { kind: StepEventKind.BodyChange, change: COMPLETE },
   bodyReassign: { kind: StepEventKind.BodyChange, change: REASSIGN },

@@ -17,7 +17,7 @@ import { None, Some } from "@/types/option";
 
 const mockReducedMotion = vi.fn(() => false);
 vi.mock("@/lib/utils/motion", () => ({ prefersReducedMotion: () => mockReducedMotion() }));
-import { createMockAction, createMockEnrichedSession, mockParticipants } from "../../../test-utils";
+import { createMockAction, createMockEnrichedSession, microsWireOf, mockParticipants } from "../../../test-utils";
 
 const CHICAGO = "America/Chicago";
 const VIEWER = "coach-1";
@@ -58,7 +58,7 @@ function action(id: string, due: string, overrides: Partial<Action> = {}): Actio
 }
 
 const PREV = session("prev", "2026-11-12T14:00:00");
-const REVIEWED = { updated_at: local("2026-11-10T09:00:00"), viewer_last_reviewed_at: Some(local("2026-11-18T09:00:00")) };
+const REVIEWED = { updated_at: local("2026-11-10T09:00:00"), viewer_last_reviewed_at: Some(microsWireOf(local("2026-11-18T09:00:00"))) };
 
 function loaded(sessions: EnrichedCoachingSession[], actions: Action[] = []): YourTasksState {
   const input: TaskInput = {

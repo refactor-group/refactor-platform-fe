@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { DateTime } from "ts-luxon";
+import { wireInstantOf } from "@/types/wire-instant";
 import { ItemStatus } from "@/types/general";
 import { Some, None } from "@/types/option";
 import type { AssignedActionWithContext } from "@/types/assigned-actions";
@@ -48,6 +49,7 @@ function makeAction(
       due_by: Some(now.plus({ days: 7 })),
       created_at: now,
       updated_at: now,
+      updated_at_wire: wireInstantOf(now),
       assignee_ids: ["user-1"],
       viewer_last_reviewed_at: None,
     },

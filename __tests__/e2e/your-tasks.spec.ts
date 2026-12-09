@@ -18,6 +18,15 @@ const PRIYA = relationship('rel-priya', 'user-priya', 'Priya Shah')
 // Tue 2026-08-18 14:00 in Chicago.
 const NOW = '2026-08-18T19:00:00Z'
 const VIEWED_AT = '2026-08-17T15:00:00Z'
+// The server's versions carry microseconds; a millisecond round-trip would lose them.
+const UPDATED_AT = '2026-08-11T20:30:00.806964Z'
+const P1_UPDATED_AT = '2026-08-13T15:00:00.806964Z'
+const WRITTEN_AT = '2026-08-18T19:00:00.123456Z'
+
+const micros = (iso: string) => {
+  const [, seconds, fraction = '', zone] = /^(.+T\d{2}:\d{2}:\d{2})(?:\.(\d+))?(Z|[+-]\d{2}:\d{2})$/.exec(iso)!
+  return Date.parse(seconds + zone) * 1000 + Number(fraction.padEnd(6, '0').slice(0, 6))
+}
 
 interface SessionSeed {
   id: string
@@ -60,7 +69,7 @@ const action = (
   status_changed_at: '2026-08-11T20:30:00Z',
   due_by: dueBy,
   created_at: '2026-08-11T20:30:00Z',
-  updated_at: '2026-08-11T20:30:00Z',
+  updated_at: UPDATED_AT,
   assignee_ids: assigneeIds,
   viewer_last_reviewed_at: null as string | null,
   ...extra,
@@ -114,10 +123,10 @@ function seedBackend(): Backend {
         action('a2', EHAB_PREV.id, A2, '2026-08-18T17:00:00Z'),
         // Completed but never reviewed: still a task.
         action('a3', EHAB_PREV.id, A3, '2026-08-16T17:00:00Z', null, ['user-ehab'], { status: 'Completed' }),
-        // Reviewed, then Priya edited it.
+        // Reviewed, then Priya edited it 1µs later, within the same millisecond.
         action('p1', PRIYA_PREV.id, P1, '2026-08-18T17:00:00Z', null, [MOCK_USER_ID], {
-          viewer_last_reviewed_at: '2026-08-12T15:00:00Z',
-          updated_at: '2026-08-13T15:00:00Z',
+          viewer_last_reviewed_at: '2026-08-13T15:00:00.806963Z',
+          updated_at: P1_UPDATED_AT,
         }),
       ].map((a) => [a.id, a])
     ),
@@ -187,7 +196,7 @@ async function mockBackend(page: Page, backend: Backend) {
       if (backend.failPut.value) return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
       const reviewed = backend.actions.get(id)!
       const shown: string = route.request().postDataJSON().updated_at
-      const marker = Date.parse(shown) < Date.parse(reviewed.updated_at) ? shown : reviewed.updated_at
+      const marker = micros(shown) < micros(reviewed.updated_at) ? shown : reviewed.updated_at
       backend.actions.set(id, { ...reviewed, viewer_last_reviewed_at: marker })
       return route.fulfill(json({ previous_last_reviewed_at: reviewed.viewer_last_reviewed_at, last_reviewed_at: marker }))
     }
@@ -247,8 +256,8 @@ async function mockBackend(page: Page, backend: Backend) {
         ...backend.actions.get(id)!,
         status: body.status,
         assignee_ids: body.assignee_ids,
-        updated_at: NOW,
-        viewer_last_reviewed_at: NOW,
+        updated_at: WRITTEN_AT,
+        viewer_last_reviewed_at: WRITTEN_AT,
       }
       backend.actions.set(id, updated)
       return route.fulfill(json(updated))
@@ -340,7 +349,7 @@ test.describe('Your tasks cards and dialog', () => {
 
     const review = reviewPost(page, 'a1')
     await confirm(page, 'Mark reviewed').click()
-    expect(Date.parse((await review).postDataJSON().updated_at)).toBe(Date.parse('2026-08-11T20:30:00Z'))
+    expect((await review).postDataJSON()).toEqual({ updated_at: UPDATED_AT })
     await expectStepDone(page, isMobile)
 
     await page.clock.runFor(600)
@@ -398,7 +407,7 @@ test.describe('Your tasks cards and dialog', () => {
     if (!isMobile) await expect(currentNotice).toBeVisible()
     const review = reviewPost(page, 'p1')
     await confirm(page, 'Mark reviewed').click()
-    await review
+    expect((await review).postDataJSON()).toEqual({ updated_at: P1_UPDATED_AT })
     await expectStepDone(page, isMobile)
     await expect(changedPill(page)).toHaveCount(0)
     if (!isMobile) await expect(currentNotice).toHaveCount(0)

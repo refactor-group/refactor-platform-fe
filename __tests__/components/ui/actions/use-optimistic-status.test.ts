@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { DateTime } from "ts-luxon";
+import { wireInstantOf } from "@/types/wire-instant";
 import { ItemStatus } from "@/types/general";
 import type { AssignedActionWithContext } from "@/types/assigned-actions";
 import { Some, None } from "@/types/option";
@@ -24,6 +25,7 @@ function makeCtx(
       due_by: Some(now.plus({ days: 7 })),
       created_at: now,
       updated_at: now,
+      updated_at_wire: wireInstantOf(now),
       assignee_ids: [],
       viewer_last_reviewed_at: None,
     },

@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { DateTime } from "ts-luxon";
+import { wireInstantOf } from "@/types/wire-instant";
 import { Some, None } from "@/types/option";
 import { ItemStatus } from "@/types/general";
 import { serializeAction, transformAction } from "@/types/action";
@@ -23,6 +24,7 @@ function makeAction(goalId: Action["goal_id"]): Action {
     due_by: Some(now.plus({ days: 7 })),
     created_at: now,
     updated_at: now,
+    updated_at_wire: wireInstantOf(now),
     assignee_ids: ["user-1"],
     viewer_last_reviewed_at: None,
   };
@@ -216,11 +218,14 @@ describe("viewer_last_reviewed_at", () => {
     assignee_ids: [],
   };
 
-  it("parses a string to Some", () => {
-    const action = transformAction({ ...raw, viewer_last_reviewed_at: "2026-03-31T09:00:00+00:00" });
-    expect(action.viewer_last_reviewed_at.some && action.viewer_last_reviewed_at.val.toMillis()).toBe(
-      DateTime.fromISO("2026-03-31T09:00:00Z").toMillis()
-    );
+  it("keeps the exact wire strings of the marker and updated_at", () => {
+    const action = transformAction({
+      ...raw,
+      updated_at: "2026-03-30T12:00:00.806964Z",
+      viewer_last_reviewed_at: "2026-03-31T09:00:00.123456+00:00",
+    });
+    expect(action.viewer_last_reviewed_at).toEqual(Some("2026-03-31T09:00:00.123456+00:00"));
+    expect(action.updated_at_wire).toBe("2026-03-30T12:00:00.806964Z");
   });
 
   it("parses null or a missing field to None", () => {
@@ -231,5 +236,6 @@ describe("viewer_last_reviewed_at", () => {
   it("is never sent on the wire", () => {
     const action = transformAction({ ...raw, viewer_last_reviewed_at: "2026-03-31T09:00:00Z" });
     expect("viewer_last_reviewed_at" in serializeAction(action)).toBe(false);
+    expect("updated_at_wire" in serializeAction(action)).toBe(false);
   });
 });

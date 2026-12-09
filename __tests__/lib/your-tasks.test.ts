@@ -20,7 +20,7 @@ import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
 import { ItemStatus } from "@/types/general";
 import { None, Some } from "@/types/option";
-import { createMockAction, createMockEnrichedSession } from "../test-utils";
+import { createMockAction, createMockEnrichedSession, microsWireOf } from "../test-utils";
 
 const CHICAGO = "America/Chicago";
 const TOKYO = "Asia/Tokyo";
@@ -60,7 +60,7 @@ function action(id: string, due: string, overrides: Partial<Action> = {}): Actio
 const PREV = session("prev", "2026-11-12T14:00:00");
 
 const UPDATED = local("2026-11-10T09:00:00");
-const REVIEWED = { updated_at: UPDATED, viewer_last_reviewed_at: Some(UPDATED) };
+const REVIEWED = { updated_at: UPDATED, viewer_last_reviewed_at: Some(microsWireOf(UPDATED)) };
 
 function input(
   sessions: EnrichedCoachingSession[],

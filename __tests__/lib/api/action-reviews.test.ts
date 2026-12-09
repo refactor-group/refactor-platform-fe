@@ -3,13 +3,14 @@ import { DateTime } from "ts-luxon";
 import { http, HttpResponse } from "msw";
 import { server } from "@/test-utils/msw-server";
 import { ActionReviewApi } from "@/lib/api/action-reviews";
+import type { WireInstant } from "@/types/wire-instant";
 
 vi.mock("@/site.config", () => ({
   siteConfig: { env: { backendServiceURL: "http://localhost:4000", backendApiVersion: "1.0.0-test" } },
 }));
 
 const REVIEW_URL = "http://localhost:4000/actions/a-1/review";
-const SHOWN = DateTime.fromISO("2026-12-09T14:30:00Z", { setZone: true });
+const SHOWN = "2026-12-09T18:05:37.806964Z" as WireInstant;
 
 const respond = (previous: string | null) => {
   const requests: Request[] = [];
@@ -26,11 +27,11 @@ const respond = (previous: string | null) => {
 };
 
 describe("ActionReviewApi.markReviewed", () => {
-  it("POSTs the shown version to the action's /review sub-route", async () => {
+  it("POSTs the shown version's exact microsecond string to the action's /review sub-route", async () => {
     const requests = respond(null);
     await ActionReviewApi.markReviewed("a-1", SHOWN);
     expect(requests).toHaveLength(1);
-    expect(await requests[0].json()).toEqual({ updated_at: "2026-12-09T14:30:00.000Z" });
+    expect(await requests[0].json()).toEqual({ updated_at: "2026-12-09T18:05:37.806964Z" });
   });
 
   it("wraps a present previous marker in Some", async () => {

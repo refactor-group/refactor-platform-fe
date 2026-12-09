@@ -1,6 +1,7 @@
 import { DateTime } from "ts-luxon";
-import { ItemStatus, Id, parseViewerMarker, transformEntityDates } from "@/types/general";
+import { ItemStatus, Id, transformEntityDates } from "@/types/general";
 import { type Option, Some, None, isOption } from "@/types/option";
+import { type WireInstant, parseWireInstant, wireInstantOf } from "@/types/wire-instant";
 import { SortOrder, type ActionSortField } from "@/types/sorting";
 
 // This must always reflect the Rust struct on the backend
@@ -18,10 +19,12 @@ export interface Action {
   due_by: Option<DateTime>;
   created_at: DateTime;
   updated_at: DateTime;
+  /** `updated_at` as sent, the version a review records. Read-only. */
+  updated_at_wire: WireInstant;
   /** User IDs assigned to this action. Frontend resolves names from coach/coachee data. */
   assignee_ids?: Id[];
   /** The viewer's own last-reviewed marker. None = never reviewed. Read-only. */
-  viewer_last_reviewed_at: Option<DateTime>;
+  viewer_last_reviewed_at: Option<WireInstant>;
 }
 
 const ITEM_STATUS_VALUES: ReadonlySet<string> = new Set(
@@ -131,7 +134,7 @@ export function sortByDateField<T>(
 }
 
 /** Wire shape where Option fields are unwrapped to value | null for JSON. */
-export type ActionWire = Omit<Action, "goal_id" | "due_by" | "viewer_last_reviewed_at"> & {
+export type ActionWire = Omit<Action, "goal_id" | "due_by" | "updated_at_wire" | "viewer_last_reviewed_at"> & {
   goal_id: Id | null;
   due_by: DateTime | null;
 };
@@ -162,8 +165,7 @@ export function transformActionWithAssignees(
  * Unwraps Option fields to string | null for JSON serialization.
  */
 export function serializeAction(action: Action): ActionWire {
-  // viewer_last_reviewed_at is read-only — never send it back.
-  const { viewer_last_reviewed_at: _viewerLastReviewedAt, ...rest } = action;
+  const { updated_at_wire: _updatedAtWire, viewer_last_reviewed_at: _viewerLastReviewedAt, ...rest } = action;
   return {
     ...rest,
     goal_id: action.goal_id.some ? action.goal_id.val : null,
@@ -181,7 +183,9 @@ export function transformAction(raw: any): Action {
   const rawGoalId = dated.goal_id;
   dated.goal_id = typeof rawGoalId === "string" ? Some(rawGoalId) : None;
   dated.due_by = DateTime.isDateTime(dated.due_by) ? Some(dated.due_by) : None;
-  dated.viewer_last_reviewed_at = parseViewerMarker(dated.viewer_last_reviewed_at);
+  const wire = parseWireInstant(raw.updated_at);
+  dated.updated_at_wire = wire.some ? wire.val : wireInstantOf(dated.updated_at);
+  dated.viewer_last_reviewed_at = parseWireInstant(dated.viewer_last_reviewed_at);
   return dated;
 }
 
@@ -198,6 +202,7 @@ export function defaultAction(): Action {
     due_by: None,
     created_at: now,
     updated_at: now,
+    updated_at_wire: wireInstantOf(now),
     assignee_ids: [],
     viewer_last_reviewed_at: None,
   };

@@ -14,6 +14,7 @@ import type { Action } from "@/types/action";
 import type { CoachingSession } from "@/types/coaching-session";
 import { ItemStatus } from "@/types/general";
 import { Some, None } from "@/types/option";
+import type { WireInstant } from "@/types/wire-instant";
 
 function makeAction({
   due_by,
@@ -291,27 +292,28 @@ describe("summarizeActionsDue", () => {
 });
 
 describe("isReviewed / isChanged", () => {
-  const updated = DateTime.fromISO("2026-12-01T12:00:00Z");
-  const marked = (marker: Action["viewer_last_reviewed_at"]) => ({ updated_at: updated, viewer_last_reviewed_at: marker });
+  const updated = "2026-12-01T12:00:00.806964Z" as WireInstant;
+  const marked = (marker: Action["viewer_last_reviewed_at"]) => ({ updated_at_wire: updated, viewer_last_reviewed_at: marker });
+  const at = (wire: string) => Some(wire as WireInstant);
 
   it("treats a never-reviewed action as neither reviewed nor changed", () => {
     expect(isReviewed(marked(None))).toBe(false);
     expect(isChanged(marked(None))).toBe(false);
   });
 
-  it("treats a marker equal to updated_at as reviewed", () => {
+  it("treats a marker equal to updated_at to the microsecond as reviewed", () => {
     expect(isReviewed(marked(Some(updated)))).toBe(true);
     expect(isChanged(marked(Some(updated)))).toBe(false);
   });
 
-  it("treats a marker before updated_at as changed, not reviewed", () => {
-    const before = marked(Some(updated.minus({ seconds: 1 })));
+  it("treats a marker 1µs before updated_at, in the same millisecond, as changed", () => {
+    const before = marked(at("2026-12-01T12:00:00.806963Z"));
     expect(isReviewed(before)).toBe(false);
     expect(isChanged(before)).toBe(true);
   });
 
   it("treats a marker after updated_at as reviewed", () => {
-    const after = marked(Some(updated.plus({ minutes: 5 })));
+    const after = marked(at("2026-12-01T12:05:00Z"));
     expect(isReviewed(after)).toBe(true);
     expect(isChanged(after)).toBe(false);
   });
