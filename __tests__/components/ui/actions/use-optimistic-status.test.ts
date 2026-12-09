@@ -3,7 +3,7 @@ import { renderHook, act } from "@testing-library/react";
 import { DateTime } from "ts-luxon";
 import { ItemStatus } from "@/types/general";
 import type { AssignedActionWithContext } from "@/types/assigned-actions";
-import { Some } from "@/types/option";
+import { Some, None } from "@/types/option";
 import { useOptimisticStatus } from "@/components/ui/actions/use-optimistic-status";
 import { createMockRelationship } from "../../../test-utils";
 
@@ -25,6 +25,7 @@ function makeCtx(
       created_at: now,
       updated_at: now,
       assignee_ids: [],
+      viewer_last_reviewed_at: None,
     },
     relationship: createMockRelationship(
       { id: "rel-1", coach_id: "coach-1", coachee_id: "coachee-1" },

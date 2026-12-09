@@ -12,6 +12,7 @@ import {
   isActionDueAt,
   sessionRows,
   tasksByWindow,
+  unreviewedTaskCount,
   windowSessions,
 } from "@/lib/your-tasks";
 import type { Action } from "@/types/action";
@@ -57,6 +58,9 @@ function action(id: string, due: string, overrides: Partial<Action> = {}): Actio
 }
 
 const PREV = session("prev", "2026-11-12T14:00:00");
+
+const UPDATED = local("2026-11-10T09:00:00");
+const REVIEWED = { updated_at: UPDATED, viewer_last_reviewed_at: Some(UPDATED) };
 
 function input(
   sessions: EnrichedCoachingSession[],
@@ -120,26 +124,57 @@ describe("prepare", () => {
   });
 });
 
-describe("action due filters", () => {
-  it("keeps only open actions assigned to the viewer", () => {
+describe("Due set", () => {
+  const t = session("t", "2026-11-19T14:00:00");
+  const clock = { now: NOW, timezone: CHICAGO };
+  const today = (actions: Action[]) => tasksByWindow(input([t], actions))[TaskWindow.Today];
+
+  it("makes every action a task, whoever it's assigned to and whatever its status", () => {
     const actions = [
-      action("not-started", "2026-11-17T12:00:00"),
-      action("in-progress", "2026-11-17T12:00:00", { status: ItemStatus.InProgress }),
       action("completed", "2026-11-17T12:00:00", { status: ItemStatus.Completed }),
-      action("on-hold", "2026-11-17T12:00:00", { status: ItemStatus.OnHold }),
-      action("wont-do", "2026-11-17T12:00:00", { status: ItemStatus.WontDo }),
-      action("other", "2026-11-17T12:00:00", { assignee_ids: [OTHER] }),
-      action("unassigned", "2026-11-17T12:00:00", { assignee_ids: undefined }),
+      action("mine", "2026-11-17T12:00:00"),
+      action("theirs", "2026-11-17T12:00:00", { assignee_ids: [OTHER] }),
     ];
-    const t = session("t", "2026-11-19T14:00:00");
     const data = input([t], actions);
-    expect(taskIds(tasksByWindow(data)[TaskWindow.Today]).sort()).toEqual(["action:in-progress", "action:not-started"]);
-    expect(actions.map((a) => isActionDueAt(a, t, data))).toEqual([true, true, false, false, false, false, false]);
+    expect(taskIds(tasksByWindow(data)[TaskWindow.Today]).sort()).toEqual([
+      "action:completed",
+      "action:mine",
+      "action:theirs",
+    ]);
+    expect(actions.every((a) => isActionDueAt(a, t, data))).toBe(true);
+  });
+
+  it("counts the unreviewed actions, and only an open one turns the row amber", () => {
+    const tasks = today([
+      action("reviewed-done", "2026-11-17T12:00:00", { status: ItemStatus.Completed, ...REVIEWED }),
+      action("unreviewed-done", "2026-11-17T12:00:00", { status: ItemStatus.Completed }),
+      action("unreviewed-open", "2026-11-17T12:00:00"),
+    ]);
+    expect(unreviewedTaskCount(tasks)).toBe(2);
+    const [row] = sessionRows(tasks, clock);
+    expect(row.actions).toEqual({ count: 2, urgent: true });
+  });
+
+  it("never turns the row amber for a completed action awaiting review", () => {
+    const tasks = today([action("unreviewed-done", "2026-11-17T12:00:00", { status: ItemStatus.Completed })]);
+    expect(unreviewedTaskCount(tasks)).toBe(1);
+    const [row] = sessionRows(tasks, clock);
+    expect(row.actions).toEqual({ count: 1, urgent: false });
+  });
+
+  it("gives a Ready session whose actions are all reviewed no row", () => {
+    const tasks = today([
+      action("done", "2026-11-17T12:00:00", { status: ItemStatus.Completed, ...REVIEWED }),
+      action("open", "2026-11-17T12:00:00", REVIEWED),
+    ]);
+    expect(tasks).toHaveLength(2);
+    expect(unreviewedTaskCount(tasks)).toBe(0);
+    expect(sessionRows(tasks, clock)).toEqual([]);
   });
 });
 
 describe("parity with the Due tab", () => {
-  it("matches the Due tab's set, narrowed to the viewer's open actions", () => {
+  it("matches the Due tab's set", () => {
     const actions = [
       action("in-window", "2026-11-14T12:00:00"),
       action("on-prev-day", "2026-11-12T08:00:00", { status: ItemStatus.InProgress }),
@@ -151,12 +186,9 @@ describe("parity with the Due tab", () => {
       action("undated", "2026-11-15T12:00:00", { due_by: None }),
     ];
     const data = input([session("t", "2026-11-19T14:00:00")], actions);
-    const expected = actionsDueAt(actions, data.history, "t", CHICAGO)
-      .filter((a) => (a.assignee_ids ?? []).includes(VIEWER))
-      .filter((a) => a.status === ItemStatus.NotStarted || a.status === ItemStatus.InProgress)
-      .map((a) => `action:${a.id}`);
+    const expected = actionsDueAt(actions, data.history, "t", CHICAGO).map((a) => `action:${a.id}`);
     expect(taskIds(tasksByWindow(data)[TaskWindow.Today]).sort()).toEqual(expected.sort());
-    expect(expected).toHaveLength(2);
+    expect(expected).toHaveLength(4);
   });
 });
 

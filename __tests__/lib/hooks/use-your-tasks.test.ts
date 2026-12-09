@@ -2,7 +2,6 @@ import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DateTime, Settings } from "ts-luxon";
 import type { NearestEachQuery } from "@/lib/api/coaching-sessions";
-import type { RelationshipActionsParams } from "@/lib/api/relationship-actions";
 import { TaskWindow } from "@/lib/briefing-window";
 import { useYourTasks, YourTasksStateKind, type YourTasksState } from "@/lib/hooks/use-your-tasks";
 import { toSessionDate } from "@/lib/session-window";
@@ -45,17 +44,16 @@ const h = vi.hoisted(() => ({
   briefing: {} as Record<string, unknown>,
   actions: {} as Record<string, unknown>,
   nearest: {} as Record<string, unknown>,
-  actionArgs: [] as [Id | null, RelationshipActionsParams][],
+  actionArgs: [] as [Id | null, Id[]][],
   queries: [] as Option<NearestEachQuery>[],
 }));
 
 vi.mock("@/lib/hooks/use-briefing-sessions", () => ({ useBriefingSessions: () => h.briefing }));
-vi.mock("@/lib/api/relationship-actions", () => ({
-  useBatchRelationshipActionsGrouped: (orgId: Id | null, params: RelationshipActionsParams) => {
-    h.actionArgs.push([orgId, params]);
+vi.mock("@/lib/api/user-actions", () => ({
+  useUserActionsByRelationship: (userId: Id | null, relationshipIds: Id[]) => {
+    h.actionArgs.push([userId, relationshipIds]);
     return h.actions;
   },
-  useForgetActionsOnOrganizationChange: () => {},
 }));
 vi.mock("@/lib/api/coaching-sessions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api/coaching-sessions")>()),
@@ -125,9 +123,11 @@ describe("useYourTasks", () => {
     expect(h.actionArgs.at(-1)![0]).toBeNull();
   });
 
-  it("asks for the viewer's actions in the organization", () => {
+  it("asks for the Due-tab actions of both windows' relationships only", () => {
+    setData({ sessions: [session("past", "2026-11-17T14:00:00", "rel-past"), TODAY, FRIDAY] });
     render();
-    expect(h.actionArgs.at(-1)).toEqual(["org-1", { assignee: VIEWER }]);
+    const [userId, ids] = h.actionArgs.at(-1)!;
+    expect([userId, [...ids].sort()]).toEqual([VIEWER, ["rel-1", "rel-2"]]);
   });
 
   it.each([

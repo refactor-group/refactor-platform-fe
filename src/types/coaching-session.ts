@@ -1,5 +1,5 @@
 import { DateTime } from "ts-luxon";
-import { Id } from "@/types/general";
+import { Id, parseViewerMarker } from "@/types/general";
 import { SortOrder } from "@/types/sorting";
 import { CoachingRelationship } from "@/types/coaching-relationship";
 import { isParticipants, type Participants } from "@/types/participant";
@@ -206,14 +206,8 @@ export function transformCoachingSession(raw: any): EnrichedCoachingSession {
     topics: Array.isArray(raw.topics)
       ? Some(raw.topics.map(transformCoachingSessionTopic))
       : None,
-    viewer_last_viewed_at: transformViewedAt(raw.viewer_last_viewed_at),
+    viewer_last_viewed_at: parseViewerMarker(raw.viewer_last_viewed_at),
   };
-}
-
-function transformViewedAt(raw: unknown): Option<DateTime> {
-  if (typeof raw !== "string") return None;
-  const at = DateTime.fromISO(raw, { setZone: true });
-  return at.isValid ? Some(at) : None;
 }
 
 function transformParticipants(raw: any): Option<Participants> {

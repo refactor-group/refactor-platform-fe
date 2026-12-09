@@ -18,6 +18,7 @@ const makeAction = (id: string, createdAt: string, updatedAt: string): Action =>
   created_at: DateTime.fromISO(createdAt),
   updated_at: DateTime.fromISO(updatedAt),
   assignee_ids: [],
+  viewer_last_reviewed_at: None,
 })
 
 describe('isAction — goal_id field', () => {
