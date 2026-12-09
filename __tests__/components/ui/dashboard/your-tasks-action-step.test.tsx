@@ -34,6 +34,7 @@ vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO
 function renderStep(action: Action = dueAction(), done = false) {
   const onClose = vi.fn();
   const onAssigneesChange = vi.fn();
+  const onDueDateChange = vi.fn();
   render(
     <YourTasksActionStep
       action={action}
@@ -41,7 +42,7 @@ function renderStep(action: Action = dueAction(), done = false) {
       done={done}
       now={NOW}
       onStatusChange={vi.fn()}
-      onDueDateChange={vi.fn()}
+      onDueDateChange={onDueDateChange}
       onAssigneesChange={onAssigneesChange}
       viewerId={VIEWER}
       timezone={CHICAGO}
@@ -49,13 +50,22 @@ function renderStep(action: Action = dueAction(), done = false) {
       onClose={onClose}
     />
   );
-  return { onClose, onAssigneesChange };
+  return { onClose, onAssigneesChange, onDueDateChange };
 }
 
-function assignedToRow(): HTMLElement {
-  const row = screen.getByText("Assigned to").parentElement;
-  if (!row) throw new Error("No Assigned to row");
+function fieldRow(label: string): HTMLElement {
+  const row = screen.getByText(label).parentElement;
+  if (!row) throw new Error(`No ${label} row`);
   return row;
+}
+
+const assignedToRow = () => fieldRow("Assigned to");
+
+function expectDueNote(text: string) {
+  const row = fieldRow("Due");
+  expect(within(row).getByRole("button", { name: /Aug \d+, 2026/ })).toBeInTheDocument();
+  const note = within(row).getByText(text);
+  OVERDUE_META_CLASS.split(" ").forEach((cls) => expect(note).toHaveClass(cls));
 }
 
 describe("YourTasksActionStep", () => {
@@ -76,33 +86,38 @@ describe("YourTasksActionStep", () => {
     expect(screen.getByText("for 6 days")).toBeInTheDocument();
   });
 
-  it("shows an overdue date in amber with the days overdue", () => {
+  it("shows the action card's date pill, then the days overdue in amber", () => {
     renderStep();
-    const due = screen.getByText("Fri, Aug 14 · 4 days overdue");
-    OVERDUE_META_CLASS.split(" ").forEach((cls) => expect(due).toHaveClass(cls));
+    expect(within(fieldRow("Due")).getByRole("button", { name: /Aug 14, 2026/ })).toBeInTheDocument();
+    expectDueNote("4 days overdue");
   });
 
   it("says one day overdue in the singular", () => {
     renderStep(dueAction({ due_by: Some(local("2026-08-17T12:00:00")) }));
-    expect(screen.getByText("Mon, Aug 17 · 1 day overdue")).toBeInTheDocument();
+    expectDueNote("1 day overdue");
   });
 
   it("shows Today in amber when due today", () => {
     renderStep(dueAction({ due_by: Some(local("2026-08-18T17:00:00")) }));
-    const due = screen.getByText("Today");
-    OVERDUE_META_CLASS.split(" ").forEach((cls) => expect(due).toHaveClass(cls));
+    expectDueNote("Today");
   });
 
-  it("mutes the date once the step is done", () => {
-    const action = dueAction({ due_by: Some(local("2026-08-21T12:00:00")) });
-    renderStep(action, true);
-    expect(screen.getByText("Fri, Aug 21")).toHaveClass("text-muted-foreground");
+  it("shows only the date pill when the date is ahead or the step is done", () => {
+    renderStep(dueAction({ due_by: Some(local("2026-08-21T12:00:00")) }));
+    renderStep(dueAction(), true);
+    screen.getAllByText("Due").forEach((label) => {
+      const row = label.parentElement as HTMLElement;
+      expect(within(row).getAllByRole("button")).toHaveLength(1);
+      expect(row.textContent).toMatch(/^DueAug \d+, 2026$/);
+    });
   });
 
-  it("opens the date picker from Change", () => {
-    renderStep();
-    fireEvent.click(screen.getByRole("button", { name: "Change" }));
-    expect(screen.getByRole("grid")).toBeInTheDocument();
+  it("has no Change link and reports the picked day", () => {
+    const { onDueDateChange } = renderStep();
+    expect(screen.queryByRole("button", { name: "Change" })).not.toBeInTheDocument();
+    fireEvent.click(within(fieldRow("Due")).getByRole("button", { name: /Aug 14, 2026/ }));
+    fireEvent.click(screen.getByRole("gridcell", { name: "20" }));
+    expect(onDueDateChange.mock.calls[0][0].toISODate()).toBe("2026-08-20");
   });
 
   it("labels the assignees row Assigned to, with the picker and the names, and has no With row", () => {

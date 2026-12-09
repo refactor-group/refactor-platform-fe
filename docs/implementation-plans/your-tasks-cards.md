@@ -48,7 +48,7 @@ Living plan for the Your tasks build.
 
 README points settled by reading it closely:
 
-- Due keeps "Change" in every state. The README lists it without a condition, and the README wins over screenshot 08.
+- Due uses the action card's `DueDatePicker` pill in every state (Jim, 2026-12-09).
 - Focus moves to the step heading on step change in Your tasks only (`focusKey`). The other dialogs keep focus where it is (Jim, Dec 8).
 - The row settle adds two motion tokens, `animate-row-settle` and `animate-row-collapse`, documented in `design-system.md` (Jim, Dec 8).
 - A session under way follows the same readiness rule; its pill still opens the session page, since there's nothing left to prepare (Jim, Dec 8).
@@ -379,7 +379,7 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 A `rounded-xl border bg-card` field card with hairline rows and an 84px label column:
 
 - **Status:** `ActionStatusControl`, then "since {MMM d}" (`shortDate(status_changed_at)`).
-- **Due:** the date. When overdue it is amber with "· {n} days overdue"; when due today, amber "Today". "Change" opens `DueDatePicker` through a new `trigger` render prop and is shown in every state. The date is muted when the step is done.
+- **Due:** the action card's `DueDatePicker` pill (`variant="button"`), shown in every state. After it, amber "{n} days overdue" when overdue or "Today" when due today; nothing otherwise or when the step is done.
 - **With:** `PersonAvatar` and the full name.
 - **Goal:** the goal's title, linking to the goal (from `useGoal`). The row is left out when the action has no goal.
 - **From:** "Session on {MMM d}", from `useCoachingSession`, linking to `?panel=actions`.
@@ -454,7 +454,7 @@ PRs stack: 2 on 1, 3 on 2, 4 on 3. PRs 2 and 3 merge together, because cards wit
 | Component: card | The headline table; more than three sessions; each control's `onOpen` argument; loading and error; settle with and without reduced motion; settle from a server event |
 | Unit: dialog model | `stepTransition` transition table: every state × event, the disallowed ones unchanged; fixed step list; grouping; lead by state; next after a confirm across a group and wrapping; all done; gone; a started session's steps unchanged |
 | Hook: dialog | Override held until the live data agrees; rollback and error toast; Try again resumes a topics step's Mark reviewed at the failed step; the 600ms advance and its cancel cases (fake timers); draft dropped on step change; Close lead only after the delay |
-| Component: dialog and bodies | Prepare body has no lifecycle controls; Action rows and links; Change shown when done; phone footer; Tab order with `closeLast` |
+| Component: dialog and bodies | Prepare body has no lifecycle controls; Action rows and links; date pill shown when done; phone footer; Tab order with `closeLast` |
 | E2E (mocked, `page.route`, fixed clock) | Briefing grid at 1440, 1100, 760 and 360 with the goals card; card → dialog → Mark reviewed → row settles; a completed action open until reviewed; a status change reviews without advancing; the Changed pill; 500 then Try again. PR 4: the Prepare pill opens the one-step dialog; a started session's pill opens the session page |
 | Manual | `docs/test-plans/your_tasks_manual_testing.md` against the real backend |
 

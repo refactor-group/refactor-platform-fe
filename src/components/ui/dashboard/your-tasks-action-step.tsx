@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { DateTime } from "ts-luxon";
-import { cn } from "@/components/lib/utils";
 import { AssigneePickerPopover, DueDatePicker, resolveAssignees } from "@/components/ui/coaching-sessions/action-card-parts";
 import { NonMemberIdsProvider } from "@/components/ui/coaching-sessions/non-member-ids-context";
 import { PlaceholderBar } from "@/components/ui/dashboard/briefing-card";
@@ -16,12 +15,11 @@ import { isOverdue } from "@/lib/actions-due";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
 import { useGoal } from "@/lib/api/goals";
 import { Seat, nonMemberIds, participantName, seatParticipant } from "@/lib/participants";
-import { sessionStartIn, weekdayDate } from "@/lib/session-window";
+import { sessionStartIn } from "@/lib/session-window";
 import { firstNamesOf } from "@/lib/your-tasks-dialog-model";
 import {
   actionFieldLabel,
   assigneesText,
-  changeDueLabel,
   changedLabel,
   dueTodayText,
   fromSessionText,
@@ -108,12 +106,11 @@ function StatusRow({ action, now, onStatusChange }: StatusRowProps) {
   );
 }
 
-function dueTextOf(action: Action, dueBy: DateTime, now: DateTime, done: boolean): { text: string; className: string } {
-  const due = dueBy.setZone(now.zone);
-  if (done) return { text: weekdayDate(due), className: "text-muted-foreground" };
-  if (isOverdue(action, now)) return { text: overdueText(dueBy, now), className: OVERDUE_META_CLASS };
-  if (due.hasSame(now, "day")) return { text: dueTodayText, className: OVERDUE_META_CLASS };
-  return { text: weekdayDate(due), className: "text-foreground" };
+function dueNoteOf(action: Action, dueBy: DateTime, now: DateTime, done: boolean): Option<string> {
+  if (done) return None;
+  if (isOverdue(action, now)) return Some(overdueText(dueBy, now));
+  if (dueBy.setZone(now.zone).hasSame(now, "day")) return Some(dueTodayText);
+  return None;
 }
 
 interface DueRowProps {
@@ -126,25 +123,11 @@ interface DueRowProps {
 }
 
 function DueRow({ action, dueBy, done, now, locale, onDueDateChange }: DueRowProps) {
-  const due = dueTextOf(action, dueBy, now, done);
+  const note = dueNoteOf(action, dueBy, now, done);
   return (
     <FieldRow label={actionFieldLabel.due}>
-      <span className={cn("truncate text-sm tabular-nums", due.className)}>{due.text}</span>
-      <div className="ml-auto shrink-0">
-        <DueDatePicker
-          value={dueBy}
-          onChange={onDueDateChange}
-          locale={locale}
-          trigger={
-            <button
-              type="button"
-              className={`rounded-sm text-sm text-ink-2 underline underline-offset-4 transition-colors duration-150 hover:text-foreground ${FOCUS_RING}`}
-            >
-              {changeDueLabel}
-            </button>
-          }
-        />
-      </div>
+      <DueDatePicker value={dueBy} onChange={onDueDateChange} locale={locale} variant="button" />
+      {note.some && <span className={`truncate text-sm tabular-nums ${OVERDUE_META_CLASS}`}>{note.val}</span>}
     </FieldRow>
   );
 }

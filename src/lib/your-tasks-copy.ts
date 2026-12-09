@@ -253,7 +253,6 @@ export const actionFieldLabel = {
 } as const;
 
 export const fromSessionTooltip = "Open the session this action came from";
-export const changeDueLabel = "Change";
 export const dueTodayText = "Today";
 
 function calendarDaysSince(date: DateTime, now: DateTime): number {
@@ -270,9 +269,9 @@ export function statusDurationText(changedAt: DateTime, now: DateTime): string {
   return `for ${countOf(days, "day")}`;
 }
 
-/** "Fri, Aug 14 · 4 days overdue", counting calendar days in `now`'s zone. */
+/** "4 days overdue", counting calendar days in `now`'s zone. */
 export function overdueText(dueBy: DateTime, now: DateTime): string {
-  return `${weekdayDate(dueBy.setZone(now.zone))} · ${countOf(calendarDaysSince(dueBy, now), "day")} overdue`;
+  return `${countOf(calendarDaysSince(dueBy, now), "day")} overdue`;
 }
 
 export function fromSessionText(date: DateTime): string {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { useState } from "react";
 import { PersonAvatar } from "@/components/ui/avatar";
 import { Calendar } from "@/components/ui/calendar";
 import {
@@ -234,7 +234,6 @@ interface DueDatePickerProps {
   variant?: "button" | "text";
   isOverdue?: boolean;
   disabled?: boolean;
-  trigger?: ReactNode;
 }
 
 export function DueDatePicker({
@@ -244,7 +243,6 @@ export function DueDatePicker({
   variant = "button",
   isOverdue = false,
   disabled = false,
-  trigger,
 }: DueDatePickerProps) {
   const [open, setOpen] = useState(false);
   const timezone = useUserTimezone();
@@ -269,9 +267,7 @@ export function DueDatePicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      {trigger ? (
-        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      ) : variant === "button" ? (
+      {variant === "button" ? (
         <PopoverTrigger asChild>
           <button type="button" className={FIELD_TRIGGER} disabled={disabled}>
             <CalendarIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
