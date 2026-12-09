@@ -261,7 +261,7 @@ function pillClass(tone: PillTone): string {
   );
 }
 
-function CardFooterPill({
+function SessionLinkPill({
   sessionId,
   tone,
   label,
@@ -288,13 +288,24 @@ function CardFooterPill({
 
 type PrepareHandler = SessionCardHandlers["onPrepare"];
 
-function PreparePill({ view, onPrepare }: { view: CardView; onPrepare: PrepareHandler }) {
-  const label = `Prepare for ${view.name}`;
+function FooterPill({
+  view,
+  onPrepare,
+  tone,
+  label,
+  children,
+}: {
+  view: CardView;
+  onPrepare: PrepareHandler;
+  tone: PillTone;
+  label: string;
+  children: ReactNode;
+}) {
   if (view.started || !onPrepare) {
     return (
-      <CardFooterPill sessionId={view.session.id} tone={PillTone.Neutral} label={label}>
-        Prepare
-      </CardFooterPill>
+      <SessionLinkPill sessionId={view.session.id} tone={tone} label={label}>
+        {children}
+      </SessionLinkPill>
     );
   }
   return (
@@ -306,9 +317,9 @@ function PreparePill({ view, onPrepare }: { view: CardView; onPrepare: PrepareHa
         onPrepare(view);
       }}
       onKeyDown={stopPropagation}
-      className={pillClass(PillTone.Neutral)}
+      className={pillClass(tone)}
     >
-      Prepare
+      {children}
       <ArrowRight className="h-3 w-3" aria-hidden />
     </button>
   );
@@ -318,13 +329,17 @@ function CardFooterLine({ view, onPrepare }: { view: CardView; onPrepare: Prepar
   switch (view.footer) {
     case CardFooter.Ready:
       return (
-        <CardFooterPill sessionId={view.session.id} tone={PillTone.Positive} label={`Ready for ${view.name}`}>
+        <FooterPill view={view} onPrepare={onPrepare} tone={PillTone.Positive} label={`Ready for ${view.name}`}>
           <Check className="h-3 w-3" aria-hidden />
           Ready
-        </CardFooterPill>
+        </FooterPill>
       );
     case CardFooter.Prepare:
-      return <PreparePill view={view} onPrepare={onPrepare} />;
+      return (
+        <FooterPill view={view} onPrepare={onPrepare} tone={PillTone.Neutral} label={`Prepare for ${view.name}`}>
+          Prepare
+        </FooterPill>
+      );
     case CardFooter.Done:
       return <span className="text-tiny font-medium text-faint">Done</span>;
     default: {

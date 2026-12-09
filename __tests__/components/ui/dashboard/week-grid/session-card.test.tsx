@@ -141,9 +141,36 @@ describe("SessionCard", () => {
     );
   });
 
-  it("names the Ready link for the person", () => {
+  it("names the Ready button for the person", () => {
     const { card } = renderCard(view("2026-08-19T15:00:00", 3));
-    expect(within(card).getByRole("link", { name: "Ready for Alex Chen" })).toHaveTextContent("Ready");
+    expect(within(card).getByRole("button", { name: "Ready for Alex Chen" })).toHaveTextContent("Ready");
+  });
+
+  it("opens the Prepare dialog from the Ready pill on an upcoming card", () => {
+    const v = view("2026-08-19T15:00:00", 3);
+    const { card, onOpen, onPrepare } = renderCard(v);
+    fireEvent.click(within(card).getByRole("button", { name: "Ready for Alex Chen" }));
+    expect(onPrepare).toHaveBeenCalledTimes(1);
+    expect(onPrepare).toHaveBeenCalledWith(v);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("links Ready to the session page once the session has started", () => {
+    const { card, onPrepare } = renderCard(view("2026-08-18T18:25:00", 3));
+    const ready = within(card).getByRole("link", { name: "Ready for Alex Chen" });
+    expect(ready).toHaveAttribute("href", "/coaching-sessions/s-1");
+    fireEvent.click(ready);
+    expect(onPrepare).not.toHaveBeenCalled();
+  });
+
+  it("links Ready to the session page on an upcoming card without a Prepare handler", () => {
+    render(<SessionCard view={view("2026-08-19T15:00:00", 3)} onAction={vi.fn()} onOpen={vi.fn()} />);
+    const card = screen.getByTestId("session-card-s-1");
+    expect(within(card).queryByRole("button", { name: /Ready/ })).not.toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Ready for Alex Chen" })).toHaveAttribute(
+      "href",
+      "/coaching-sessions/s-1"
+    );
   });
 
   it("links Prepare to the session page once the session has started", () => {
@@ -154,30 +181,29 @@ describe("SessionCard", () => {
     expect(onPrepare).not.toHaveBeenCalled();
   });
 
-  it("links Ready to the session page, as a pill like Prepare", () => {
+  it("shapes Ready as a pill like Prepare", () => {
     const shape = (el: HTMLElement) =>
       el.className.split(" ").filter((c) => c && !/^(bg|text|hover:bg)-/.test(c)).sort();
     const prepareShape = shape(within(renderCard(view("2026-08-19T15:00:00", 0)).card).getByRole("button", { name: /Prepare/ }));
     cleanup();
     const { card } = renderCard();
-    const ready = within(card).getByRole("link", { name: /Ready/ });
-    expect(ready).toHaveAttribute("href", "/coaching-sessions/s-1");
-    expect(within(card).queryByRole("link", { name: /Prepare/ })).not.toBeInTheDocument();
+    const ready = within(card).getByRole("button", { name: /Ready/ });
+    expect(within(card).queryByRole("button", { name: /Prepare/ })).not.toBeInTheDocument();
     expect(shape(ready)).toEqual(prepareShape);
   });
 
   it.each([
-    ["Prepare", "button", 0],
-    ["Ready", "link", 3],
-  ])("ends the %s pill with the same arrow", (name, role, topicCount) => {
-    const { card } = renderCard(view("2026-08-19T15:00:00", topicCount as number));
-    const pill = within(card).getByRole(role as "button" | "link", { name: new RegExp(name as string) });
+    ["Prepare", 0],
+    ["Ready", 3],
+  ])("ends the %s pill with the same arrow", (name, topicCount) => {
+    const { card } = renderCard(view("2026-08-19T15:00:00", topicCount));
+    const pill = within(card).getByRole("button", { name: new RegExp(name) });
     expect(pill.lastElementChild?.getAttribute("class")).toMatch(/lucide-arrow-right/);
   });
 
-  it("leaves Ready to its own link, like Prepare", () => {
+  it("leaves Ready to its own button, like Prepare", () => {
     const { card, onOpen } = renderCard();
-    const ready = within(card).getByRole("link", { name: /Ready/ });
+    const ready = within(card).getByRole("button", { name: /Ready/ });
     fireEvent.keyDown(ready, { key: "Enter" });
     fireEvent.click(ready);
     expect(onOpen).not.toHaveBeenCalled();

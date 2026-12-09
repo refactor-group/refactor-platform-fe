@@ -394,6 +394,7 @@ test.describe('Your tasks cards and dialog', () => {
 
 const PRIYA_NOW: SessionSeed = { id: 'priya-now', date: '2026-08-18T18:40:00', rel: PRIYA }
 const PRIYA_NEXT_WEEK: SessionSeed = { id: 'priya-next-week', date: '2026-08-24T15:00:00', rel: PRIYA }
+const EHAB_READY: SessionSeed = { id: 'ehab-ready', date: '2026-08-20T15:00:00', rel: EHAB }
 
 test.describe('Week grid Prepare pill', () => {
   const sessionCard = (page: Page, seed: SessionSeed) => page.getByTestId(`session-card-${seed.id}`)
@@ -403,7 +404,10 @@ test.describe('Week grid Prepare pill', () => {
     await page.clock.install({ time: new Date(NOW) })
     await setupAuthentication(page, context)
     await mockCommonApiRoutes(page, { relationships: [EHAB, PRIYA] })
-    await mockBackend(page, seedBackend(), [...SESSIONS, PRIYA_NOW, PRIYA_NEXT_WEEK])
+    const backend = seedBackend()
+    backend.topics.set(EHAB_READY.id, [topic('t-ready', EHAB_READY.id, 'user-ehab', 'Hiring', '2026-08-16T18:00:00Z')])
+    backend.viewedAt.set(EHAB_READY.id, VIEWED_AT)
+    await mockBackend(page, backend, [...SESSIONS, PRIYA_NOW, PRIYA_NEXT_WEEK, EHAB_READY])
     await page.goto('/dashboard')
     await expect(sessionCard(page, PRIYA_TODAY)).toBeVisible()
   }
@@ -420,6 +424,17 @@ test.describe('Week grid Prepare pill', () => {
     await openGrid(page, context)
     await sessionCard(page, PRIYA_TODAY).getByRole('button', { name: 'Prepare for Priya Shah' }).click()
     await expectOneStepDialog(page)
+  })
+
+  test('a Ready upcoming session opens the one-step dialog to add more topics', async ({ page, context }) => {
+    await openGrid(page, context)
+    await sessionCard(page, EHAB_READY).getByRole('button', { name: 'Ready for Ehab Haddad' }).click()
+    const dialog = prepareDialog(page)
+    await expect(dialog.locator('[data-step-heading]')).toHaveText('Prepare for Ehab')
+    await expect(dialog.getByText('1 of 1', { exact: true })).toBeVisible()
+    await expect(dialog.getByRole('list', { name: 'Steps' }).locator('[data-step-mark="done"]')).toHaveCount(1)
+    await expect(dialog.getByPlaceholder('Add a topic…')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Close', exact: true }).filter({ hasText: 'Close' })).toBeVisible()
   })
 
   test('a session under way opens the session page', async ({ page, context }) => {

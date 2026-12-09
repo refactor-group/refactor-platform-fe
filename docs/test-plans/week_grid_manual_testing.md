@@ -69,7 +69,7 @@ Open the dashboard as the coach.
 
 **Pass:**
 - **B:** pulsing dot and "in 40 min · No topics yet" (or close to it), with "No topics yet" in amber, plus a **Prepare** pill.
-- **C:** "3 topics" and a green **✓ Ready** pill, the same shape as Prepare, that opens the session.
+- **C:** "3 topics" and a green **✓ Ready** pill, the same shape as Prepare, that opens the Prepare dialog.
 - **A** (when more than 2 hours away): **No topics yet** in amber, plus Prepare.
 - **D:** grey background with no shadow, faint time, muted name, "2 topics", and **Done**.
 
@@ -255,6 +255,12 @@ Click **Prepare** on its card.
 Add a topic in the Prepare dialog that 3.1 opened, then close it.
 
 **Pass:** A's card now reads "1 topic" and **✓ Ready**.
+
+### Case 3.2b: adding topics once Ready
+
+Click A's **✓ Ready** pill, add another topic, then close the dialog.
+
+**Pass:** the Prepare dialog opens with A's topics, the new topic saves, and A's card reads "2 topics" and stays **✓ Ready**.
 
 ### Case 3.3: other weeks
 

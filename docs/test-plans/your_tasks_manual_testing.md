@@ -554,7 +554,7 @@ Reschedule B to have started 5 minutes ago, with no topics.
 ### Case 5.4: the Ready pill
 
 **Pass:**
-- C's **✓ Ready** pill opens C's session page.
+- C's **✓ Ready** pill opens the same one-step dialog for C: "Prepare for C", its rail row checked, the topics editable, and the lead "Close". Add a topic and close: C stays Ready.
 - Both pills look as before, including the arrow.
 
 ## 6. Part E: regression

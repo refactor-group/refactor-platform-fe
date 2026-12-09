@@ -23,6 +23,7 @@ Living plan for the Your tasks build.
 | Sunday | The week window looks ahead to tomorrow, as the next session card does |
 | Readiness | The week grid and these cards share one rule |
 | Prepare pill | Opens this dialog for that session, in this change |
+| Ready pill | On an upcoming session, opens the same dialog as Prepare, so topics can still be added. A started session's pill opens the session page (Jim, 2026-12-09) |
 | Action tasks | Follow the session page's Due tab. Long-overdue actions are handled elsewhere |
 | Grouping | The card lists sessions; the dialog lists tasks under session headers |
 | Rail marks | An empty circle on every step not done, in every stepped dialog |
@@ -378,7 +379,7 @@ A `rounded-xl border bg-card` field card with hairline rows and an 84px label co
 ## Prepare pill (PR 4)
 
 - `CardFooterPill` for Prepare becomes a `<button>` with the same classes and arrow when the session hasn't started. It calls `openSession(view.session)`.
-- A session that has started keeps the `Link`. Ready stays a `Link`.
+- A session that has started keeps the `Link`. Ready follows the same choice, in its positive tone (4c).
 - The one-step dialog:
   - title "Prepare";
   - `railHeader` is `PersonHeader` with "{EEE, MMM d} · {time}";
@@ -414,6 +415,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 3e | View, both step bodies, host, card wiring, phone | 3 | done `b3df4c77` + `ff00b385` + integration test, approved |
 | 3f | Mocked e2e `your-tasks.spec.ts` (cards and dialog) | 3 | done, 13 passed / 1 skipped (phone-only on chromium); found the toast-closes-dialog bug fixed in #604 `b382c012`, approved |
 | 4a | Prepare pill opens the one-step dialog; its e2e cases; updates to the week grid plan and test plan | 4 | done, approved; live-checked on :3007 |
+| 4c | Ready pill on an upcoming session opens the same one-step dialog; unit and e2e cases; plan and test plan updates | 4 | |
 | — | Overseer: run the manual plan against the real backend, take light, dark and phone screenshots, open draft PRs | all | |
 
 Baseline on main `c9e5e3d` (Node 24): tsc clean, lint 0 errors / 30 warnings, unit tests 354 files / 3613 tests.

@@ -242,7 +242,7 @@ test.describe('Week grid on a phone for someone who coaches', () => {
   test('a Ready card keeps its pill, Move and Open on one line', async ({ page }) => {
     const card = page.getByTestId('session-card-jane-ready')
     const parts = [
-      card.getByRole('link', { name: /Ready/ }),
+      card.getByRole('button', { name: /Ready/ }),
       card.getByRole('button', { name: 'Move' }),
       card.getByRole('button', { name: 'Open session' }),
     ]
