@@ -1,7 +1,7 @@
-import type { ReactElement } from "react";
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { useEffect, type ReactElement } from "react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
-import { EditorProvider } from "@tiptap/react";
+import { EditorProvider, useCurrentEditor } from "@tiptap/react";
 import Document from "@tiptap/extension-document";
 import Paragraph from "@tiptap/extension-paragraph";
 import Text from "@tiptap/extension-text";
@@ -12,6 +12,7 @@ import {
   SelectionBubbleMenu,
   shouldShowSelectionMenu,
 } from "@/components/ui/tiptap-ui/selection-bubble-menu/selection-bubble-menu";
+import { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
 
 // Mock ResizeObserver for test environment
 global.ResizeObserver = vi.fn().mockImplementation(function () {
@@ -45,6 +46,15 @@ const createEditorExtensions = () => [
 
 const renderWithProviders = (ui: ReactElement) =>
   render(<TooltipProvider>{ui}</TooltipProvider>);
+
+/** Selects the whole document once the editor mounts, so the menu shows. */
+const SelectAll = () => {
+  const { editor } = useCurrentEditor();
+  useEffect(() => {
+    editor?.commands.selectAll();
+  }, [editor]);
+  return null;
+};
 
 // ---------------------------------------------------------------------------
 // shouldShowSelectionMenu — pure function tests
@@ -203,6 +213,28 @@ describe("SelectionBubbleMenu", () => {
     });
 
     expect(mockWriteText).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { locked: [], hidden: [] },
+    { locked: [PanelSection.Agreements], hidden: ["Add as Agreement"] },
+  ])("hides Add-as buttons for locked sections $locked", async ({ locked, hidden }) => {
+    renderWithProviders(
+      <EditorProvider
+        extensions={createEditorExtensions()}
+        content="<p>Ship the onboarding revamp</p>"
+        immediatelyRender={false}
+      >
+        <SelectAll />
+        <SelectionBubbleMenu onAddAs={mockOnAddAs} lockedSections={locked} />
+      </EditorProvider>
+    );
+
+    await waitFor(() => expect(screen.getByLabelText("Add as Goal")).toBeInTheDocument());
+    for (const label of ["Add as Action", "Add as Agreement", "Add as Goal"]) {
+      if (hidden.includes(label)) expect(screen.queryByLabelText(label)).not.toBeInTheDocument();
+      else expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
   });
 
   it("accepts an optional editor prop", () => {

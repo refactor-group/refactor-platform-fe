@@ -15,7 +15,10 @@ export type AfterSessionLockScope = RelationshipRole | LockExtent;
 
 /** Per-concern after-session lock scopes for a coaching session panel. */
 export interface AfterSessionLock {
-  /** Goals, Agreements, and action deletion. */
+  /**
+   * Agreements, plus the Actions header Add and action deletion. Goals never
+   * lock after a session: a goal belongs to the relationship, not the session.
+   */
   sections: AfterSessionLockScope;
   /** The "add a new topic" affordance. */
   newTopic: AfterSessionLockScope;

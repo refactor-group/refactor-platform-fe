@@ -93,7 +93,9 @@ export interface CoachingSessionPanelSharedProps {
   onCreateAndSwap: (title: string, swapGoalId: string, body?: string) => void;
   onSwapAndLink: (newGoalId: string, swapGoalId: string) => void;
   onUpdateGoal: (goalId: string, title: string, body: string) => Promise<void>;
-  /** Resolved for this viewer: Goals/Agreements/action-delete are locked. */
+  /** Resolved for this viewer: Goals are locked. */
+  goalsLocked?: boolean;
+  /** Resolved for this viewer: Agreements and action deletion are locked. */
   sectionsLocked?: boolean;
   /** Resolved for this viewer: the add-new-topic affordance is locked. */
   newTopicLocked?: boolean;
@@ -427,6 +429,7 @@ export function CoachingSessionPanel({
   const viewerState = currentCoachingRelationship ? viewerOf(currentCoachingRelationship) : None;
   const viewer = viewerState.some ? viewerState.val : RESTRICTED_VIEWER;
   const readOnly = useIsCoachingSessionCancelled();
+  const goalsLocked = readOnly;
   const sectionsLocked = readOnly || isLockedFor(afterSessionLock.sections, viewer.role);
   const newTopicLocked = readOnly || isLockedFor(afterSessionLock.newTopic, viewer.role);
 
@@ -578,7 +581,7 @@ export function CoachingSessionPanel({
       );
       result.match(
         async () => {
-          if (!sectionsLocked && goal && goal.status === ItemStatus.InProgress) {
+          if (!goalsLocked && goal && goal.status === ItemStatus.InProgress) {
             try {
               await updateGoal(goalId, { ...goal, status: ItemStatus.OnHold });
             } catch (err) {
@@ -613,7 +616,7 @@ export function CoachingSessionPanel({
                   }
                   return;
                 }
-                if (!sectionsLocked && goal && previousStatus === ItemStatus.InProgress) {
+                if (!goalsLocked && goal && previousStatus === ItemStatus.InProgress) {
                   try {
                     await updateGoal(goalId, { ...goal, status: ItemStatus.InProgress });
                   } catch (err) {
@@ -632,7 +635,7 @@ export function CoachingSessionPanel({
         }
       );
     },
-    [coachingSessionId, sectionsLocked, allGoals, updateGoal, refreshSessionGoals, refreshAllGoals]
+    [coachingSessionId, goalsLocked, allGoals, updateGoal, refreshSessionGoals, refreshAllGoals]
   );
 
   const handleCreateAndLink = useCallback(
@@ -1149,6 +1152,7 @@ export function CoachingSessionPanel({
     onCreateAndSwap: handleCreateAndSwap,
     onSwapAndLink: handleSwapAndLink,
     onUpdateGoal: handleUpdateGoal,
+    goalsLocked,
     sectionsLocked,
     newTopicLocked,
     readOnly,

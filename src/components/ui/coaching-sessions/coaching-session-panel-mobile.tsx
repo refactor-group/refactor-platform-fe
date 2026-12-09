@@ -28,6 +28,7 @@ export function CoachingSessionPanelMobile({
   goalFlow,
   onUnlink,
   onUpdateGoal,
+  goalsLocked = false,
   sectionsLocked = false,
   newTopicLocked = false,
   readOnly = false,
@@ -104,8 +105,9 @@ export function CoachingSessionPanelMobile({
   };
 
   const { flow } = goalFlow;
+  const addLocked = activeSection === PanelSection.Goals ? goalsLocked : sectionsLocked;
   const isInGoalFlow =
-    activeSection === PanelSection.Goals && !sectionsLocked && flow.step !== GoalFlowStep.Idle;
+    activeSection === PanelSection.Goals && !goalsLocked && flow.step !== GoalFlowStep.Idle;
   const headerTitle = computeHeaderTitle(activeSection, flow.step);
   const counts = computePanelCounts(
     linkedGoals,
@@ -197,7 +199,7 @@ export function CoachingSessionPanelMobile({
                 {!isInGoalFlow && activeSection === PanelSection.Actions && scanStatus.some && (
                   <SuggestionScanButton status={scanStatus.val} onStart={onStartScan} />
                 )}
-                {!isInGoalFlow && !sectionsLocked && activeSection !== PanelSection.Topics && (
+                {!isInGoalFlow && !addLocked && activeSection !== PanelSection.Topics && (
                   <Button
                     size="sm"
                     className="h-8 gap-1 text-xs"
@@ -243,7 +245,7 @@ export function CoachingSessionPanelMobile({
               <GoalFlowPages
                 linkedGoals={linkedGoals}
                 goalFlow={goalFlow}
-                readOnly={sectionsLocked}
+                readOnly={goalsLocked}
                 onUnlink={handleUnlink}
                 onUpdateGoal={onUpdateGoal}
                 titlePrefill={goalTitlePrefill}
