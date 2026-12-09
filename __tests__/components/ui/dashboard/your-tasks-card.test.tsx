@@ -110,7 +110,7 @@ describe("YourTasksCard", () => {
 
     it("wraps line 2 between whole parts and never truncates it", () => {
       renderWeekRow();
-      const parts = ["Fri 4:30 PM", "No topics yet", "1 action due"].map((text) => screen.getByText(text));
+      const parts = ["Fri 4:30 PM", "No topics yet", "Review 1 action due"].map((text) => screen.getByText(text));
       parts.forEach((part) => expect(part).toHaveClass("whitespace-nowrap"));
       const line2 = parts[1].parentElement!.parentElement!;
       expect(line2).toContainElement(parts[0]);
@@ -127,7 +127,7 @@ describe("YourTasksCard", () => {
 
     it("reads the name, the time once and the summary", () => {
       renderWeekRow();
-      const row = screen.getByRole("button", { name: /Alex · Fri 4:30 PM No topics yet · 1 action due$/ });
+      const row = screen.getByRole("button", { name: /Alex · Fri 4:30 PM No topics yet · Review 1 action due$/ });
       expect(row).toBe(rowButtons()[0]);
       expect(row.textContent!.match(/4:30 PM/g)).toHaveLength(2);
       expect(screen.queryByRole("button", { name: /4:30 PM.*4:30 PM/ })).not.toBeInTheDocument();
@@ -186,12 +186,12 @@ describe("YourTasksCard", () => {
 
   it("marks the actions part when an action is overdue", () => {
     renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00")], [action("x", "2026-11-17T12:00:00")]));
-    expect(screen.getByText("1 action due")).toHaveClass(...OVERDUE_META_CLASS.split(" "));
+    expect(screen.getByText("Review 1 action due")).toHaveClass(...OVERDUE_META_CLASS.split(" "));
   });
 
   it("leaves the actions part muted when the action is due tomorrow", () => {
     renderCard(TaskWindow.ThisWeek, loaded([session("a", "2026-11-21T14:00:00")], [action("x", "2026-11-20T12:00:00")]));
-    expect(screen.getByText("1 action due")).not.toHaveClass("text-warning-text");
+    expect(screen.getByText("Review 1 action due")).not.toHaveClass("text-warning-text");
   });
 
   it("shows the empty state for today when every session is ready", () => {

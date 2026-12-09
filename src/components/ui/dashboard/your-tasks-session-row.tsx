@@ -55,13 +55,16 @@ function NameLine({ person, time, settled }: { person: Option<Participant>; time
 }
 
 function Summary({ time, parts }: { time: string; parts: SummaryPart[] }) {
-  const items = [{ text: time, urgent: false, phoneOnly: true }, ...parts.map((part) => ({ ...part, phoneOnly: false }))];
+  const items = [
+    { text: time, urgent: false, continues: false, phoneOnly: true },
+    ...parts.map((part) => ({ ...part, phoneOnly: false })),
+  ];
   return (
     <span className="block text-xs text-muted-foreground sm:truncate">
       {items.map((item, i) => (
         <span key={item.text} className={cn(item.phoneOnly && "sm:hidden")} aria-hidden={item.phoneOnly || undefined}>
           <span className={cn("whitespace-nowrap", item.urgent && OVERDUE_META_CLASS)}>{item.text}</span>
-          {i < items.length - 1 && SEPARATOR}
+          {i < items.length - 1 && (items[i + 1].continues ? " " : SEPARATOR)}
         </span>
       ))}
     </span>
@@ -71,7 +74,7 @@ function Summary({ time, parts }: { time: string; parts: SummaryPart[] }) {
 function RowBody({ row, window, viewerId, timezone, settled }: Omit<YourTasksSessionRowProps, "onOpen">) {
   const person = otherParticipantInSession(row.session, viewerId);
   const time = rowTime(window, sessionStartIn(row.session.date, timezone));
-  const parts = settled ? [{ text: settledSummary, urgent: false }] : rowSummaryParts(row);
+  const parts = settled ? [{ text: settledSummary, urgent: false, continues: false }] : rowSummaryParts(row);
   return (
     <>
       <Leading person={person} settled={settled} />

@@ -22,7 +22,7 @@ The automated coverage is listed in the Tests section of `docs/implementation-pl
 
    | Person | Session | Topics | Role in the plan |
    | --- | --- | --- | --- |
-   | **A** (coachee login) | Today, about 2 hours from now. One earlier session last week, on the earliest day possible | 2 topics added by A, after the coach last opened this session (or never opened) | Review, "2 new topics" |
+   | **A** (coachee login) | Today, about 2 hours from now. One earlier session last week, on the earliest day possible | 2 topics added by A, after the coach last opened this session (or never opened) | Review, "Review 2 new topics" |
    | **B** | Today, about 3 hours from now. One earlier session last week | None | Set, "No topics yet" |
    | **C** | Today, about 4 hours from now. One earlier session last week | 1 topic added by the coach | Ready, with an action |
    | **G** | Today, about 5 hours from now, **and** a second session on day **X** (below) at 1:00 PM. One earlier session last week | None on today's; 1 topic added by the coach on day X's | Two sessions in one relationship |
@@ -49,15 +49,15 @@ The automated coverage is listed in the Tests section of `docs/implementation-pl
    | H | **H1** | Coach | Not started | Yesterday | | No window session; neither card |
 
    With this seed, the coach sees:
-   - **Today card:** 7 tasks in 4 sessions: "7 due before today's sessions". Rows A ("2 new topics · 2 actions due"; 3 tasks), B ("No topics yet"; 1), C ("Topics ready · 1 action due"; 1), then "+1 more session" (G, "No topics yet · 1 action due"; 2).
-   - **This week card:** 3 tasks: "3 due before this week's sessions". Rows F ("No topics yet"; 1), then D ("No topics yet · 1 action due"; 2). G's day-X session is Ready with no tasks, so it has no row.
+   - **Today card:** 7 tasks in 4 sessions: "7 due before today's sessions". Rows A ("Review 2 new topics and 2 actions due"; 3 tasks), B ("No topics yet"; 1), C ("Topics ready · Review 1 action due"; 1), then "+1 more session" (G, "No topics yet · Review 1 action due"; 2).
+   - **This week card:** 3 tasks: "3 due before this week's sessions". Rows F ("No topics yet"; 1), then D ("No topics yet · Review 1 action due"; 2). G's day-X session is Ready with no tasks, so it has no row.
 
    **Variants**, made by rescheduling or canceling from the week grid's card menu, then restored:
    - **One week day:** move F to day X. The week card reads "{N} due before {weekday}'s sessions", with X's weekday.
    - **One week session:** cancel F, and move G's day-X session into next week. D is then the only session this week, and the week card reads "{N} due before {weekday}'s session". Every session in the window counts, Ready ones included, so G's day-X session must leave too. Restore both before Case 3.11 and section 4.
    - **Starting soon:** reschedule B to start 5 minutes from now, for Cases 3.15 and 4.16.
    - **Back to Review:** to return a session to Review after the coach has viewed it, log in as A and add a topic to it.
-   - **One new topic:** as the coach, open A's today session page (this records the view). Then, as A, add one topic. A's row reads "1 new topic".
+   - **One new topic:** as the coach, open A's today session page (this records the view). Then, as A, add one topic. A's row reads "Review 1 new topic".
 6. **The Sunday setup.** Run on a Sunday, or make "today" Sunday in the profile zone without touching the machine clock:
    - On a Saturday, set the coach's profile time zone to one where it is already Sunday, for example Pacific/Kiritimati (UTC+14) when it is Saturday afternoon or later in Europe or the Americas. Reload the dashboard and confirm the briefing date reads Sunday.
    - Seed relative to that zone: J's session is then on "tomorrow", Monday, at 9:00 AM in that zone. Restore the profile zone afterwards.
@@ -136,7 +136,7 @@ Check the goals card at 1440 (fourth column), 1100 (two by two) and 360 (stacked
 - Headline "7 due before today's sessions".
 - Three rows, in start order: A, B, C. Then "+1 more session", underlined and muted.
 - Each row shows, left to right: a 28px avatar; the first name, then " · " and the start time, as in "{A} · 2:30 PM", with the time muted; the summary on a second line; a chevron at the right.
-- Summaries: A "2 new topics · 2 actions due"; B "No topics yet"; C "Topics ready · 1 action due".
+- Summaries: A "Review 2 new topics and 2 actions due"; B "No topics yet"; C "Topics ready · Review 1 action due".
 - The button at the bottom reads "Work through them".
 
 ### Case 3.4: today headline for one session
@@ -153,26 +153,26 @@ Restore B, C and G.
 
 **Pass:**
 - "No topics yet": B.
-- "{n} new topics": A ("2 new topics").
-- "1 new topic": run the One new topic variant; A's row reads "1 new topic · 2 actions due".
+- "Review {n} new topics": A ("Review 2 new topics").
+- "Review 1 new topic": run the One new topic variant; A's row reads "Review 1 new topic and 2 actions due".
 - "Topics ready": C.
-- "{n} actions due": A ("2 actions due").
-- "1 action due": C.
-- The headline count equals the rows' tasks added up: one for each "No topics yet" or "new topic(s)" part, plus each action count. With the seed: A 3, B 1, C 1, G 2, so 7.
+- "and {n} actions due": A ("and 2 actions due").
+- "Review 1 action due": C.
+- The headline count equals the rows' tasks added up: one for each "No topics yet" or "Review new topic(s)" part, plus each action count. With the seed: A 3, B 1, C 1, G 2, so 7.
 
 ### Case 3.6: amber
 
 **Pass:**
-- A's "2 actions due" and C's "1 action due" are amber (A1 and C1 are overdue). The rest of each summary is muted.
-- Complete A1 on the Actions page. A's row reads "2 new topics · 1 action due", still amber because A2 is due today.
-- On the this week card, D's "1 action due" is muted (D1 is due on day X, not overdue and not today).
+- A's "and 2 actions due" and C's "Review 1 action due" are amber (A1 and C1 are overdue). The rest of each summary is muted.
+- Complete A1 on the Actions page. A's row reads "Review 2 new topics and 1 action due", still amber because A2 is due today.
+- On the this week card, D's "Review 1 action due" is muted (D1 is due on day X, not overdue and not today).
 - Restore A1 to Not started.
 
 ### Case 3.7: button label for one task
 
 Cancel B, C and G's today session. Complete A1 and A2, and open A's session page so A is Ready.
 
-**Pass:** the today card shows the empty state (Case 3.10), with no button. Now restore A2 to In progress: "1 due before today's session", one row "Topics ready · 1 action due", and the button reads "Work through it".
+**Pass:** the today card shows the empty state (Case 3.10), with no button. Now restore A2 to In progress: "1 due before today's session", one row "Topics ready · Review 1 action due", and the button reads "Work through it".
 
 Restore everything.
 
@@ -212,7 +212,7 @@ Restore everything (Back to Review for A).
 ### Case 3.11: one card per action, and actions on neither card
 
 **Pass:**
-- **G1** shows on the today card only: G's today row reads "No topics yet · 1 action due". G's day-X session doesn't count it, and G1 appears once across both cards.
+- **G1** shows on the today card only: G's today row reads "No topics yet · Review 1 action due". G's day-X session doesn't count it, and G1 appears once across both cards.
 - **H1** (no session for H in either window) is on neither card. On the Actions page, it is listed as overdue.
 - **A6** (fell due before the previous session) is on neither card.
 - **A3** (completed) and **A4** (on hold) are on neither card.
@@ -225,7 +225,7 @@ Restore everything (Back to Review for A).
 
 **Pass:**
 - The Due tab lists A1, A2, A3, A4 and A5, and not A6.
-- After removing completed, won't do and on hold actions (A3, A4) and actions not assigned to the coach (A5), A1 and A2 remain. That is A's "2 actions due" on the card.
+- After removing completed, won't do and on hold actions (A3, A4) and actions not assigned to the coach (A5), A1 and A2 remain. That is A's "and 2 actions due" on the card.
 - A is the earliest session today, so the Next session card shows A. Its "Actions due" value counts at least 2.
 
 ### Case 3.13: loading
@@ -272,7 +272,7 @@ Restore B.
 - B's row shows the Ready state for about 1.4s: a green wash, a check where the avatar was, the name in green, "Ready" as the summary, and "Done" at the right.
 - It then collapses over about 0.32s. C's row slides up into its place, G becomes the third row, and "+1 more session" goes away.
 - With reduced motion on, repeat with C (complete C1 in the dialog): the row disappears at once, with no settle and no collapse.
-- Complete A1 in the dialog and close it: A's row stays and updates in place to "2 new topics · 1 action due". It doesn't settle.
+- Complete A1 in the dialog and close it: A's row stays and updates in place to "Review 2 new topics and 1 action due". It doesn't settle.
 
 Restore B, C1 and A1.
 
@@ -281,7 +281,7 @@ Restore B, C1 and A1.
 **Pass:**
 - **Dark:** labels, headlines, row text, the amber action text, the placeholders and the error are all legible. No light-only colors show through.
 - **360px:** nothing scrolls sideways. Each row, the "more" line and the button are at least 44px tall.
-- **360px rows, both cards:** line 1 is the name alone. Line 2 is the time, then the summary ("Fri 4:30 PM · No topics yet · 1 action due"). It may wrap, but only between parts, never inside the time or "1 action due", and it never ends in an ellipsis. No chevron. A settled row reads "Ready" on line 2 after the time and keeps "Done" at the right.
+- **360px rows, both cards:** line 1 is the name alone. Line 2 is the time, then the summary ("Fri 4:30 PM · No topics yet · Review 1 action due"). It may wrap, but only between parts, never inside the time or "Review 1 action due", and it never ends in an ellipsis. No chevron. A settled row reads "Ready" on line 2 after the time and keeps "Done" at the right.
 - **Keyboard:** Tab reaches each row, then "+1 more session", then the button, with visible focus rings. Enter on each opens the dialog as in Case 3.16 (with PR 3).
 
 ### Case 3.19: the coachee side
@@ -289,7 +289,7 @@ Restore B, C1 and A1.
 Log in as A.
 
 **Pass:**
-- A's today card shows the session with the coach. Its summary reads "Topics ready · 1 action due": A's own topics are Ready, and the action is A5.
+- A's today card shows the session with the coach. Its summary reads "Topics ready · Review 1 action due": A's own topics are Ready, and the action is A5.
 - A1 to A4 (assigned to the coach) are not on A's cards.
 
 ## 4. Part C (PR 3): the work-through dialog
@@ -360,7 +360,7 @@ On A's "Review 2 topics" step, press Mark prepared.
 - A's "Review 2 topics" row's circle becomes a check, and the lead reads "Prepared.".
 - The remaining count drops by 1.
 - After about 600ms, the dialog moves to A1's step.
-- Close the dialog: A's week grid card shows **✓ Ready** and A's row reads "2 actions due".
+- Close the dialog: A's week grid card shows **✓ Ready** and A's row reads "Topics ready · Review 2 actions due".
 - Open A's session page: its topics are no longer marked new.
 
 ### Case 4.7: leaving a Prepare step doesn't mark topics seen
@@ -368,7 +368,7 @@ On A's "Review 2 topics" step, press Mark prepared.
 Restore A (Back to Review). Open the dialog on A's "Review" step, then go to another step without pressing Mark prepared. Close the dialog.
 
 **Pass:**
-- A's row still reads "{n} new topics", and A's week grid pill still shows **Prepare**.
+- A's row still reads "Review {n} new topics", and A's week grid pill still shows **Prepare**.
 - No `POST /coaching_sessions/{id}/view` was sent.
 
 ### Case 4.8: Enter
