@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { DateTime, Settings } from "ts-luxon";
+import { wireInstantOf } from "@/types/wire-instant";
 import { ItemStatus } from "@/types/general";
 import { Some, None } from "@/types/option";
 import {
@@ -114,6 +115,7 @@ function makeTestAction(overrides: Partial<Action> = {}): Action {
     due_by: Some(now.plus({ days: 7 })),
     created_at: now,
     updated_at: now,
+    updated_at_wire: wireInstantOf(now),
     assignee_ids: ["user-1"],
     viewer_last_reviewed_at: None,
     ...overrides,

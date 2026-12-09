@@ -1,4 +1,5 @@
 import { DateTime } from "ts-luxon";
+import { type WireInstant, wireInstantOf } from "@/types/wire-instant";
 import { Action } from "@/types/action";
 import { Agreement } from "@/types/agreement";
 import { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
@@ -278,9 +279,12 @@ export function createMockGoal(overrides?: Partial<Goal>): Goal {
   };
 }
 
-export function createMockAction(overrides?: Partial<Action>): Action {
+/** A server-shaped wire instant for `at`, carrying microseconds. */
+export const microsWireOf = (at: DateTime): WireInstant => wireInstantOf(at).replace(/Z$/, "417Z") as WireInstant;
+
+export function createMockAction(overrides: Partial<Action> = {}): Action {
   const now = DateTime.now();
-  return {
+  const action: Action = {
     id: "action-1",
     coaching_session_id: "session-1",
     goal_id: None,
@@ -291,10 +295,12 @@ export function createMockAction(overrides?: Partial<Action>): Action {
     due_by: Some(now.plus({ days: 7 })),
     created_at: now,
     updated_at: now,
+    updated_at_wire: microsWireOf(now),
     assignee_ids: ["user-1"],
     viewer_last_reviewed_at: None,
     ...overrides,
   };
+  return overrides.updated_at_wire ? action : { ...action, updated_at_wire: microsWireOf(action.updated_at) };
 }
 
 export function createMockAgreement(

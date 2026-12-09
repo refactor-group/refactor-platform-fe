@@ -54,8 +54,6 @@ export function DashboardContainer() {
     [],
   );
 
-  const openYourTasks = useCallback(() => {}, []);
-
   const handleSeriesMutated = useCallback(() => {
     refreshNextSession?.();
   }, [refreshNextSession]);
@@ -68,7 +66,7 @@ export function DashboardContainer() {
           onRefreshNeeded={handleNextSessionRefreshNeeded}
         />
         <GoalsOverviewCard />
-        <YourTasksCards onOpen={openYourTasks} />
+        <YourTasksCards />
       </TodaysBriefingPanel>
 
       <div className="mt-8 w-full">

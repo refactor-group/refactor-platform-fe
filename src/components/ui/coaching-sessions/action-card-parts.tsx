@@ -196,6 +196,7 @@ export function AssigneePickerPopover({
                 title={reason}
                 className={cn(
                   PICKER_ROW,
+                  "min-h-11 sm:min-h-9",
                   reason !== undefined
                     ? "cursor-not-allowed opacity-50"
                     : "cursor-pointer hover:bg-well"

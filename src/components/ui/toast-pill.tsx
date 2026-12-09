@@ -24,6 +24,8 @@ export type ToastKind =
 export interface ToastAction {
   label: string;
   onClick: () => void;
+  /** Leaves the toast up after the click, for an action that re-shows it on failure. */
+  keepOpen?: boolean;
 }
 
 interface ToastPillProps {
@@ -190,7 +192,7 @@ function ActionButton({
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
     action.onClick();
-    onDismiss();
+    if (!action.keepOpen) onDismiss();
   };
   return (
     <button

@@ -28,15 +28,27 @@ Living plan for the Your tasks build.
 | Rail marks | An empty circle on every step not done, in every stepped dialog |
 | Layout | Four columns: next session, goals, then the two task cards. DOM order is visual order at every width. Test the goals card on desktop and phone (Jim, 2026-12-09) |
 | Button label | "Work through them" ("Work through it" for one) |
-| Seen topics | Recorded only when "Mark prepared" is pressed. Opening the step does not count |
+| Seen topics | Recorded only when "Mark reviewed" is pressed on the topics step. Opening the step does not count |
 | Session rows on phones | Below `sm`: name alone on line 1; time, then the summary on line 2, wrapping between parts and never truncating; no chevron; avatar kept (Claude Design, Dec 8) |
+| Assigned to | The Action due card's With row becomes "Assigned to": the session page's `AssigneePickerPopover`, then the names ("You", "James", "You and James"; none when unassigned). It saves with the session page's action update (Claude Design, 2026-12-09) |
+| Removing yourself | **Superseded by the review rule below (2026-12-09).** Was: the step counts as done and the dialog stays. Hint: "Reassigned to {names}. Add yourself to reopen it." or "Nobody is assigned. Add yourself to reopen it."; adding yourself back reopens it. The dialog keeps its own last write of an action the viewer-scoped list drops, so the step reads Reassigned, not Gone. Someone else removing you still reads Gone (Claude Design, 2026-12-09) |
+| Status duration | After the status pill: "since today", "for 1 day", "for {n} days" up to 30, then "since {MMM d}", in calendar days in the user's zone (Claude Design, 2026-12-09) |
+| Picker rows on phones | At least 44px tall below `sm` (`min-h-11 sm:min-h-9`), on the session page too (Claude Design, 2026-12-09) |
+| Session dialog actions | A pill's dialog lists Prepare first, then exactly the actions the cards list under that session (same claim: an action goes to the first upcoming session it's due before), oldest due first. It always opens on Prepare and reads "1 of {n}" (Jim, 2026-12-09) |
 | Action set | The session page's Due tab set as the viewer sees it: `/users/{viewer}/actions?scope=sessions` per relationship, any assignee, any status. Removing yourself keeps the action in the set (Jim and Claude Design, 2026-12-09) |
 | Action done | Reviewed: the viewer's `viewer_last_reviewed_at` is at or after the action's `updated_at`. Status doesn't matter, and an open action can be reviewed without completing it. The cards count unreviewed actions (Jim and Claude Design, 2026-12-09) |
+| Action confirm | "Mark reviewed" (`POST /actions/{id}/review`) on every action step; supersedes "Mark completed". A status, due date or assignee change in the body also reviews the step, without advancing (Jim and Claude Design, 2026-12-09) |
+| Action hint | **Superseded by No done hints (2026-12-09).** Was: "Reviewed." for every reviewed step, whatever reviewed it |
+| One verb | Every step's confirm is "Mark reviewed", the topics step included; "Mark prepared" is gone. "Prepare" names only the pill's dialog and the pill (Jim and Claude Design, 2026-12-09) |
+| No done hints | A done step's lead is empty; the rail's check is the done signal, and on phones the mark before the title ("Done" or "Not done" for screen readers). Every step done reads "Close". A removed step shows "This no longer needs you." in Muted where the body would be, never in the footer (Jim and Claude Design, 2026-12-09) |
+| Pill dialog rail | The session-scope flat rail's rows are selectable, like the grouped rail's (Jim and Claude Design, 2026-12-09) |
+| Changed marker | Only for an action reviewed before and changed since: an accent-tint "Changed" pill beside the subline and a 6px Accent dot at the end of its rail row. A never-reviewed action has no marker. Cleared once the step is reviewed again (Jim and Claude Design, 2026-12-09) |
+| Action subline | "Action due before {today's\|Friday's} {time} session with {first}" (Jim, 2026-12-09) |
 | Amber | A card row's actions part turns amber only for an open action due today or overdue; a completed action waiting for review never does (Jim and Claude Design, 2026-12-09) |
 
 README points settled by reading it closely:
 
-- Due keeps "Change" in every state. The README lists it without a condition, and the README wins over screenshot 08.
+- Due uses the action card's `DueDatePicker` pill in every state (Jim, 2026-12-09).
 - Focus moves to the step heading on step change in Your tasks only (`focusKey`). The other dialogs keep focus where it is (Jim, Dec 8).
 - The row settle adds two motion tokens, `animate-row-settle` and `animate-row-collapse`, documented in `design-system.md` (Jim, Dec 8).
 - A session under way follows the same readiness rule; its pill still opens the session page, since there's nothing left to prepare (Jim, Dec 8).
@@ -48,8 +60,8 @@ README points settled by reading it closely:
 
 | # | Question | Answer |
 |---|---|---|
-| Q5 | Does adding the first topic finish an "Add topics" step? | No. The step stays open until Mark prepared. Ready counts as done only when the session was already Ready at open and still is |
-| Q6 | Mark prepared with no topics but text in the field? | Enabled when the field holds text |
+| Q5 | Does adding the first topic finish an "Add topics" step? | No. The step stays open until Mark reviewed. Ready counts as done only when the session was already Ready at open and still is |
+| Q6 | Mark reviewed on a topics step with no topics but text in the field? | Enabled when the field holds text |
 | Q7 | After a confirm, where does "the next step not done" look? | Forward first, then wrap to the first step not done; stay if none |
 | Q8 | A session starts while the dialog is open | Its steps stay unchanged and still count as remaining |
 
@@ -96,7 +108,7 @@ New code extends what exists. It does not sit beside it. Every handoff quotes th
 | `src/lib/your-tasks-copy.ts` (new) | Headline, row summary, time text, rail and pane copy |
 | `src/lib/api/relationship-actions.ts` (changed) | `useBatchRelationshipActionsGrouped(orgId, params, options)` returns `Map<Id, Action[]>`. One shared fetch keeps the grouping, and the existing hook flattens its result |
 | `src/lib/hooks/use-your-tasks.ts` (new) | `useYourTasks()`: both windows from one computation, with the load state and `refresh` |
-| `src/lib/your-tasks-dialog-model.ts` (new) | Pure: steps, groups, position, lead, done and hint per step, next step after a confirm |
+| `src/lib/your-tasks-dialog-model.ts` (new) | Pure: steps, groups, position, lead and done per step, next step after a confirm |
 | `src/lib/hooks/use-your-tasks-dialog.ts` (new) | Snapshot at open, current step, the save queue, error toasts, advance timer |
 | `src/lib/stores/your-tasks-dialog-store.ts` + provider (new) | App-level, beside `NewSessionDialogStoreProvider` in `providers.tsx`: `openWindow`, `openSession`, `close(id)` |
 | `src/components/ui/dashboard/your-tasks-card.tsx` (+ `-empty.tsx`, `-session-row.tsx`) | The card, its states, the settle |
@@ -135,7 +147,7 @@ isActionDueAt(action, session, history, viewerId, tz): boolean         // the li
   - at every width the summary wraps between parts and never truncates.
 - **Headline.** N is the number of tasks. S is the number of window sessions, Ready ones included. Wording follows the README table.
 
-Every switch on `PreparationKind`, `TaskKind`, `TaskWindow` and the lead and hint states is exhaustive, with the `never` default.
+Every switch on `PreparationKind`, `TaskKind`, `TaskWindow` and the lead states is exhaustive, with the `never` default.
 
 ### Data: no hook per session, no request per session
 
@@ -147,6 +159,7 @@ Every switch on `PreparationKind`, `TaskKind`, `TaskWindow` and the lead and hin
 | "From" session date (dialog) | `useCoachingSession(action.coaching_session_id)` in the Action step body | 1 per step shown |
 | Goal title (dialog) | `useGoal(goalId)` in the Action step body | 1 per step shown |
 | Topics (dialog) | `useCoachingSessionTopicList(sessionId)` in the Prepare step body | Shared with the session page |
+| A session dialog's relationship sessions, for its claims | `useCoachingSessionList(relId, now − 5y, now + 1y)`, the Actions panel's window, so the cache is shared and the session before now is included. A target more than a year out may miss sessions between | 1, shared with the Actions panel |
 
 - The actions list is already grouped by relationship, so `actionsDueAt` gets one relationship's actions with no session-date bound.
 - This departs from the README's pointer to `useAllActionsWithContext`. That hook flattens the batch response and joins a ±1-year session list, so it would cost a second large request and lose the grouping.
@@ -161,7 +174,7 @@ Every switch on `PreparationKind`, `TaskKind`, `TaskWindow` and the lead and hin
 
 Freshness:
 
-- Topic changes, Mark prepared and dialog close call `useBriefingSessions().refresh`. `markViewed` revalidates nothing.
+- Topic changes, a topics step's Mark reviewed and dialog close call `useBriefingSessions().refresh`. `markViewed` revalidates nothing.
 - `topics_changed` server events already refresh `/coaching_sessions` lists.
 - Action changes go through `useActionMutation`, which refreshes every `/actions` key.
 
@@ -265,7 +278,7 @@ Phase 2g measures it at 1440, 1100 (two by two), 760 and 360. The manual plan re
 
 - **Requests.** `YourTasksRequest = { kind: "window"; window; start: Option<string> } | { kind: "session"; session: EnrichedCoachingSession }`. It mirrors `NewSessionRequest`.
 - **Store and host.** Both are app-level, beside the New session ones.
-- **Closing on leave.** The host closes the request when a body link is followed and when the dashboard unmounts, so a stale dialog never reopens.
+- **Closing on leave.** The host closes the request when the dashboard unmounts, so a stale dialog never reopens. Body links open in a new tab and leave the dialog open (Jim, Dec 9).
 
 ### Step lifecycle: a state machine (Jim, Dec 8)
 
@@ -273,11 +286,10 @@ Readiness stays a pure function of server data (`preparationOf`). It isn't held 
 
 ```ts
 export enum StepStateKind { Open = "open", Saving = "saving", Done = "done", Failed = "failed", Gone = "gone" }
-export enum DoneReason { Prepared = "prepared", Completed = "completed", OnHold = "on_hold", Closed = "closed", Moved = "moved" }
 export type StepState =
   | { kind: StepStateKind.Open }
   | { kind: StepStateKind.Saving; change: PendingChange }        // optimistic: shown as done
-  | { kind: StepStateKind.Done; reason: DoneReason; movedTo: Option<DateTime> }
+  | { kind: StepStateKind.Done }                                // 3p; DoneReason removed with the hints
   | { kind: StepStateKind.Failed; change: PendingChange }        // rolled back; Try again re-sends `change`
   | { kind: StepStateKind.Gone };
 
@@ -288,9 +300,9 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 - **`Live`** carries what the server says now, from `isActionDueAt` / `preparationOf` and whether the entity still exists. It is the only way the server moves a step.
 - A step reaches `Done` only from `Saving` once the live data agrees, or from a `Live` event that the rules allow:
   - **Prepare:** never from a live topic change (Q5). Readiness at open is decided when the snapshot is taken.
-  - **Action:** a status or due date changed elsewhere moves it to `Done` with the matching reason.
-- **`Saving` holds the optimistic state** until the live data agrees, so a step can't flicker back while `/actions` revalidates.
-- **`PendingChange`** records the Mark prepared half that failed (topic add, or mark viewed). `Retry` resumes there, so the topic is never added twice.
+  - **Action (3m):** live data showing the action reviewed moves an open step to `Done`; live data showing it changed since the review reopens a done step. Status plays no part.
+- **`Saving` holds the optimistic state** until the live data agrees, so a step can't flicker back while `/actions` revalidates. Once the write is acknowledged and the list shows the change but no review, the step settles `Open`: the change saved, the review didn't. `Saving` carries the action's version at save start; an acknowledged body write settles, and releases its queued change, only once the live action reads a newer version (a 30s clock rebuild of the same data never does), even if it disagrees (someone else's edit), with no toast. The queued PUT is built from that newer action.
+- **`PendingChange`** records the topics step's Mark reviewed half that failed (topic add, or mark viewed). `Retry` resumes there, so the topic is never added twice.
 - **`Gone`** is reached from a `Live` event saying the entity no longer exists, and it is final.
 - A session starting changes nothing (Q8).
 - Every transition the machine doesn't allow returns the state unchanged. A transition-table test lists every state × event pair.
@@ -301,9 +313,9 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 - **Snapshot.** At open, the dialog freezes each step's id, kind, session id and (for actions) the action id. Everything shown is read live.
 - **Live data.** SWR keeps each list's data while its key revalidates or errors, so steps don't flip to done mid-load. A list that has never loaded counts as unknown, never as done.
 - **Done**, per step, from live entities:
-  - **Prepare.** Mark prepared succeeded in this dialog, or `preparationOf(liveSession)` was already Ready at open and still is (Q5).
-  - **Action.** The live action fails `isActionDueAt` for its session. Its status is no longer open, or its due date has left the session's window, or the viewer is no longer an assignee.
-  - **Gone.** The session or the action no longer exists. The step counts as done, with the hint "This no longer needs you."
+  - **Prepare.** Mark reviewed succeeded on it in this dialog, or `preparationOf(liveSession)` was already Ready at open and still is (Q5).
+  - **Action (3m).** The viewer has reviewed the live action (`isReviewed`), through Mark reviewed or any change in the step. An open step whose action leaves the session's Due set is Gone; a reviewed one stays done.
+  - **Gone.** The session or the action no longer exists. The step counts as done, and its body reads "This no longer needs you." in Muted. Its lead is empty.
   - A session that starts while the dialog is open changes nothing: its steps keep working and still count as remaining (Q8).
 
 ### Rail and pane
@@ -321,31 +333,33 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 
 | State | Lead |
 |---|---|
-| Prepare, no topics | Confirm "Mark prepared", disabled unless the add field holds text (Q6) |
-| Prepare, has topics | Confirm "Mark prepared" |
-| Prepare, done | Hint "Prepared." |
-| Action, open | Confirm "Mark completed" |
-| Action, done | Hint "Completed.", "On hold.", "Closed." or "Moved to {MMM d}.", plus " Change the status to reopen it." where a status was set |
-| Every step done | Confirm "Close", shown only after the advance delay so a double click can't close |
+| Prepare, no topics | Confirm "Mark reviewed", disabled unless the add field holds text (Q6; 3p, was "Mark prepared") |
+| Prepare, has topics | Confirm "Mark reviewed" (3p) |
+| Action, not reviewed | Confirm "Mark reviewed" (3m; was "Mark completed") |
+| Any step done, saving or gone | Empty (3p; was the hints "Prepared.", "Reviewed." and "This no longer needs you.") |
+| Every step done or gone (none `Saving`) | Confirm "Close", shown only after the advance delay so a double click can't close |
 
 ### Saving
 
 - **One save at a time.** Steps are queued, one at a time.
-- **Mark prepared** is a two-step save:
+- **Mark reviewed on a topics step** is a two-step save:
   1. Add the field text, if any. On success the draft clears.
   2. Call `markViewed`, then refresh.
   - The step shows done as soon as step 1 succeeds, or at once when there is no text. The confirm shows `pending` only if step 1 is still running after 300ms.
   - Try again resumes at the step that failed, so a topic that was already added is never added twice.
-- **Mark completed.** An optimistic override, then `ActionApi.update` with the status Completed. The override stays until the live action agrees, so the step can't flicker back while `/actions` revalidates.
-- **Advance.** After a confirm succeeds, the dialog waits 600ms and moves to the next step that isn't done (Q7). With reduced motion it moves at once. Navigating by hand, a new confirm, close or unmount cancels the timer.
+- **Mark reviewed (3m; replaces Mark completed).** `Saving`, then `ActionReviewApi.markReviewed` and a refresh of the action lists. It is acknowledged only after that refresh. The step stays `Saving` (shown done) until then; if the refreshed action still reads unreviewed, it settles `Open` with the "Couldn't mark this reviewed" toast and Try again.
+- **Advance.** A confirm arms the advance; only once its save succeeds does the dialog wait 600ms and move to the next step that isn't done (Q7), so a slow or failed save never moves the user or drops their draft. With reduced motion it moves at once. A failed save, navigating by hand, a new confirm, close or unmount cancels it.
+- **After close.** A save that fails after the dialog unmounts shows its error toast without Try again, and closing strips Try again from a toast the dialog owns.
 - **Body changes:**
   - status, due date, topic add, edit, remove and reorder use the same optimistic path and the same error toast;
+  - a change made while the step is `Saving` is queued (latest wins) and sent once the current save settles or fails, so PUTs never overlap; the controls show the latest chosen value;
+  - while a topic add is in flight, Mark reviewed is disabled, and Add is disabled while the topics step is `Saving`; the hook clears the add text on success only if it is still that step's unchanged text;
   - they never advance.
 - **Errors** (a toast, not the drawn banner):
   - `toast.error(message, { id: YOUR_TASKS_SAVE_TOAST, action: { label: "Try again", onClick: retry } })`.
-  - Messages: "Couldn't update the action", "Couldn't add the topic", "Couldn't mark this prepared", "Couldn't update the topic". These match the session page's wording.
-  - The fixed id keeps one toast at a time, and the next success dismisses it.
-  - Try again repeats the change. A failed add keeps its text in the field.
+  - Messages: "Couldn't update the action", "Couldn't mark this reviewed", "Couldn't add the topic", "Couldn't update the topic". These match the session page's wording.
+  - The fixed id keeps one toast at a time. The hook tracks which step owns it, and only that step's success dismisses it.
+  - Try again repeats the change. A failed add keeps its text in the field. A Try again with nothing left to retry just dismisses the toast.
 
 ### Prepare body
 
@@ -355,14 +369,14 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 |---|---|
 | `lifecycle: boolean` (default true via a props default; the session page is unchanged) | Hides `TopicStatusControls` |
 | `emptyText: Option<string>` | "No topics yet. Add what you want to cover with {first}." |
-| `draft: Option<{ value: string; onChange }>` | The hook owns the add text: Mark prepared reads it, and a step change drops it |
+| `draft: Option<{ value: string; onChange }>` | The hook owns the add text: Mark reviewed reads it, and a step change drops it |
 | `onCreate` returns `ResultAsync<void, ApiError>` when the caller wants it | The field clears only on success. A wrapper keeps the session page's `void` callback working |
 | `rowClassName: Option<string>` | `min-h-12` on phones |
 
 - Insert to notes is already opt-in, and the dialog doesn't pass it.
 - `canDeleteAny` is `getSessionParticipantInfo(...).canSchedule`, the same right the session page uses.
 - Author names come from the participants. `viewedAnchor` comes from `viewedAnchorOf(session)`.
-- Below the list sits a tertiary "Open session" link with an arrow.
+- Below the list sits a tertiary "Open session" link that opens in a new tab, marked as in `schedule-summary.tsx`.
 - Loading shows three placeholder rows; a failure shows `CardError` with Try again.
 
 ### Action due body
@@ -370,10 +384,10 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 A `rounded-xl border bg-card` field card with hairline rows and an 84px label column:
 
 - **Status:** `ActionStatusControl`, then "since {MMM d}" (`shortDate(status_changed_at)`).
-- **Due:** the date. When overdue it is amber with "· {n} days overdue"; when due today, amber "Today". "Change" opens `DueDatePicker` through a new `trigger` render prop and is shown in every state. The date is muted when the step is done.
+- **Due:** the action card's `DueDatePicker` pill (`variant="button"`), shown in every state. After it, amber "{n} days overdue" when overdue or "Today" when due today; nothing otherwise or when the step is done.
 - **With:** `PersonAvatar` and the full name.
-- **Goal:** the goal's title, linking to the goal (from `useGoal`). The row is left out when the action has no goal.
-- **From:** "Session on {MMM d}", from `useCoachingSession`, linking to `?panel=actions`.
+- **Goal:** the goal's title, linking to the goal in a new tab (from `useGoal`). The row is left out when the action has no goal.
+- **From:** "Session on {MMM d}", from `useCoachingSession`, linking to `?panel=actions` in a new tab.
 
 ### Phone
 
@@ -393,6 +407,8 @@ A `rounded-xl border bg-card` field card with hairline rows and an 84px label co
 - The step comes from `preparationOf` alone. It has no action steps and no window.
 - The session is read live by id, so it works in any week (D8).
 - Refresh uses `useRefreshCoachingSessions()`, so the week grid the pill came from updates too.
+- Its actions come from the cards' Due-tab lists. The cards load only relationships with a session today or this week, so when the pill's relationship isn't loaded the dialog fetches it alone with `useUserActionsByRelationship` and merges it in. It never refetches one the cards hold.
+- A pill click opens the dialog at once: title "Prepare", placeholder bars for the person header and the body, an empty lead and no position, no spinner. The same `StepDialog` swaps to the real step when the data lands, and Escape and Close work meanwhile. Window requests open from loaded cards, so they keep no shell.
 - `week-grid.md` D2 and D3 are updated.
 
 ## Phases
@@ -413,11 +429,16 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 2e | Data: the grouped actions hook, `useYourTasks`, the Due-tab parity integration test. Real backend check of `assignee={me}` done early (Dec 8): coach and coachee both get exactly their assigned actions, org-scoped | 2 | done `3fe3f810` + `7353e2ca` + `5180f197` (`useHasLoadedOnce`), approved |
 | 2f | Card, its states and the settle, with the two motion tokens. `onOpen` is a prop | 2 | done `6c13ffdc` + `dc3836c7`, approved (visual check with 2g) |
 | 2g | Four-column panel; the goals card adopts `BriefingCard` (Plain) and `PlaceholderBar`, then its narrow-width fixes | 2 | done `50b02693` + `3db452a5` + `6482760b` + phone row `40e8fcea` + live-pass fixes `ba64f261`, approved |
-| 3a | `TopicSectionContent` and `DueDatePicker` opt-in props. Re-check whether `useOptimisticStatus` still needs generalizing now that `StepState.Saving` holds the optimistic state; prefer the state machine over a second override mechanism | 3 | |
-| 3b | Store, provider and the pure dialog model, including the step state machine (`stepTransition`) with a transition-table test. Frozen tests | 3 | |
-| 3c | Dialog hook: snapshot, feeding events into `stepTransition` (clicks, save results, live data), toasts, advance | 3 | |
-| 3d | View, both bodies, host, card wiring, phone | 3 | |
-| 3e | Mocked e2e `your-tasks.spec.ts` (cards and dialog) | 3 | |
+| 3a | `TopicSectionContent` and `DueDatePicker` opt-in props. Re-check whether `useOptimisticStatus` still needs generalizing now that `StepState.Saving` holds the optimistic state; prefer the state machine over a second override mechanism | 3 | done `2e22b2a0` + `ae3a0a7f`, approved |
+| 3b | Store and provider; the pure step state machine (`snapshotSteps`, `initialState`, `liveFacts`, `stepTransition`) with a transition-table test. Frozen tests | 3 | done `d3ca1d9d` + `f3df150b`, approved |
+| 3c | Pure view model: rail groups, position, remaining, lead and hint by state, next step after a confirm (Q7), pane title and subline, dialog copy. Frozen tests | 3 | done `0d28d9c0` + `450f3d5e`, approved |
+| 3d | Dialog hook: snapshot at open, feeding events into `stepTransition` (clicks, save results, live data), toasts, the 600ms advance | 3 | done `a14028ec` + `6c92d901` + `5a9173e7`, approved |
+| 3e | View, both step bodies, host, card wiring, phone | 3 | done `b3df4c77` + `ff00b385` + integration test, approved |
+| 3f | Mocked e2e `your-tasks.spec.ts` (cards and dialog) | 3 | done, 13 passed / 1 skipped (phone-only on chromium); found the toast-closes-dialog bug fixed in #604 `b382c012`, approved |
+| 3k | Assigned to in the Action due card, Reassigned done reason with the own-write overlay, status duration, picker phone rows | 3 | |
+| 3l | A session request's dialog lists that session's actions due after Prepare; claim logic shared with `tasksByWindow`. The pill e2e and pill docs follow in PR 4 | 3 | |
+| 3m | Action steps become a review: Due-tab set, "Mark reviewed", "Reviewed.", the Changed pill (rail dot waits on PR 1's `notice`); Reassigned and the own-write overlay removed; the Due-tab lists' SWR data made a plain object so refetches apply. Live verification waits on the ActionReviews backend | 3 | |
+| 3p | One verb: "Mark reviewed" on every step, "Mark prepared" removed. No done hints: a done, saving or gone step has an empty lead, `DoneReason` and `doneHint` removed. A gone step's line moves into the body. The session-scope flat rail passes `onSelect`. The phone title mark ("Done" / "Not done") | 3 | |
 | 4a | Prepare pill opens the one-step dialog; its e2e cases; updates to the week grid plan and test plan | 4 | |
 | — | Overseer: run the manual plan against the real backend, take light, dark and phone screenshots, open draft PRs | all | |
 
@@ -439,14 +460,18 @@ PRs stack: 2 on 1, 3 on 2, 4 on 3. PRs 2 and 3 merge together, because cards wit
 | Integration | `useYourTasks` action tasks equal `usePanelActions`'s Due set. Fixture: two relationships; an action from another organization; an undated action; an action assigned to both people; sessions on the same day; an old source session |
 | Component: card | The headline table; more than three sessions; each control's `onOpen` argument; loading and error; settle with and without reduced motion; settle from a server event |
 | Unit: dialog model | `stepTransition` transition table: every state × event, the disallowed ones unchanged; fixed step list; grouping; lead by state; next after a confirm across a group and wrapping; all done; gone; a started session's steps unchanged |
-| Hook: dialog | Override held until the live data agrees; rollback and error toast; Try again resumes Mark prepared at the failed step; the 600ms advance and its cancel cases (fake timers); draft dropped on step change; Close lead only after the delay |
-| Component: dialog and bodies | Prepare body has no lifecycle controls; Action rows and links; Change shown when done; phone footer; Tab order with `closeLast` |
-| E2E (mocked, `page.route`, fixed clock) | Briefing grid at 1440, 1100, 760 and 360 with the goals card; card → dialog → Mark completed → row settles; 500 then Try again. PR 4: the Prepare pill opens the one-step dialog; a started session's pill opens the session page |
+| Hook: dialog | Override held until the live data agrees; rollback and error toast; Try again resumes a topics step's Mark reviewed at the failed step; the 600ms advance and its cancel cases (fake timers); draft dropped on step change; Close lead only after the delay |
+| Component: dialog and bodies | Prepare body has no lifecycle controls; Action rows and links; date pill shown when done; phone footer; Tab order with `closeLast` |
+| E2E (mocked, `page.route`, fixed clock) | Briefing grid at 1440, 1100, 760 and 360 with the goals card; card → dialog → Mark reviewed → row settles; a completed action open until reviewed; a status change reviews without advancing; the Changed pill; 500 then Try again. PR 4: the Prepare pill opens the one-step dialog; a started session's pill opens the session page |
 | Manual | `docs/test-plans/your_tasks_manual_testing.md` against the real backend |
 
 E2E runs in Docker on Chromium and Mobile Chrome, one spec at a time: `npm run test:e2e:docker -- your-tasks --project=chromium --project="Mobile Chrome"`.
 
 ## Follow-ups
+
+- `TopicSectionContent`'s add button is 36px tall, under the 44px phone tap target, on the session page and in the dialog.
+
+- The session panel's topic reorder can move onto `useCoachingSessionTopicWrites().reorder`, removing its own copy of the optimistic reorder.
 
 - Whether heading focus on step change and Close-last tab order should later apply to every stepped dialog.
 - `GoalsOverviewCard` moves into `dashboard/briefing/` once the briefing has four cards.

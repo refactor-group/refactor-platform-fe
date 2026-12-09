@@ -1,8 +1,10 @@
 import type { DateTime } from "ts-luxon";
 import { TaskWindow } from "@/lib/briefing-window";
-import { timeOfDay, weekdayName, weekdayTime } from "@/lib/session-window";
+import { type Preparation, PreparationKind } from "@/lib/session-readiness";
+import { relativeStartText, shortDate, timeOfDay, weekdayDate, weekdayName, weekdayTime } from "@/lib/session-window";
 import { NO_TOPICS_YET } from "@/lib/week-grid/card";
 import { type TaskSessionRow, type TopicsSummary, TopicsSummaryKind } from "@/lib/your-tasks";
+import { ChangeKind, type PendingChange } from "@/lib/your-tasks-dialog-state";
 import { countOf } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
@@ -125,3 +127,153 @@ export function workThroughLabel(taskCount: number): string {
 
 export const settledSummary = "Ready";
 export const settledTag = "Done";
+
+export const yourTasksTitle = "Your tasks";
+export const prepareDialogTitle = "Prepare";
+export const markReviewedLabel = "Mark reviewed";
+export const changedLabel = "Changed";
+export const changedNotice = "changed";
+export const closeLabel = "Close";
+export const goneLine = "This no longer needs you.";
+export const titleMarkDoneLabel = "Done";
+export const titleMarkNotDoneLabel = "Not done";
+
+/** "Tue, Aug 18 · 2:30 PM". */
+export function personHeaderDetail(start: DateTime): string {
+  return `${weekdayDate(start)} · ${timeOfDay(start)}`;
+}
+
+function windowName(window: TaskWindow): string {
+  switch (window) {
+    case TaskWindow.Today:
+      return "Today";
+    case TaskWindow.ThisWeek:
+      return "This week";
+    default: {
+      const _exhaustive: never = window;
+      throw new Error(`Unhandled task window: ${_exhaustive}`);
+    }
+  }
+}
+
+export function railHeaderLine(window: TaskWindow, remaining: number): string {
+  return `${windowName(window)} · ${remaining === 0 ? "All done" : `${remaining} remaining`}`;
+}
+
+/** `hasTopics` decides a step that was Ready at open. */
+export function prepareRowText(preparation: Preparation, hasTopics: boolean): string {
+  switch (preparation.kind) {
+    case PreparationKind.Ready:
+      return hasTopics ? "Review topics" : "Add topics";
+    case PreparationKind.Set:
+      return "Add topics";
+    case PreparationKind.Review:
+      return `Review ${countOf(preparation.newCount, "topic")}`;
+    default: {
+      const _exhaustive: never = preparation;
+      throw new Error(`Unhandled preparation: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+export function prepareTitle(preparation: Preparation, first: string): string {
+  switch (preparation.kind) {
+    case PreparationKind.Ready:
+      return `Prepare for ${first}`;
+    case PreparationKind.Set:
+      return `Add topics for ${first}`;
+    case PreparationKind.Review:
+      return `Review ${first}'s ${countOf(preparation.newCount, "topic")}`;
+    default: {
+      const _exhaustive: never = preparation;
+      throw new Error(`Unhandled preparation: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+/** `minutesAway` is Some only within the hour. */
+export function prepareSubline(start: DateTime, today: boolean, minutesAway: Option<number>): string {
+  if (!today) return weekdayTime(start);
+  const time = `Today ${timeOfDay(start)}`;
+  return minutesAway.some ? `${time} · ${relativeStartText(minutesAway.val)}` : time;
+}
+
+export function actionSubline(start: DateTime, today: boolean, first: string): string {
+  const day = today ? "today" : weekdayName(start);
+  return `Action due before ${day}'s ${timeOfDay(start)} session with ${first}`;
+}
+
+function namesText(names: string[]): string {
+  return names.join(" and ");
+}
+
+/** "You", "James", or "You and James"; None when nobody is assigned. */
+export function assigneesText(viewerAssigned: boolean, otherFirstNames: string[]): Option<string> {
+  const names = viewerAssigned ? ["You", ...otherFirstNames] : otherFirstNames;
+  return names.length === 0 ? None : Some(namesText(names));
+}
+
+export const topicSaveErrorMessage = "Couldn't update the topic";
+export const topicAddErrorMessage = "Couldn't add the topic";
+export const markReviewedErrorMessage = "Couldn't mark this reviewed";
+
+export function saveErrorMessage(change: PendingChange): string {
+  switch (change.kind) {
+    case ChangeKind.MarkViewed:
+      return change.text.some ? topicAddErrorMessage : markReviewedErrorMessage;
+    case ChangeKind.MarkReviewed:
+      return markReviewedErrorMessage;
+    case ChangeKind.Status:
+      return "Couldn't update the action";
+    case ChangeKind.Assignees:
+      return "Couldn't change who is assigned";
+    case ChangeKind.DueDate:
+      return "Couldn't change the due date";
+    default: {
+      const _exhaustive: never = change;
+      throw new Error(`Unhandled change: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+export const tryAgainLabel = "Try again";
+export const topicsLoadErrorTitle = "Couldn't load the topics";
+export const openSessionLabel = "Open session";
+
+export function emptyTopicsText(first: string): string {
+  return `No topics yet. Add what you want to cover with ${first}.`;
+}
+
+export const actionFieldLabel = {
+  status: "Status",
+  due: "Due",
+  assignedTo: "Assigned to",
+  goal: "Goal",
+  from: "From",
+} as const;
+
+export const fromSessionTooltip = "Open the session this action came from";
+export const dueTodayText = "Today";
+
+function calendarDaysSince(date: DateTime, now: DateTime): number {
+  return Math.round(now.startOf("day").diff(date.setZone(now.zone).startOf("day"), "days").days);
+}
+
+const SINCE_DATE_AFTER_DAYS = 30;
+
+/** Reads after the status pill: "since today", "for 11 days", or "since Aug 14", in calendar days in `now`'s zone. */
+export function statusDurationText(changedAt: DateTime, now: DateTime): string {
+  const days = calendarDaysSince(changedAt, now);
+  if (days <= 0) return "since today";
+  if (days > SINCE_DATE_AFTER_DAYS) return `since ${shortDate(changedAt.setZone(now.zone))}`;
+  return `for ${countOf(days, "day")}`;
+}
+
+/** "4 days overdue", counting calendar days in `now`'s zone. */
+export function overdueText(dueBy: DateTime, now: DateTime): string {
+  return `${countOf(calendarDaysSince(dueBy, now), "day")} overdue`;
+}
+
+export function fromSessionText(date: DateTime): string {
+  return `Session on ${shortDate(date)}`;
+}

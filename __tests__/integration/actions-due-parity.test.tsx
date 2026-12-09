@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { DateTime, Settings } from "ts-luxon";
+import { wireInstantOf } from "@/types/wire-instant";
 import { Some, None } from "@/types/option";
 import { ItemStatus } from "@/types/general";
 import { noName } from "@/types/membership";
@@ -71,6 +72,7 @@ function makeAction(id: string, sessionId: string, status: ItemStatus, dueIso: s
     due_by: Some(DateTime.fromISO(dueIso)),
     created_at: pinnedNow,
     updated_at: pinnedNow,
+    updated_at_wire: wireInstantOf(pinnedNow),
     assignee_ids: [],
     viewer_last_reviewed_at: None,
   };

@@ -11,6 +11,7 @@ import { ItemStatus, type Id } from "@/types/general";
 import { type Option, Some, None } from "@/types/option";
 import { SortOrder } from "@/types/sorting";
 import { sessionStartIn } from "@/lib/session-window";
+import { compareWireInstants } from "@/types/wire-instant";
 
 /** Session-list window shared by the Actions panel and the dashboard, so their SWR keys match. */
 export const SESSION_LIST_LOOKBACK = { years: 5 };
@@ -123,13 +124,13 @@ export function isOpenAction(action: Pick<Action, "status">): boolean {
   return action.status === ItemStatus.NotStarted || action.status === ItemStatus.InProgress;
 }
 
-type ReviewMarked = Pick<Action, "viewer_last_reviewed_at" | "updated_at">;
+type ReviewMarked = Pick<Action, "viewer_last_reviewed_at" | "updated_at_wire">;
 
 /** The viewer has reviewed `action` since it last changed. */
 export function isReviewed(action: ReviewMarked): boolean {
   return (
     action.viewer_last_reviewed_at.some &&
-    action.viewer_last_reviewed_at.val.toMillis() >= action.updated_at.toMillis()
+    compareWireInstants(action.viewer_last_reviewed_at.val, action.updated_at_wire) >= 0
   );
 }
 

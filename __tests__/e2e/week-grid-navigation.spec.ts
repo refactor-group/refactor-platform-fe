@@ -5,6 +5,7 @@ import {
   mockRelationship,
   sessionParticipants,
   MOCK_USER_ID,
+  json,
 } from './helpers'
 
 test.use({ timezoneId: 'America/Chicago', locale: 'en-US', viewport: { width: 1280, height: 900 } })
@@ -32,7 +33,6 @@ const MONDAY_PAST = session('monday-past', '2026-10-19T15:00:00')
 const FAR_BACK = session('far-back', '2026-01-05T15:00:00')
 const FAR_AHEAD = session('far-ahead', '2027-01-04T15:00:00')
 
-const json = (data: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
 const panel = (page: Page, title: string) => page.getByRole('region', { name: title })
 const weekDays = (page: Page) => page.getByTestId('week-days')
 

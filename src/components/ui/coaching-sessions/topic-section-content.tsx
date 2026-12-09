@@ -1,6 +1,15 @@
 "use client";
 
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   DndContext,
   DragOverlay,
@@ -14,6 +23,7 @@ import {
 } from "@dnd-kit/core";
 import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import { TextCursorInput, GripVertical, Plus, Trash2 } from "lucide-react";
+import { ResultAsync } from "neverthrow";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -31,10 +41,28 @@ import type {
 } from "@/types/coaching-session-topic";
 import type { Id } from "@/types/general";
 
+const subscribeNever = () => () => {};
+
+// A transformed ancestor (a centered dialog) would offset the fixed-position overlay.
+function BodyPortal({ children }: { children: ReactNode }) {
+  const isClient = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false
+  );
+  return isClient ? createPortal(children, document.body) : children;
+}
+
+export interface Draft {
+  value: string;
+  onChange: (value: string) => void;
+}
+
 export interface TopicSectionContentProps {
   topics: CoachingSessionTopic[];
   viewerId: Id;
-  onCreate: (body: string) => void;
+  /** A returned ResultAsync clears the add field only on Ok. */
+  onCreate: (body: string) => void | ResultAsync<unknown, unknown>;
   onEdit: (id: Id, body: string) => void;
   onDelete: (id: Id) => void;
   onReorder: (orderedIds: Id[]) => void;
@@ -52,6 +80,11 @@ export interface TopicSectionContentProps {
   resolveAuthorName?: (userId: Id) => string;
   /** Viewer's read-state for this session; drives the "new since" dot. */
   viewedAnchor?: LastViewedAnchor;
+  /** False hides the Open/Discussed/Deferred controls. */
+  lifecycle?: boolean;
+  emptyText?: string;
+  draft?: Draft;
+  rowClassName?: string;
 }
 
 function arrayMove<T>(arr: T[], from: number, to: number): T[] {
@@ -96,6 +129,8 @@ const TopicRow = memo(function TopicRow({
   onDelete,
   onStatus,
   onInsertToNotes,
+  lifecycle,
+  rowClassName,
 }: {
   topic: CoachingSessionTopic;
   isAuthor: boolean;
@@ -108,6 +143,8 @@ const TopicRow = memo(function TopicRow({
   onDelete: (id: Id) => void;
   onStatus: (id: Id, status: TopicStatus) => void;
   onInsertToNotes?: (body: string) => void;
+  lifecycle: boolean;
+  rowClassName?: string;
 }) {
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(topic.body);
@@ -152,7 +189,8 @@ const TopicRow = memo(function TopicRow({
       className={cn(
         "group/topic relative flex items-start gap-2 rounded-xl border bg-card px-2 py-2 transition-colors",
         showDropLine ? "border-foreground/30" : "border-border hover:border-border-hover",
-        isDragging && "opacity-40"
+        isDragging && "opacity-40",
+        rowClassName
       )}
     >
       {showDropLine && (
@@ -228,11 +266,13 @@ const TopicRow = memo(function TopicRow({
         {/* Always render the action row — keeping it visible while editing
             keeps the card's footprint stable instead of jumping. */}
         <div className="flex items-center gap-0.5 px-1.5">
-          <TopicStatusControls
-            status={topic.status}
-            editable={!readOnly}
-            onChange={(s) => onStatus(topic.id, s)}
-          />
+          {lifecycle && (
+            <TopicStatusControls
+              status={topic.status}
+              editable={!readOnly}
+              onChange={(s) => onStatus(topic.id, s)}
+            />
+          )}
 
           {!readOnly && onInsertToNotes && (
             <Button
@@ -282,8 +322,17 @@ export function TopicSectionContent({
   onInsertToNotes,
   resolveAuthorName = () => "",
   viewedAnchor = { kind: "loading" },
+  lifecycle = true,
+  emptyText = "No topics yet. Add what you'd like to focus on this session.",
+  draft,
+  rowClassName,
 }: TopicSectionContentProps) {
-  const [newBody, setNewBody] = useState("");
+  const [ownBody, setOwnBody] = useState("");
+  const newBody = draft ? draft.value : ownBody;
+  const setNewBody = draft ? draft.onChange : setOwnBody;
+  // An external draft's owner clears it once the add lands.
+  const clearOwnBody = () => setOwnBody("");
+  const [creating, setCreating] = useState(false);
   const [activeId, setActiveId] = useState<Id | null>(null);
 
   const sensors = useSensors(
@@ -311,11 +360,18 @@ export function TopicSectionContent({
   };
 
   const add = () => {
-    if (addDisabled) return;
+    if (addDisabled || creating) return;
     const trimmed = newBody.trim();
     if (!trimmed) return;
-    onCreate(trimmed);
-    setNewBody("");
+    const result = onCreate(trimmed);
+    if (!(result instanceof ResultAsync)) {
+      clearOwnBody();
+      return;
+    }
+    setCreating(true);
+    void result
+      .match(clearOwnBody, () => undefined)
+      .finally(() => setCreating(false));
   };
 
   // Grow the add-topic input with its content up to MAX_ADD_ROWS, then scroll.
@@ -337,6 +393,8 @@ export function TopicSectionContent({
       onDelete={onDelete}
       onStatus={onStatus}
       onInsertToNotes={onInsertToNotes}
+      lifecycle={lifecycle}
+      rowClassName={rowClassName}
     />
   ));
 
@@ -344,9 +402,7 @@ export function TopicSectionContent({
     <div className="space-y-2">
       {topics.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border py-6 px-4 text-center">
-          <p className="text-sm text-muted-foreground/60 italic">
-            No topics yet. Add what you&apos;d like to focus on this session.
-          </p>
+          <p className="text-sm text-muted-foreground/60 italic">{emptyText}</p>
         </div>
       ) : readOnly ? (
         <div className="space-y-2">{rows}</div>
@@ -360,21 +416,23 @@ export function TopicSectionContent({
         >
           <div className="space-y-2">{rows}</div>
 
-          <DragOverlay>
-            {activeTopic ? (
-              <div className="flex items-start gap-2 rounded-xl border border-border-hover bg-card px-2 py-2 shadow-popover">
-                <GripVertical className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/40" />
-                <Avatar className="mt-0.5 h-6 w-6 shrink-0">
-                  <AvatarFallback className="bg-muted text-[10px] font-medium text-muted-foreground">
-                    {nameInitials(resolveAuthorName(activeTopic.user_id))}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="px-1.5 py-1 text-item leading-snug line-clamp-3">
-                  {activeTopic.body}
-                </span>
-              </div>
-            ) : null}
-          </DragOverlay>
+          <BodyPortal>
+            <DragOverlay>
+              {activeTopic ? (
+                <div className="flex items-start gap-2 rounded-xl border border-border-hover bg-card px-2 py-2 shadow-popover">
+                  <GripVertical className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/40" />
+                  <Avatar className="mt-0.5 h-6 w-6 shrink-0">
+                    <AvatarFallback className="bg-muted text-[10px] font-medium text-muted-foreground">
+                      {nameInitials(resolveAuthorName(activeTopic.user_id))}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="px-1.5 py-1 text-item leading-snug line-clamp-3">
+                    {activeTopic.body}
+                  </span>
+                </div>
+              ) : null}
+            </DragOverlay>
+          </BodyPortal>
         </DndContext>
       )}
 
@@ -400,7 +458,7 @@ export function TopicSectionContent({
             size="sm"
             className="h-9 shrink-0"
             aria-label="Add topic"
-            disabled={addDisabled || !newBody.trim()}
+            disabled={addDisabled || creating || !newBody.trim()}
             onClick={add}
           >
             <Plus className="h-4 w-4" />

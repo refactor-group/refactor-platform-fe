@@ -20,7 +20,7 @@ import {
   usualSlot,
 } from "@/lib/scheduling";
 import { firstNameOf, moveScopeTitle, repeatLabel, shortDay, whoSubline } from "@/lib/scheduling-copy";
-import { seriesSlotStart, sessionEndIn, sessionStartIn, timeOfDay, toSessionDate } from "@/lib/session-window";
+import { seriesSlotStart, sessionEndIn, sessionStartIn, timeOfDay, toSessionDate, weekdayDate } from "@/lib/session-window";
 import { formatWeekdayDate } from "@/lib/utils/date";
 import {
   type CoachingSession,
@@ -371,8 +371,8 @@ export function lastOccurrence(input: OccurrenceInput): Option<DateTime> {
 }
 
 export function lastSessionText(last: DateTime, start: DateTime): string {
-  const format = last.year === start.year ? "ccc, LLL d" : "ccc, LLL d, yyyy";
-  return `the last on ${last.toFormat(format)}`;
+  const date = last.year === start.year ? weekdayDate(last) : last.toFormat("ccc, LLL d, yyyy");
+  return `the last on ${date}`;
 }
 
 // ─── Payloads ────────────────────────────────────────────────────────

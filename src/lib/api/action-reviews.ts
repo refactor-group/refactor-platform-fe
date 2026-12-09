@@ -7,6 +7,7 @@ import { EntityApiError, Id, parseViewerMarker } from "@/types/general";
 import { DateTime } from "ts-luxon";
 import { ResultAsync, err, ok } from "neverthrow";
 import type { Option } from "@/types/option";
+import type { WireInstant } from "@/types/wire-instant";
 import { sessionGuard } from "@/lib/auth/session-guard";
 import { ApiResponse } from "./entity-api";
 
@@ -30,13 +31,14 @@ interface MarkActionReviewedWire {
 
 export const ActionReviewApi = {
   /**
-   * `POST /actions/{id}/review` (no body). Idempotent upsert of the caller's
-   * marker to now(); returns the prior value atomically.
+   * `POST /actions/{id}/review` with the `updated_at` the viewer was shown. The
+   * backend sets the caller's marker to the earlier of that and the action's
+   * current `updated_at`; returns the prior value atomically.
    */
-  markReviewed: (actionId: Id): ResultAsync<MarkActionReviewed, EntityApiError> => {
+  markReviewed: (actionId: Id, version: WireInstant): ResultAsync<MarkActionReviewed, EntityApiError> => {
     const url = `${ACTIONS_BASEURL}/${actionId}/review`;
     return ResultAsync.fromPromise(
-      sessionGuard.post<ApiResponse<MarkActionReviewedWire>>(url),
+      sessionGuard.post<ApiResponse<MarkActionReviewedWire>>(url, { updated_at: version }),
       (e) => EntityApiError.from("POST", url, e)
     ).andThen((res) => {
       const data = res.data.data;

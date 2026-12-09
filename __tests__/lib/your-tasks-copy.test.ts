@@ -1,18 +1,30 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
+import { wireInstantOf } from "@/types/wire-instant";
 import { TaskWindow } from "@/lib/briefing-window";
+import { type Preparation, PreparationKind } from "@/lib/session-readiness";
+import { ChangeKind, type PendingChange } from "@/lib/your-tasks-dialog-state";
 import {
+  actionSubline,
+  assigneesText,
   cardLabel,
   emptyLine,
   emptyTitle,
   headline,
   moreText,
+  prepareRowText,
+  prepareTitle,
+  railHeaderLine,
   rowSummaryParts,
   type SummaryPart,
   rowTime,
+  saveErrorMessage,
+  statusDurationText,
+  topicSaveErrorMessage,
   workThroughLabel,
 } from "@/lib/your-tasks-copy";
 import { type TaskSessionRow, type TopicsSummary, TopicsSummaryKind } from "@/lib/your-tasks";
+import { ItemStatus } from "@/types/general";
 import { None, Some } from "@/types/option";
 import { createMockEnrichedSession } from "../test-utils";
 
@@ -146,5 +158,99 @@ describe("workThroughLabel", () => {
     [3, "Work through them"],
   ])("for %i tasks", (count, label) => {
     expect(workThroughLabel(count)).toBe(label);
+  });
+});
+
+describe("dialog copy", () => {
+  const SET: Preparation = { kind: PreparationKind.Set };
+  const READY: Preparation = { kind: PreparationKind.Ready };
+  const review = (newCount: number): Preparation => ({ kind: PreparationKind.Review, newCount });
+
+  it.each<[string, Preparation, boolean, string]>([
+    ["Set", SET, false, "Add topics"],
+    ["Review 1", review(1), true, "Review 1 topic"],
+    ["Review 3", review(3), true, "Review 3 topics"],
+    ["Ready at open, no topics", READY, false, "Add topics"],
+    ["Ready at open, with topics", READY, true, "Review topics"],
+  ])("rail row for %s", (_, preparation, hasTopics, text) => {
+    expect(prepareRowText(preparation, hasTopics)).toBe(text);
+  });
+
+  it.each<[Preparation, string]>([
+    [SET, "Add topics for Ehab"],
+    [review(1), "Review Ehab's 1 topic"],
+    [review(2), "Review Ehab's 2 topics"],
+    [READY, "Prepare for Ehab"],
+  ])("pane title for %o", (preparation, title) => {
+    expect(prepareTitle(preparation, "Ehab")).toBe(title);
+  });
+
+  it.each([
+    [TaskWindow.Today, 2, "Today · 2 remaining"],
+    [TaskWindow.Today, 0, "Today · All done"],
+    [TaskWindow.ThisWeek, 1, "This week · 1 remaining"],
+    [TaskWindow.ThisWeek, 0, "This week · All done"],
+  ])("rail header for %s with %i left", (window, remaining, text) => {
+    expect(railHeaderLine(window, remaining)).toBe(text);
+  });
+
+  it.each<[string, boolean, string]>([
+    ["Friday", false, "Action due before Friday's 10:00 AM session with James"],
+    ["today", true, "Action due before today's 10:00 AM session with James"],
+  ])("action subline for %s", (_, today, text) => {
+    expect(actionSubline(FRI_10AM, today, "James")).toBe(text);
+  });
+});
+
+describe("saveErrorMessage", () => {
+  it.each<[string, PendingChange, string]>([
+    ["adding the topic", { kind: ChangeKind.MarkViewed, text: Some("Hiring") }, "Couldn't add the topic"],
+    ["marking viewed", { kind: ChangeKind.MarkViewed, text: None }, "Couldn't mark this reviewed"],
+    ["a status", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "Couldn't update the action"],
+    ["a due date", { kind: ChangeKind.DueDate, dueBy: FRI_10AM }, "Couldn't change the due date"],
+    ["the assignees", { kind: ChangeKind.Assignees, assigneeIds: [] }, "Couldn't change who is assigned"],
+    ["marking reviewed", { kind: ChangeKind.MarkReviewed, version: wireInstantOf(DateTime.now()) }, "Couldn't mark this reviewed"],
+  ])("words %s", (_, change, message) => {
+    expect(saveErrorMessage(change)).toBe(message);
+  });
+
+  it("words a topic edit separately", () => {
+    expect(topicSaveErrorMessage).toBe("Couldn't update the topic");
+  });
+});
+
+describe("assigneesText", () => {
+  it.each<[string, boolean, string[], string]>([
+    ["the viewer", true, [], "You"],
+    ["the other person", false, ["James"], "James"],
+    ["both", true, ["James"], "You and James"],
+  ])("names %s", (_, viewerAssigned, others, text) => {
+    expect(assigneesText(viewerAssigned, others)).toEqual(Some(text));
+  });
+
+  it("names nobody when nobody is assigned", () => {
+    expect(assigneesText(false, [])).toEqual(None);
+  });
+});
+
+describe("statusDurationText", () => {
+  const NOW = at("2026-08-18T10:00:00");
+  const daysAgo = (days: number) => NOW.minus({ days });
+
+  it.each<[number, string]>([
+    [0, "since today"],
+    [1, "for 1 day"],
+    [11, "for 11 days"],
+    [30, "for 30 days"],
+    [31, "since Jul 18"],
+  ])("%i days reads %s", (days, text) => {
+    expect(statusDurationText(daysAgo(days), NOW)).toBe(text);
+  });
+
+  it("counts calendar days in the user's zone, not UTC", () => {
+    const lateLastNight = DateTime.fromISO("2026-08-18T04:30:00Z");
+    expect(statusDurationText(lateLastNight, NOW)).toBe("for 1 day");
+    const earlyToday = DateTime.fromISO("2026-08-18T05:30:00Z");
+    expect(statusDurationText(earlyToday, NOW)).toBe("since today");
   });
 });

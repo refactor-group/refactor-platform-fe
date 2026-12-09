@@ -323,17 +323,18 @@ As the coach, with the seed restored:
 
 ## 4. Part C (PR 3): the work-through dialog
 
-Start each case from the restored seed (A back in Review), opening the dialog with "Work through them" on the today card unless the case says otherwise.
+Start each case from the restored seed (A back in Review, reviews reset), opening the dialog with "Work through them" on the today card unless the case says otherwise.
 
 ### Case 4.1: opening and the rail
 
 **Pass:**
-- The rail title is "Your tasks", with "Today · 7 remaining" under it.
+- The rail title is "Your tasks", with "Today · 10 remaining" under it.
 - Group headers, each with a small avatar: "{A} · {time}", "{B} · {time}", "{C} · {time}", "{G} · {time}", in start order.
-- Rows under A: "Review 2 topics", then A1's body, then A2's body (oldest due first). Under B: "Add topics". Under C: C1's body. Under G: "Add topics", then G1's body.
+- Rows under A: "Review 2 topics", then A1, A3, A4, A5, A7 and A2 by body (oldest due first, ties by creation). Under B: "Add topics". Under C: C1's body. Under G: "Add topics", then G1's body.
 - Long action bodies sit on one line, truncated.
-- Every row has an empty circle.
-- The position reads "1 of 7": seven steps, with the four headers not counted.
+- Every row has an empty circle except A4's, which has a check: the coach reviewed it, so it is done at open and doesn't count as remaining.
+- A7's row ends in a 6px accent dot: it changed since the coach reviewed it. No other row has one.
+- The position reads "1 of 11": eleven steps, with the four headers not counted.
 - Clicking any row goes to that step.
 - The next arrow from A's last row goes to B's "Add topics", crossing the group header. The previous arrow comes back.
 - Opened from the this week card instead, the header reads "This week · 3 remaining", and headers read like "{F} · {EEE} 2:00 PM".
@@ -341,11 +342,11 @@ Start each case from the restored seed (A back in Review), opening the dialog wi
 ### Case 4.2: the step list is fixed at open
 
 1. Open the dialog.
-2. In another tab, as the coach, create an action at B's last-week session, assigned to the coach, due today.
+2. In another tab, as the coach, create an action at B's last-week session, due today.
 
 **Pass:**
 - The open dialog doesn't gain a step, and no row moves or disappears.
-- Close and reopen: B's group now holds the new action.
+- Close and reopen: B's group now holds the new action, with a check (the coach created it, which reviews it).
 
 Delete the new action.
 
@@ -358,7 +359,7 @@ Go to A's "Review 2 topics" step.
 - Reschedule A to 30 minutes from now and reopen: the subline reads "Today {time} · in 30 min" (or the current minutes).
 - The topic list matches A's session page: the same topics, author badges and "new" marker. Add, edit, remove and reorder all work.
 - There are no Open, Discussed or Deferred controls, and no insert-to-notes.
-- Below the list, an "Open session" link.
+- Below the list, an "Open session" link with the external-link icon.
 - Opened from the this week card, a Prepare subline reads like "Thu 10:00 AM".
 
 ### Case 4.4: Prepare, Set
@@ -368,9 +369,9 @@ Go to B's "Add topics" step.
 **Pass:**
 - Title "Add topics for {B}".
 - The list is empty, reading "No topics yet. Add what you want to cover with {B}."
-- Mark prepared is disabled.
-- Type a topic into the add field without pressing Add: Mark prepared becomes enabled.
-- Press Mark prepared: the topic is added, and the step shows done.
+- Mark reviewed is disabled.
+- Type a topic into the add field without pressing Add: Mark reviewed becomes enabled.
+- Press Mark reviewed: the topic is added, and the step shows done.
 
 ### Case 4.5: adding a topic doesn't finish the step
 
@@ -378,23 +379,23 @@ Go to G's "Add topics" step. Add a topic with the Add button (or Enter).
 
 **Pass:**
 - The topic appears in the list.
-- The step stays open: its circle stays empty, the remaining count doesn't change, and Mark prepared is enabled.
-- The step finishes only when Mark prepared is pressed.
+- The step stays open: its circle stays empty, the remaining count doesn't change, and Mark reviewed is enabled.
+- The step finishes only when Mark reviewed is pressed.
 
-### Case 4.6: Mark prepared
+### Case 4.6: Mark reviewed on a topics step
 
-On A's "Review 2 topics" step, press Mark prepared.
+On A's "Review 2 topics" step, press Mark reviewed.
 
 **Pass:**
-- A's "Review 2 topics" row's circle becomes a check, and the lead reads "Prepared.".
+- A's "Review 2 topics" row's circle becomes a check, and the lead is empty: only the position and the arrows remain.
 - The remaining count drops by 1.
 - After about 600ms, the dialog moves to A1's step.
-- Close the dialog: A's week grid card shows **✓ Ready** and A's row reads "Topics ready · Review 2 actions due".
+- Close the dialog: A's week grid card shows **✓ Ready** and A's row reads "Topics ready · Review 5 actions due".
 - Open A's session page: its topics are no longer marked new.
 
 ### Case 4.7: leaving a Prepare step doesn't mark topics seen
 
-Restore A (Back to Review). Open the dialog on A's "Review" step, then go to another step without pressing Mark prepared. Close the dialog.
+Restore A (Back to Review). Open the dialog on A's "Review" step, then go to another step without pressing Mark reviewed. Close the dialog.
 
 **Pass:**
 - A's row still reads "Review {n} new topics", and A's week grid pill still shows **Prepare**.
@@ -406,7 +407,7 @@ On B's "Add topics" step:
 
 **Pass:**
 - Type a topic and press Enter in the add field: the topic is added. The step isn't confirmed and stays open.
-- Click an empty part of the pane (outside any field, button or link) and press Enter: the step is confirmed, as with Mark prepared.
+- Click an empty part of the pane (outside any field, button or link) and press Enter: the step is confirmed, as with Mark reviewed.
 
 ### Case 4.9: Action due
 
@@ -414,35 +415,43 @@ Go to A1's step.
 
 **Pass:**
 - The title is A1's body, wrapping to at most three lines.
-- Subline "For today's {time} session with {A}".
+- Subline "Action due before today's {time} session with {A}".
 - A field card with five rows:
-  - **Status:** the status control reading Not started, then "since {MMM d}".
-  - **Due:** A1's due date in amber with "· 2 days overdue", and "Change" at the right.
-  - **With:** A's avatar and full name.
-  - **Goal:** the linked goal's title. Clicking it opens that goal.
-  - **From:** "Session on {MMM d}", the date of last week's A session. Clicking it opens that session with its Actions panel.
+  - **Status:** the status control reading Not started, then "for {n} days", the calendar days since the status last changed ("since today" on the same day, "for 1 day", and "since {MMM d}" past 30 days).
+  - **Due:** the action card's date pill (calendar icon, A1's due date, caret), then "2 days overdue" in amber.
+  - **Assigned to:** the assignee picker with your avatar and a chevron, then "You". With A also assigned it reads "You and {A's first name}"; with nobody assigned the picker reads "Unassigned" and no names follow. On a phone each picker row is at least 44px tall.
+  - **Goal:** the linked goal's title. Clicking it opens that goal in a new tab.
+  - **From:** "Session on {MMM d}", the date of last week's A session. Clicking it opens that session with its Actions panel in a new tab.
 - On A2's step: Due reads the date with amber "Today". There is no Goal row.
-- Opened from the this week card, D1's subline reads "For {weekday}'s 10:00 AM session with {D}".
+- On A3's step: Status reads Completed, and the lead is still "Mark reviewed": a completed action is a task until it's reviewed.
+- On A4's step: the circle is a check and the lead is empty.
+- On every action step, the lead is "Mark reviewed", never "Mark completed".
+- Opened from the this week card, D1's subline reads "Action due before {weekday}'s 10:00 AM session with {D}".
 
-### Case 4.10: Mark completed
+### Case 4.10: Mark reviewed
 
-On A1's step, press Mark completed.
+On A1's step, press Mark reviewed.
 
 **Pass:**
-- A1's circle becomes a check. The lead reads "Completed. Change the status to reopen it.".
-- After about 600ms the dialog moves to A2's step.
-- On the Actions page, A1 is Completed.
+- A1's circle becomes a check. The lead is empty.
+- In DevTools › Network, `POST /actions/{A1's id}/review` was sent, and no action update.
+- After about 600ms the dialog moves to A3's step.
+- On the Actions page, A1 is still Not started.
+- On A3's step (Completed), press Mark reviewed: a check, an empty lead, and A3 stays Completed.
+- Close the dialog: A's row reads "Review 2 new topics and 3 actions due".
 
-### Case 4.11: body changes don't advance
+### Case 4.11: body changes review the step without advancing
 
 On A2's step:
 
 **Pass:**
-- Set On hold from the status menu: the step is done with "On hold. Change the status to reopen it.", and the dialog stays on A2.
-- Set Won't do: "Closed. Change the status to reopen it.", and it stays.
-- Set In progress: the step reopens; the circle is empty and Mark completed is back.
-- Change the due date to tomorrow: "Moved to {MMM d}.", with tomorrow's date. "Change" is still shown. The dialog stays.
-- Change it back to today: the step reopens.
+- Set On hold from the status menu: the circle becomes a check, the lead empties, and the dialog stays on A2.
+- Set In progress: the step stays done, with its check and an empty lead. A review can't be undone; the dialog doesn't reopen it.
+- On A5's step (still open), change the due date to tomorrow: a check and an empty lead, and the dialog stays. The date pill is still shown, with no amber text.
+- On A1's step (still open), open Assigned to, add A, then remove yourself: the circle becomes a check and the lead empties. The names read "{A's first name}". The dialog stays on A1. There is no "Reassigned" or "Nobody is assigned" hint.
+- Close and reopen the dialog: A1 is still listed under A, with a check. Removing yourself doesn't take an action out of the set.
+
+Restore A2's status, A5's due date and A1's assignees, then Reset reviews.
 
 ### Case 4.12: the next unfinished step wraps
 
@@ -461,20 +470,22 @@ Finish every step.
 
 ### Case 4.14: errors are toasts
 
-1. Block `*/actions/*` (the single action's URL; the card's list request doesn't match it). On A1's step, press Mark completed.
+1. Block `*/actions/*/review`. On A1's step, press Mark reviewed.
 
 **Pass:**
-- An error toast "Couldn't update the action" with Try again. No banner inside the dialog.
-- The step rolls back to open, with an empty circle and Mark completed.
-- Remove the block and click Try again: it saves, the step is done, and the toast goes away.
+- An error toast "Couldn't mark this reviewed" with Try again. No banner inside the dialog.
+- The step rolls back to open, with an empty circle and Mark reviewed.
+- Remove the block and click Try again: it saves, the step shows a check and an empty lead, and the toast goes away.
+
+   Then block `*/actions/*` and, on A2's step, set On hold. **Pass:** "Couldn't update the action" with Try again, and the step rolls back to open.
 
 2. Block `*/coaching_sessions/*/topics`. On B's step, type a topic and press Add.
 
 **Pass:** an error toast "Couldn't add the topic". The typed text stays in the field. Remove the block and click Try again: the topic is added.
 
-3. Block `*/coaching_sessions/*/view`. On B's step, press Mark prepared.
+3. Block `*/coaching_sessions/*/view`. On B's step, press Mark reviewed.
 
-**Pass:** an error toast "Couldn't mark this prepared". The step stays open. Remove the block and click Try again: it saves.
+**Pass:** an error toast "Couldn't mark this reviewed". The step stays open. Remove the block and click Try again: it saves.
 
 4. Block `*/coaching_sessions/*/topics/*`. On A's step, edit a topic's text and save it.
 
@@ -490,9 +501,20 @@ Open the dialog. In another tab, as the coach, cancel G's today session and dele
 
 **Pass:**
 - G's steps and C1's step stay in the rail and count as done (checks).
-- Each reads "This no longer needs you.".
+- Each reads "This no longer needs you." in muted text where the body would be.
+- Those steps show no topic list or fields, and the footer lead is empty.
 
 Restore G's session and C1.
+
+### Case 4.15b: the Changed marker
+
+**Pass:**
+- On A7's step, a "Changed" pill sits beside the subline, in the accent tint of the topics' "New" marker. A1's step has no pill: A1 was never reviewed, so it is simply due.
+- Press Mark reviewed on A7: the pill and A7's rail dot go once the step shows its check.
+- Press Mark reviewed on A1 and stay on the step. In another tab, as A, edit A1's body. Without a reload, A1's step reopens: the circle is empty, the lead is "Mark reviewed", the "Changed" pill shows and A1's rail row ends in the accent dot.
+- On a status change instead of Mark reviewed (A1 again, after A edits it once more), the pill and dot clear the same way.
+
+Reset reviews.
 
 ### Case 4.16: a session starts while the dialog is open
 
@@ -500,14 +522,14 @@ Run the Starting soon variant and open the dialog before B starts. Wait until B 
 
 **Pass:**
 - B's step stays, unchanged, and still counts as remaining.
-- Its body keeps working: you can add a topic and press Mark prepared.
+- Its body keeps working: you can add a topic and press Mark reviewed.
 
 ### Case 4.17: closing
 
 **Pass:**
 - The Close button, Escape and a click on the scrim each close the dialog, with no confirmation.
 - Type text into an add field, don't add it, close and reopen: the text is gone.
-- Clicking "Open session", the Goal link or the From link leaves the dashboard and closes the dialog.
+- "Open session", the Goal link and the From link each show the external-link icon and open in a new tab. The dialog stays open on the same step.
 - Going back to the dashboard: the dialog doesn't reopen.
 
 ### Case 4.18: keyboard and screen reader
@@ -528,13 +550,15 @@ At 360×740:
 **Pass:**
 - The dialog is full screen, with the top bar "Your tasks · {k} of {n}".
 - The rail header line ("Today · {n} remaining") sits above the step title.
-- The footer on every step is the back arrow, the confirm at full width, then the next arrow.
+- The footer on a step not done is the back arrow, the confirm at full width, then the next arrow. On a done step, the two arrows alone.
+- A 20px mark sits before the step title: an empty circle while the step is not done. VoiceOver reads the title with "Not done".
+- Press Mark reviewed: the mark becomes the green check disc and VoiceOver reads "Done". The top bar's position has no check beside it.
 - Topic rows and field card rows are at least 48px tall.
 - Nothing scrolls sideways.
 
 ### Case 4.20: Dark
 
-**Pass:** the rail, group headers, circles and checks, the field card, the amber due text and the toasts are all legible. No light-only colors show through.
+**Pass:** the rail, group headers, circles and checks, the rail's changed dot, the "Changed" pill, the field card, the amber due text and the toasts are all legible. No light-only colors show through.
 
 ### Case 4.21: Prepare topics loading
 
@@ -562,22 +586,53 @@ Click **Prepare** on B's week grid card.
 **Pass:**
 - A one-step dialog opens, titled "Prepare".
 - Under the title, a person header: B's avatar and name, with the session's date and time.
-- One rail row, not grouped: "Add topics" with an empty circle. (On A's card it reads "Review 2 topics".)
+- One rail row, not grouped: "Add topics" with an empty circle. (On A's card it reads "Review 2 topics".) The row is a button.
 - Position "1 of 1", with both arrows disabled.
-- The body, Mark prepared and the done state are as in section 4 (Part C). After Mark prepared, the lead reads "Prepared.", then "Close".
+- The body, Mark reviewed and the done state are as in section 4 (Part C). After Mark reviewed, the lead is empty, then "Close".
 - Close the dialog: B's pill shows **✓ Ready** without a reload.
 
 ### Case 5.2: another week
 
 Page the week grid to next week and click **Prepare** on J's card.
 
-**Pass:** the same one-step dialog opens for J. Mark prepared works, and J's pill turns Ready.
+**Pass:** the same one-step dialog opens for J. Mark reviewed works, and J's pill turns Ready.
+
+### Case 5.2b: a session two weeks out
+
+Schedule a session for H two weeks from today, with no topics. H has no session today or this week.
+
+**Pass:** H's **Prepare** pill opens the dialog with "Add topics", then H1. The position reads "1 of 2".
+
+Cancel H's new session.
+
+### Case 5.2c: a slow load
+
+Throttle the network to Slow 3G and reload. Once the week grid shows, click **Prepare** on B's card.
+
+**Pass:**
+- The dialog opens at once, titled "Prepare", with quiet placeholder bars and no spinner.
+- It fills in with B's step without flashing or reopening.
+- Click **Prepare** again and press Escape before it fills in: the dialog closes.
+
+Remove the throttle.
 
 ### Case 5.3: a started session
 
 Reschedule B to have started 5 minutes ago, with no topics.
 
 **Pass:** B's Prepare pill opens B's session page, not the dialog.
+
+### Case 5.3b: a session with actions due
+
+Click **Prepare** on A's week grid card (A in Review, reviews reset).
+
+**Pass:**
+- The rail lists "Review 2 topics", then A1, A3, A4, A5, A7 and A2: the same actions, in the same order, as under A in the Your tasks dialog (Case 4.1). The position reads "1 of 7".
+- A4 has a check and an empty lead; the others are open with "Mark reviewed". A7 has the "Changed" pill and the rail dot.
+- Mark reviewed works as in Case 4.10.
+- On desktop, clicking a rail row goes to that step, as in the Your tasks dialog. The rail's checks and A7's dot are unchanged.
+
+Reset reviews.
 
 ### Case 5.4: the Ready pill
 

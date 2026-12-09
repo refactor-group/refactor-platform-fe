@@ -70,7 +70,7 @@ function useLastLoaded(scope: string, state: YourTasksState): YourTasksState {
   return last.scope === scope ? last.state : LOADING;
 }
 
-function mergeHistory(...lists: CoachingSession[][]): CoachingSession[] {
+export function mergeHistory(...lists: CoachingSession[][]): CoachingSession[] {
   return [...new Map(lists.flat().map((s) => [s.id, s])).values()];
 }
 

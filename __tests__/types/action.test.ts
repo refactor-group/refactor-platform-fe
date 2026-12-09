@@ -4,6 +4,7 @@ import { SortOrder } from '@/types/sorting'
 import { ItemStatus } from '@/types/general'
 import { Some, None } from '@/types/option'
 import { DateTime } from 'ts-luxon'
+import { wireInstantOf } from '@/types/wire-instant'
 import type { Action } from '@/types/action'
 
 const makeAction = (id: string, createdAt: string, updatedAt: string): Action => ({
@@ -17,6 +18,7 @@ const makeAction = (id: string, createdAt: string, updatedAt: string): Action =>
   due_by: Some(DateTime.now()),
   created_at: DateTime.fromISO(createdAt),
   updated_at: DateTime.fromISO(updatedAt),
+  updated_at_wire: wireInstantOf(DateTime.fromISO(updatedAt)),
   assignee_ids: [],
   viewer_last_reviewed_at: None,
 })

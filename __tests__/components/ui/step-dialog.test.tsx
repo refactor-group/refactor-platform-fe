@@ -504,29 +504,29 @@ describe("StepDialog phone stepper footer", () => {
 
   it("puts the confirm between the back and next arrows, with no Next pill", () => {
     viewport(false);
-    renderDialog({ mobileFooter: MobileFooterLayout.Stepper, lead: confirm({ label: "Mark prepared" }) });
+    renderDialog({ mobileFooter: MobileFooterLayout.Stepper, lead: confirm({ label: "Mark reviewed" }) });
     const names = within(footerOf()).getAllByRole("button").map((button) => button.getAttribute("aria-label") ?? button.textContent);
-    expect(names).toEqual(["Previous step", "Mark prepared", "Next step"]);
+    expect(names).toEqual(["Previous step", "Mark reviewed", "Next step"]);
     expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
   });
 
   it("steps forward and confirms from the footer", () => {
     viewport(false);
-    const lead = confirm({ label: "Mark prepared" });
+    const lead = confirm({ label: "Mark reviewed" });
     const props = renderDialog({ mobileFooter: MobileFooterLayout.Stepper, lead });
     fireEvent.click(screen.getByRole("button", { name: "Next step" }));
-    fireEvent.click(screen.getByRole("button", { name: "Mark prepared" }));
+    fireEvent.click(screen.getByRole("button", { name: "Mark reviewed" }));
     expect(props.onNext.some && props.onNext.val).toHaveBeenCalledTimes(1);
     expect(lead.kind === "confirm" && lead.onConfirm).toHaveBeenCalledTimes(1);
   });
 
   it("disables next on the last step and shows a hint between the arrows", () => {
     viewport(false);
-    renderDialog({ mobileFooter: MobileFooterLayout.Stepper, onNext: None, lead: { kind: "hint", text: "Prepared." } });
+    renderDialog({ mobileFooter: MobileFooterLayout.Stepper, onNext: None, lead: { kind: "hint", text: "Nothing to do here." } });
     const footer = footerOf();
     expect(within(footer).getByRole("button", { name: "Next step" })).toBeDisabled();
     const children = Array.from(footer.children);
-    const hint = within(footer).getByText("Prepared.");
+    const hint = within(footer).getByText("Nothing to do here.");
     expect(children.indexOf(hint)).toBe(1);
     expect(children).toHaveLength(3);
     expect(screen.queryByRole("button", { name: "Schedule session" })).not.toBeInTheDocument();

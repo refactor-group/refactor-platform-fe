@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { renderHook, act } from "@testing-library/react";
 import { DateTime } from "ts-luxon";
+import { wireInstantOf } from "@/types/wire-instant";
 import { Some, None } from "@/types/option";
 import { ItemStatus } from "@/types/general";
 import type { Action } from "@/types/action";
@@ -80,6 +81,7 @@ function makeAction(overrides: Partial<Action> = {}): Action {
     due_by: Some(now.plus({ days: 7 })),
     created_at: now,
     updated_at: now,
+    updated_at_wire: wireInstantOf(now),
     assignee_ids: [],
     viewer_last_reviewed_at: None,
     ...overrides,

@@ -13,7 +13,7 @@ import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant } from "@/com
 import type { MenuPerson } from "@/components/ui/open-session/types";
 import { useCoachingSessionSeries } from "@/lib/api/coaching-session-series";
 import { relativeDayText } from "@/lib/scheduling-copy";
-import { seriesSlotStart, sessionStartIn } from "@/lib/session-window";
+import { seriesSlotStart, sessionStartIn, weekdayDate } from "@/lib/session-window";
 import { type CoachingSession, isPastSession } from "@/types/coaching-session";
 import {
   type CoachingSessionSeries,
@@ -58,7 +58,7 @@ interface Fact {
 /** "Tue, Nov 10 · 4:30 PM", with ", 2027" after the date when it isn't this year. */
 function sessionRowText(start: DateTime, now: DateTime): string {
   const year = start.year === now.setZone(start.zone).year ? "" : start.toFormat(", yyyy");
-  return `${start.toFormat("ccc, LLL d")}${year} · ${start.toFormat("h:mm a")}`;
+  return `${weekdayDate(start)}${year} · ${start.toFormat("h:mm a")}`;
 }
 
 /** Past sessions are previous; the first one after them is the soonest. */

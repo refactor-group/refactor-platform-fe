@@ -5,6 +5,7 @@ import {
   mockRelationship,
   sessionParticipants,
   MOCK_USER_ID,
+  json,
 } from './helpers'
 
 // Chromium only: run with --project=chromium.
@@ -68,8 +69,6 @@ const NEAREST: Record<string, ReturnType<typeof session>[]> = {
     session('e6', 'rel-e', '2026-08-18T15:00:00', 'Session 6'),
   ],
 }
-
-const json = (data: unknown) => ({ status: 200, contentType: 'application/json', body: JSON.stringify({ data }) })
 
 /** `relationshipId` is the raw `coaching_relationship_ids` value: one id for a person's window. */
 type NearestRequest = { relationshipId: string; around: string; before: string; after: string }
