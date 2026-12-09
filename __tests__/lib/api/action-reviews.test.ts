@@ -9,6 +9,7 @@ vi.mock("@/site.config", () => ({
 }));
 
 const REVIEW_URL = "http://localhost:4000/actions/a-1/review";
+const SHOWN = DateTime.fromISO("2026-12-09T14:30:00Z", { setZone: true });
 
 const respond = (previous: string | null) => {
   const requests: Request[] = [];
@@ -25,16 +26,16 @@ const respond = (previous: string | null) => {
 };
 
 describe("ActionReviewApi.markReviewed", () => {
-  it("POSTs to the action's /review sub-route with no body", async () => {
+  it("POSTs the shown version to the action's /review sub-route", async () => {
     const requests = respond(null);
-    await ActionReviewApi.markReviewed("a-1");
+    await ActionReviewApi.markReviewed("a-1", SHOWN);
     expect(requests).toHaveLength(1);
-    expect(await requests[0].text()).toBe("");
+    expect(await requests[0].json()).toEqual({ updated_at: "2026-12-09T14:30:00.000Z" });
   });
 
   it("wraps a present previous marker in Some", async () => {
     respond("2026-12-01T09:00:00Z");
-    const r = await ActionReviewApi.markReviewed("a-1");
+    const r = await ActionReviewApi.markReviewed("a-1", SHOWN);
     expect(r.previousLastReviewedAt.some && r.previousLastReviewedAt.val.toMillis()).toBe(
       DateTime.fromISO("2026-12-01T09:00:00Z").toMillis()
     );
@@ -43,7 +44,7 @@ describe("ActionReviewApi.markReviewed", () => {
 
   it("maps a null previous marker (first review) to None", async () => {
     respond(null);
-    const r = await ActionReviewApi.markReviewed("a-1");
+    const r = await ActionReviewApi.markReviewed("a-1", SHOWN);
     expect(r.previousLastReviewedAt.none).toBe(true);
   });
 });

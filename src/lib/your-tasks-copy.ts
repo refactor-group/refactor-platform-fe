@@ -215,7 +215,7 @@ export function assigneesText(viewerAssigned: boolean, otherFirstNames: string[]
 
 export const topicSaveErrorMessage = "Couldn't update the topic";
 export const topicAddErrorMessage = "Couldn't add the topic";
-const markReviewedErrorMessage = "Couldn't mark this reviewed";
+export const markReviewedErrorMessage = "Couldn't mark this reviewed";
 
 export function saveErrorMessage(change: PendingChange): string {
   switch (change.kind) {
