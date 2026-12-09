@@ -59,11 +59,14 @@ export interface SelectionBubbleMenuProps {
   editor?: Editor | null;
   /** Routes the trimmed selection to a panel section's add-flow. */
   onAddAs: (section: PanelSection, selectedText: string) => void;
+  /** Sections the viewer can't add to; their "Add as …" buttons are hidden. */
+  lockedSections?: readonly PanelSection[];
 }
 
 export function SelectionBubbleMenu({
   editor: providedEditor,
   onAddAs,
+  lockedSections = [],
 }: SelectionBubbleMenuProps) {
   const editor = useTiptapEditor(providedEditor);
   const [dismissed, setDismissed] = useState(false);
@@ -201,35 +204,41 @@ export function SelectionBubbleMenu({
 
         <Separator orientation="vertical" />
 
-        <Button
-          type="button"
-          onClick={() => handleAddAs(PanelSection.Actions)}
-          tooltip="Add as Action"
-          data-style="ghost"
-          aria-label="Add as Action"
-        >
-          <ListPlus className="tiptap-button-icon" />
-        </Button>
+        {!lockedSections.includes(PanelSection.Actions) && (
+          <Button
+            type="button"
+            onClick={() => handleAddAs(PanelSection.Actions)}
+            tooltip="Add as Action"
+            data-style="ghost"
+            aria-label="Add as Action"
+          >
+            <ListPlus className="tiptap-button-icon" />
+          </Button>
+        )}
 
-        <Button
-          type="button"
-          onClick={() => handleAddAs(PanelSection.Agreements)}
-          tooltip="Add as Agreement"
-          data-style="ghost"
-          aria-label="Add as Agreement"
-        >
-          <Handshake className="tiptap-button-icon" />
-        </Button>
+        {!lockedSections.includes(PanelSection.Agreements) && (
+          <Button
+            type="button"
+            onClick={() => handleAddAs(PanelSection.Agreements)}
+            tooltip="Add as Agreement"
+            data-style="ghost"
+            aria-label="Add as Agreement"
+          >
+            <Handshake className="tiptap-button-icon" />
+          </Button>
+        )}
 
-        <Button
-          type="button"
-          onClick={() => handleAddAs(PanelSection.Goals)}
-          tooltip="Add as Goal"
-          data-style="ghost"
-          aria-label="Add as Goal"
-        >
-          <Target className="tiptap-button-icon" />
-        </Button>
+        {!lockedSections.includes(PanelSection.Goals) && (
+          <Button
+            type="button"
+            onClick={() => handleAddAs(PanelSection.Goals)}
+            tooltip="Add as Goal"
+            data-style="ghost"
+            aria-label="Add as Goal"
+          >
+            <Target className="tiptap-button-icon" />
+          </Button>
+        )}
 
         <Separator orientation="vertical" />
 
