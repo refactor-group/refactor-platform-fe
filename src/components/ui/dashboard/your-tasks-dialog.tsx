@@ -71,6 +71,7 @@ function StepBody({ model, viewerId, timezone, locale, onClose }: StepBodyProps)
           now={model.now}
           onStatusChange={model.onStatusChange}
           onDueDateChange={model.onDueDateChange}
+          onAssigneesChange={model.onAssigneesChange}
           viewerId={viewerId}
           timezone={timezone}
           locale={locale}

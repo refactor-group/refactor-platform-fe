@@ -1,10 +1,10 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { YourTasksActionStep } from "@/components/ui/dashboard/your-tasks-action-step";
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
 import type { Action } from "@/types/action";
 import { None, Some } from "@/types/option";
-import { CHICAGO, NOW, VIEWER, dueAction, local } from "../../../lib/your-tasks-fixtures";
+import { CHICAGO, NOW, OTHER, VIEWER, dueAction, local } from "../../../lib/your-tasks-fixtures";
 import { SESSION, clickLink } from "./your-tasks-dialog-fixtures";
 import { createMockGoal } from "../../../test-utils";
 
@@ -33,6 +33,7 @@ vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO
 
 function renderStep(action: Action = dueAction(), done = false) {
   const onClose = vi.fn();
+  const onAssigneesChange = vi.fn();
   render(
     <YourTasksActionStep
       action={action}
@@ -41,13 +42,20 @@ function renderStep(action: Action = dueAction(), done = false) {
       now={NOW}
       onStatusChange={vi.fn()}
       onDueDateChange={vi.fn()}
+      onAssigneesChange={onAssigneesChange}
       viewerId={VIEWER}
       timezone={CHICAGO}
       locale="us"
       onClose={onClose}
     />
   );
-  return { onClose };
+  return { onClose, onAssigneesChange };
+}
+
+function assignedToRow(): HTMLElement {
+  const row = screen.getByText("Assigned to").parentElement;
+  if (!row) throw new Error("No Assigned to row");
+  return row;
 }
 
 describe("YourTasksActionStep", () => {
@@ -65,7 +73,7 @@ describe("YourTasksActionStep", () => {
   it("shows the status control and when the status last changed", () => {
     renderStep();
     expect(screen.getByRole("button", { name: "Status: In Progress" })).toBeInTheDocument();
-    expect(screen.getByText("since Aug 12")).toBeInTheDocument();
+    expect(screen.getByText("for 6 days")).toBeInTheDocument();
   });
 
   it("shows an overdue date in amber with the days overdue", () => {
@@ -97,10 +105,40 @@ describe("YourTasksActionStep", () => {
     expect(screen.getByRole("grid")).toBeInTheDocument();
   });
 
-  it("shows the other person's avatar and full name", () => {
+  it("labels the assignees row Assigned to, with the picker and the names, and has no With row", () => {
+    renderStep(dueAction({ assignee_ids: [VIEWER, OTHER] }));
+    const row = assignedToRow();
+    expect(within(row).getByRole("button", { name: "Assignees" })).toBeInTheDocument();
+    expect(within(row).getByText("You and Priya")).toBeInTheDocument();
+    expect(screen.queryByText("With")).not.toBeInTheDocument();
+  });
+
+  it("names only the viewer when they alone are assigned", () => {
     renderStep();
-    expect(screen.getByText("Priya Raman")).toBeInTheDocument();
-    expect(screen.getByText("PR")).toBeInTheDocument();
+    expect(within(assignedToRow()).getByText("You")).toBeInTheDocument();
+  });
+
+  it("shows no names when nobody is assigned; the picker says Unassigned", () => {
+    renderStep(dueAction({ assignee_ids: [] }));
+    const row = assignedToRow();
+    expect(within(row).getByText("Unassigned")).toBeInTheDocument();
+    expect(row).not.toHaveTextContent("You");
+  });
+
+  it("removes the viewer through the picker with the new assignee ids", () => {
+    const { onAssigneesChange } = renderStep(dueAction({ assignee_ids: [VIEWER, OTHER] }));
+    fireEvent.click(screen.getByRole("button", { name: "Assignees" }));
+    fireEvent.click(screen.getByRole("option", { name: /Jim/ }));
+    expect(onAssigneesChange).toHaveBeenCalledWith([OTHER]);
+  });
+
+  it("gives the picker rows a 44px phone tap height and keeps the desktop height", () => {
+    renderStep();
+    fireEvent.click(screen.getByRole("button", { name: "Assignees" }));
+    screen.getAllByRole("option").forEach((option) => {
+      expect(option).toHaveClass("min-h-11", "sm:min-h-9");
+      expect(option).not.toHaveClass("min-h-9");
+    });
   });
 
   it("links the goal to the session's Goals panel", () => {

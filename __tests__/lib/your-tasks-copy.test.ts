@@ -5,6 +5,7 @@ import { type Preparation, PreparationKind } from "@/lib/session-readiness";
 import { ChangeKind, type PendingChange } from "@/lib/your-tasks-dialog-state";
 import {
   actionSubline,
+  assigneesText,
   cardLabel,
   emptyLine,
   emptyTitle,
@@ -13,10 +14,12 @@ import {
   prepareRowText,
   prepareTitle,
   railHeaderLine,
+  reassignedHint,
   rowSummaryParts,
   type SummaryPart,
   rowTime,
   saveErrorMessage,
+  statusDurationText,
   topicSaveErrorMessage,
   workThroughLabel,
 } from "@/lib/your-tasks-copy";
@@ -205,11 +208,58 @@ describe("saveErrorMessage", () => {
     ["marking viewed", { kind: ChangeKind.MarkPrepared, text: None }, "Couldn't mark this prepared"],
     ["a status", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "Couldn't update the action"],
     ["a due date", { kind: ChangeKind.DueDate, dueBy: FRI_10AM }, "Couldn't change the due date"],
+    ["the assignees", { kind: ChangeKind.Assignees, assigneeIds: [], viewerId: "me" }, "Couldn't update the action"],
   ])("words %s", (_, change, message) => {
     expect(saveErrorMessage(change)).toBe(message);
   });
 
   it("words a topic edit separately", () => {
     expect(topicSaveErrorMessage).toBe("Couldn't update the topic");
+  });
+});
+
+describe("reassignedHint", () => {
+  it("names who holds the action now", () => {
+    expect(reassignedHint(["James"])).toBe("Reassigned to James. Add yourself to reopen it.");
+  });
+
+  it("says when nobody is assigned", () => {
+    expect(reassignedHint([])).toBe("Nobody is assigned. Add yourself to reopen it.");
+  });
+});
+
+describe("assigneesText", () => {
+  it.each<[string, boolean, string[], string]>([
+    ["the viewer", true, [], "You"],
+    ["the other person", false, ["James"], "James"],
+    ["both", true, ["James"], "You and James"],
+  ])("names %s", (_, viewerAssigned, others, text) => {
+    expect(assigneesText(viewerAssigned, others)).toEqual(Some(text));
+  });
+
+  it("names nobody when nobody is assigned", () => {
+    expect(assigneesText(false, [])).toEqual(None);
+  });
+});
+
+describe("statusDurationText", () => {
+  const NOW = at("2026-08-18T10:00:00");
+  const daysAgo = (days: number) => NOW.minus({ days });
+
+  it.each<[number, string]>([
+    [0, "since today"],
+    [1, "for 1 day"],
+    [11, "for 11 days"],
+    [30, "for 30 days"],
+    [31, "since Jul 18"],
+  ])("%i days reads %s", (days, text) => {
+    expect(statusDurationText(daysAgo(days), NOW)).toBe(text);
+  });
+
+  it("counts calendar days in the user's zone, not UTC", () => {
+    const lateLastNight = DateTime.fromISO("2026-08-18T04:30:00Z");
+    expect(statusDurationText(lateLastNight, NOW)).toBe("for 1 day");
+    const earlyToday = DateTime.fromISO("2026-08-18T05:30:00Z");
+    expect(statusDurationText(earlyToday, NOW)).toBe("since today");
   });
 });

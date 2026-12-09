@@ -387,9 +387,9 @@ Go to A1's step.
 - The title is A1's body, wrapping to at most three lines.
 - Subline "Due before today's {time} session with {A}".
 - A field card with five rows:
-  - **Status:** the status control reading Not started, then "since {MMM d}".
+  - **Status:** the status control reading Not started, then "for {n} days", the calendar days since the status last changed ("since today" on the same day, "for 1 day", and "since {MMM d}" past 30 days).
   - **Due:** A1's due date in amber with "· 2 days overdue", and "Change" at the right.
-  - **With:** A's avatar and full name.
+  - **Assigned to:** the assignee picker with your avatar and a chevron, then "You". With A also assigned it reads "You and {A's first name}"; with nobody assigned the picker reads "Unassigned" and no names follow. On a phone each picker row is at least 44px tall.
   - **Goal:** the linked goal's title. Clicking it opens that goal.
   - **From:** "Session on {MMM d}", the date of last week's A session. Clicking it opens that session with its Actions panel.
 - On A2's step: Due reads the date with amber "Today". There is no Goal row.
@@ -414,6 +414,9 @@ On A2's step:
 - Set In progress: the step reopens; the circle is empty and Mark completed is back.
 - Change the due date to tomorrow: "Moved to {MMM d}.", with tomorrow's date. "Change" is still shown. The dialog stays.
 - Change it back to today: the step reopens.
+- Open Assigned to, add A, then remove yourself: the circle becomes a check and the lead reads "Reassigned to {A's first name}. Add yourself to reopen it.". The dialog stays on A2, and A2 stays in place after the dashboard refreshes.
+- Remove A too, leaving nobody: "Nobody is assigned. Add yourself to reopen it.".
+- Add yourself back: the step reopens; the circle is empty and Mark completed is back.
 
 ### Case 4.12: the next unfinished step wraps
 

@@ -69,6 +69,7 @@ export function dialogModel(
     topicEdits: topicEdits(),
     onStatusChange: vi.fn(),
     onDueDateChange: vi.fn(),
+    onAssigneesChange: vi.fn(),
     ...overrides,
   };
 }

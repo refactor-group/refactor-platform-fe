@@ -7,6 +7,7 @@ import { YourTasksStateKind, type YourTasksState } from "@/lib/hooks/use-your-ta
 import { YOUR_TASKS_SAVE_TOAST, type YourTasksDialogModel, useYourTasksDialog } from "@/lib/hooks/use-your-tasks-dialog";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { RailHeaderKind } from "@/lib/your-tasks-dialog-model";
+import { DoneReason, StepStateKind } from "@/lib/your-tasks-dialog-state";
 import type { Week } from "@/lib/week-grid/week";
 import { type TaskInput, actionTaskId, prepareTaskId, tasksByWindow } from "@/lib/your-tasks";
 import type { Action } from "@/types/action";
@@ -277,6 +278,75 @@ describe("useYourTasksDialog", () => {
     expect(leadText(model())).toBe("hint:On hold. Change the status to reopen it.");
     advance(600);
     expect(model().dialog.focusKey).toBe(STEP_A1);
+  });
+
+  describe("reassigning", () => {
+    const REASSIGNED_HINT = "hint:Reassigned to Ehab. Add yourself to reopen it.";
+    const withoutA1 = () => loaded([EHAB, PRIYA], { "rel-ehab": [A2], "rel-priya": [A3] });
+
+    it("removes the viewer, reads Reassigned once the list drops the action, and stays on the step", async () => {
+      const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+      act(() => model().onAssigneesChange([OTHER]));
+      expect(h.updateAction).toHaveBeenCalledWith("a1", { ...A1, assignee_ids: [OTHER] });
+      expect(model().view.state.kind).toBe(StepStateKind.Saving);
+      expect(leadText(model())).toBe(REASSIGNED_HINT);
+      await flush();
+      setTasks(withoutA1());
+      rerender({ req: windowRequest(Some(STEP_A1)) });
+      expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reassigned, assigneeIds: [OTHER] });
+      expect(leadText(model())).toBe(REASSIGNED_HINT);
+      expect(row(model(), STEP_A1).done).toBe(true);
+      expect(model().view.action).toEqual(Some({ ...A1, assignee_ids: [OTHER] }));
+      advance(600);
+      expect(model().dialog.focusKey).toBe(STEP_A1);
+    });
+
+    it("says nobody is assigned when the viewer removes everyone", async () => {
+      const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+      act(() => model().onAssigneesChange([]));
+      await flush();
+      setTasks(withoutA1());
+      rerender({ req: windowRequest(Some(STEP_A1)) });
+      expect(leadText(model())).toBe("hint:Nobody is assigned. Add yourself to reopen it.");
+    });
+
+    it("reopens when the viewer adds themselves back", async () => {
+      const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+      act(() => model().onAssigneesChange([OTHER]));
+      await flush();
+      setTasks(withoutA1());
+      rerender({ req: windowRequest(Some(STEP_A1)) });
+      act(() => model().onAssigneesChange([OTHER, VIEWER]));
+      expect(h.updateAction).toHaveBeenLastCalledWith("a1", { ...A1, assignee_ids: [OTHER, VIEWER] });
+      expect(leadText(model())).toBe("confirm:Mark completed");
+      await flush();
+      const readded = { ...A1, assignee_ids: [OTHER, VIEWER] };
+      setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [readded, A2], "rel-priya": [A3] }));
+      rerender({ req: windowRequest(Some(STEP_A1)) });
+      expect(model().view.state.kind).toBe(StepStateKind.Open);
+      expect(row(model(), STEP_A1).done).toBe(false);
+      expect(leadText(model())).toBe("confirm:Mark completed");
+    });
+
+    it("rolls back a failed reassign and retries it", async () => {
+      h.updateAction.mockRejectedValueOnce(new Error("boom"));
+      const { model } = open(windowRequest(Some(STEP_A1)));
+      act(() => model().onAssigneesChange([OTHER]));
+      await flush();
+      expect(h.toastError).toHaveBeenCalledWith("Couldn't update the action", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
+      expect(leadText(model())).toBe("confirm:Mark completed");
+      expect(model().view.action).toEqual(Some(A1));
+      act(() => lastToastAction()());
+      await flush();
+      expect(h.updateAction).toHaveBeenLastCalledWith("a1", { ...A1, assignee_ids: [OTHER] });
+    });
+
+    it("reads an action someone else took off the viewer as no longer needed", () => {
+      const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+      setTasks(withoutA1());
+      rerender({ req: windowRequest(Some(STEP_A1)) });
+      expect(leadText(model())).toBe("hint:This no longer needs you.");
+    });
   });
 
   it("cancels the advance when the person moves first", async () => {

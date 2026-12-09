@@ -91,7 +91,7 @@ describe("YourTasksDialog", () => {
     const dialog = screen.getByRole("dialog", { name: "Your tasks" });
     expect(within(dialog).getByText(goneHint)).toBeInTheDocument();
     expect(screen.queryByTestId("action-body")).not.toBeInTheDocument();
-    for (const row of ["Status", "Due", "With"]) {
+    for (const row of ["Status", "Due", "Assigned to"]) {
       expect(within(dialog).queryByText(row)).not.toBeInTheDocument();
     }
   });
