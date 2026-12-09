@@ -61,6 +61,7 @@ vi.mock("@/lib/api/actions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api/actions")>()),
   useActionMutation: () => ({ update: vi.fn() }),
   useRefreshActionLists: () => h.noop,
+  useRefetchActionLists: () => h.noop,
 }));
 vi.mock("@/lib/hooks/use-sse-cache-invalidation", () => ({ useRefreshCoachingSessions: () => h.noop }));
 

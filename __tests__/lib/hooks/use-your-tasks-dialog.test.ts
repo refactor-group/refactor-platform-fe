@@ -55,7 +55,7 @@ vi.mock("@/lib/api/coaching-session-topics", () => ({
 vi.mock("@/lib/api/coaching-session-views", () => ({ CoachingSessionViewApi: { markViewed: h.markViewed } }));
 vi.mock("@/lib/api/actions", () => ({
   useActionMutation: () => ({ update: h.updateAction }),
-  useRefreshActionLists: () => h.refreshActions,
+  useRefetchActionLists: () => h.refreshActions,
 }));
 vi.mock("@/lib/api/action-reviews", () => ({ ActionReviewApi: { markReviewed: h.markReviewed } }));
 vi.mock("@/lib/hooks/use-sse-cache-invalidation", () => ({ useRefreshCoachingSessions: () => h.refresh }));
@@ -266,7 +266,9 @@ describe("useYourTasksDialog", () => {
     expect(row(model(), EHAB_PREPARE).done).toBe(true);
   });
 
-  it("marks an action reviewed and holds it done while live data catches up", async () => {
+  it("marks an action reviewed and holds it done until the refetch lands", async () => {
+    let finishRefetch = () => {};
+    h.refreshActions.mockReturnValueOnce(new Promise<void>((resolve) => (finishRefetch = resolve)));
     const { model, rerender } = open(windowRequest(Some(STEP_A1)));
     expect(leadText(model())).toBe(MARK_REVIEWED);
     confirm(model());
@@ -281,22 +283,42 @@ describe("useYourTasksDialog", () => {
     expect(model().view.state.kind).toBe(StepStateKind.Saving);
     setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [reviewed(A1), A2], "rel-priya": [A3] }));
     rerender({ req: windowRequest(Some(STEP_A1)) });
+    act(() => finishRefetch());
+    await flush();
     expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reviewed });
     expect(leadText(model())).toBe(REVIEWED_HINT);
+    expect(h.toastError).not.toHaveBeenCalled();
+  });
+
+  it("reopens a Mark reviewed the refetch shows unrecorded, and offers Try again", async () => {
+    const { model } = open(windowRequest(Some(STEP_A1)));
+    confirm(model());
+    await flush();
+    expect(model().view.state.kind).toBe(StepStateKind.Open);
+    expect(row(model(), STEP_A1).done).toBe(false);
+    expect(leadText(model())).toBe(MARK_REVIEWED);
+    expect(h.toastError).toHaveBeenCalledWith("Couldn't mark this reviewed", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
+    advance(600);
+    expect(model().dialog.focusKey).toBe(STEP_A1);
+    act(() => lastToastAction()());
+    await flush();
+    expect(h.markReviewed).toHaveBeenCalledTimes(2);
   });
 
   it("rolls back a failed Mark reviewed and retries it", async () => {
     h.markReviewed.mockRejectedValueOnce(new Error("boom"));
-    const { model } = open(windowRequest(Some(STEP_A1)));
+    const { model, rerender } = open(windowRequest(Some(STEP_A1)));
     confirm(model());
     await flush();
     expect(h.toastError).toHaveBeenCalledWith("Couldn't mark this reviewed", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
     expect(leadText(model())).toBe(MARK_REVIEWED);
     expect(row(model(), STEP_A1).done).toBe(false);
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [reviewed(A1), A2], "rel-priya": [A3] }));
+    rerender({ req: windowRequest(Some(STEP_A1)) });
     act(() => lastToastAction()());
     await flush();
     expect(h.markReviewed).toHaveBeenCalledTimes(2);
-    expect(row(model(), STEP_A1).done).toBe(true);
+    expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reviewed });
   });
 
   it("reviews through a body status change without advancing", async () => {
@@ -313,6 +335,20 @@ describe("useYourTasksDialog", () => {
     rerender({ req: windowRequest(Some(STEP_A1)) });
     expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reviewed });
     expect(leadText(model())).toBe(REVIEWED_HINT);
+  });
+
+  it("reopens a status change whose refetch shows no review", async () => {
+    const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+    act(() => model().onStatusChange(ItemStatus.OnHold));
+    await flush();
+    expect(model().view.state.kind).toBe(StepStateKind.Saving);
+    const onHold = { ...A1, status: ItemStatus.OnHold, updated_at: A1.updated_at.plus({ minutes: 1 }) };
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [onHold, A2], "rel-priya": [A3] }));
+    rerender({ req: windowRequest(Some(STEP_A1)) });
+    expect(model().view.state.kind).toBe(StepStateKind.Open);
+    expect(row(model(), STEP_A1).done).toBe(false);
+    expect(leadText(model())).toBe(MARK_REVIEWED);
+    expect(h.toastError).not.toHaveBeenCalled();
   });
 
   it("reopens a reviewed action the other person changed, and flags it changed", () => {

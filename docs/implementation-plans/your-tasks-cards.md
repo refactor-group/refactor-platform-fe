@@ -40,6 +40,7 @@ Living plan for the Your tasks build.
 | Action confirm | "Mark reviewed" (`POST /actions/{id}/review`) on every action step; supersedes "Mark completed". A status, due date or assignee change in the body also reviews the step, without advancing (Jim and Claude Design, 2026-12-09) |
 | Action hint | "Reviewed." for every reviewed step, whatever reviewed it; supersedes the per-status hints and the Reassigned hints (Jim and Claude Design, 2026-12-09) |
 | Changed marker | Only for an action reviewed before and changed since: an accent-tint "Changed" pill beside the subline and a 6px Accent dot at the end of its rail row. A never-reviewed action has no marker. Cleared once the step is reviewed again (Jim and Claude Design, 2026-12-09) |
+| Action subline | "Action due before {today's\|Friday's} {time} session with {first}" (Jim, 2026-12-09) |
 | Amber | A card row's actions part turns amber only for an open action due today or overdue; a completed action waiting for review never does (Jim and Claude Design, 2026-12-09) |
 
 README points settled by reading it closely:
@@ -295,7 +296,7 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 - A step reaches `Done` only from `Saving` once the live data agrees, or from a `Live` event that the rules allow:
   - **Prepare:** never from a live topic change (Q5). Readiness at open is decided when the snapshot is taken.
   - **Action (3m):** live data showing the action reviewed moves an open step to `Done`; live data showing it changed since the review reopens a done step. Status plays no part.
-- **`Saving` holds the optimistic state** until the live data agrees, so a step can't flicker back while `/actions` revalidates.
+- **`Saving` holds the optimistic state** until the live data agrees, so a step can't flicker back while `/actions` revalidates. Once the write is acknowledged and the list shows the change but no review, the step settles `Open`: the change saved, the review didn't.
 - **`PendingChange`** records the Mark prepared half that failed (topic add, or mark viewed). `Retry` resumes there, so the topic is never added twice.
 - **`Gone`** is reached from a `Live` event saying the entity no longer exists, and it is final.
 - A session starting changes nothing (Q8).
@@ -342,7 +343,7 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
   2. Call `markViewed`, then refresh.
   - The step shows done as soon as step 1 succeeds, or at once when there is no text. The confirm shows `pending` only if step 1 is still running after 300ms.
   - Try again resumes at the step that failed, so a topic that was already added is never added twice.
-- **Mark reviewed (3m; replaces Mark completed).** `Saving`, then `ActionReviewApi.markReviewed` and a refresh of the action lists. The step stays `Saving` (shown done) until the live action reads reviewed, so it can't flicker back while `/actions` revalidates.
+- **Mark reviewed (3m; replaces Mark completed).** `Saving`, then `ActionReviewApi.markReviewed` and a refresh of the action lists. It is acknowledged only after that refresh. The step stays `Saving` (shown done) until then; if the refreshed action still reads unreviewed, it settles `Open` with the "Couldn't mark this reviewed" toast and Try again.
 - **Advance.** After a confirm succeeds, the dialog waits 600ms and moves to the next step that isn't done (Q7). With reduced motion it moves at once. Navigating by hand, a new confirm, close or unmount cancels the timer.
 - **Body changes:**
   - status, due date, topic add, edit, remove and reorder use the same optimistic path and the same error toast;

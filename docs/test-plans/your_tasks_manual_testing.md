@@ -414,7 +414,7 @@ Go to A1's step.
 
 **Pass:**
 - The title is A1's body, wrapping to at most three lines.
-- Subline "Due before today's {time} session with {A}".
+- Subline "Action due before today's {time} session with {A}".
 - A field card with five rows:
   - **Status:** the status control reading Not started, then "for {n} days", the calendar days since the status last changed ("since today" on the same day, "for 1 day", and "since {MMM d}" past 30 days).
   - **Due:** A1's due date in amber with "· 2 days overdue", and "Change" at the right.
@@ -425,7 +425,7 @@ Go to A1's step.
 - On A3's step: Status reads Completed, and the lead is still "Mark reviewed": a completed action is a task until it's reviewed.
 - On A4's step: the circle is a check and the lead reads "Reviewed.".
 - On every action step, the lead is "Mark reviewed", never "Mark completed".
-- Opened from the this week card, D1's subline reads "Due before {weekday}'s 10:00 AM session with {D}".
+- Opened from the this week card, D1's subline reads "Action due before {weekday}'s 10:00 AM session with {D}".
 
 ### Case 4.10: Mark reviewed
 

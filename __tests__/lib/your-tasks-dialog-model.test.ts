@@ -34,6 +34,7 @@ import {
   initialState,
   isStepDone,
   liveFacts,
+  reviewNotRecorded,
   stepTransition,
 } from "@/lib/your-tasks-dialog-state";
 import type { Action } from "@/types/action";
@@ -110,6 +111,7 @@ const EVENTS = {
   liveUnreviewed: liveEvent(present(action(), true)),
   liveChanged: liveEvent(present(changed(action()), true)),
   liveReviewed: liveEvent(present(reviewed(action()), true)),
+  liveCompleted: liveEvent(present(action({ status: ItemStatus.Completed }), true)),
   liveCompletedReviewed: liveEvent(present(reviewed(action({ status: ItemStatus.Completed })), true)),
   liveLeftReviewed: liveEvent(present(reviewed(MOVED_AWAY), false)),
   liveLeftUnreviewed: liveEvent(present(MOVED_AWAY, false)),
@@ -185,16 +187,23 @@ const ACTION_TABLE: Row = {
       liveReviewed: REVIEWED,
       liveCompletedReviewed: REVIEWED,
       liveLeftReviewed: REVIEWED,
+      // The refetch shows no review: it didn't record.
+      liveUnreviewed: OPEN,
+      liveChanged: OPEN,
+      liveCompleted: OPEN,
+      liveLeftUnreviewed: GONE,
     },
-    // Settles only once the list shows both the status and the review.
+    // Settles once the list shows the status: Done with the review, Open without.
     savingStatusAcknowledged: {
       saveFailed: failed(COMPLETE),
       liveGone: GONE,
       liveCompletedReviewed: REVIEWED,
+      liveCompleted: OPEN,
     },
     done: {
       ...BODY_WRITES,
       liveGone: GONE,
+      liveCompleted: OPEN,
       liveUnreviewed: OPEN,
       liveChanged: OPEN,
       liveLeftUnreviewed: GONE,
@@ -257,15 +266,30 @@ describe("Action step", () => {
     expect(pending).toEqual(saving(MARK_REVIEWED));
     expect(isStepDone(pending)).toBe(true);
     const acknowledged = stepTransition(ACTION, pending, EVENTS.saved);
-    expect(stepTransition(ACTION, acknowledged, EVENTS.liveUnreviewed)).toBe(acknowledged);
+    expect(stepTransition(ACTION, pending, EVENTS.liveUnreviewed)).toBe(pending);
     expect(stepTransition(ACTION, acknowledged, EVENTS.liveReviewed)).toEqual(REVIEWED);
+  });
+
+  it("reopens a saved Mark reviewed whose review didn't record", () => {
+    const acknowledged = stepTransition(ACTION, confirmed(OPEN), EVENTS.saved);
+    const settled = stepTransition(ACTION, acknowledged, EVENTS.liveUnreviewed);
+    expect(settled).toEqual(OPEN);
+    expect(reviewNotRecorded(acknowledged, settled)).toBe(true);
   });
 
   it("reviews through a status change, settling once the list agrees", () => {
     const pending = stepTransition(ACTION, OPEN, EVENTS.bodyStatus);
     expect(pending).toEqual(saving(COMPLETE));
     const acknowledged = stepTransition(ACTION, pending, EVENTS.saved);
+    expect(stepTransition(ACTION, acknowledged, EVENTS.liveUnreviewed)).toBe(acknowledged);
     expect(stepTransition(ACTION, acknowledged, EVENTS.liveCompletedReviewed)).toEqual(REVIEWED);
+  });
+
+  it("reopens a saved status change whose review didn't record", () => {
+    const acknowledged = stepTransition(ACTION, stepTransition(ACTION, OPEN, EVENTS.bodyStatus), EVENTS.saved);
+    const settled = stepTransition(ACTION, acknowledged, EVENTS.liveCompleted);
+    expect(settled).toEqual(OPEN);
+    expect(reviewNotRecorded(acknowledged, settled)).toBe(false);
   });
 
   it("reopens a reviewed step when the other person changes the action", () => {
@@ -637,9 +661,9 @@ describe("view model", () => {
     it.each<[string, () => StepView, string]>([
       ["Ehab, within the hour", () => ehabPrepare, "Today 2:30 PM · in 30 min"],
       ["Priya, over an hour away", () => priyaPrepare, "Today 4:30 PM"],
-      ["an action today", () => a1, "Due before today's 2:30 PM session with Ehab"],
+      ["an action today", () => a1, "Action due before today's 2:30 PM session with Ehab"],
       ["Sarah's Prepare on Thursday", () => sarahPrepare, "Thu 10:00 AM"],
-      ["Sarah's action on Thursday", () => sarahAction, "Due before Thursday's 10:00 AM session with Sarah"],
+      ["Sarah's action on Thursday", () => sarahAction, "Action due before Thursday's 10:00 AM session with Sarah"],
     ])("sublines %s", (_, view, text) => {
       expect(paneSubline(view(), NOW, CHICAGO, VIEWER)).toBe(text);
     });

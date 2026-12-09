@@ -195,8 +195,8 @@ describe("dialog copy", () => {
   });
 
   it.each<[string, boolean, string]>([
-    ["Friday", false, "Due before Friday's 10:00 AM session with James"],
-    ["today", true, "Due before today's 10:00 AM session with James"],
+    ["Friday", false, "Action due before Friday's 10:00 AM session with James"],
+    ["today", true, "Action due before today's 10:00 AM session with James"],
   ])("action subline for %s", (_, today, text) => {
     expect(actionSubline(FRI_10AM, today, "James")).toBe(text);
   });

@@ -388,7 +388,7 @@ test.describe('Your tasks cards and dialog', () => {
 
     await goTo(page, P1)
     await expect(changedPill(page)).toBeVisible()
-    await expect(changedPill(page).locator('..')).toContainText('Due before')
+    await expect(changedPill(page).locator('..')).toContainText('Action due before')
     if (!isMobile) await expect(currentNotice).toBeVisible()
     const review = reviewPost(page, 'p1')
     await confirm(page, 'Mark reviewed').click()

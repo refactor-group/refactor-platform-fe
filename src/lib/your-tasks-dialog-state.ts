@@ -185,12 +185,14 @@ function prepareTransition(state: StepState, event: StepEvent): StepState {
   }
 }
 
-/** Live data for an action step: a saved write settles once the list shows it and the review it made. */
+/** Live data for an action step: a saved write settles once the list shows it, reviewed or not. */
 function actionLive(state: StepState, { action, stillDue }: Live): StepState {
   switch (state.kind) {
     case StepStateKind.Saving: {
-      if (!state.acknowledged || action.none) return state;
-      return agrees(state.change, action.val) && isReviewed(action.val) ? REVIEWED : state;
+      if (!state.acknowledged || action.none || !agrees(state.change, action.val)) return state;
+      if (isReviewed(action.val)) return REVIEWED;
+      // The write saved but the review didn't record.
+      return stillDue ? OPEN : GONE;
     }
     case StepStateKind.Open:
       if (!stillDue) return GONE;
@@ -250,6 +252,15 @@ export function stepTransition(step: DialogStep, state: StepState, event: StepEv
       throw new Error(`Unhandled step: ${JSON.stringify(_exhaustive)}`);
     }
   }
+}
+
+/** A Mark reviewed that saved but whose refetch still read unreviewed: the only way it reopens. */
+export function reviewNotRecorded(before: StepState, after: StepState): boolean {
+  return (
+    before.kind === StepStateKind.Saving &&
+    before.change.kind === ChangeKind.MarkReviewed &&
+    after.kind === StepStateKind.Open
+  );
 }
 
 /** Saving counts as done: the write it waits on finishes the step. */

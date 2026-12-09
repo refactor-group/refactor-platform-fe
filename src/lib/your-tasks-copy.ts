@@ -199,7 +199,7 @@ export function prepareSubline(start: DateTime, today: boolean, minutesAway: Opt
 
 export function actionSubline(start: DateTime, today: boolean, first: string): string {
   const day = today ? "today" : weekdayName(start);
-  return `Due before ${day}'s ${timeOfDay(start)} session with ${first}`;
+  return `Action due before ${day}'s ${timeOfDay(start)} session with ${first}`;
 }
 
 function namesText(names: string[]): string {
