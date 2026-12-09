@@ -146,7 +146,7 @@ Check the goals card at 1440 (fourth column), 1100 (two by two) and 360 (stacked
 - Label "Your tasks today".
 - Headline "10 due before today's sessions".
 - Three rows, in start order: A, B, C. Then "+1 more session", underlined and muted.
-- Each row shows, left to right: a 28px avatar; the first name, then " · " and the start time, as in "{A} · 2:30 PM", with the time muted; the summary on a second line; a chevron at the right.
+- Each row shows, left to right: a 28px avatar; the first name, then " · " and the start time, as in "{A} · 2:30 PM", with the time muted; the summary on a second line, wrapping between parts and never ending in an ellipsis; a chevron at the right.
 - Summaries: A "Review 2 new topics and 5 actions due"; B "No topics yet"; C "Topics ready · Review 1 action due".
 - The button at the bottom reads "Work through them".
 

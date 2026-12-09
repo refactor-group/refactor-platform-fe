@@ -141,6 +141,7 @@ isActionDueAt(action, session, history, viewerId, tz): boolean         // the li
   - topics: "No topics yet", "Review {n} new topics" or "Review 1 new topic", "Topics ready";
   - actions: "Review {n} actions due" or "Review 1 action due", amber when any is overdue (`isOverdue`) or due today.
   - after new topics, one verb: "Review 2 new topics and 2 actions due". Other pairs keep " · ".
+  - at every width the summary wraps between parts and never truncates.
 - **Headline.** N is the number of tasks. S is the number of window sessions, Ready ones included. Wording follows the README table.
 
 Every switch on `PreparationKind`, `TaskKind`, `TaskWindow` and the lead and hint states is exhaustive, with the `never` default.
