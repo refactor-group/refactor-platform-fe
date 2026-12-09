@@ -3,9 +3,9 @@
 // last changed" from it.
 
 import { siteConfig } from "@/site.config";
-import { Id } from "@/types/general";
+import { EntityApiError, Id, parseViewerMarker } from "@/types/general";
 import { DateTime } from "ts-luxon";
-import { type Option, Some, None } from "@/types/option";
+import type { Option } from "@/types/option";
 import type { WireInstant } from "@/types/wire-instant";
 import { sessionGuard } from "@/lib/auth/session-guard";
 import { ApiResponse } from "./entity-api";
@@ -28,14 +28,6 @@ interface MarkActionReviewedWire {
   last_reviewed_at: string;
 }
 
-const toDateTimeOption = (value: unknown): Option<DateTime> => {
-  if (typeof value === "string") {
-    const dt = DateTime.fromISO(value, { setZone: true });
-    if (dt.isValid) return Some(dt);
-  }
-  return None;
-};
-
 export const ActionReviewApi = {
   /**
    * `POST /actions/{id}/review` with the `updated_at` the viewer was shown. The
@@ -48,10 +40,13 @@ export const ActionReviewApi = {
       { updated_at: version }
     );
     const data = res.data.data;
-    const last = toDateTimeOption(data.last_reviewed_at);
+    const last = parseViewerMarker(data.last_reviewed_at);
+    if (last.none) {
+      throw new EntityApiError("POST", `${ACTIONS_BASEURL}/${actionId}/review`, new Error("Invalid last_reviewed_at"));
+    }
     return {
-      previousLastReviewedAt: toDateTimeOption(data.previous_last_reviewed_at),
-      lastReviewedAt: last.some ? last.val : DateTime.now(),
+      previousLastReviewedAt: parseViewerMarker(data.previous_last_reviewed_at),
+      lastReviewedAt: last.val,
     };
   },
 };

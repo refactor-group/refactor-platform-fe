@@ -44,13 +44,13 @@ const h = vi.hoisted(() => ({
   briefing: {} as Record<string, unknown>,
   actions: {} as Record<string, unknown>,
   nearest: {} as Record<string, unknown>,
-  actionArgs: [] as [Id | null, Id[]][],
+  actionArgs: [] as [Option<Id>, Id[]][],
   queries: [] as Option<NearestEachQuery>[],
 }));
 
 vi.mock("@/lib/hooks/use-briefing-sessions", () => ({ useBriefingSessions: () => h.briefing }));
 vi.mock("@/lib/api/user-actions", () => ({
-  useUserActionsByRelationship: (userId: Id | null, relationshipIds: Id[]) => {
+  useUserActionsByRelationship: (userId: Option<Id>, relationshipIds: Id[]) => {
     h.actionArgs.push([userId, relationshipIds]);
     return h.actions;
   },
@@ -115,19 +115,19 @@ describe("useYourTasks", () => {
   it("waits for the viewer and the organization", () => {
     h.orgId = null;
     expect(render().result.current.state.kind).toBe(YourTasksStateKind.Loading);
-    expect(h.actionArgs.at(-1)![0]).toBeNull();
+    expect(h.actionArgs.at(-1)![0]).toEqual(None);
 
     h.orgId = "org-1";
     h.userId = "";
     expect(render().result.current.state.kind).toBe(YourTasksStateKind.Loading);
-    expect(h.actionArgs.at(-1)![0]).toBeNull();
+    expect(h.actionArgs.at(-1)![0]).toEqual(None);
   });
 
   it("asks for the Due-tab actions of both windows' relationships only", () => {
     setData({ sessions: [session("past", "2026-11-17T14:00:00", "rel-past"), TODAY, FRIDAY] });
     render();
     const [userId, ids] = h.actionArgs.at(-1)!;
-    expect([userId, [...ids].sort()]).toEqual([VIEWER, ["rel-1", "rel-2"]]);
+    expect([userId, [...ids].sort()]).toEqual([Some(VIEWER), ["rel-1", "rel-2"]]);
   });
 
   it.each([
@@ -151,6 +151,40 @@ describe("useYourTasks", () => {
       nearest: { ...loading, ...("nearest" in failing ? failing.nearest : {}) },
     });
     expect(render().result.current.state.kind).toBe(YourTasksStateKind.Error);
+  });
+
+  it("keeps the loaded cards when a revalidation fails", () => {
+    const { result, rerender } = render();
+    const before = loaded(result.current.state);
+
+    setData({ actions: { isError: true } });
+    rerender();
+    expect(result.current.state).toBe(before);
+  });
+
+  it("asks /nearest about the window's relationships in sorted order", () => {
+    setData({ sessions: [session("early", "2026-11-19T11:00:00", "rel-b"), session("late", "2026-11-19T16:00:00", "rel-a")] });
+    render();
+    const query = lastQuery();
+    expect(query.some && query.val.relationshipIds).toEqual(["rel-a", "rel-b"]);
+  });
+
+  it("never shows the previous organization's tasks after an org switch", () => {
+    const actionsByRelationship = new Map([["rel-1", [action("recent", "2026-11-17T12:00:00")]]]);
+    setData({ actionsByRelationship, nearestSessions: [PREV] });
+    const { result, rerender } = render();
+    expect(loaded(result.current.state).tasks[TaskWindow.Today]).not.toHaveLength(0);
+
+    h.orgId = "org-2";
+    setData({
+      sessions: [session("other", "2026-11-19T15:00:00", "rel-9")],
+      actionsByRelationship,
+      nearestSessions: [PREV],
+      actions: { isLoading: true },
+      nearest: { isLoading: true },
+    });
+    rerender();
+    expect(result.current.state.kind).toBe(YourTasksStateKind.Loading);
   });
 
   it("skips /nearest with no window sessions and still loads", () => {

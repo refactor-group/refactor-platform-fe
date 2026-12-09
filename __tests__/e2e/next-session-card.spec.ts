@@ -167,7 +167,7 @@ const goalsCard = (page: Page) => page.getByTestId('goals-overview-card')
 const todayCard = (page: Page) => page.getByTestId('your-tasks-today-card')
 const weekCard = (page: Page) => page.getByTestId('your-tasks-this-week-card')
 const briefingBoxes = async (page: Page) =>
-  Promise.all([nextCard, todayCard, weekCard, goalsCard].map(async (card) => (await card(page).boundingBox())!))
+  Promise.all([nextCard, goalsCard, todayCard, weekCard].map(async (card) => (await card(page).boundingBox())!))
 const headline = (page: Page) => nextCard(page).getByRole('heading', { level: 3 })
 const glanceButton = (page: Page) => nextCard(page).getByRole('button', { name: 'At a glance' })
 const row = (page: Page, label: string) => nextCard(page).getByRole('link', { name: new RegExp(`^${label}`) })
@@ -236,14 +236,14 @@ test.describe('Next session card on a desktop', () => {
     await page.setViewportSize({ width: 1100, height: 900 })
     await expect
       .poll(async () => {
-        const [n, t, w, g] = await briefingBoxes(page)
+        const [n, g, t, w] = await briefingBoxes(page)
         return (
-          Math.abs(n.y - t.y) <= 1 &&
-          n.x < t.x &&
-          Math.abs(w.y - g.y) <= 1 &&
-          w.x < g.x &&
-          Math.abs(n.x - w.x) <= 1 &&
-          n.y + n.height <= w.y + 1
+          Math.abs(n.y - g.y) <= 1 &&
+          n.x < g.x &&
+          Math.abs(t.y - w.y) <= 1 &&
+          t.x < w.x &&
+          Math.abs(n.x - t.x) <= 1 &&
+          n.y + n.height <= t.y + 1
         )
       })
       .toBe(true)

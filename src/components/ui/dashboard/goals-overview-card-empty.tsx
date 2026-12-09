@@ -10,7 +10,7 @@ import { BriefingCard, BriefingCardTone } from "@/components/ui/dashboard/briefi
  */
 export function GoalsOverviewCardEmpty() {
   return (
-    <BriefingCard tone={BriefingCardTone.Plain} testId="goals-overview-card">
+    <BriefingCard tone={BriefingCardTone.Standard} testId="goals-overview-card">
       <div className="flex flex-col items-center justify-center flex-1 text-center gap-3 py-4">
         <Target
           className="h-8 w-8 text-muted-foreground/40"

@@ -79,6 +79,12 @@ vi.mock("@/lib/api/coaching-session-views", () => ({
   },
 }));
 
+const mockRefreshCoachingSessions = vi.fn()
+vi.mock("@/lib/hooks/use-sse-cache-invalidation", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/hooks/use-sse-cache-invalidation")>()),
+  useRefreshCoachingSessions: () => mockRefreshCoachingSessions,
+}))
+
 vi.mock("@/lib/api/goal-progress", () => ({
   useRevalidateGoalProgress: () => vi.fn(),
   useGoalProgress: vi.fn(() => ({
@@ -262,6 +268,12 @@ describe("CoachingSessionPanel", () => {
     // Goal title should be visible
     const titles = screen.getAllByText("Improve technical leadership")
     expect(titles.length).toBeGreaterThanOrEqual(1)
+  })
+
+  it("refreshes the coaching session caches once the session is marked viewed", async () => {
+    setupMocks()
+    render(<CoachingSessionPanel coachingSessionId="session-1" coachingRelationshipId="rel-1" />)
+    await waitFor(() => expect(mockRefreshCoachingSessions).toHaveBeenCalledTimes(1))
   })
 
   it("defaults to the Topics section", () => {

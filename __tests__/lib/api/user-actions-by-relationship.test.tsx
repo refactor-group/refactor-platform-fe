@@ -6,6 +6,7 @@ import { SWRConfig, useSWRConfig } from "swr";
 import { server } from "@/test-utils/msw-server";
 import { useUserActionsByRelationship } from "@/lib/api/user-actions";
 import { revalidateEndpointCaches } from "@/lib/hooks/use-sse-cache-invalidation";
+import { None, Some } from "@/types/option";
 
 vi.mock("@/site.config", () => ({
   siteConfig: { env: { backendServiceURL: "http://localhost:4000", backendApiVersion: "1.0.0-test" } },
@@ -52,7 +53,7 @@ function serveUserActions(bodyOf: (call: number) => string = () => "") {
 }
 
 function useHookAndMutate(ids: string[]) {
-  return { hook: useUserActionsByRelationship("viewer-1", ids), mutate: useSWRConfig().mutate };
+  return { hook: useUserActionsByRelationship(Some("viewer-1"), ids), mutate: useSWRConfig().mutate };
 }
 
 describe("useUserActionsByRelationship", () => {
@@ -93,7 +94,7 @@ describe("useUserActionsByRelationship", () => {
 
   it("skips the fetch without a viewer", async () => {
     const { urls } = serveUserActions();
-    const { result } = renderHook(() => useUserActionsByRelationship(null, ["rel-1"]), { wrapper });
+    const { result } = renderHook(() => useUserActionsByRelationship(None, ["rel-1"]), { wrapper });
     expect(result.current.actionsByRelationship.size).toBe(0);
     await new Promise((r) => setTimeout(r, 20));
     expect(urls).toHaveLength(0);

@@ -567,4 +567,8 @@ Open New session at 1200×520 and step through it with the arrows.
 
 **Pass:** the step list stays inside the rail and the dialog keeps its size on every step.
 
-The long-rail scroll is checked in `your_tasks_manual_testing.md` Part C.
+### Case J6: a long rail scrolls
+
+Open New session at 1200×400, a window too short to show every rail row. Step through it with the arrows to the last step, then back to the first.
+
+**Pass:** the step list scrolls inside the rail while the dialog stays within the window, and on every step change the current row scrolls into view.

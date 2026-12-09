@@ -124,13 +124,14 @@ Restore A to Review (prerequisite 5, Back to Review) before section 3.
 Open the dashboard as the coach at each width.
 
 **Pass:**
-- **1440:** four equal columns in Today's Briefing: Next session, Your tasks today, Your tasks this week, then the goals card. 16px gaps. All four are the same height.
-- **1100:** two by two. Next session and Your tasks today on top; Your tasks this week and goals below.
-- **760 and 360:** one column, in the order Next session, Your tasks today, Your tasks this week, goals.
+- **1440:** four equal columns in Today's Briefing: Next session, the goals card, Your tasks today, then Your tasks this week. 16px gaps. All four are the same height.
+- The goals card has the same shadow as the two Your tasks cards (its error state, like theirs, has none).
+- **1100:** two by two. Next session and goals on top; Your tasks today and Your tasks this week below.
+- **760 and 360:** one column, in the order Next session, goals, Your tasks today, Your tasks this week.
 
 ### Case 3.2: the goals card in its new slot
 
-Check the goals card at 1440 (fourth column), 1100 (two by two) and 360 (stacked).
+Check the goals card at 1440 (second column), 1100 (top right) and 360 (second, stacked).
 
 **Pass:**
 - The "{Name}'s active goals" label and the health badge don't overlap. A long label wraps rather than running under the badge.
