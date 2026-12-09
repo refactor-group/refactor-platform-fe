@@ -42,8 +42,8 @@ The pure model lives in `src/lib/week-grid/`: `week.ts`, `card.ts`, `filter.ts` 
 | ID | Decision |
 | --- | --- |
 | D1 | Card actions go in a context menu: right-click, long-press, or the Menu key (shadcn `context-menu`). They reuse the existing dialogs. On mobile, Move… opens the Move sheet. |
-| D2 | The Prepare pill opens the session page until a prepare-modal handoff exists. |
-| D3 | Ready means the session has at least one topic (`include=topics`). It lives in one function, to be swapped for a server value later. |
+| D2 | The Prepare pill opens the Your tasks dialog for that session (#605); a session that has started opens the session page. |
+| D3 | Ready comes from the shared readiness rule, `preparationOf` in `src/lib/session-readiness.ts`: Prepare when the session has no topics or has topics from the other person the viewer hasn't seen; Ready otherwise (#605). |
 | D4 | An empty-day click opens the dialog at Who, with the day preset (`openSchedule(day)`). It works on any empty day from today on, in any week (Jim, 2026-11-05). |
 | D5 | Working hours are stored on the user and editable in Settings. They drive both the drop slots and the dialog's after-hours checks. |
 | D6 | Rights are per session. Drag, Move and the full menu appear only where the viewer coaches. Schedule and the filter appear when the viewer coaches anyone. |
@@ -58,7 +58,7 @@ The pure model lives in `src/lib/week-grid/`: `week.ts`, `card.ts`, `filter.ts` 
 | D15 | The overseer runs implementers as subagents. Jim approves each phase. |
 | D16 | User-facing copy says "Cancel session" and "Cancel series", never "Delete". |
 | D17 | A coach can still remove a past session: "Remove session…" in the menu, using the same dialog with past-tense copy. |
-| D22 | Ready is a pill link like Prepare, in the positive tint with a check (Jim, 2026-11-09). Both open the session page, and later the Session glance. |
+| D22 | Ready is a pill like Prepare, in the positive tint with a check (Jim, 2026-11-09). On an upcoming session, Ready opens the same Prepare dialog, so topics can still be added; a started session's pill opens the session page (Jim, 2026-12-09). |
 | D21 | Each card shows its length beside the start, "2:30 PM · 50 min" (Jim, 2026-11-08). Durations are written with one shared `durationText`. |
 | D20 | A live card keeps its topic status beside the countdown: "in 45 min · No topics yet" (the second part in amber) or "in 45 min · 3 topics" (Jim, 2026-11-06). |
 | D19 | Today's column shows a "now" line with the current time (Jim, 2026-11-06). Columns aren't time-scaled, so it sits between cards: above the first session that hasn't started. It appears on the current week only, in the grid and in today's agenda, and follows the profile time zone and the 30-second clock. |
@@ -127,7 +127,7 @@ Every PR runs `npx tsc --noEmit`, `npm run lint` and `npx -y knip`. The knip res
 - The menu follows D1 and D17 exactly. An upcoming session the viewer coaches gets every item. A past one gets Open session and Remove session…. A session the viewer is coached in gets Open session only.
 - Resend invite therefore never shows on a past card, so its disabled state and hint are deleted.
 - Menu test ids become `session-action-<action>`, since the row is gone.
-- The Prepare pill links to the session page now (D2), so PR 3 keeps only what's left of it.
+- The Prepare pill now opens the Your tasks Prepare dialog (D2), so PR 3 keeps only what's left of it.
 - `DashboardContainer` loses its `locale` prop, which only the old card used.
 
 ## PR 2 rules

@@ -3,6 +3,8 @@
 import { createContext, useContext, useEffect, useId, useMemo, useRef } from "react";
 import type { AnimationEvent, CSSProperties, KeyboardEvent, ReactNode, RefObject, SyntheticEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { DateTime } from "ts-luxon";
 import { useDraggable } from "@dnd-kit/core";
 import { ArrowRight, Check } from "lucide-react";
 import { cn } from "@/components/lib/utils";
@@ -15,6 +17,7 @@ import {
   CardTense,
   cardNoteText,
   liveTopicsText,
+  startedBy,
   type CardNote,
   type CardView,
 } from "@/lib/week-grid/card";
@@ -24,6 +27,7 @@ import { SessionCardMenu, type OnSessionAction } from "./session-card-menu";
 export interface SessionCardHandlers {
   onAction: OnSessionAction;
   onOpen: (view: CardView) => void;
+  onPrepare?: (view: CardView) => void;
   onMove?: (view: CardView) => void;
   onHighlightEnd?: () => void;
 }
@@ -33,6 +37,8 @@ export enum SessionCardLayout {
   Agenda = "agenda",
 }
 
+type JustDragged = Option<RefObject<boolean>>;
+
 export interface SessionCardProps extends SessionCardHandlers {
   view: CardView;
   dimmed?: boolean;
@@ -40,7 +46,7 @@ export interface SessionCardProps extends SessionCardHandlers {
   highlighted?: boolean;
   layout?: SessionCardLayout;
   /** Present where cards drag; true just after a drag, so its trailing click is ignored. */
-  justDragged?: Option<RefObject<boolean>>;
+  justDragged?: JustDragged;
 }
 
 const HIGHLIGHT_CLASS = "animate-week-highlight motion-reduce:animate-week-highlight-still";
@@ -93,6 +99,7 @@ export function SessionCard({
   justDragged = None,
   onAction,
   onOpen,
+  onPrepare,
   onMove,
   onHighlightEnd,
 }: SessionCardProps) {
@@ -107,7 +114,7 @@ export function SessionCard({
   const length = durationText(view.session.duration_minutes);
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: view.session.id, disabled: !draggable });
   const onClick = () => {
-    if (justDragged.some && justDragged.val.current) return;
+    if (wasJustDragged(justDragged)) return;
     onOpen(view);
   };
   const cardRef = useRef<HTMLDivElement | null>(null);
@@ -179,7 +186,7 @@ export function SessionCard({
           <CardNoteLine note={view.note} />
           {view.elapsed.some && <NowDot elapsed={view.elapsed.val} />}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5">
-            <CardFooterLine footer={view.footer} sessionId={view.session.id} />
+            <CardFooterLine view={view} onPrepare={onPrepare} justDragged={justDragged} />
             {isAgenda && (
               <div className="ml-auto flex items-center gap-1.5">
                 {canMove && onMove && <CardButton label="Move" name="Move" onClick={() => onMove(view)} />}
@@ -194,6 +201,12 @@ export function SessionCard({
     </>
   );
 }
+
+function wasJustDragged(justDragged: JustDragged): boolean {
+  return justDragged.some && justDragged.val.current;
+}
+
+const sessionHref = (sessionId: string) => `/coaching-sessions/${sessionId}`;
 
 function stopPropagation(e: SyntheticEvent) {
   e.stopPropagation();
@@ -252,24 +265,31 @@ const PILL_TONE: Record<PillTone, string> = {
   [PillTone.Positive]: "bg-positive-tint text-positive hover:bg-positive-wash",
 };
 
-function CardFooterPill({
+function pillClass(tone: PillTone): string {
+  return cn(
+    "inline-flex h-[26px] items-center gap-1 rounded-full px-2.5 text-tiny font-medium transition-colors duration-150",
+    PILL_TONE[tone]
+  );
+}
+
+function SessionLinkPill({
   sessionId,
   tone,
+  label,
   children,
 }: {
   sessionId: string;
   tone: PillTone;
+  label: string;
   children: ReactNode;
 }) {
   return (
     <Link
-      href={`/coaching-sessions/${sessionId}`}
+      href={sessionHref(sessionId)}
+      aria-label={label}
       onClick={stopPropagation}
       onKeyDown={stopPropagation}
-      className={cn(
-        "inline-flex h-[26px] items-center gap-1 rounded-full px-2.5 text-tiny font-medium transition-colors duration-150",
-        PILL_TONE[tone]
-      )}
+      className={pillClass(tone)}
     >
       {children}
       <ArrowRight className="h-3 w-3" aria-hidden />
@@ -277,25 +297,73 @@ function CardFooterPill({
   );
 }
 
-function CardFooterLine({ footer, sessionId }: { footer: CardFooter; sessionId: string }) {
-  switch (footer) {
+type PrepareHandler = SessionCardHandlers["onPrepare"];
+
+interface FooterPillProps {
+  view: CardView;
+  onPrepare: PrepareHandler;
+  justDragged: JustDragged;
+  tone: PillTone;
+  label: string;
+  children: ReactNode;
+}
+
+function FooterPill({ view, onPrepare, justDragged, tone, label, children }: FooterPillProps) {
+  const router = useRouter();
+  if (view.started || !onPrepare) {
+    return (
+      <SessionLinkPill sessionId={view.session.id} tone={tone} label={label}>
+        {children}
+      </SessionLinkPill>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-haspopup="dialog"
+      onClick={(e) => {
+        e.stopPropagation();
+        if (wasJustDragged(justDragged)) return;
+        if (startedBy(view.start, DateTime.now())) router.push(sessionHref(view.session.id));
+        else onPrepare(view);
+      }}
+      onKeyDown={stopPropagation}
+      className={pillClass(tone)}
+    >
+      {children}
+      <ArrowRight className="h-3 w-3" aria-hidden />
+    </button>
+  );
+}
+
+function CardFooterLine({
+  view,
+  onPrepare,
+  justDragged,
+}: {
+  view: CardView;
+  onPrepare: PrepareHandler;
+  justDragged: JustDragged;
+}) {
+  switch (view.footer) {
     case CardFooter.Ready:
       return (
-        <CardFooterPill sessionId={sessionId} tone={PillTone.Positive}>
+        <FooterPill view={view} onPrepare={onPrepare} justDragged={justDragged} tone={PillTone.Positive} label={`Ready for ${view.name}`}>
           <Check className="h-3 w-3" aria-hidden />
           Ready
-        </CardFooterPill>
+        </FooterPill>
       );
     case CardFooter.Prepare:
       return (
-        <CardFooterPill sessionId={sessionId} tone={PillTone.Neutral}>
+        <FooterPill view={view} onPrepare={onPrepare} justDragged={justDragged} tone={PillTone.Neutral} label={`Prepare for ${view.name}`}>
           Prepare
-        </CardFooterPill>
+        </FooterPill>
       );
     case CardFooter.Done:
       return <span className="text-tiny font-medium text-faint">Done</span>;
     default: {
-      const _exhaustive: never = footer;
+      const _exhaustive: never = view.footer;
       throw new Error(`Unhandled card footer: ${_exhaustive}`);
     }
   }

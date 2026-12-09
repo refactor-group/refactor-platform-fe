@@ -157,8 +157,8 @@ function sessionJson(seed: SessionSeed, backend: Backend) {
 }
 
 /** The Due tab's source for one relationship: every action from its sessions, whoever is assigned. */
-function relationshipActions(backend: Backend, relationshipId: string | null) {
-  const sessionIds = SESSIONS.filter((s) => s.rel.id === relationshipId).map((s) => s.id)
+function relationshipActions(backend: Backend, relationshipId: string | null, sessions = SESSIONS) {
+  const sessionIds = sessions.filter((s) => s.rel.id === relationshipId).map((s) => s.id)
   return [...backend.actions.values()].filter((a) => sessionIds.includes(a.coaching_session_id))
 }
 
@@ -168,15 +168,26 @@ const SESSION_PATH = /^\/coaching_sessions\/([^/]+)$/
 const ACTION_PATH = /^\/actions\/([^/]+)$/
 const REVIEW_PATH = /^\/actions\/([^/]+)\/review$/
 
-async function mockBackend(page: Page, backend: Backend) {
+async function mockBackend(page: Page, backend: Backend, sessions = SESSIONS) {
   await page.route(
     (url) => url.pathname === `/users/${MOCK_USER_ID}/coaching_sessions`,
     (route) => {
       const params = new URL(route.request().url()).searchParams
       const from = params.get('from_date') ?? ''
       const to = params.get('to_date') ?? ''
-      const inRange = SESSIONS.filter((s) => from <= s.date.slice(0, 10) && s.date.slice(0, 10) <= to)
+      const inRange = sessions.filter((s) => from <= s.date.slice(0, 10) && s.date.slice(0, 10) <= to)
       return route.fulfill(json(inRange.map((s) => sessionJson(s, backend))))
+    }
+  )
+  await page.route(
+    (url) => url.pathname === '/coaching_sessions',
+    (route) => {
+      const relId = new URL(route.request().url()).searchParams.get('coaching_relationship_id')
+      const ofRelationship = sessions.filter((s) => s.rel.id === relId)
+      return route.fulfill(json(ofRelationship.map((s) => {
+        const { relationship: _r, participants: _p, ...plain } = sessionJson(s, backend)
+        return plain
+      })))
     }
   )
   await page.route(
@@ -186,7 +197,9 @@ async function mockBackend(page: Page, backend: Backend) {
   await page.route(
     (url) => url.pathname === `/users/${MOCK_USER_ID}/actions` && url.searchParams.get('scope') === 'sessions',
     (route) =>
-      route.fulfill(json(relationshipActions(backend, new URL(route.request().url()).searchParams.get('coaching_relationship_id'))))
+      route.fulfill(
+        json(relationshipActions(backend, new URL(route.request().url()).searchParams.get('coaching_relationship_id'), sessions))
+      )
   )
   await page.route(
     (url) => REVIEW_PATH.test(url.pathname),
@@ -205,7 +218,7 @@ async function mockBackend(page: Page, backend: Backend) {
     (url) => SESSION_PATH.test(url.pathname),
     (route) => {
       const id = SESSION_PATH.exec(new URL(route.request().url()).pathname)![1]
-      const seed = SESSIONS.find((s) => s.id === id)!
+      const seed = sessions.find((s) => s.id === id)!
       const { relationship: _r, participants: _p, ...plain } = sessionJson(seed, backend)
       return route.fulfill(json(plain))
     }
@@ -522,5 +535,92 @@ test.describe('Your tasks cards and dialog', () => {
       [document.documentElement, document.querySelector('[role="dialog"]')!].map((el) => el.scrollWidth - el.clientWidth)
     )
     for (const extra of overflow) expect(extra).toBeLessThanOrEqual(0)
+  })
+})
+
+const PRIYA_NOW: SessionSeed = { id: 'priya-now', date: '2026-08-18T18:40:00', rel: PRIYA }
+const PRIYA_NEXT_WEEK: SessionSeed = { id: 'priya-next-week', date: '2026-08-24T15:00:00', rel: PRIYA }
+const EHAB_READY: SessionSeed = { id: 'ehab-ready', date: '2026-08-20T15:00:00', rel: EHAB }
+
+test.describe('Week grid Prepare pill', () => {
+  const sessionCard = (page: Page, seed: SessionSeed) => page.getByTestId(`session-card-${seed.id}`)
+  const prepareDialog = (page: Page) => page.getByRole('dialog', { name: 'Prepare' })
+
+  async function openGrid(page: Page, context: BrowserContext) {
+    await page.clock.install({ time: new Date(NOW) })
+    await setupAuthentication(page, context)
+    await mockCommonApiRoutes(page, { relationships: [EHAB, PRIYA] })
+    const backend = seedBackend()
+    backend.topics.set(EHAB_READY.id, [topic('t-ready', EHAB_READY.id, 'user-ehab', 'Hiring', '2026-08-16T18:00:00Z')])
+    backend.viewedAt.set(EHAB_READY.id, VIEWED_AT)
+    await mockBackend(page, backend, [...SESSIONS, PRIYA_NOW, PRIYA_NEXT_WEEK, EHAB_READY])
+    await page.goto('/dashboard')
+    await expect(sessionCard(page, PRIYA_TODAY)).toBeVisible()
+  }
+
+  async function expectOneStepDialog(page: Page) {
+    await expect(prepareDialog(page)).toBeVisible()
+    await expect(prepareDialog(page).getByText('1 of 1', { exact: true })).toBeVisible()
+    await expect(prepareDialog(page).getByRole('button', { name: 'Previous step' })).toBeDisabled()
+    await expect(prepareDialog(page).getByRole('button', { name: 'Next step' })).toBeDisabled()
+    await expect(prepareDialog(page).locator('[data-step-heading]')).toHaveText('Add topics for Priya')
+  }
+
+  test("an upcoming session opens on its topics step, then lists that session's actions due", async ({ page, context, isMobile }) => {
+    await openGrid(page, context)
+    await sessionCard(page, PRIYA_TODAY).getByRole('button', { name: 'Prepare for Priya Shah' }).click()
+    const dialog = prepareDialog(page)
+    await expect(dialog.locator('[data-step-heading]')).toHaveText('Add topics for Priya')
+    await expect(dialog.getByText('1 of 2', { exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Mark reviewed', exact: true })).toBeVisible()
+    if (!isMobile) {
+      const rows = dialog.getByRole('list', { name: 'Steps' }).getByRole('listitem')
+      await expect(rows).toHaveCount(2)
+      await expect(rows).toContainText(['Add topics', P1])
+    }
+    await expect(dialog.getByRole('button', { name: 'Previous step' })).toBeDisabled()
+    await dialog.getByRole('button', { name: 'Next step' }).click()
+    await expect(dialog.locator('[data-step-heading]')).toHaveText(P1)
+    await expect(dialog.getByText('2 of 2', { exact: true })).toBeVisible()
+    await expect(dialog.getByText(/^Action due before /)).toBeVisible()
+  })
+
+  test('on desktop, a rail row opens its step', async ({ page, context, isMobile }) => {
+    test.skip(isMobile, 'The rail shows on desktop only')
+    await openGrid(page, context)
+    await sessionCard(page, PRIYA_TODAY).getByRole('button', { name: 'Prepare for Priya Shah' }).click()
+    const dialog = prepareDialog(page)
+    await expect(dialog.locator('[data-step-heading]')).toHaveText('Add topics for Priya')
+    await dialog.getByRole('list', { name: 'Steps' }).getByRole('listitem').nth(1).getByRole('button').click()
+    await expect(dialog.locator('[data-step-heading]')).toHaveText(P1)
+    await expect(dialog.getByText('2 of 2', { exact: true })).toBeVisible()
+  })
+
+  test('a Ready upcoming session opens the one-step dialog to add more topics', async ({ page, context, isMobile }) => {
+    await openGrid(page, context)
+    if (isMobile) await page.getByRole('button', { name: 'Thursday, August 20' }).click()
+    await sessionCard(page, EHAB_READY).getByRole('button', { name: 'Ready for Ehab Haddad' }).click()
+    const dialog = prepareDialog(page)
+    await expect(dialog.locator('[data-step-heading]')).toHaveText('Prepare for Ehab')
+    await expect(dialog.getByText('1 of 1', { exact: true })).toBeVisible()
+    if (!isMobile) await expect(dialog.getByRole('list', { name: 'Steps' }).locator('[data-step-mark="done"]')).toHaveCount(1)
+    await expect(dialog.getByPlaceholder('Add a topic…')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Mark reviewed', exact: true })).toHaveCount(0)
+    await expect(dialog.getByRole('button', { name: 'Close', exact: true }).filter({ hasText: 'Close' })).toBeVisible()
+  })
+
+  test('a session under way opens the session page', async ({ page, context }) => {
+    await openGrid(page, context)
+    const prepare = sessionCard(page, PRIYA_NOW).getByRole('link', { name: 'Prepare for Priya Shah' })
+    await expect(prepare).toHaveAttribute('href', `/coaching-sessions/${PRIYA_NOW.id}`)
+    await prepare.click()
+    await page.waitForURL(`**/coaching-sessions/${PRIYA_NOW.id}`)
+  })
+
+  test('next week, an upcoming session opens the one-step dialog', async ({ page, context }) => {
+    await openGrid(page, context)
+    await page.getByRole('button', { name: 'Next week' }).click()
+    await sessionCard(page, PRIYA_NEXT_WEEK).getByRole('button', { name: 'Prepare for Priya Shah' }).click()
+    await expectOneStepDialog(page)
   })
 })

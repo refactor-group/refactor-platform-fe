@@ -10,6 +10,7 @@ import { useSessionActions } from "@/components/ui/dashboard/use-session-actions
 import { WEEK_GRID_QUERY } from "@/lib/breakpoints";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { useWeekGridStore } from "@/lib/providers/week-grid-store-provider";
+import { useYourTasksDialogStore } from "@/lib/providers/your-tasks-dialog-store-provider";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useMoveSession } from "@/lib/hooks/use-move-session";
 import { useNow } from "@/lib/hooks/use-now";
@@ -139,14 +140,16 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
   });
 
   const { run } = actions;
+  const openPrepare = useYourTasksDialogStore((s) => s.openSession);
   const handlers = useMemo<SessionCardHandlers>(
     () => ({
       onAction: run,
       onOpen: (view) => run(SessionAction.OpenSession, view.session),
       onHighlightEnd: clearHighlight,
+      ...(!readOnly && { onPrepare: (view: CardView) => openPrepare(view.session) }),
       ...(canSchedule && { onMove: (view: CardView) => setMoveTarget(Some(view)) }),
     }),
-    [run, canSchedule, clearHighlight]
+    [run, openPrepare, readOnly, canSchedule, clearHighlight]
   );
 
   const hours = useWorkingHours();
