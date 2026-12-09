@@ -13,10 +13,8 @@ import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
 import { isOverdue } from "@/lib/actions-due";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
 import { useGoal } from "@/lib/api/goals";
-import type { CurrentBody, CurrentBodyKind } from "@/lib/hooks/use-your-tasks-dialog";
 import { sessionStartIn, weekdayDate } from "@/lib/session-window";
 import { personOf } from "@/lib/your-tasks-dialog-model";
-import { isStepDone } from "@/lib/your-tasks-dialog-state";
 import {
   actionFieldLabel,
   changeDueLabel,
@@ -26,9 +24,8 @@ import {
   sinceText,
 } from "@/lib/your-tasks-copy";
 import type { Action } from "@/types/action";
+import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { Id, ItemStatus } from "@/types/general";
-
-type ActionBody = Extract<CurrentBody, { kind: CurrentBodyKind.Action }>;
 
 const LINK_CLASS =
   "inline-flex min-w-0 items-center gap-1 rounded-sm text-sm text-foreground underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -113,8 +110,8 @@ function DueRow({ action, dueBy, done, now, locale, onDueDateChange }: DueRowPro
   );
 }
 
-function WithRow({ body, viewerId }: { body: ActionBody; viewerId: Id }) {
-  const person = personOf(body.view.session, viewerId);
+function WithRow({ session, viewerId }: { session: EnrichedCoachingSession; viewerId: Id }) {
+  const person = personOf(session, viewerId);
   if (person.none) return null;
   const { userId, initials, fullName } = person.val;
   return (
@@ -158,7 +155,13 @@ function FromRow({ sourceId, timezone, onClose }: { sourceId: Id; timezone: stri
 }
 
 interface YourTasksActionStepProps {
-  body: ActionBody;
+  action: Action;
+  session: EnrichedCoachingSession;
+  done: boolean;
+  /** In the user's zone. */
+  now: DateTime;
+  onStatusChange: (status: ItemStatus) => void;
+  onDueDateChange: (date: DateTime) => void;
   viewerId: Id;
   timezone: string;
   locale: string;
@@ -166,10 +169,18 @@ interface YourTasksActionStepProps {
 }
 
 /** An Action due step's body: one card of the action's fields. */
-export function YourTasksActionStep({ body, viewerId, timezone, locale, onClose }: YourTasksActionStepProps) {
-  const { view, now, onStatusChange, onDueDateChange } = body;
-  if (view.action.none) return null;
-  const action = view.action.val;
+export function YourTasksActionStep({
+  action,
+  session,
+  done,
+  now,
+  onStatusChange,
+  onDueDateChange,
+  viewerId,
+  timezone,
+  locale,
+  onClose,
+}: YourTasksActionStepProps) {
   return (
     <div className="divide-y divide-hairline rounded-xl border bg-card">
       <StatusRow action={action} timezone={timezone} onStatusChange={onStatusChange} />
@@ -177,14 +188,14 @@ export function YourTasksActionStep({ body, viewerId, timezone, locale, onClose 
         <DueRow
           action={action}
           dueBy={action.due_by.val}
-          done={isStepDone(view.state)}
+          done={done}
           now={now}
           locale={locale}
           onDueDateChange={onDueDateChange}
         />
       )}
-      <WithRow body={body} viewerId={viewerId} />
-      {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={view.session.id} onClose={onClose} />}
+      <WithRow session={session} viewerId={viewerId} />
+      {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={session.id} onClose={onClose} />}
       <FromRow sourceId={action.coaching_session_id} timezone={timezone} onClose={onClose} />
     </div>
   );

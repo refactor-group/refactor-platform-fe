@@ -98,7 +98,7 @@ export enum StepEventKind {
 
 export type StepEvent =
   /** `pendingText`: the Prepare add field. */
-  | { kind: StepEventKind.Confirm; pendingText: Option<string> }
+  | { kind: StepEventKind.Confirm; pendingText: string }
   /** A status or due date changed in the body; it never advances. */
   | { kind: StepEventKind.BodyChange; change: PendingChange }
   | { kind: StepEventKind.Saved }
@@ -204,7 +204,7 @@ function prepareTransition(state: StepState, event: StepEvent): StepState {
   switch (event.kind) {
     case StepEventKind.Confirm: {
       if (!canSave(state)) return state;
-      const text = event.pendingText.some ? event.pendingText.val.trim() : "";
+      const text = event.pendingText.trim();
       return saving({ kind: ChangeKind.MarkPrepared, text: text ? Some(text) : None });
     }
     case StepEventKind.Saved:

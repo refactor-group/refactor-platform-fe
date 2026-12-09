@@ -2,7 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { YourTasksPrepareStep } from "@/components/ui/dashboard/your-tasks-prepare-step";
 import { type CoachingSessionTopic, defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
-import { OTHER, VIEWER, clickLink, local, prepareBody } from "./your-tasks-dialog-fixtures";
+import { OTHER, SESSION, VIEWER, clickLink, local, topicEdits } from "./your-tasks-dialog-fixtures";
 
 const h = vi.hoisted(() => ({
   list: { topics: [] as unknown[], isLoading: false, isError: undefined as unknown, refresh: vi.fn() },
@@ -29,9 +29,16 @@ const topic = (id: string, body: string, userId = OTHER): CoachingSessionTopic =
 
 function renderStep() {
   const onClose = vi.fn();
-  const body = prepareBody();
-  render(<YourTasksPrepareStep body={body} viewerId={VIEWER} onClose={onClose} />);
-  return { onClose, body };
+  const view = render(
+    <YourTasksPrepareStep
+      session={SESSION}
+      draft={{ value: "", onChange: vi.fn() }}
+      edits={topicEdits()}
+      viewerId={VIEWER}
+      onClose={onClose}
+    />
+  );
+  return { onClose, container: view.container };
 }
 
 describe("YourTasksPrepareStep", () => {
@@ -65,7 +72,7 @@ describe("YourTasksPrepareStep", () => {
 
   it("shows three quiet placeholder rows while loading", () => {
     h.list.isLoading = true;
-    const { container } = render(<YourTasksPrepareStep body={prepareBody()} viewerId={VIEWER} onClose={vi.fn()} />);
+    const { container } = renderStep();
     expect(screen.getAllByTestId("topic-row-placeholder")).toHaveLength(3);
     expect(container.querySelector(".animate-pulse")).toBeNull();
   });

@@ -32,6 +32,11 @@ import type {
 } from "@/types/coaching-session-topic";
 import type { Id } from "@/types/general";
 
+export interface Draft {
+  value: string;
+  onChange: (value: string) => void;
+}
+
 export interface TopicSectionContentProps {
   topics: CoachingSessionTopic[];
   viewerId: Id;
@@ -57,7 +62,7 @@ export interface TopicSectionContentProps {
   /** False hides the Open/Discussed/Deferred controls. */
   lifecycle?: boolean;
   emptyText?: string;
-  draft?: { value: string; onChange: (value: string) => void };
+  draft?: Draft;
   rowClassName?: string;
 }
 

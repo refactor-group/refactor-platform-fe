@@ -235,6 +235,7 @@ export function saveErrorMessage(change: PendingChange): string {
   }
 }
 
+export const tryAgainLabel = "Try again";
 export const topicsLoadErrorTitle = "Couldn't load the topics";
 export const openSessionLabel = "Open session";
 

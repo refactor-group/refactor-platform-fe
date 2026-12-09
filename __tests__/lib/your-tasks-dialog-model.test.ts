@@ -1,16 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { DateTime, Settings } from "ts-luxon";
-import { StepRailKind } from "@/components/ui/step-dialog";
+import { type StepDialogLead, StepRailKind } from "@/components/ui/step-dialog";
 import { TaskWindow } from "@/lib/briefing-window";
 import { PreparationKind } from "@/lib/session-readiness";
 import { toSessionDate } from "@/lib/session-window";
 import { type PrepareTask, type Task, type TaskInput, TaskKind, actionTaskId, prepareTaskId } from "@/lib/your-tasks";
 import {
-  ConfirmKind,
-  type DialogScope,
-  DialogScopeKind,
-  LeadKind,
-  type LeadView,
+  RailHeaderKind,
   type StepView,
   adjacentStep,
   dialogTitle,
@@ -20,12 +16,12 @@ import {
   paneTitle,
   positionOf,
   railFor,
-  railHeaderText,
-  remainingCount,
+  railHeaderOf,
   sessionSnapshot,
   snapshotSteps,
   stepViews,
 } from "@/lib/your-tasks-dialog-model";
+import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import {
   ChangeKind,
   type DialogStep,
@@ -110,8 +106,8 @@ const present = (live: Action, stillDue: boolean): Facts => Some({ action: Some(
 const liveEvent = (facts: Facts): StepEvent => ({ kind: StepEventKind.Live, facts });
 
 const EVENTS = {
-  confirmText: { kind: StepEventKind.Confirm, pendingText: Some("Hiring plan") },
-  confirmBlank: { kind: StepEventKind.Confirm, pendingText: Some("  ") },
+  confirmText: { kind: StepEventKind.Confirm, pendingText: "Hiring plan" },
+  confirmBlank: { kind: StepEventKind.Confirm, pendingText: "  " },
   bodyChange: { kind: StepEventKind.BodyChange, change: DUE_CHANGE },
   saved: { kind: StepEventKind.Saved },
   saveFailed: { kind: StepEventKind.SaveFailed },
@@ -428,9 +424,9 @@ describe("view model", () => {
   const views = (overrides: Record<number, StepState> = {}, steps = STEPS, input = sampleInput()) =>
     stepViews(steps, statesFor(steps, overrides), input);
 
-  const TODAY: DialogScope = { kind: DialogScopeKind.Window, window: TaskWindow.Today };
-  const WEEK: DialogScope = { kind: DialogScopeKind.Window, window: TaskWindow.ThisWeek };
-  const SESSION: DialogScope = { kind: DialogScopeKind.Session };
+  const TODAY: YourTasksRequest = { kind: "window", window: TaskWindow.Today, start: None };
+  const WEEK: YourTasksRequest = { kind: "window", window: TaskWindow.ThisWeek, start: None };
+  const sessionRequest = (s: EnrichedCoachingSession): YourTasksRequest => ({ kind: "session", session: s });
   const noop = () => {};
   const DONE = done(DoneReason.Completed);
 
@@ -472,14 +468,21 @@ describe("view model", () => {
       expect(rail.groups[0].label).toBe("Sarah · Thu 10:00 AM");
     });
 
-    it("is one flat row in session scope, with no rail header", () => {
+    it("is one flat row in session scope, headed by the person", () => {
       const steps = sessionSnapshot(PRIYA, VIEWER);
-      const rail = railFor(SESSION, views({}, steps), steps[0].id, sampleInput(), noop);
+      const sessionViews = views({}, steps);
+      const rail = railFor(sessionRequest(PRIYA), sessionViews, steps[0].id, sampleInput(), noop);
       expect(rail).toEqual({
         kind: StepRailKind.Flat,
         steps: [{ id: steps[0].id, label: "", value: "Add topics", done: false, current: true }],
       });
-      expect(railHeaderText(SESSION, 1)).toEqual(None);
+      expect(railHeaderOf(sessionRequest(PRIYA), sessionViews, sessionViews[0], sampleInput())).toEqual({
+        kind: RailHeaderKind.Person,
+        userId: OTHER,
+        initials: "PP",
+        fullName: "Priya Patel",
+        detail: "Tue, Aug 18 · 4:30 PM",
+      });
     });
   });
 
@@ -488,13 +491,14 @@ describe("view model", () => {
   });
 
   describe("remaining", () => {
-    it.each<[string, DialogScope, Record<number, StepState>, string]>([
+    it.each<[string, YourTasksRequest, Record<number, StepState>, string]>([
       ["2 done today", TODAY, { 0: DONE, 3: DONE }, "Today · 3 remaining"],
       ["all done today", TODAY, { 0: DONE, 1: DONE, 2: DONE, 3: DONE, 4: DONE }, "Today · All done"],
       ["2 done this week", WEEK, { 0: DONE, 3: DONE }, "This week · 3 remaining"],
       ["all done this week", WEEK, { 0: DONE, 1: DONE, 2: DONE, 3: DONE, 4: DONE }, "This week · All done"],
-    ])("%s", (_, scope, states, text) => {
-      expect(railHeaderText(scope, remainingCount(views(states)))).toEqual(Some(text));
+    ])("%s", (_, request, states, text) => {
+      const all = views(states);
+      expect(railHeaderOf(request, all, all[0], sampleInput())).toEqual({ kind: RailHeaderKind.Text, text });
     });
   });
 
@@ -518,57 +522,64 @@ describe("view model", () => {
 
   describe("adjacentStep", () => {
     it("is None at the ends", () => {
-      expect(adjacentStep(views(), IDS[0], "prev")).toEqual(None);
-      expect(adjacentStep(views(), IDS[4], "next")).toEqual(None);
+      expect(adjacentStep(views(), IDS[0], -1)).toEqual(None);
+      expect(adjacentStep(views(), IDS[4], 1)).toEqual(None);
     });
 
     it("moves across groups", () => {
-      expect(adjacentStep(views(), IDS[2], "next")).toEqual(Some(IDS[3]));
-      expect(adjacentStep(views(), IDS[3], "prev")).toEqual(Some(IDS[2]));
+      expect(adjacentStep(views(), IDS[2], 1)).toEqual(Some(IDS[3]));
+      expect(adjacentStep(views(), IDS[3], -1)).toEqual(Some(IDS[2]));
     });
   });
 
   describe("leadFor", () => {
     const ctx = { allDone: false, topicCount: 2, draftHasText: false };
+    const on = { confirm: () => {}, close: () => {} };
     const viewAt = (index: number, state: StepState): StepView => views({ [index]: state })[index];
     const prepare = (state: StepState) => viewAt(3, state);
     const act = (state: StepState) => viewAt(1, state);
-    const hint = (text: string): LeadView => ({ kind: LeadKind.Hint, text });
-    const confirm = (kind: ConfirmKind, label: string, disabled = false): LeadView => ({ kind: LeadKind.Confirm, confirm: kind, label, disabled });
-    const MARK_PREPARED = confirm(ConfirmKind.MarkPrepared, "Mark prepared");
-    const MARK_COMPLETED = confirm(ConfirmKind.MarkCompleted, "Mark completed");
+    const hint = (text: string): StepDialogLead => ({ kind: "hint", text });
+    const confirm = (label: string, onConfirm = on.confirm, disabled = false): StepDialogLead => ({
+      kind: "confirm",
+      label,
+      disabled,
+      pending: false,
+      onConfirm,
+    });
+    const MARK_PREPARED = confirm("Mark prepared");
+    const MARK_COMPLETED = confirm("Mark completed");
 
     it("is Close when every step is done, even on an open step", () => {
-      expect(leadFor(act(OPEN), { ...ctx, allDone: true })).toEqual(confirm(ConfirmKind.Close, "Close"));
+      expect(leadFor(act(OPEN), { ...ctx, allDone: true }, on)).toEqual(confirm("Close", on.close));
     });
 
     it.each([
       ["Prepare", 3],
       ["Action", 1],
     ])("%s Gone no longer needs you", (_, index) => {
-      expect(leadFor(viewAt(index, GONE), ctx)).toEqual(hint("This no longer needs you."));
+      expect(leadFor(viewAt(index, GONE), ctx, on)).toEqual(hint("This no longer needs you."));
     });
 
     it.each<[string, StepState]>([
       ["Done", done(DoneReason.Prepared)],
       ["Saving", saving(MARK_VIEWED)],
     ])("Prepare %s reads Prepared.", (_, state) => {
-      expect(leadFor(prepare(state), ctx)).toEqual(hint("Prepared."));
+      expect(leadFor(prepare(state), ctx, on)).toEqual(hint("Prepared."));
     });
 
     it.each<[string, StepState]>([
       ["Open", OPEN],
       ["Failed", failed(MARK_VIEWED)],
     ])("Prepare %s with topics confirms Mark prepared", (_, state) => {
-      expect(leadFor(prepare(state), ctx)).toEqual(MARK_PREPARED);
+      expect(leadFor(prepare(state), ctx, on)).toEqual(MARK_PREPARED);
     });
 
     it("disables Mark prepared with no topics and no draft", () => {
-      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0 })).toEqual(confirm(ConfirmKind.MarkPrepared, "Mark prepared", true));
+      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0 }, on)).toEqual(confirm("Mark prepared", on.confirm, true));
     });
 
     it("enables Mark prepared with no topics but draft text (Q6)", () => {
-      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0, draftHasText: true })).toEqual(MARK_PREPARED);
+      expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0, draftHasText: true }, on)).toEqual(MARK_PREPARED);
     });
 
     it.each<[string, StepState, string]>([
@@ -577,7 +588,7 @@ describe("view model", () => {
       ["Closed", done(DoneReason.Closed), "Closed. Change the status to reopen it."],
       ["Moved", moved(local("2026-08-25T09:00:00")), "Moved to Aug 25."],
     ])("Action Done %s hints exactly", (_, state, text) => {
-      expect(leadFor(act(state), ctx)).toEqual(hint(text));
+      expect(leadFor(act(state), ctx, on)).toEqual(hint(text));
     });
 
     it.each<[string, PendingChange, string]>([
@@ -585,7 +596,7 @@ describe("view model", () => {
       ["Status WontDo", { kind: ChangeKind.Status, status: ItemStatus.WontDo }, "Closed. Change the status to reopen it."],
       ["Status OnHold", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "On hold. Change the status to reopen it."],
     ])("Action Saving %s hints its target", (_, change, text) => {
-      expect(leadFor(act(saving(change)), ctx)).toEqual(hint(text));
+      expect(leadFor(act(saving(change)), ctx, on)).toEqual(hint(text));
     });
 
     it.each<[string, StepState]>([
@@ -594,7 +605,7 @@ describe("view model", () => {
       ["Saving Status InProgress", saving({ kind: ChangeKind.Status, status: ItemStatus.InProgress })],
       ["Saving DueDate", saving(DUE_CHANGE)],
     ])("Action %s confirms Mark completed", (_, state) => {
-      expect(leadFor(act(state), ctx)).toEqual(MARK_COMPLETED);
+      expect(leadFor(act(state), ctx, on)).toEqual(MARK_COMPLETED);
     });
   });
 
@@ -614,7 +625,7 @@ describe("view model", () => {
       const steps = sessionSnapshot(ready, VIEWER);
       const [view] = views({}, steps, sampleInput([ready]));
       expect(paneTitle(view, VIEWER)).toBe("Prepare for Sarah");
-      expect(railFor(SESSION, [view], steps[0].id, sampleInput([ready]), noop)).toMatchObject({
+      expect(railFor(sessionRequest(ready), [view], steps[0].id, sampleInput([ready]), noop)).toMatchObject({
         steps: [{ value: "Review topics" }],
       });
     });
@@ -651,11 +662,11 @@ describe("view model", () => {
     });
   });
 
-  it.each<[DialogScope, string]>([
-    [TODAY, "Your tasks"],
-    [WEEK, "Your tasks"],
-    [SESSION, "Prepare"],
-  ])("dialogTitle for %o", (scope, title) => {
-    expect(dialogTitle(scope)).toBe(title);
+  it.each<[string, YourTasksRequest, string]>([
+    ["today", TODAY, "Your tasks"],
+    ["this week", WEEK, "Your tasks"],
+    ["a session", sessionRequest(PRIYA), "Prepare"],
+  ])("titles the dialog for %s", (_, request, title) => {
+    expect(dialogTitle(request)).toBe(title);
   });
 });

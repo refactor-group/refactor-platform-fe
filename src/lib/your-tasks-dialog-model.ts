@@ -1,10 +1,11 @@
 import type { DateTime } from "ts-luxon";
-import { type StepRail, type StepRailItem, StepRailKind, flatRail } from "@/components/ui/step-dialog";
+import { type StepDialogLead, type StepRail, type StepRailItem, StepRailKind, flatRail } from "@/components/ui/step-dialog";
 import type { TaskWindow } from "@/lib/briefing-window";
 import { otherParticipantInSession, participantName } from "@/lib/participants";
 import { initialsOf } from "@/lib/people";
 import { preparationOf } from "@/lib/session-readiness";
 import { minutesUntil } from "@/lib/session-window";
+import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import {
   actionSubline,
   closeLabel,
@@ -12,6 +13,7 @@ import {
   goneHint,
   markCompletedLabel,
   markPreparedLabel,
+  personHeaderDetail,
   prepareRowText,
   prepareSubline,
   prepareDialogTitle,
@@ -43,13 +45,6 @@ export function snapshotSteps(tasks: Task[]): DialogStep[] {
 export function sessionSnapshot(session: EnrichedCoachingSession, viewerId: Id): DialogStep[] {
   return [{ kind: TaskKind.Prepare, id: prepareTaskId(session.id), session, preparation: preparationOf(session, viewerId) }];
 }
-
-export enum DialogScopeKind {
-  Window = "window",
-  Session = "session",
-}
-
-export type DialogScope = { kind: DialogScopeKind.Window; window: TaskWindow } | { kind: DialogScopeKind.Session };
 
 /** The live session and action when present, else what the step showed at open. */
 export interface StepView {
@@ -137,20 +132,20 @@ function groupedRail(window: TaskWindow, views: StepView[], currentId: string, i
 }
 
 export function railFor(
-  scope: DialogScope,
+  request: YourTasksRequest,
   views: StepView[],
   currentId: string,
   input: TaskInput,
   onSelect: (id: string) => void
 ): StepRail {
-  switch (scope.kind) {
-    case DialogScopeKind.Window:
-      return groupedRail(scope.window, views, currentId, input, onSelect);
-    case DialogScopeKind.Session:
+  switch (request.kind) {
+    case "window":
+      return groupedRail(request.window, views, currentId, input, onSelect);
+    case "session":
       return flatRail(views.map((view) => railItem(view, currentId)));
     default: {
-      const _exhaustive: never = scope;
-      throw new Error(`Unhandled dialog scope: ${JSON.stringify(_exhaustive)}`);
+      const _exhaustive: never = request;
+      throw new Error(`Unhandled request: ${JSON.stringify(_exhaustive)}`);
     }
   }
 }
@@ -166,7 +161,7 @@ export function positionOf(views: StepView[], currentId: string): { index: numbe
   return { index: indexOfStep(views, currentId) + 1, total: views.length };
 }
 
-export function remainingCount(views: StepView[]): number {
+function remainingCount(views: StepView[]): number {
   return views.filter((view) => !isStepDone(view.state)).length;
 }
 
@@ -181,26 +176,10 @@ export function nextStepAfterConfirm(views: StepView[], currentId: string): Opti
   return ahead.some ? ahead : firstNotDone(views.slice(0, index));
 }
 
-export function adjacentStep(views: StepView[], currentId: string, direction: "prev" | "next"): Option<string> {
-  const target = indexOfStep(views, currentId) + (direction === "next" ? 1 : -1);
-  const view = views[target];
+export function adjacentStep(views: StepView[], currentId: string, delta: 1 | -1): Option<string> {
+  const view = views[indexOfStep(views, currentId) + delta];
   return view ? Some(view.step.id) : None;
 }
-
-export enum LeadKind {
-  Confirm = "confirm",
-  Hint = "hint",
-}
-
-export enum ConfirmKind {
-  MarkPrepared = "mark_prepared",
-  MarkCompleted = "mark_completed",
-  Close = "close",
-}
-
-export type LeadView =
-  | { kind: LeadKind.Confirm; confirm: ConfirmKind; label: string; disabled: boolean }
-  | { kind: LeadKind.Hint; text: string };
 
 interface LeadContext {
   allDone: boolean;
@@ -208,24 +187,29 @@ interface LeadContext {
   draftHasText: boolean;
 }
 
-function confirmLead(confirm: ConfirmKind, label: string, disabled = false): LeadView {
-  return { kind: LeadKind.Confirm, confirm, label, disabled };
+interface LeadHandlers {
+  confirm: () => void;
+  close: () => void;
 }
 
-function hintLead(text: string): LeadView {
-  return { kind: LeadKind.Hint, text };
+function hint(text: string): StepDialogLead {
+  return { kind: "hint", text };
 }
 
-function prepareLead(state: StepState, ctx: LeadContext): LeadView {
+function confirmWith(label: string, onConfirm: () => void, disabled = false): StepDialogLead {
+  return { kind: "confirm", label, disabled, pending: false, onConfirm };
+}
+
+function prepareLead(state: StepState, ctx: LeadContext, confirm: () => void): StepDialogLead {
   switch (state.kind) {
     case StepStateKind.Done:
     case StepStateKind.Saving:
-      return hintLead(doneHint({ kind: StepStateKind.Done, reason: DoneReason.Prepared }));
+      return hint(doneHint({ kind: StepStateKind.Done, reason: DoneReason.Prepared }));
     case StepStateKind.Open:
     case StepStateKind.Failed:
-      return confirmLead(ConfirmKind.MarkPrepared, markPreparedLabel, ctx.topicCount === 0 && !ctx.draftHasText);
+      return confirmWith(markPreparedLabel, confirm, ctx.topicCount === 0 && !ctx.draftHasText);
     case StepStateKind.Gone:
-      return hintLead(goneHint);
+      return hint(goneHint);
     default: {
       const _exhaustive: never = state;
       throw new Error(`Unhandled step state: ${JSON.stringify(_exhaustive)}`);
@@ -233,20 +217,19 @@ function prepareLead(state: StepState, ctx: LeadContext): LeadView {
   }
 }
 
-function actionLead(state: StepState): LeadView {
-  const markCompleted = confirmLead(ConfirmKind.MarkCompleted, markCompletedLabel);
+function actionLead(state: StepState, confirm: () => void): StepDialogLead {
   switch (state.kind) {
     case StepStateKind.Done:
-      return hintLead(doneHint(state));
+      return hint(doneHint(state));
     case StepStateKind.Saving: {
       const target = doneFromChange(state.change);
-      return isStepDone(state) && target.some ? hintLead(doneHint(target.val)) : markCompleted;
+      return isStepDone(state) && target.some ? hint(doneHint(target.val)) : confirmWith(markCompletedLabel, confirm);
     }
     case StepStateKind.Open:
     case StepStateKind.Failed:
-      return markCompleted;
+      return confirmWith(markCompletedLabel, confirm);
     case StepStateKind.Gone:
-      return hintLead(goneHint);
+      return hint(goneHint);
     default: {
       const _exhaustive: never = state;
       throw new Error(`Unhandled step state: ${JSON.stringify(_exhaustive)}`);
@@ -254,13 +237,13 @@ function actionLead(state: StepState): LeadView {
   }
 }
 
-export function leadFor(view: StepView, ctx: LeadContext): LeadView {
-  if (ctx.allDone) return confirmLead(ConfirmKind.Close, closeLabel);
+export function leadFor(view: StepView, ctx: LeadContext, on: LeadHandlers): StepDialogLead {
+  if (ctx.allDone) return confirmWith(closeLabel, on.close);
   switch (view.step.kind) {
     case TaskKind.Prepare:
-      return prepareLead(view.state, ctx);
+      return prepareLead(view.state, ctx, on.confirm);
     case TaskKind.ActionDue:
-      return actionLead(view.state);
+      return actionLead(view.state, on.confirm);
     default: {
       const _exhaustive: never = view.step;
       throw new Error(`Unhandled step: ${JSON.stringify(_exhaustive)}`);
@@ -301,28 +284,42 @@ export function paneSubline(view: StepView, now: DateTime, timezone: string, vie
   }
 }
 
-export function railHeaderText(scope: DialogScope, remaining: number): Option<string> {
-  switch (scope.kind) {
-    case DialogScopeKind.Window:
-      return Some(railHeaderLine(scope.window, remaining));
-    case DialogScopeKind.Session:
-      return None;
+export enum RailHeaderKind {
+  Text = "text",
+  Person = "person",
+}
+
+export type RailHeader =
+  | { kind: RailHeaderKind.Text; text: string }
+  | { kind: RailHeaderKind.Person; userId: Id; initials: string; fullName: string; detail: string };
+
+export function railHeaderOf(request: YourTasksRequest, views: StepView[], current: StepView, input: TaskInput): RailHeader {
+  switch (request.kind) {
+    case "window":
+      return { kind: RailHeaderKind.Text, text: railHeaderLine(request.window, remainingCount(views)) };
+    case "session": {
+      const detail = personHeaderDetail(startOf(current.session, input.timezone));
+      const person = personOf(current.session, input.viewerId);
+      if (person.none) return { kind: RailHeaderKind.Text, text: detail };
+      const { userId, initials, fullName } = person.val;
+      return { kind: RailHeaderKind.Person, userId, initials, fullName, detail };
+    }
     default: {
-      const _exhaustive: never = scope;
-      throw new Error(`Unhandled dialog scope: ${JSON.stringify(_exhaustive)}`);
+      const _exhaustive: never = request;
+      throw new Error(`Unhandled request: ${JSON.stringify(_exhaustive)}`);
     }
   }
 }
 
-export function dialogTitle(scope: DialogScope): string {
-  switch (scope.kind) {
-    case DialogScopeKind.Window:
+export function dialogTitle(request: YourTasksRequest): string {
+  switch (request.kind) {
+    case "window":
       return yourTasksTitle;
-    case DialogScopeKind.Session:
+    case "session":
       return prepareDialogTitle;
     default: {
-      const _exhaustive: never = scope;
-      throw new Error(`Unhandled dialog scope: ${JSON.stringify(_exhaustive)}`);
+      const _exhaustive: never = request;
+      throw new Error(`Unhandled request: ${JSON.stringify(_exhaustive)}`);
     }
   }
 }

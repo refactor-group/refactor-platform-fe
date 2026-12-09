@@ -163,8 +163,6 @@ export const useCoachingSessionTopicWrites = () => {
   const { run: write, isLoading, error } = EntityApi.useWriteState();
 
   const revalidate = (sessionId: Id) => EntityApi.invalidateEntityCache(mutate, topicsUrl(sessionId));
-  const revalidateAfterDelete = (sessionId: Id, topicId: Id) =>
-    EntityApi.invalidateAfterDelete(mutate, topicsUrl(sessionId), topicId);
 
   return {
     create: (sessionId: Id, body: string) =>
@@ -174,7 +172,7 @@ export const useCoachingSessionTopicWrites = () => {
     delete: (sessionId: Id, topicId: Id) =>
       write(
         () => CoachingSessionTopicApi.delete(sessionId, topicId),
-        () => revalidateAfterDelete(sessionId, topicId)
+        () => EntityApi.invalidateAfterDelete(mutate, topicsUrl(sessionId), topicId)
       ),
     // The response is the authoritative list, so it replaces the optimistic one without a refetch.
     reorder: (sessionId: Id, orderedIds: Id[]) =>
