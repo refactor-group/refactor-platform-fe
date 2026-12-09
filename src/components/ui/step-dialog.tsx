@@ -37,11 +37,13 @@ export interface StepRailGroup {
 }
 
 export type StepRail =
-  | { kind: StepRailKind.Flat; steps: StepRailItem[] }
-  | { kind: StepRailKind.Grouped; groups: StepRailGroup[]; onSelect: (stepId: string) => void };
+  | { kind: StepRailKind.Flat; steps: StepRailItem[]; onSelect: Option<SelectStep> }
+  | { kind: StepRailKind.Grouped; groups: StepRailGroup[]; onSelect: SelectStep };
 
-export function flatRail(steps: StepRailItem[]): StepRail {
-  return { kind: StepRailKind.Flat, steps };
+type SelectStep = (stepId: string) => void;
+
+export function flatRail(steps: StepRailItem[], onSelect?: SelectStep): StepRail {
+  return { kind: StepRailKind.Flat, steps, onSelect: onSelect ? Some(onSelect) : None };
 }
 
 /** Tall is 560px (New session), Standard is 520px. */
@@ -324,9 +326,10 @@ function SelectableRailRow({
   currentId,
   currentRef,
   onSelect,
-}: { step: StepRailItem; onSelect: (stepId: string) => void } & RowScroll) {
+  className,
+}: { step: StepRailItem; onSelect: SelectStep; className?: string } & RowScroll) {
   return (
-    <li ref={scrollRef(step, currentId, currentRef)} className="ml-7 first:scroll-mt-9">
+    <li ref={scrollRef(step, currentId, currentRef)} className={className}>
       <button
         type="button"
         aria-current={step.current ? "step" : undefined}
@@ -349,12 +352,20 @@ function SelectableRailRow({
   );
 }
 
-function FlatSteps({ steps, ...scroll }: { steps: StepRailItem[] } & RowScroll) {
+function FlatSteps({
+  steps,
+  onSelect,
+  ...scroll
+}: { steps: StepRailItem[]; onSelect: Option<SelectStep> } & RowScroll) {
   return (
     <ol aria-label="Steps">
-      {steps.map((step) => (
-        <RailRow key={step.id} step={step} {...scroll} />
-      ))}
+      {steps.map((step) =>
+        onSelect.some ? (
+          <SelectableRailRow key={step.id} step={step} onSelect={onSelect.val} {...scroll} />
+        ) : (
+          <RailRow key={step.id} step={step} {...scroll} />
+        )
+      )}
     </ol>
   );
 }
@@ -363,7 +374,7 @@ function GroupedSteps({
   groups,
   onSelect,
   ...scroll
-}: { groups: StepRailGroup[]; onSelect: (stepId: string) => void } & RowScroll) {
+}: { groups: StepRailGroup[]; onSelect: SelectStep } & RowScroll) {
   const baseId = useId();
   return (
     <div role="group" aria-label="Steps">
@@ -381,7 +392,13 @@ function GroupedSteps({
             </div>
             <ol aria-labelledby={headerId}>
               {group.steps.map((step) => (
-                <SelectableRailRow key={step.id} step={step} onSelect={onSelect} {...scroll} />
+                <SelectableRailRow
+                  key={step.id}
+                  step={step}
+                  onSelect={onSelect}
+                  className="ml-7 first:scroll-mt-9"
+                  {...scroll}
+                />
               ))}
             </ol>
           </div>
@@ -394,7 +411,7 @@ function GroupedSteps({
 function RailSteps({ rail, ...scroll }: { rail: StepRail } & RowScroll) {
   switch (rail.kind) {
     case StepRailKind.Flat:
-      return <FlatSteps steps={rail.steps} {...scroll} />;
+      return <FlatSteps steps={rail.steps} onSelect={rail.onSelect} {...scroll} />;
     case StepRailKind.Grouped:
       return <GroupedSteps groups={rail.groups} onSelect={rail.onSelect} {...scroll} />;
     default: {

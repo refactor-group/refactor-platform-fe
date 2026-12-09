@@ -429,6 +429,27 @@ describe("StepDialog flat rail", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(3);
     expect(within(list).queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("renders unindented selectable rows when given onSelect", () => {
+    viewport(true);
+    const onSelect = vi.fn();
+    renderDialog({ rail: flatRail(STEPS, onSelect) });
+    const list = screen.getByRole("list", { name: "Steps" });
+    const buttons = within(list).getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "Ehab Badawi, done",
+      "Tuesday, August 18, 2:30 PM, done",
+      "Doesn't repeat",
+    ]);
+    expect(buttons[1]).toHaveAttribute("aria-current", "step");
+    expect(list.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
+    within(list)
+      .getAllByRole("listitem")
+      .forEach((row) => expect(row).not.toHaveClass("ml-7"));
+    fireEvent.click(screen.getByRole("button", { name: "Doesn't repeat" }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith("repeat");
+  });
 });
 
 describe("StepDialog rail notice", () => {
