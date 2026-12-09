@@ -9,6 +9,7 @@ import { minutesUntil } from "@/lib/session-window";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import {
   actionSubline,
+  changedNotice,
   closeLabel,
   doneHint,
   goneHint,
@@ -97,7 +98,8 @@ function rowText(view: StepView): string {
 
 function railItem(view: StepView, currentId: string): StepRailItem {
   const { id } = view.step;
-  return { id, label: "", value: rowText(view), done: isStepDone(view.state), current: id === currentId };
+  const item = { id, label: "", value: rowText(view), done: isStepDone(view.state), current: id === currentId };
+  return view.changed ? { ...item, notice: changedNotice } : item;
 }
 
 interface Person {

@@ -232,7 +232,6 @@ interface YourTasksActionStepProps {
   action: Action;
   session: EnrichedCoachingSession;
   done: boolean;
-  changed: boolean;
   /** In the user's zone. */
   now: DateTime;
   onStatusChange: (status: ItemStatus) => void;
@@ -249,7 +248,6 @@ export function YourTasksActionStep({
   action,
   session,
   done,
-  changed,
   now,
   onStatusChange,
   onDueDateChange,
@@ -260,29 +258,21 @@ export function YourTasksActionStep({
   onClose,
 }: YourTasksActionStepProps) {
   return (
-    <>
-      {/* TODO: move beside the subline once StepDialog takes a subline adornment (PR #604). */}
-      {changed && (
-        <div className="mb-3">
-          <ChangedPill />
-        </div>
+    <div className="divide-y divide-hairline rounded-xl border bg-card">
+      <StatusRow action={action} now={now} onStatusChange={onStatusChange} />
+      {action.due_by.some && (
+        <DueRow
+          action={action}
+          dueBy={action.due_by.val}
+          done={done}
+          now={now}
+          locale={locale}
+          onDueDateChange={onDueDateChange}
+        />
       )}
-      <div className="divide-y divide-hairline rounded-xl border bg-card">
-        <StatusRow action={action} now={now} onStatusChange={onStatusChange} />
-        {action.due_by.some && (
-          <DueRow
-            action={action}
-            dueBy={action.due_by.val}
-            done={done}
-            now={now}
-            locale={locale}
-            onDueDateChange={onDueDateChange}
-          />
-        )}
-        <AssigneesRow action={action} session={session} viewerId={viewerId} onAssigneesChange={onAssigneesChange} />
-        {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={session.id} onClose={onClose} />}
-        <FromRow sourceId={action.coaching_session_id} timezone={timezone} onClose={onClose} />
-      </div>
-    </>
+      <AssigneesRow action={action} session={session} viewerId={viewerId} onAssigneesChange={onAssigneesChange} />
+      {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={session.id} onClose={onClose} />}
+      <FromRow sourceId={action.coaching_session_id} timezone={timezone} onClose={onClose} />
+    </div>
   );
 }

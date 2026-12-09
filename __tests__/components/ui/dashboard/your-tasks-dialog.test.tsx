@@ -5,7 +5,7 @@ import { TaskWindow } from "@/lib/briefing-window";
 import type { YourTasksDialogModel } from "@/lib/hooks/use-your-tasks-dialog";
 import { RailHeaderKind, type StepView } from "@/lib/your-tasks-dialog-model";
 import { StepStateKind } from "@/lib/your-tasks-dialog-state";
-import { goneHint } from "@/lib/your-tasks-copy";
+import { changedLabel, goneHint } from "@/lib/your-tasks-copy";
 import { StepRailKind } from "@/components/ui/step-dialog";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { type Option, None, Some } from "@/types/option";
@@ -25,7 +25,8 @@ vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO
 vi.mock("@/components/ui/dashboard/your-tasks-prepare-step", () => ({
   YourTasksPrepareStep: () => <div data-testid="prepare-body" />,
 }));
-vi.mock("@/components/ui/dashboard/your-tasks-action-step", () => ({
+vi.mock("@/components/ui/dashboard/your-tasks-action-step", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/ui/dashboard/your-tasks-action-step")>()),
   YourTasksActionStep: () => <div data-testid="action-body" />,
 }));
 
@@ -83,6 +84,21 @@ describe("YourTasksDialog", () => {
     expect(screen.queryByTestId("prepare-body")).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("textbox")).not.toBeInTheDocument();
     expect(within(dialog).queryByRole("link", { name: /Open session/ })).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])("shows the Changed pill beside the subline on a changed action (desktop %s)", (desktop) => {
+    viewport(desktop);
+    renderWith(Some(dialogModel({ view: { ...actionView(dueAction()), changed: true } }, { focusKey: "action:a1" })));
+    const dialog = screen.getByRole("dialog", { name: "Your tasks" });
+    const subline = within(dialog).getByText("Today 4:30 PM");
+    expect(within(subline.parentElement as HTMLElement).getByText(changedLabel)).toBeInTheDocument();
+  });
+
+  it("drops the Changed pill once the action is reviewed", () => {
+    viewport(true);
+    renderWith(Some(dialogModel({ view: { ...actionView(dueAction()), changed: false } }, { focusKey: "action:a1" })));
+    const dialog = screen.getByRole("dialog", { name: "Your tasks" });
+    expect(within(dialog).queryByText(changedLabel)).not.toBeInTheDocument();
   });
 
   it("shows no fields on an action step that no longer needs you", () => {

@@ -351,7 +351,7 @@ describe("useYourTasksDialog", () => {
       const { model } = open(windowRequest(Some(STEP_A1)));
       act(() => model().onAssigneesChange([OTHER]));
       await flush();
-      expect(h.toastError).toHaveBeenCalledWith("Couldn't update the action", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
+      expect(h.toastError).toHaveBeenCalledWith("Couldn't change who is assigned", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
       expect(leadText(model())).toBe(MARK_REVIEWED);
       expect(model().view.action).toEqual(Some(A1));
       act(() => lastToastAction()());

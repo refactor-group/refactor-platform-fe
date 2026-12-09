@@ -208,7 +208,7 @@ describe("saveErrorMessage", () => {
     ["marking viewed", { kind: ChangeKind.MarkPrepared, text: None }, "Couldn't mark this prepared"],
     ["a status", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "Couldn't update the action"],
     ["a due date", { kind: ChangeKind.DueDate, dueBy: FRI_10AM }, "Couldn't change the due date"],
-    ["the assignees", { kind: ChangeKind.Assignees, assigneeIds: [] }, "Couldn't update the action"],
+    ["the assignees", { kind: ChangeKind.Assignees, assigneeIds: [] }, "Couldn't change who is assigned"],
     ["marking reviewed", { kind: ChangeKind.MarkReviewed }, "Couldn't mark this reviewed"],
   ])("words %s", (_, change, message) => {
     expect(saveErrorMessage(change)).toBe(message);

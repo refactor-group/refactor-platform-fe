@@ -133,6 +133,7 @@ export const prepareDialogTitle = "Prepare";
 export const markPreparedLabel = "Mark prepared";
 export const markReviewedLabel = "Mark reviewed";
 export const changedLabel = "Changed";
+export const changedNotice = "changed";
 export const closeLabel = "Close";
 export const goneHint = "This no longer needs you.";
 
@@ -234,8 +235,9 @@ export function saveErrorMessage(change: PendingChange): string {
     case ChangeKind.MarkReviewed:
       return "Couldn't mark this reviewed";
     case ChangeKind.Status:
-    case ChangeKind.Assignees:
       return "Couldn't update the action";
+    case ChangeKind.Assignees:
+      return "Couldn't change who is assigned";
     case ChangeKind.DueDate:
       return "Couldn't change the due date";
     default: {

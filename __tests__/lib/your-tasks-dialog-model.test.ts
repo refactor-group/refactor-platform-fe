@@ -604,6 +604,13 @@ describe("view model", () => {
     it("flags only the changed action", () => {
       expect(all.map((view) => view.changed)).toEqual([false, false, true]);
     });
+
+    it("puts a changed notice on the changed action's rail row only", () => {
+      const rail = railFor(TODAY, all, steps[0].id, data, () => {});
+      if (rail.kind !== StepRailKind.Grouped) throw new Error("expected a grouped rail");
+      expect(rail.groups.flatMap((group) => group.steps).map((row) => row.notice)).toEqual([undefined, undefined, "changed"]);
+      expect(rail.groups[0].steps[0]).not.toHaveProperty("notice");
+    });
   });
 
   describe("pane", () => {

@@ -378,19 +378,24 @@ test.describe('Your tasks cards and dialog', () => {
     expect(backend.reviews).toEqual([])
   })
 
-  test('a changed action shows the Changed pill until reviewed', async ({ page, context }) => {
+  test('a changed action shows the Changed pill until reviewed', async ({ page, context, isMobile }) => {
+    const currentNotice = dialog(page).locator('button[aria-current="step"] [data-step-notice]')
     await open(page, context)
     await openFromEhab(page)
     await goTo(page, A1)
     await expect(changedPill(page)).toHaveCount(0)
+    if (!isMobile) await expect(currentNotice).toHaveCount(0)
 
     await goTo(page, P1)
     await expect(changedPill(page)).toBeVisible()
+    await expect(changedPill(page).locator('..')).toContainText('Due before')
+    if (!isMobile) await expect(currentNotice).toBeVisible()
     const review = reviewPost(page, 'p1')
     await confirm(page, 'Mark reviewed').click()
     await review
     await expect(reviewedHint(page)).toBeVisible()
     await expect(changedPill(page)).toHaveCount(0)
+    if (!isMobile) await expect(currentNotice).toHaveCount(0)
   })
 
   test('a failed review, then Try again', async ({ page, context }) => {
