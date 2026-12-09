@@ -125,7 +125,7 @@ export const useUserActionsList = (
   };
 };
 
-const EMPTY_ACTIONS_BY_RELATIONSHIP: ReadonlyMap<Id, Action[]> = new Map();
+type ActionsByRelationship = Record<Id, Action[]>;
 
 /**
  * The Due tab's action lists (`scope=sessions`) for several relationships under one SWR key,
@@ -138,7 +138,7 @@ const EMPTY_ACTIONS_BY_RELATIONSHIP: ReadonlyMap<Id, Action[]> = new Map();
 export function useUserActionsByRelationship(
   userId: Id | null,
   relationshipIds: Id[],
-  options?: SWRConfiguration<ReadonlyMap<Id, Action[]>>
+  options?: SWRConfiguration<ActionsByRelationship>
 ) {
   const ids = useMemo(() => [...relationshipIds].sort(), [relationshipIds]);
   const scope = UserActionsScope.Sessions;
@@ -150,17 +150,19 @@ export function useUserActionsByRelationship(
         const lists = await Promise.all(
           ids.map((id) => UserActionsApi.list(userId, { scope, coaching_relationship_id: id }))
         );
-        return new Map(ids.map((id, i) => [id, lists[i]]));
+        return Object.fromEntries(ids.map((id, i) => [id, lists[i]]));
       }
     : null;
 
-  const { data, error, isLoading, mutate } = useApiSWR<ReadonlyMap<Id, Action[]>>(key, fetcher, {
+  // A plain object, not a Map: SWR's dequal/lite compare reads any two Maps as equal and drops the refetch.
+  const { data, error, isLoading, mutate } = useApiSWR<ActionsByRelationship>(key, fetcher, {
     revalidateOnMount: true,
     ...options,
   });
+  const actionsByRelationship: ReadonlyMap<Id, Action[]> = useMemo(() => new Map(Object.entries(data ?? {})), [data]);
 
   return {
-    actionsByRelationship: data ?? EMPTY_ACTIONS_BY_RELATIONSHIP,
+    actionsByRelationship,
     isLoading,
     isError: !!error,
     refresh: mutate,

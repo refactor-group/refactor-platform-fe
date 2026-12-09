@@ -68,6 +68,7 @@ function StepBody({ model, viewerId, timezone, locale, onClose }: StepBodyProps)
           action={view.action.val}
           session={view.session}
           done={isStepDone(view.state)}
+          changed={view.changed}
           now={model.now}
           onStatusChange={model.onStatusChange}
           onDueDateChange={model.onDueDateChange}

@@ -4,8 +4,8 @@ import { type Preparation, PreparationKind } from "@/lib/session-readiness";
 import { relativeStartText, shortDate, timeOfDay, weekdayDate, weekdayName, weekdayTime } from "@/lib/session-window";
 import { NO_TOPICS_YET } from "@/lib/week-grid/card";
 import { type TaskSessionRow, type TopicsSummary, TopicsSummaryKind } from "@/lib/your-tasks";
-import { ChangeKind, type DoneStepState, DoneReason, type PendingChange } from "@/lib/your-tasks-dialog-state";
-import { type Id, countOf } from "@/types/general";
+import { ChangeKind, DoneReason, type PendingChange } from "@/lib/your-tasks-dialog-state";
+import { countOf } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
 export function cardLabel(window: TaskWindow): string {
@@ -131,7 +131,8 @@ export const settledTag = "Done";
 export const yourTasksTitle = "Your tasks";
 export const prepareDialogTitle = "Prepare";
 export const markPreparedLabel = "Mark prepared";
-export const markCompletedLabel = "Mark completed";
+export const markReviewedLabel = "Mark reviewed";
+export const changedLabel = "Changed";
 export const closeLabel = "Close";
 export const goneHint = "This no longer needs you.";
 
@@ -200,16 +201,8 @@ export function actionSubline(start: DateTime, today: boolean, first: string): s
   return `Due before ${day}'s ${timeOfDay(start)} session with ${first}`;
 }
 
-const REOPEN = " Change the status to reopen it.";
-const ADD_YOURSELF = " Add yourself to reopen it.";
-
 function namesText(names: string[]): string {
   return names.join(" and ");
-}
-
-/** `firstNames` are the assignees', in order. */
-export function reassignedHint(firstNames: string[]): string {
-  return firstNames.length === 0 ? `Nobody is assigned.${ADD_YOURSELF}` : `Reassigned to ${namesText(firstNames)}.${ADD_YOURSELF}`;
 }
 
 /** "You", "James", or "You and James"; None when nobody is assigned. */
@@ -218,24 +211,15 @@ export function assigneesText(viewerAssigned: boolean, otherFirstNames: string[]
   return names.length === 0 ? None : Some(namesText(names));
 }
 
-/** `firstNamesOf` names a Reassigned step's assignees. */
-export function doneHint(state: DoneStepState, firstNamesOf: (ids: Id[]) => string[]): string {
-  switch (state.reason) {
+export function doneHint(reason: DoneReason): string {
+  switch (reason) {
     case DoneReason.Prepared:
       return "Prepared.";
-    case DoneReason.Completed:
-      return `Completed.${REOPEN}`;
-    case DoneReason.OnHold:
-      return `On hold.${REOPEN}`;
-    case DoneReason.Closed:
-      return `Closed.${REOPEN}`;
-    case DoneReason.Moved:
-      return `Moved to ${shortDate(state.movedTo)}.`;
-    case DoneReason.Reassigned:
-      return reassignedHint(firstNamesOf(state.assigneeIds));
+    case DoneReason.Reviewed:
+      return "Reviewed.";
     default: {
-      const _exhaustive: never = state;
-      throw new Error(`Unhandled done state: ${JSON.stringify(_exhaustive)}`);
+      const _exhaustive: never = reason;
+      throw new Error(`Unhandled done reason: ${_exhaustive}`);
     }
   }
 }
@@ -247,6 +231,8 @@ export function saveErrorMessage(change: PendingChange): string {
   switch (change.kind) {
     case ChangeKind.MarkPrepared:
       return change.text.some ? topicAddErrorMessage : "Couldn't mark this prepared";
+    case ChangeKind.MarkReviewed:
+      return "Couldn't mark this reviewed";
     case ChangeKind.Status:
     case ChangeKind.Assignees:
       return "Couldn't update the action";

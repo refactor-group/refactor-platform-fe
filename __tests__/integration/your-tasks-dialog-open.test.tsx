@@ -39,10 +39,9 @@ vi.mock("@/lib/hooks/use-current-organization", () => ({
 vi.mock("@/lib/hooks/use-week-sessions", () => ({
   useWeekSessions: (week: { start: DateTime }) => weekOfSessions(week.start),
 }));
-vi.mock("@/lib/api/relationship-actions", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/api/relationship-actions")>()),
-  useForgetActionsOnOrganizationChange: () => {},
-  useBatchRelationshipActionsGrouped: () => ({
+vi.mock("@/lib/api/user-actions", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/api/user-actions")>()),
+  useUserActionsByRelationship: () => ({
     actionsByRelationship: h.actions,
     isLoading: false,
     isError: false,
@@ -61,6 +60,7 @@ vi.mock("@/lib/api/coaching-session-topics", async (importOriginal) => ({
 vi.mock("@/lib/api/actions", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/api/actions")>()),
   useActionMutation: () => ({ update: vi.fn() }),
+  useRefreshActionLists: () => h.noop,
 }));
 vi.mock("@/lib/hooks/use-sse-cache-invalidation", () => ({ useRefreshCoachingSessions: () => h.noop }));
 

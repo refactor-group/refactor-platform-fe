@@ -33,7 +33,7 @@ function wireAction(id: string) {
   };
 }
 
-function serveUserActions() {
+function serveUserActions(bodyOf: (call: number) => string = () => "") {
   const urls: URL[] = [];
   const batch = vi.fn();
   server.use(
@@ -41,7 +41,7 @@ function serveUserActions() {
       const url = new URL(request.url);
       urls.push(url);
       const rel = url.searchParams.get("coaching_relationship_id");
-      return HttpResponse.json({ status_code: 200, data: [wireAction(`a-${rel}`)] });
+      return HttpResponse.json({ status_code: 200, data: [{ ...wireAction(`a-${rel}`), body: bodyOf(urls.length) }] });
     }),
     http.get("*/organizations/:org/coaching_relationships/actions", () => {
       batch();
@@ -78,6 +78,17 @@ describe("useUserActionsByRelationship", () => {
     await act(() => revalidateEndpointCaches(result.current.mutate, BASE, "/actions"));
 
     await waitFor(() => expect(urls).toHaveLength(2));
+  });
+
+  it("shows what a refetch returns", async () => {
+    serveUserActions((call) => `call ${call}`);
+    const { result } = renderHook(() => useHookAndMutate(["rel-1"]), { wrapper });
+    const body = () => result.current.hook.actionsByRelationship.get("rel-1")?.[0].body;
+    await waitFor(() => expect(body()).toBe("call 1"));
+
+    await act(() => revalidateEndpointCaches(result.current.mutate, BASE, "/actions"));
+
+    await waitFor(() => expect(body()).toBe("call 2"));
   });
 
   it("skips the fetch without a viewer", async () => {

@@ -88,10 +88,6 @@ function dueSetAt(session: CoachingSession, input: TaskInput): Action[] {
   return actionsDueAt(actions, input.history, session.id, input.timezone);
 }
 
-export function isAssignedTo(action: Action, viewerId: Id): boolean {
-  return (action.assignee_ids ?? []).includes(viewerId);
-}
-
 /** Whether `action` is in `session`'s Due set. */
 export function isActionDueAt(action: Action, session: EnrichedCoachingSession, input: TaskInput): boolean {
   return dueSetAt(session, input).some((due) => due.id === action.id);

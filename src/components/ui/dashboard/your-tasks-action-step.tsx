@@ -8,6 +8,7 @@ import { cn } from "@/components/lib/utils";
 import { AssigneePickerPopover, DueDatePicker, resolveAssignees } from "@/components/ui/coaching-sessions/action-card-parts";
 import { NonMemberIdsProvider } from "@/components/ui/coaching-sessions/non-member-ids-context";
 import { PlaceholderBar } from "@/components/ui/dashboard/briefing-card";
+import { Pill } from "@/components/ui/pill";
 import { ActionStatusControl } from "@/components/ui/status/action-status-control";
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -21,6 +22,7 @@ import {
   actionFieldLabel,
   assigneesText,
   changeDueLabel,
+  changedLabel,
   dueTodayText,
   fromSessionText,
   fromSessionTooltip,
@@ -221,10 +223,16 @@ function FromRow({ sourceId, timezone, onClose }: { sourceId: Id; timezone: stri
   );
 }
 
+/** The action changed since the viewer reviewed it. */
+export function ChangedPill() {
+  return <Pill className="bg-brand-tint text-brand-strong">{changedLabel}</Pill>;
+}
+
 interface YourTasksActionStepProps {
   action: Action;
   session: EnrichedCoachingSession;
   done: boolean;
+  changed: boolean;
   /** In the user's zone. */
   now: DateTime;
   onStatusChange: (status: ItemStatus) => void;
@@ -241,6 +249,7 @@ export function YourTasksActionStep({
   action,
   session,
   done,
+  changed,
   now,
   onStatusChange,
   onDueDateChange,
@@ -251,21 +260,29 @@ export function YourTasksActionStep({
   onClose,
 }: YourTasksActionStepProps) {
   return (
-    <div className="divide-y divide-hairline rounded-xl border bg-card">
-      <StatusRow action={action} now={now} onStatusChange={onStatusChange} />
-      {action.due_by.some && (
-        <DueRow
-          action={action}
-          dueBy={action.due_by.val}
-          done={done}
-          now={now}
-          locale={locale}
-          onDueDateChange={onDueDateChange}
-        />
+    <>
+      {/* TODO: move beside the subline once StepDialog takes a subline adornment (PR #604). */}
+      {changed && (
+        <div className="mb-3">
+          <ChangedPill />
+        </div>
       )}
-      <AssigneesRow action={action} session={session} viewerId={viewerId} onAssigneesChange={onAssigneesChange} />
-      {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={session.id} onClose={onClose} />}
-      <FromRow sourceId={action.coaching_session_id} timezone={timezone} onClose={onClose} />
-    </div>
+      <div className="divide-y divide-hairline rounded-xl border bg-card">
+        <StatusRow action={action} now={now} onStatusChange={onStatusChange} />
+        {action.due_by.some && (
+          <DueRow
+            action={action}
+            dueBy={action.due_by.val}
+            done={done}
+            now={now}
+            locale={locale}
+            onDueDateChange={onDueDateChange}
+          />
+        )}
+        <AssigneesRow action={action} session={session} viewerId={viewerId} onAssigneesChange={onAssigneesChange} />
+        {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={session.id} onClose={onClose} />}
+        <FromRow sourceId={action.coaching_session_id} timezone={timezone} onClose={onClose} />
+      </div>
+    </>
   );
 }
