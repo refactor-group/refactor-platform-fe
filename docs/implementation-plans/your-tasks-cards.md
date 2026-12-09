@@ -35,6 +35,7 @@ Living plan for the Your tasks build.
 | Removing yourself | The step counts as done and the dialog stays. Hint: "Reassigned to {names}. Add yourself to reopen it." or "Nobody is assigned. Add yourself to reopen it."; adding yourself back reopens it. The dialog keeps its own last write of an action the viewer-scoped list drops, so the step reads Reassigned, not Gone. Someone else removing you still reads Gone (Claude Design, 2026-12-09) |
 | Status duration | After the status pill: "since today", "for 1 day", "for {n} days" up to 30, then "since {MMM d}", in calendar days in the user's zone (Claude Design, 2026-12-09) |
 | Picker rows on phones | At least 44px tall below `sm` (`min-h-11 sm:min-h-9`), on the session page too (Claude Design, 2026-12-09) |
+| Session dialog actions | A pill's dialog lists Prepare first, then exactly the actions the cards list under that session (same claim: an action goes to the first upcoming session it's due before), oldest due first. It always opens on Prepare and reads "1 of {n}" (Jim, 2026-12-09) |
 
 README points settled by reading it closely:
 
@@ -148,6 +149,7 @@ Every switch on `PreparationKind`, `TaskKind`, `TaskWindow` and the lead and hin
 | "From" session date (dialog) | `useCoachingSession(action.coaching_session_id)` in the Action step body | 1 per step shown |
 | Goal title (dialog) | `useGoal(goalId)` in the Action step body | 1 per step shown |
 | Topics (dialog) | `useCoachingSessionTopicList(sessionId)` in the Prepare step body | Shared with the session page |
+| A session dialog's relationship sessions, for its claims | `useCoachingSessionList(relId, now − 5y, now + 1y)`, the Actions panel's window, so the cache is shared and the session before now is included. A target more than a year out may miss sessions between | 1, shared with the Actions panel |
 
 - The actions list is already grouped by relationship, so `actionsDueAt` gets one relationship's actions with no session-date bound.
 - This departs from the README's pointer to `useAllActionsWithContext`. That hook flattens the batch response and joins a ±1-year session list, so it would cost a second large request and lose the grouping.
@@ -419,6 +421,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 3e | View, both step bodies, host, card wiring, phone | 3 | done `b3df4c77` + `ff00b385` + integration test, approved |
 | 3f | Mocked e2e `your-tasks.spec.ts` (cards and dialog) | 3 | done, 13 passed / 1 skipped (phone-only on chromium); found the toast-closes-dialog bug fixed in #604 `b382c012`, approved |
 | 3k | Assigned to in the Action due card, Reassigned done reason with the own-write overlay, status duration, picker phone rows | 3 | done, approved |
+| 3l | A session request's dialog lists that session's actions due after Prepare; claim logic shared with `tasksByWindow`. The pill e2e and pill docs follow in PR 4 | 3 | done |
 | 4a | Prepare pill opens the one-step dialog; its e2e cases; updates to the week grid plan and test plan | 4 | done, approved; live-checked on :3007 |
 | 4c | Ready pill on an upcoming session opens the same one-step dialog; unit and e2e cases; plan and test plan updates | 4 | done, approved |
 | — | Overseer: run the manual plan against the real backend, take light, dark and phone screenshots, open draft PRs | all | |

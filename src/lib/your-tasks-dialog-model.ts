@@ -32,7 +32,7 @@ import {
   isStepDone,
   stateOf,
 } from "@/lib/your-tasks-dialog-state";
-import { type Task, type TaskInput, TaskKind, prepareTaskId, startOf } from "@/lib/your-tasks";
+import { type Task, type TaskInput, TaskKind, prepareTaskId, sessionActionTasks, startOf } from "@/lib/your-tasks";
 import type { Action } from "@/types/action";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
@@ -42,8 +42,9 @@ export function snapshotSteps(tasks: Task[]): DialogStep[] {
   return tasks;
 }
 
-export function sessionSnapshot(session: EnrichedCoachingSession, viewerId: Id): DialogStep[] {
-  return [{ kind: TaskKind.Prepare, id: prepareTaskId(session.id), session, preparation: preparationOf(session, viewerId) }];
+export function sessionSnapshot(session: EnrichedCoachingSession, input: TaskInput): DialogStep[] {
+  const preparation = preparationOf(session, input.viewerId);
+  return [{ kind: TaskKind.Prepare, id: prepareTaskId(session.id), session, preparation }, ...sessionActionTasks(session, input)];
 }
 
 /** The live session and action when present, else what the step showed at open. */
