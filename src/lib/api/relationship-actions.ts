@@ -2,7 +2,7 @@
 //   - Single relationship: GET /organizations/{org}/coaching_relationships/{rel}/actions
 //   - Batch (all relationships): GET /organizations/{org}/coaching_relationships/actions?assignee=...
 
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useSWRConfig, type SWRConfiguration } from "swr";
 import { useApiSWR } from "@/lib/hooks/use-api-swr";
 import { matchesEndpoint } from "@/lib/hooks/use-sse-cache-invalidation";
@@ -82,48 +82,27 @@ export function useForgetActionsOnOrganizationChange(currentOrganizationId: Id |
   }, [currentOrganizationId, mutate]);
 }
 
-type ActionsByRelationship = Record<Id, Action[]>;
-
-async function fetchSingleRelationshipActions(url: string, relId: Id): Promise<ActionsByRelationship> {
+/** Fetches actions for a single relationship. Returns flat Action[]. */
+async function fetchSingleRelationshipActions(url: string): Promise<Action[]> {
   const response =
     await sessionGuard.get<ApiResponse<ActionWithAssigneesWire[]>>(url);
-  return { [relId]: response.data.data.map(transformActionWithAssignees) };
+  return response.data.data.map(transformActionWithAssignees);
 }
 
-async function fetchBatchRelationshipActions(url: string): Promise<ActionsByRelationship> {
+/** Fetches actions for all relationships. Flattens grouped response into flat Action[]. */
+async function fetchBatchRelationshipActions(url: string): Promise<Action[]> {
   const response =
     await sessionGuard.get<ApiResponse<BatchRelationshipActionsResponse>>(url);
   const grouped = response.data.data.actions_by_relationship;
-  return Object.fromEntries(
-    Object.entries(grouped).map(([relId, actions]) => [relId, actions.map(transformActionWithAssignees)])
-  );
+  return Object.values(grouped).flat().map(transformActionWithAssignees);
 }
 
 /**
- * Fetches relationship actions, grouped by relationship id.
+ * SWR hook that fetches relationship actions.
  *
  * Routes to the appropriate backend endpoint:
  * - When coaching_relationship_id is set: single-relationship endpoint
  * - Otherwise: batch endpoint returning actions for all relationships
- */
-function useRelationshipActionsSWR(
-  orgId: Id | null,
-  params: RelationshipActionsParams,
-  options?: SWRConfiguration<ActionsByRelationship>
-) {
-  const url = orgId ? relationshipActionsUrl(orgId, params) : null;
-  const relId = params.coaching_relationship_id;
-
-  return useApiSWR<ActionsByRelationship>(
-    url,
-    // SWR only invokes the fetcher when key (url) is non-null
-    () => (relId ? fetchSingleRelationshipActions(url!, relId) : fetchBatchRelationshipActions(url!)),
-    { revalidateOnMount: true, shouldRetryOnError: false, ...options }
-  );
-}
-
-/**
- * Relationship actions as one flat list.
  *
  * @param orgId Organization ID, or null to skip fetching
  * @param params Query parameters for filtering and sorting
@@ -132,33 +111,23 @@ function useRelationshipActionsSWR(
 export function useBatchRelationshipActions(
   orgId: Id | null,
   params: RelationshipActionsParams,
-  options?: SWRConfiguration
+  options?: SWRConfiguration<Action[]>
 ) {
-  const { data, error, isLoading, mutate } = useRelationshipActionsSWR(orgId, params, options);
-  const actions = useMemo(() => (data ? Object.values(data).flat() : []), [data]);
+  const url = orgId ? relationshipActionsUrl(orgId, params) : null;
+  const isSingleRelationship = !!params.coaching_relationship_id;
 
-  return {
-    actions,
-    isLoading,
-    isError: !!error,
-    refresh: mutate,
-  };
-}
-
-/** Relationship actions grouped by relationship id, from the same cache entry as the flat list. */
-export function useBatchRelationshipActionsGrouped(
-  orgId: Id | null,
-  params: RelationshipActionsParams,
-  options?: SWRConfiguration
-) {
-  const { data, error, isLoading, mutate } = useRelationshipActionsSWR(orgId, params, options);
-  const actionsByRelationship: ReadonlyMap<Id, Action[]> = useMemo(
-    () => new Map(Object.entries(data ?? {})),
-    [data]
+  const { data, error, isLoading, mutate } = useApiSWR<Action[]>(
+    url,
+    // SWR only invokes the fetcher when key (url) is non-null
+    () =>
+      isSingleRelationship
+        ? fetchSingleRelationshipActions(url!)
+        : fetchBatchRelationshipActions(url!),
+    { revalidateOnMount: true, shouldRetryOnError: false, ...options }
   );
 
   return {
-    actionsByRelationship,
+    actions: data ?? [],
     isLoading,
     isError: !!error,
     refresh: mutate,

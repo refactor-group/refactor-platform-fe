@@ -49,6 +49,7 @@ function makeAction(
       created_at: overrides.created_at ?? now,
       updated_at: now,
       assignee_ids: ["user-1"],
+      viewer_last_reviewed_at: None,
     },
     relationship: createMockRelationship(
       { id: overrides.relationshipId ?? "rel-1", coach_id: "coach-1", coachee_id: "coachee-1" },
@@ -102,6 +103,7 @@ function makePlainAction(
     created_at: now,
     updated_at: now,
     assignee_ids: ["user-1"],
+    viewer_last_reviewed_at: None,
   };
 }
 

@@ -125,6 +125,7 @@ export function createMockAction(options: MockActionOptions): Action {
     created_at: options.createdAt ?? now.minus({ days: 7 }),
     updated_at: now,
     assignee_ids: options.assigneeIds ?? [TEST_USER_IDS.CURRENT_USER],
+    viewer_last_reviewed_at: None,
   };
 }
 

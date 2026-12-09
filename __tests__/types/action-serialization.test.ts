@@ -24,6 +24,7 @@ function makeAction(goalId: Action["goal_id"]): Action {
     created_at: now,
     updated_at: now,
     assignee_ids: ["user-1"],
+    viewer_last_reviewed_at: None,
   };
 }
 
@@ -198,5 +199,37 @@ describe("transformAction", () => {
 
     expect(serializeAction(transformAction(rawWithGoal)).goal_id).toBe("goal-xyz");
     expect(serializeAction(transformAction(rawWithNull)).goal_id).toBeNull();
+  });
+});
+
+describe("viewer_last_reviewed_at", () => {
+  const raw = {
+    id: "action-1",
+    coaching_session_id: "session-1",
+    goal_id: null,
+    user_id: "user-1",
+    status: "NotStarted",
+    status_changed_at: "2026-03-30T12:00:00Z",
+    due_by: null,
+    created_at: "2026-03-30T12:00:00Z",
+    updated_at: "2026-03-30T12:00:00Z",
+    assignee_ids: [],
+  };
+
+  it("parses a string to Some", () => {
+    const action = transformAction({ ...raw, viewer_last_reviewed_at: "2026-03-31T09:00:00+00:00" });
+    expect(action.viewer_last_reviewed_at.some && action.viewer_last_reviewed_at.val.toMillis()).toBe(
+      DateTime.fromISO("2026-03-31T09:00:00Z").toMillis()
+    );
+  });
+
+  it("parses null or a missing field to None", () => {
+    expect(transformAction({ ...raw, viewer_last_reviewed_at: null }).viewer_last_reviewed_at.none).toBe(true);
+    expect(transformAction(raw).viewer_last_reviewed_at.none).toBe(true);
+  });
+
+  it("is never sent on the wire", () => {
+    const action = transformAction({ ...raw, viewer_last_reviewed_at: "2026-03-31T09:00:00Z" });
+    expect("viewer_last_reviewed_at" in serializeAction(action)).toBe(false);
   });
 });

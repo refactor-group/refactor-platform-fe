@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { type DateTime, Settings } from "ts-luxon";
+import { Settings } from "ts-luxon";
 import { type StepDialogLead, StepRailKind } from "@/components/ui/step-dialog";
 import { TaskWindow } from "@/lib/briefing-window";
 import { PreparationKind } from "@/lib/session-readiness";
@@ -20,7 +20,6 @@ import {
   sessionSnapshot,
   snapshotSteps,
   stepViews,
-  withOwnWrites,
 } from "@/lib/your-tasks-dialog-model";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import {
@@ -75,46 +74,45 @@ const [PREPARE, ACTION] = snapshotSteps([
 ]);
 
 const markPrepared = (text: Option<string> = None): PendingChange => ({ kind: ChangeKind.MarkPrepared, text });
+const MARK_REVIEWED: PendingChange = { kind: ChangeKind.MarkReviewed };
 const COMPLETE: PendingChange = { kind: ChangeKind.Status, status: ItemStatus.Completed };
 const DUE_CHANGE: PendingChange = { kind: ChangeKind.DueDate, dueBy: NEXT_WEEK };
-const assign = (assigneeIds: string[]): PendingChange => ({ kind: ChangeKind.Assignees, assigneeIds, viewerId: VIEWER });
-const REASSIGN = assign([OTHER]);
-const UNASSIGN_ALL = assign([]);
-const RE_ADD = assign([OTHER, VIEWER]);
+const REASSIGN: PendingChange = { kind: ChangeKind.Assignees, assigneeIds: [OTHER] };
 
 const saving = (change: PendingChange, acknowledged = false): StepState => ({ kind: StepStateKind.Saving, change, acknowledged });
 const failed = (change: PendingChange): StepState => ({ kind: StepStateKind.Failed, change });
-const done = (reason: Exclude<DoneReason, DoneReason.Moved | DoneReason.Reassigned>): StepState => ({
-  kind: StepStateKind.Done,
-  reason,
-});
-const reassigned = (assigneeIds: string[]): StepState => ({ kind: StepStateKind.Done, reason: DoneReason.Reassigned, assigneeIds });
-const moved = (movedTo: DateTime): StepState => ({ kind: StepStateKind.Done, reason: DoneReason.Moved, movedTo });
+const done = (reason: DoneReason): StepState => ({ kind: StepStateKind.Done, reason });
+const REVIEWED = done(DoneReason.Reviewed);
 const OPEN: StepState = { kind: StepStateKind.Open };
 const GONE: StepState = { kind: StepStateKind.Gone };
 
+/** Reviewed since it last changed. */
+const reviewed = (a: Action): Action => ({ ...a, viewer_last_reviewed_at: Some(a.updated_at.plus({ minutes: 1 })) });
+/** Reviewed before, changed since. */
+const changed = (a: Action): Action => ({ ...a, viewer_last_reviewed_at: Some(a.updated_at.minus({ hours: 1 })) });
+
 type Facts = ReturnType<typeof liveFacts>;
-const present = (live: Action, stillDue: boolean): Facts =>
-  Some({ action: Some(live), stillDue, viewerAssigned: (live.assignee_ids ?? []).includes(VIEWER) });
+const present = (live: Action, stillDue: boolean): Facts => Some({ action: Some(live), stillDue });
 const liveEvent = (facts: Facts): StepEvent => ({ kind: StepEventKind.Live, facts });
+const MOVED_AWAY = action({ due_by: Some(NEXT_WEEK) });
 
 const EVENTS = {
   confirmText: { kind: StepEventKind.Confirm, pendingText: "Hiring plan" },
   confirmBlank: { kind: StepEventKind.Confirm, pendingText: "  " },
   bodyChange: { kind: StepEventKind.BodyChange, change: DUE_CHANGE },
+  bodyStatus: { kind: StepEventKind.BodyChange, change: COMPLETE },
   bodyReassign: { kind: StepEventKind.BodyChange, change: REASSIGN },
-  bodyUnassignAll: { kind: StepEventKind.BodyChange, change: UNASSIGN_ALL },
-  bodyReAdd: { kind: StepEventKind.BodyChange, change: RE_ADD },
   saved: { kind: StepEventKind.Saved },
   saveFailed: { kind: StepEventKind.SaveFailed },
   retry: { kind: StepEventKind.Retry },
   liveGone: liveEvent(None),
-  livePrepare: liveEvent(Some({ action: None, stillDue: true, viewerAssigned: true })),
-  liveStillDue: liveEvent(present(action(), true)),
-  liveCompleted: liveEvent(present(action({ status: ItemStatus.Completed }), false)),
-  liveReassigned: liveEvent(present(action({ assignee_ids: [OTHER] }), false)),
-  liveUnassigned: liveEvent(present(action({ assignee_ids: [] }), false)),
-  liveReAdded: liveEvent(present(action({ assignee_ids: [OTHER, VIEWER] }), true)),
+  livePrepare: liveEvent(Some({ action: None, stillDue: true })),
+  liveUnreviewed: liveEvent(present(action(), true)),
+  liveChanged: liveEvent(present(changed(action()), true)),
+  liveReviewed: liveEvent(present(reviewed(action()), true)),
+  liveCompletedReviewed: liveEvent(present(reviewed(action({ status: ItemStatus.Completed })), true)),
+  liveLeftReviewed: liveEvent(present(reviewed(MOVED_AWAY), false)),
+  liveLeftUnreviewed: liveEvent(present(MOVED_AWAY, false)),
 } satisfies Record<string, StepEvent>;
 type EventName = keyof typeof EVENTS;
 const EVENT_NAMES = Object.keys(EVENTS) as EventName[];
@@ -153,113 +151,62 @@ const PREPARE_TABLE: Row = {
   },
 };
 
+const BODY_WRITES = {
+  bodyChange: saving(DUE_CHANGE),
+  bodyStatus: saving(COMPLETE),
+  bodyReassign: saving(REASSIGN),
+};
+
 const ACTION_TABLE: Row = {
   states: {
     open: OPEN,
-    saving: saving(COMPLETE),
-    savingAcknowledged: saving(COMPLETE, true),
-    done: done(DoneReason.Completed),
-    failed: failed(COMPLETE),
+    saving: saving(MARK_REVIEWED),
+    savingAcknowledged: saving(MARK_REVIEWED, true),
+    savingStatusAcknowledged: saving(COMPLETE, true),
+    done: REVIEWED,
+    failed: failed(MARK_REVIEWED),
     gone: GONE,
-    savingReassign: saving(REASSIGN),
-    savingReassignAcknowledged: saving(REASSIGN, true),
-    reassigned: reassigned([OTHER]),
-    nobodyAssigned: reassigned([]),
-    savingReAddAcknowledged: saving(RE_ADD, true),
-    failedReassign: failed(REASSIGN),
   },
   listed: {
     open: {
-      confirmText: saving(COMPLETE),
-      confirmBlank: saving(COMPLETE),
-      bodyChange: saving(DUE_CHANGE),
-      bodyReassign: saving(REASSIGN),
-      bodyUnassignAll: saving(UNASSIGN_ALL),
-      bodyReAdd: saving(RE_ADD),
+      confirmText: saving(MARK_REVIEWED),
+      confirmBlank: saving(MARK_REVIEWED),
+      ...BODY_WRITES,
       liveGone: GONE,
-      liveStillDue: OPEN,
-      liveCompleted: done(DoneReason.Completed),
-      liveReassigned: reassigned([OTHER]),
-      liveUnassigned: reassigned([]),
+      liveReviewed: REVIEWED,
+      liveCompletedReviewed: REVIEWED,
+      liveLeftReviewed: GONE,
+      liveLeftUnreviewed: GONE,
     },
-    saving: { saved: saving(COMPLETE, true), saveFailed: failed(COMPLETE), liveGone: GONE },
+    saving: { saved: saving(MARK_REVIEWED, true), saveFailed: failed(MARK_REVIEWED), liveGone: GONE },
     savingAcknowledged: {
+      saveFailed: failed(MARK_REVIEWED),
+      liveGone: GONE,
+      liveReviewed: REVIEWED,
+      liveCompletedReviewed: REVIEWED,
+      liveLeftReviewed: REVIEWED,
+    },
+    // Settles only once the list shows both the status and the review.
+    savingStatusAcknowledged: {
       saveFailed: failed(COMPLETE),
       liveGone: GONE,
-      livePrepare: OPEN,
-      liveCompleted: done(DoneReason.Completed),
+      liveCompletedReviewed: REVIEWED,
     },
     done: {
-      bodyChange: saving(DUE_CHANGE),
-      bodyReassign: saving(REASSIGN),
-      bodyUnassignAll: saving(UNASSIGN_ALL),
-      bodyReAdd: saving(RE_ADD),
+      ...BODY_WRITES,
       liveGone: GONE,
-      livePrepare: OPEN,
-      liveStillDue: OPEN,
-      liveCompleted: done(DoneReason.Completed),
-      liveReassigned: reassigned([OTHER]),
-      liveUnassigned: reassigned([]),
-      liveReAdded: OPEN,
+      liveUnreviewed: OPEN,
+      liveChanged: OPEN,
+      liveLeftUnreviewed: GONE,
     },
     failed: {
-      confirmText: saving(COMPLETE),
-      confirmBlank: saving(COMPLETE),
-      bodyChange: saving(DUE_CHANGE),
-      bodyReassign: saving(REASSIGN),
-      bodyUnassignAll: saving(UNASSIGN_ALL),
-      bodyReAdd: saving(RE_ADD),
-      retry: saving(COMPLETE),
+      confirmText: saving(MARK_REVIEWED),
+      confirmBlank: saving(MARK_REVIEWED),
+      ...BODY_WRITES,
+      retry: saving(MARK_REVIEWED),
       liveGone: GONE,
     },
     gone: {},
-    savingReassign: { saved: saving(REASSIGN, true), saveFailed: failed(REASSIGN), liveGone: GONE },
-    savingReassignAcknowledged: {
-      saveFailed: failed(REASSIGN),
-      liveGone: GONE,
-      livePrepare: OPEN,
-      liveReassigned: reassigned([OTHER]),
-    },
-    reassigned: {
-      bodyChange: saving(DUE_CHANGE),
-      bodyReassign: saving(REASSIGN),
-      bodyUnassignAll: saving(UNASSIGN_ALL),
-      bodyReAdd: saving(RE_ADD),
-      liveGone: GONE,
-      livePrepare: OPEN,
-      liveStillDue: OPEN,
-      liveCompleted: done(DoneReason.Completed),
-      liveUnassigned: reassigned([]),
-      liveReAdded: OPEN,
-    },
-    nobodyAssigned: {
-      bodyChange: saving(DUE_CHANGE),
-      bodyReassign: saving(REASSIGN),
-      bodyUnassignAll: saving(UNASSIGN_ALL),
-      bodyReAdd: saving(RE_ADD),
-      liveGone: GONE,
-      livePrepare: OPEN,
-      liveStillDue: OPEN,
-      liveCompleted: done(DoneReason.Completed),
-      liveReassigned: reassigned([OTHER]),
-      liveReAdded: OPEN,
-    },
-    savingReAddAcknowledged: {
-      saveFailed: failed(RE_ADD),
-      liveGone: GONE,
-      livePrepare: OPEN,
-      liveReAdded: OPEN,
-    },
-    failedReassign: {
-      confirmText: saving(COMPLETE),
-      confirmBlank: saving(COMPLETE),
-      bodyChange: saving(DUE_CHANGE),
-      bodyReassign: saving(REASSIGN),
-      bodyUnassignAll: saving(UNASSIGN_ALL),
-      bodyReAdd: saving(RE_ADD),
-      retry: saving(REASSIGN),
-      liveGone: GONE,
-    },
   },
 };
 
@@ -283,31 +230,46 @@ describe("stepTransition table", () => {
 describe("Prepare step", () => {
   it("starts done when the session was Ready at open", () => {
     const [step] = sessionSnapshot(S1, input([S1], []));
-    expect(initialState(step, Some({ action: None, stillDue: true, viewerAssigned: true }))).toEqual(done(DoneReason.Prepared));
+    expect(initialState(step, Some({ action: None, stillDue: true }))).toEqual(done(DoneReason.Prepared));
   });
 });
 
 describe("Action step", () => {
-  it("is done as Moved when the due date moved elsewhere", () => {
-    const rescheduled = action({ due_by: Some(NEXT_WEEK) });
-    expect(stepTransition(ACTION, OPEN, liveEvent(present(rescheduled, false)))).toEqual(
-      moved(NEXT_WEEK)
-    );
+  const confirmed = (state: StepState) => stepTransition(ACTION, state, EVENTS.confirmBlank);
+
+  it("opens an unreviewed Completed action as Open, whatever its status", () => {
+    [ItemStatus.Completed, ItemStatus.OnHold, ItemStatus.WontDo, ItemStatus.NotStarted].forEach((status) => {
+      const a = action({ status });
+      expect(initialState(ACTION, liveFacts(ACTION, input([S1], [a])))).toEqual(OPEN);
+    });
   });
 
-  it("takes the done reason from the pending change while the action isn't loaded", () => {
-    const facts: Facts = Some({ action: None, stillDue: false, viewerAssigned: true });
-    expect(stepTransition(ACTION, saving(DUE_CHANGE, true), liveEvent(facts))).toEqual(
-      moved(NEXT_WEEK)
-    );
+  it("opens a reviewed action as Done", () => {
+    expect(initialState(ACTION, liveFacts(ACTION, input([S1], [reviewed(action())])))).toEqual(REVIEWED);
   });
 
-  it("always gives Moved a date", () => {
-    // @ts-expect-error Moved requires movedTo
-    const undated: StepState = { kind: StepStateKind.Done, reason: DoneReason.Moved };
-    expect(undated.kind).toBe(StepStateKind.Done);
-    const next = stepTransition(ACTION, OPEN, liveEvent(present(action({ due_by: Some(NEXT_WEEK) }), false)));
-    expect(next.kind === StepStateKind.Done && next.reason === DoneReason.Moved && next.movedTo).toEqual(NEXT_WEEK);
+  it("opens a changed action as Open", () => {
+    expect(initialState(ACTION, liveFacts(ACTION, input([S1], [changed(action())])))).toEqual(OPEN);
+  });
+
+  it("goes Mark reviewed, Saving, then Done once the list shows the review", () => {
+    const pending = confirmed(OPEN);
+    expect(pending).toEqual(saving(MARK_REVIEWED));
+    expect(isStepDone(pending)).toBe(true);
+    const acknowledged = stepTransition(ACTION, pending, EVENTS.saved);
+    expect(stepTransition(ACTION, acknowledged, EVENTS.liveUnreviewed)).toBe(acknowledged);
+    expect(stepTransition(ACTION, acknowledged, EVENTS.liveReviewed)).toEqual(REVIEWED);
+  });
+
+  it("reviews through a status change, settling once the list agrees", () => {
+    const pending = stepTransition(ACTION, OPEN, EVENTS.bodyStatus);
+    expect(pending).toEqual(saving(COMPLETE));
+    const acknowledged = stepTransition(ACTION, pending, EVENTS.saved);
+    expect(stepTransition(ACTION, acknowledged, EVENTS.liveCompletedReviewed)).toEqual(REVIEWED);
+  });
+
+  it("reopens a reviewed step when the other person changes the action", () => {
+    expect(stepTransition(ACTION, REVIEWED, EVENTS.liveChanged)).toEqual(OPEN);
   });
 });
 
@@ -321,59 +283,34 @@ describe("liveFacts", () => {
     expect(liveFacts(ACTION, input([S1], []))).toEqual(None);
   });
 
-  it("reads an action the viewer no longer holds as present but not due", () => {
-    const elsewhere = action({ assignee_ids: [OTHER] });
-    expect(liveFacts(ACTION, input([S1], [elsewhere]))).toEqual(present(elsewhere, false));
+  it("keeps an action assigned to someone else in the set", () => {
+    const theirs = action({ assignee_ids: [OTHER] });
+    expect(liveFacts(ACTION, input([S1], [theirs]))).toEqual(present(theirs, true));
   });
 
-  it("is Gone when the due date was cleared", () => {
-    expect(liveFacts(ACTION, input([S1], [action({ due_by: None })]))).toEqual(None);
+  it("reads an action whose due date left the session as present but not due", () => {
+    expect(liveFacts(ACTION, input([S1], [MOVED_AWAY]))).toEqual(present(MOVED_AWAY, false));
+    const undated = action({ due_by: None });
+    expect(liveFacts(ACTION, input([S1], [undated]))).toEqual(present(undated, false));
   });
 
-  it("reads the live action and whether it is still due", () => {
-    expect(liveFacts(ACTION, input([S1], [action()]))).toEqual(present(action(), true));
+  it("keeps any status in the set", () => {
     const onHold = action({ status: ItemStatus.OnHold });
-    expect(liveFacts(ACTION, input([S1], [onHold]))).toEqual(present(onHold, false));
-  });
-});
-
-describe("withOwnWrites", () => {
-  const written = action({ assignee_ids: [OTHER] });
-  const writes = new Map([[written.id, { relationshipId: S1.coaching_relationship_id, action: written }]]);
-
-  it("supplies a written action the list no longer holds, so the step reads Reassigned rather than Gone", () => {
-    const overlaid = withOwnWrites(input([S1], []), writes);
-    expect(liveFacts(ACTION, overlaid)).toEqual(present(written, false));
-    expect(stepTransition(ACTION, OPEN, liveEvent(liveFacts(ACTION, overlaid)))).toEqual(reassigned([OTHER]));
-  });
-
-  it("prefers the listed action once the list holds it again", () => {
-    const listed = action({ assignee_ids: [OTHER, VIEWER] });
-    expect(liveFacts(ACTION, withOwnWrites(input([S1], [listed]), writes))).toEqual(present(listed, true));
-  });
-
-  it("leaves an action someone else reassigned Gone", () => {
-    expect(liveFacts(ACTION, withOwnWrites(input([S1], []), new Map()))).toEqual(None);
+    expect(liveFacts(ACTION, input([S1], [onHold]))).toEqual(present(onHold, true));
   });
 });
 
 describe("isStepDone", () => {
   it.each<[string, StepState, boolean]>([
-    ["Done", done(DoneReason.Completed), true],
+    ["Done", REVIEWED, true],
     ["Gone", GONE, true],
-    ["Saving Completed", saving(COMPLETE), true],
+    ["Saving Mark reviewed", saving(MARK_REVIEWED), true],
     ["Saving MarkPrepared", saving(MARK_VIEWED), true],
-    ["Saving Status WontDo", saving({ kind: ChangeKind.Status, status: ItemStatus.WontDo }), true],
-    ["Open", OPEN, false],
-    ["Failed", failed(COMPLETE), false],
-    ["Saving Status InProgress", saving({ kind: ChangeKind.Status, status: ItemStatus.InProgress }), false],
-    ["Saving DueDate", saving(DUE_CHANGE), false],
-    ["Reassigned", reassigned([OTHER]), true],
-    ["Nobody assigned", reassigned([]), true],
+    ["Saving Status InProgress", saving({ kind: ChangeKind.Status, status: ItemStatus.InProgress }), true],
+    ["Saving DueDate", saving(DUE_CHANGE), true],
     ["Saving reassign", saving(REASSIGN), true],
-    ["Saving unassign all", saving(UNASSIGN_ALL), true],
-    ["Saving re-add", saving(RE_ADD), false],
-    ["Failed reassign", failed(REASSIGN), false],
+    ["Open", OPEN, false],
+    ["Failed", failed(MARK_REVIEWED), false],
   ])("%s is %s", (_, state, expected) => {
     expect(isStepDone(state)).toBe(expected);
   });
@@ -464,7 +401,7 @@ describe("view model", () => {
   const WEEK: YourTasksRequest = { kind: "window", window: TaskWindow.ThisWeek, start: None };
   const sessionRequest = (s: EnrichedCoachingSession): YourTasksRequest => ({ kind: "session", session: s });
   const noop = () => {};
-  const DONE = done(DoneReason.Completed);
+  const DONE = REVIEWED;
 
   describe("railFor", () => {
     it("groups the window's steps by session", () => {
@@ -489,7 +426,7 @@ describe("view model", () => {
     });
 
     it("marks a step done exactly as isStepDone does", () => {
-      const states: Record<number, StepState> = { 0: saving(MARK_VIEWED), 1: GONE, 2: saving(DUE_CHANGE), 4: failed(COMPLETE) };
+      const states: Record<number, StepState> = { 0: saving(MARK_VIEWED), 1: GONE, 2: saving(DUE_CHANGE), 4: failed(MARK_REVIEWED) };
       const rail = railFor(TODAY, views(states), IDS[0], sampleInput(), noop);
       if (rail.kind !== StepRailKind.Grouped) throw new Error("expected a grouped rail");
       expect(rail.groups.flatMap((group) => group.steps).map((row) => row.done)).toEqual(
@@ -583,7 +520,7 @@ describe("view model", () => {
       onConfirm,
     });
     const MARK_PREPARED = confirm("Mark prepared");
-    const MARK_COMPLETED = confirm("Mark completed");
+    const MARK_REVIEWED_LEAD = confirm("Mark reviewed");
 
     it("is Close when every step is done, even on an open step", () => {
       expect(leadFor(act(OPEN), { ...ctx, allDone: true }, on)).toEqual(confirm("Close", on.close));
@@ -618,36 +555,61 @@ describe("view model", () => {
       expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0, draftHasText: true }, on)).toEqual(MARK_PREPARED);
     });
 
-    it.each<[string, StepState, string]>([
-      ["Completed", done(DoneReason.Completed), "Completed. Change the status to reopen it."],
-      ["On hold", done(DoneReason.OnHold), "On hold. Change the status to reopen it."],
-      ["Closed", done(DoneReason.Closed), "Closed. Change the status to reopen it."],
-      ["Moved", moved(local("2026-08-25T09:00:00")), "Moved to Aug 25."],
-      ["Reassigned", reassigned([OTHER]), "Reassigned to Ehab. Add yourself to reopen it."],
-      ["Nobody assigned", reassigned([]), "Nobody is assigned. Add yourself to reopen it."],
-    ])("Action Done %s hints exactly", (_, state, text) => {
-      expect(leadFor(act(state), ctx, on)).toEqual(hint(text));
-    });
-
-    it.each<[string, PendingChange, string]>([
-      ["Completed", COMPLETE, "Completed. Change the status to reopen it."],
-      ["Status WontDo", { kind: ChangeKind.Status, status: ItemStatus.WontDo }, "Closed. Change the status to reopen it."],
-      ["Status OnHold", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "On hold. Change the status to reopen it."],
-      ["reassign", REASSIGN, "Reassigned to Ehab. Add yourself to reopen it."],
-      ["unassign all", UNASSIGN_ALL, "Nobody is assigned. Add yourself to reopen it."],
-    ])("Action Saving %s hints its target", (_, change, text) => {
-      expect(leadFor(act(saving(change)), ctx, on)).toEqual(hint(text));
+    it.each<[string, StepState]>([
+      ["Done", REVIEWED],
+      ["Saving Mark reviewed", saving(MARK_REVIEWED)],
+      ["Saving Completed", saving(COMPLETE)],
+      ["Saving Status OnHold", saving({ kind: ChangeKind.Status, status: ItemStatus.OnHold })],
+      ["Saving Status InProgress", saving({ kind: ChangeKind.Status, status: ItemStatus.InProgress })],
+      ["Saving DueDate", saving(DUE_CHANGE)],
+      ["Saving reassign", saving(REASSIGN)],
+    ])("Action %s reads Reviewed.", (_, state) => {
+      expect(leadFor(act(state), ctx, on)).toEqual(hint("Reviewed."));
     });
 
     it.each<[string, StepState]>([
       ["Open", OPEN],
-      ["Failed", failed(COMPLETE)],
-      ["Saving Status InProgress", saving({ kind: ChangeKind.Status, status: ItemStatus.InProgress })],
-      ["Saving DueDate", saving(DUE_CHANGE)],
-      ["Saving re-add", saving(RE_ADD)],
+      ["Failed", failed(MARK_REVIEWED)],
       ["Failed reassign", failed(REASSIGN)],
-    ])("Action %s confirms Mark completed", (_, state) => {
-      expect(leadFor(act(state), ctx, on)).toEqual(MARK_COMPLETED);
+    ])("Action %s confirms Mark reviewed", (_, state) => {
+      expect(leadFor(act(state), ctx, on)).toEqual(MARK_REVIEWED_LEAD);
+    });
+  });
+
+  describe("a session with an unreviewed Completed, a reviewed open and a changed action", () => {
+    // From an earlier session, so all three are in Ehab's Due set.
+    const earlier = { coaching_session_id: "earlier" };
+    const completed = { ...A1, ...earlier, status: ItemStatus.Completed };
+    const reviewedOpen = { ...reviewed(A2), ...earlier };
+    const changedA3 = { ...changed(A3), ...earlier };
+    const steps = snapshotSteps([actionTask(EHAB, completed), actionTask(EHAB, reviewedOpen), actionTask(EHAB, changedA3)]);
+    const data: TaskInput = { ...sampleInput([EHAB], []), history: [EHAB], actionsByRelationship: new Map([["rel-ehab", [completed, reviewedOpen, changedA3]]]) };
+    const states = new Map(steps.map((step) => [step.id, initialState(step, liveFacts(step, data))]));
+    const all = stepViews(steps, states, data);
+    const on = { confirm: () => {}, close: () => {} };
+    const ctx = { allDone: false, topicCount: 0, draftHasText: false };
+
+    it("counts 2 remaining", () => {
+      expect(railHeaderOf(TODAY, all, all[0], data)).toEqual({ kind: RailHeaderKind.Text, text: "Today · 2 remaining" });
+    });
+
+    it("confirms Mark reviewed on the open steps and hints Reviewed. on the reviewed one", () => {
+      expect(all.map((view) => leadFor(view, ctx, on))).toEqual([
+        { kind: "confirm", label: "Mark reviewed", disabled: false, pending: false, onConfirm: on.confirm },
+        { kind: "hint", text: "Reviewed." },
+        { kind: "confirm", label: "Mark reviewed", disabled: false, pending: false, onConfirm: on.confirm },
+      ]);
+    });
+
+    it("flags only the changed action", () => {
+      expect(all.map((view) => view.changed)).toEqual([false, false, true]);
+    });
+
+    it("puts a changed notice on the changed action's rail row only", () => {
+      const rail = railFor(TODAY, all, steps[0].id, data, () => {});
+      if (rail.kind !== StepRailKind.Grouped) throw new Error("expected a grouped rail");
+      expect(rail.groups.flatMap((group) => group.steps).map((row) => row.notice)).toEqual([undefined, undefined, "changed"]);
+      expect(rail.groups[0].steps[0]).not.toHaveProperty("notice");
     });
   });
 

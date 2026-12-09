@@ -1,6 +1,6 @@
 "use client";
 
-import { YourTasksActionStep } from "@/components/ui/dashboard/your-tasks-action-step";
+import { ChangedPill, YourTasksActionStep } from "@/components/ui/dashboard/your-tasks-action-step";
 import { YourTasksPrepareStep } from "@/components/ui/dashboard/your-tasks-prepare-step";
 import { PersonHeader } from "@/components/ui/person-header";
 import { MobileFooterLayout, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
@@ -102,6 +102,7 @@ export function YourTasksDialog({ request, onClose, locale }: YourTasksDialogPro
       closeLast
       railHeader={<YourTasksRailHeader header={railHeader} />}
       {...dialog}
+      sublineAdornment={model.val.view.changed && <ChangedPill />}
     >
       <StepBody key={dialog.focusKey} model={model.val} viewerId={viewerId} timezone={timezone} locale={locale} onClose={onClose} />
     </StepDialog>

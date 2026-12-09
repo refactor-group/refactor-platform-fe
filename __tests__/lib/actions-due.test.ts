@@ -3,8 +3,10 @@ import { DateTime } from "ts-luxon";
 import {
   ActionsDueKind,
   actionsDueAt,
+  isChanged,
   isOpenAction,
   isOverdue,
+  isReviewed,
   previousSessionOf,
   summarizeActionsDue,
 } from "@/lib/actions-due";
@@ -285,5 +287,32 @@ describe("summarizeActionsDue", () => {
       count: 3,
       overdue: 1,
     });
+  });
+});
+
+describe("isReviewed / isChanged", () => {
+  const updated = DateTime.fromISO("2026-12-01T12:00:00Z");
+  const marked = (marker: Action["viewer_last_reviewed_at"]) => ({ updated_at: updated, viewer_last_reviewed_at: marker });
+
+  it("treats a never-reviewed action as neither reviewed nor changed", () => {
+    expect(isReviewed(marked(None))).toBe(false);
+    expect(isChanged(marked(None))).toBe(false);
+  });
+
+  it("treats a marker equal to updated_at as reviewed", () => {
+    expect(isReviewed(marked(Some(updated)))).toBe(true);
+    expect(isChanged(marked(Some(updated)))).toBe(false);
+  });
+
+  it("treats a marker before updated_at as changed, not reviewed", () => {
+    const before = marked(Some(updated.minus({ seconds: 1 })));
+    expect(isReviewed(before)).toBe(false);
+    expect(isChanged(before)).toBe(true);
+  });
+
+  it("treats a marker after updated_at as reviewed", () => {
+    const after = marked(Some(updated.plus({ minutes: 5 })));
+    expect(isReviewed(after)).toBe(true);
+    expect(isChanged(after)).toBe(false);
   });
 });

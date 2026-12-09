@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import { TaskWindow } from "@/lib/briefing-window";
 import { type Preparation, PreparationKind } from "@/lib/session-readiness";
-import { ChangeKind, type PendingChange } from "@/lib/your-tasks-dialog-state";
+import { ChangeKind, DoneReason, type PendingChange } from "@/lib/your-tasks-dialog-state";
 import {
   actionSubline,
   assigneesText,
@@ -14,7 +14,7 @@ import {
   prepareRowText,
   prepareTitle,
   railHeaderLine,
-  reassignedHint,
+  doneHint,
   rowSummaryParts,
   type SummaryPart,
   rowTime,
@@ -208,7 +208,8 @@ describe("saveErrorMessage", () => {
     ["marking viewed", { kind: ChangeKind.MarkPrepared, text: None }, "Couldn't mark this prepared"],
     ["a status", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "Couldn't update the action"],
     ["a due date", { kind: ChangeKind.DueDate, dueBy: FRI_10AM }, "Couldn't change the due date"],
-    ["the assignees", { kind: ChangeKind.Assignees, assigneeIds: [], viewerId: "me" }, "Couldn't update the action"],
+    ["the assignees", { kind: ChangeKind.Assignees, assigneeIds: [] }, "Couldn't change who is assigned"],
+    ["marking reviewed", { kind: ChangeKind.MarkReviewed }, "Couldn't mark this reviewed"],
   ])("words %s", (_, change, message) => {
     expect(saveErrorMessage(change)).toBe(message);
   });
@@ -218,13 +219,12 @@ describe("saveErrorMessage", () => {
   });
 });
 
-describe("reassignedHint", () => {
-  it("names who holds the action now", () => {
-    expect(reassignedHint(["James"])).toBe("Reassigned to James. Add yourself to reopen it.");
-  });
-
-  it("says when nobody is assigned", () => {
-    expect(reassignedHint([])).toBe("Nobody is assigned. Add yourself to reopen it.");
+describe("doneHint", () => {
+  it.each<[DoneReason, string]>([
+    [DoneReason.Prepared, "Prepared."],
+    [DoneReason.Reviewed, "Reviewed."],
+  ])("reads %s", (reason, text) => {
+    expect(doneHint(reason)).toBe(text);
   });
 });
 

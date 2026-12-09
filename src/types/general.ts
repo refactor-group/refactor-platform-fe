@@ -1,4 +1,5 @@
 import { DateTime } from "ts-luxon";
+import { type Option, Some, None } from "@/types/option";
 
 // Re-export EntityApiError for backward compatibility
 export {
@@ -96,6 +97,13 @@ export const transformEntityDates = (data: any): any => {
 
   return transformed;
 };
+
+/** A viewer's own marker (last viewed, last reviewed): an RFC3339 string, or None for null, missing or invalid. */
+export function parseViewerMarker(raw: unknown): Option<DateTime> {
+  if (typeof raw !== "string") return None;
+  const at = DateTime.fromISO(raw, { setZone: true });
+  return at.isValid ? Some(at) : None;
+}
 
 /** "1 session", "3 sessions": a count with its noun, made plural by adding "s". */
 export function countOf(count: number, noun: string): string {

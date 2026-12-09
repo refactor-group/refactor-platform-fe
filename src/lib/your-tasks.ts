@@ -1,5 +1,5 @@
 import type { DateTime } from "ts-luxon";
-import { actionsDueAt, isOpenAction, isOverdue } from "@/lib/actions-due";
+import { actionsDueAt, isOpenAction, isOverdue, isReviewed } from "@/lib/actions-due";
 import { TaskWindow, windowRange } from "@/lib/briefing-window";
 import { type Preparation, PreparationKind, preparationOf } from "@/lib/session-readiness";
 import { sessionStartIn } from "@/lib/session-window";
@@ -31,7 +31,7 @@ export type Task = PrepareTask | ActionDueTask;
 export interface TaskInput {
   /** The briefing's sessions: this week, plus next week up to the look-ahead. */
   sessions: EnrichedCoachingSession[];
-  /** The viewer's actions, grouped by relationship id. */
+  /** Each relationship's Due-tab actions, as the viewer sees them, by relationship id. */
   actionsByRelationship: ReadonlyMap<Id, Action[]>;
   /** Sessions to find each one's previous session in: the briefing sessions plus each relationship's last one before now. */
   history: CoachingSession[];
@@ -88,20 +88,18 @@ function dueSetAt(session: CoachingSession, input: TaskInput): Action[] {
   return actionsDueAt(actions, input.history, session.id, input.timezone);
 }
 
-export function isAssignedTo(action: Action, viewerId: Id): boolean {
-  return (action.assignee_ids ?? []).includes(viewerId);
-}
-
-function isViewersOpenAction(action: Action, viewerId: Id): boolean {
-  return isAssignedTo(action, viewerId) && isOpenAction(action);
-}
-
-/** Whether `action` is still a task at `session`. */
+/** Whether `action` is in `session`'s Due set. */
 export function isActionDueAt(action: Action, session: EnrichedCoachingSession, input: TaskInput): boolean {
-  return (
-    isViewersOpenAction(action, input.viewerId) &&
-    dueSetAt(session, input).some((due) => due.id === action.id)
-  );
+  return dueSetAt(session, input).some((due) => due.id === action.id);
+}
+
+/** Whether `task` still needs doing: every Prepare task, and an action the viewer hasn't reviewed. */
+export function isUnreviewedTask(task: Task): boolean {
+  return task.kind === TaskKind.Prepare || !isReviewed(task.action);
+}
+
+export function unreviewedTaskCount(tasks: Task[]): number {
+  return tasks.filter(isUnreviewedTask).length;
 }
 
 function prepareTasks(session: EnrichedCoachingSession, viewerId: Id): PrepareTask[] {
@@ -127,13 +125,13 @@ function byDueThenCreated(a: Action, b: Action): number {
   return dueMillis(a) - dueMillis(b) || a.created_at.toMillis() - b.created_at.toMillis();
 }
 
-/** Each session's open actions for the viewer, oldest due first; `sessions` in start order, so the earliest session claims an action. */
+/** Each session's Due-set actions, oldest due first; `sessions` in start order, so the earliest session claims an action. */
 function claimActions(sessions: CoachingSession[], input: TaskInput): Map<Id, Action[]> {
   const claimed = new Set<Id>();
   return new Map(
     sessions.map((session) => {
       const actions = dueSetAt(session, input)
-        .filter((action) => isViewersOpenAction(action, input.viewerId) && !claimed.has(action.id))
+        .filter((action) => !claimed.has(action.id))
         .sort(byDueThenCreated);
       actions.forEach((action) => claimed.add(action.id));
       return [session.id, actions];
@@ -184,7 +182,9 @@ function topicsOf(tasks: Task[]): TopicsSummary {
   }
 }
 
+/** Open and overdue or due today. A completed action awaiting review is never urgent. */
 function isUrgent(action: Action, now: DateTime): boolean {
+  if (!isOpenAction(action)) return false;
   const dueToday = action.due_by.some && action.due_by.val.setZone(now.zone).hasSame(now, "day");
   return dueToday || isOverdue(action, now);
 }
@@ -200,9 +200,11 @@ function rowOf(tasks: Task[], clock: Clock): TaskSessionRow {
   };
 }
 
-/** One row per session with a task, in task order. */
+/** One row per session with an unreviewed task, in task order. */
 export function sessionRows(tasks: Task[], clock: Clock): TaskSessionRow[] {
   const bySession = new Map<Id, Task[]>();
-  tasks.forEach((task) => bySession.set(task.session.id, [...(bySession.get(task.session.id) ?? []), task]));
+  tasks
+    .filter(isUnreviewedTask)
+    .forEach((task) => bySession.set(task.session.id, [...(bySession.get(task.session.id) ?? []), task]));
   return [...bySession.values()].map((group) => rowOf(group, clock));
 }

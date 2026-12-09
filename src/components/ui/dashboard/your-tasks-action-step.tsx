@@ -8,6 +8,7 @@ import { cn } from "@/components/lib/utils";
 import { AssigneePickerPopover, DueDatePicker, resolveAssignees } from "@/components/ui/coaching-sessions/action-card-parts";
 import { NonMemberIdsProvider } from "@/components/ui/coaching-sessions/non-member-ids-context";
 import { PlaceholderBar } from "@/components/ui/dashboard/briefing-card";
+import { Pill } from "@/components/ui/pill";
 import { ActionStatusControl } from "@/components/ui/status/action-status-control";
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
@@ -21,6 +22,7 @@ import {
   actionFieldLabel,
   assigneesText,
   changeDueLabel,
+  changedLabel,
   dueTodayText,
   fromSessionText,
   fromSessionTooltip,
@@ -219,6 +221,11 @@ function FromRow({ sourceId, timezone, onClose }: { sourceId: Id; timezone: stri
       onClose={onClose}
     />
   );
+}
+
+/** The action changed since the viewer reviewed it. */
+export function ChangedPill() {
+  return <Pill className="bg-brand-tint text-brand-strong">{changedLabel}</Pill>;
 }
 
 interface YourTasksActionStepProps {

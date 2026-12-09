@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { renderHook } from "@testing-library/react";
 import { DateTime, Settings } from "ts-luxon";
-import { isOpenAction } from "@/lib/actions-due";
 import { usePanelActions } from "@/lib/hooks/use-panel-actions";
 import { useYourTasks, YourTasksStateKind } from "@/lib/hooks/use-your-tasks";
 import { toSessionDate } from "@/lib/session-window";
@@ -13,7 +12,7 @@ import { noName } from "@/types/membership";
 import { None, Some, type Option } from "@/types/option";
 import { createMockAction, createMockEnrichedSession } from "../test-utils";
 
-// Your tasks' due actions at a session are the Due tab's, narrowed to the viewer's open ones.
+// Your tasks' due actions at a session are exactly the Due tab's.
 
 const TZ = "America/Chicago";
 const VIEWER = "coach-1";
@@ -70,15 +69,11 @@ const REL_1_ACTIONS = [
 const REL_2_ACTIONS = [action("rel-2-open", Some("2026-11-19T09:00:00"), { coaching_session_id: "s-rel-2-old" })];
 
 const ACTIONS_BY_REL: Record<Id, Action[]> = { [REL_1]: REL_1_ACTIONS, [REL_2]: REL_2_ACTIONS };
+const ACTIONS_MAP: ReadonlyMap<Id, Action[]> = new Map(Object.entries(ACTIONS_BY_REL));
 const SESSIONS_BY_REL: Record<Id, EnrichedCoachingSession[]> = {
   [REL_1]: [OLDER, LAST_WEEK, TODAY],
   [REL_2]: [FRIDAY],
 };
-
-const isViewers = (a: Action) => (a.assignee_ids ?? []).includes(VIEWER);
-const VIEWER_ACTIONS: ReadonlyMap<Id, Action[]> = new Map(
-  Object.entries(ACTIONS_BY_REL).map(([rel, actions]) => [rel, actions.filter(isViewers)])
-);
 
 const h = vi.hoisted(() => ({ refresh: () => {} }));
 
@@ -89,6 +84,12 @@ vi.mock("@/lib/api/user-actions", () => ({
       : Object.values(ACTIONS_BY_REL).flat().filter((a) => a.coaching_session_id === params.coaching_session_id),
     isLoading: false,
     isError: undefined,
+    refresh: h.refresh,
+  }),
+  useUserActionsByRelationship: () => ({
+    actionsByRelationship: ACTIONS_MAP,
+    isLoading: false,
+    isError: false,
     refresh: h.refresh,
   }),
 }));
@@ -106,16 +107,6 @@ vi.mock("@/lib/api/coaching-sessions", async (importOriginal) => ({
 
 vi.mock("@/lib/hooks/use-briefing-sessions", () => ({
   useBriefingSessions: () => ({ sessions: BRIEFING, isLoading: false, isError: false, refresh: h.refresh, now: NOW }),
-}));
-
-vi.mock("@/lib/api/relationship-actions", () => ({
-  useBatchRelationshipActionsGrouped: () => ({
-    actionsByRelationship: VIEWER_ACTIONS,
-    isLoading: false,
-    isError: false,
-    refresh: h.refresh,
-  }),
-  useForgetActionsOnOrganizationChange: () => {},
 }));
 
 vi.mock("@/lib/providers/auth-store-provider", () => ({
@@ -158,7 +149,7 @@ function panelDue(target: EnrichedCoachingSession): Id[] {
       nameOf: noName,
     })
   ).result.current.reviewActions;
-  return sorted(review.filter((a) => isViewers(a) && isOpenAction(a)).map((a) => a.id));
+  return sorted(review.map((a) => a.id));
 }
 
 function yourTasksDue(target: EnrichedCoachingSession): Id[] {
@@ -182,7 +173,7 @@ describe("Your tasks due parity with the Due tab", () => {
   });
 
   it.each([
-    ["today's session", TODAY, ["both", "in-progress", "not-started"]],
+    ["today's session", TODAY, ["both", "completed", "in-progress", "not-started", "on-hold", "other-only", "wont-do"]],
     ["Friday's session", FRIDAY, ["rel-2-open"]],
   ])("matches the Due tab at %s", (_, target, expected) => {
     expect(yourTasksDue(target)).toEqual(panelDue(target));

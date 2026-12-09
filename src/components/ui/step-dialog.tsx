@@ -21,6 +21,7 @@ export interface StepRailItem {
   value: string;
   done: boolean;
   current: boolean;
+  notice?: string;
 }
 
 export enum StepRailKind {
@@ -81,6 +82,7 @@ interface StepDialogProps {
   railFooter?: ReactNode;
   stepTitle: string;
   stepSubline?: string;
+  sublineAdornment?: ReactNode;
   children: ReactNode;
   lead: StepDialogLead;
   position: StepPosition;
@@ -214,8 +216,14 @@ function StepArrow({ direction, onStep }: { direction: "prev" | "next"; onStep: 
   );
 }
 
-function StepSubline({ text }: { text: string }) {
-  return <p className="mt-2 text-sm text-ink-2">{text}</p>;
+function StepSubline({ text, adornment }: { text: string; adornment?: ReactNode }) {
+  if (!adornment) return <p className="mt-2 text-sm text-ink-2">{text}</p>;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <p className="text-sm text-ink-2">{text}</p>
+      {adornment}
+    </div>
+  );
 }
 
 // ─── Desktop: rail + pane ────────────────────────────────────────────
@@ -231,6 +239,16 @@ function StepMark({ done }: { done: boolean }) {
       data-step-mark="pending"
       className="mt-0.5 h-4 w-4 shrink-0 rounded-full border-[1.5px] border-status-idle"
     />
+  );
+}
+
+function RowNotice({ notice }: { notice?: string }) {
+  if (notice === undefined) return null;
+  return (
+    <>
+      <span aria-hidden data-step-notice className="size-1.5 shrink-0 self-center rounded-full bg-brand" />
+      <span className="sr-only">, {notice}</span>
+    </>
   );
 }
 
@@ -296,6 +314,7 @@ function RailRow({ step, currentId, currentRef }: { step: StepRailItem } & RowSc
           {step.value}
         </div>
       </div>
+      <RowNotice notice={step.notice} />
     </li>
   );
 }
@@ -324,6 +343,7 @@ function SelectableRailRow({
           {step.value}
         </span>
         {step.done && <span className="sr-only">, done</span>}
+        <RowNotice notice={step.notice} />
       </button>
     </li>
   );
@@ -414,10 +434,11 @@ function StepHeading({
   desktop,
   stepTitle,
   stepSubline,
+  sublineAdornment,
   focusable,
   clamp,
   headingRef,
-}: Pick<StepDialogProps, "stepTitle" | "stepSubline"> & {
+}: Pick<StepDialogProps, "stepTitle" | "stepSubline" | "sublineAdornment"> & {
   desktop: boolean;
   focusable: boolean;
   clamp: boolean;
@@ -437,7 +458,7 @@ function StepHeading({
       >
         {stepTitle}
       </h2>
-      {stepSubline && <StepSubline text={stepSubline} />}
+      {stepSubline && <StepSubline text={stepSubline} adornment={sublineAdornment} />}
     </div>
   );
 }
@@ -679,6 +700,7 @@ function StepDialogContent({
           desktop={desktop}
           stepTitle={props.stepTitle}
           stepSubline={props.stepSubline}
+          sublineAdornment={props.sublineAdornment}
           focusable={focusKey.some}
           clamp={titleClamp}
           headingRef={headingRef}

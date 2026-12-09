@@ -27,7 +27,9 @@ const h = vi.hoisted(() => ({
   reorder: vi.fn(),
   markViewed: vi.fn(),
   updateAction: vi.fn(),
+  markReviewed: vi.fn(),
   refresh: vi.fn(),
+  refreshActions: vi.fn(),
   toastError: vi.fn(),
   toastDismiss: vi.fn(),
   reducedMotion: vi.fn(() => false),
@@ -51,7 +53,11 @@ vi.mock("@/lib/api/coaching-session-topics", () => ({
   useCoachingSessionTopicWrites: () => ({ create: h.create, update: h.updateTopic, delete: h.deleteTopic, reorder: h.reorder }),
 }));
 vi.mock("@/lib/api/coaching-session-views", () => ({ CoachingSessionViewApi: { markViewed: h.markViewed } }));
-vi.mock("@/lib/api/actions", () => ({ useActionMutation: () => ({ update: h.updateAction }) }));
+vi.mock("@/lib/api/actions", () => ({
+  useActionMutation: () => ({ update: h.updateAction }),
+  useRefreshActionLists: () => h.refreshActions,
+}));
+vi.mock("@/lib/api/action-reviews", () => ({ ActionReviewApi: { markReviewed: h.markReviewed } }));
 vi.mock("@/lib/hooks/use-sse-cache-invalidation", () => ({ useRefreshCoachingSessions: () => h.refresh }));
 vi.mock("@/lib/toast", () => ({ toast: { error: h.toastError, dismiss: h.toastDismiss } }));
 vi.mock("@/lib/utils/motion", () => ({ prefersReducedMotion: h.reducedMotion }));
@@ -75,6 +81,19 @@ function dueBy18(id: string, body: string, created: string): Action {
 const A1 = dueBy18("a1", "Draft the hiring plan", "2026-08-01T09:00:00");
 const A2 = dueBy18("a2", "Share the Q3 roadmap", "2026-08-02T09:00:00");
 const A3 = dueBy18("a3", "Send the offsite agenda", "2026-08-03T09:00:00");
+
+/** `action` as the list reads it once the viewer's review lands. */
+function reviewed(action: Action): Action {
+  return { ...action, viewer_last_reviewed_at: Some(action.updated_at.plus({ minutes: 1 })) };
+}
+
+/** `action` as the list reads it after the other person changes it, following the viewer's review. */
+function changedSinceReview(action: Action): Action {
+  return { ...action, viewer_last_reviewed_at: Some(action.updated_at), updated_at: action.updated_at.plus({ hours: 1 }) };
+}
+
+const REVIEWED_HINT = "hint:Reviewed.";
+const MARK_REVIEWED = "confirm:Mark reviewed";
 
 const EHAB_PREPARE = prepareTaskId("ehab");
 const PRIYA_PREPARE = prepareTaskId("priya");
@@ -174,10 +193,10 @@ beforeEach(() => {
   h.week = { sessions: [], isLoading: false, isError: false, refresh: () => {} };
   h.weeks = [];
   h.relationship = { coachingSessions: [], isLoading: false, isError: false, refresh: () => {} };
-  [h.create, h.updateTopic, h.deleteTopic, h.reorder, h.markViewed, h.updateAction].forEach((fn) =>
+  [h.create, h.updateTopic, h.deleteTopic, h.reorder, h.markViewed, h.updateAction, h.markReviewed].forEach((fn) =>
     fn.mockReset().mockResolvedValue({})
   );
-  [h.refresh, h.toastError, h.toastDismiss].forEach((fn) => fn.mockReset());
+  [h.refresh, h.refreshActions, h.toastError, h.toastDismiss].forEach((fn) => fn.mockReset());
   h.reducedMotion.mockReset().mockReturnValue(false);
 });
 
@@ -247,91 +266,84 @@ describe("useYourTasksDialog", () => {
     expect(row(model(), EHAB_PREPARE).done).toBe(true);
   });
 
-  it("marks an action completed and holds it done while live data catches up", async () => {
+  it("marks an action reviewed and holds it done while live data catches up", async () => {
     const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+    expect(leadText(model())).toBe(MARK_REVIEWED);
     confirm(model());
-    expect(h.updateAction).toHaveBeenCalledWith("a1", { ...A1, status: ItemStatus.Completed });
-    expect(leadText(model())).toBe("hint:Completed. Change the status to reopen it.");
+    expect(h.markReviewed).toHaveBeenCalledWith("a1");
+    expect(h.updateAction).not.toHaveBeenCalled();
+    expect(leadText(model())).toBe(REVIEWED_HINT);
     await flush();
+    expect(h.refreshActions).toHaveBeenCalled();
     setTasks(loaded());
     rerender({ req: windowRequest(Some(STEP_A1)) });
     expect(row(model(), STEP_A1).done).toBe(true);
-    const completed = { ...A1, status: ItemStatus.Completed };
-    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [completed, A2], "rel-priya": [A3] }));
+    expect(model().view.state.kind).toBe(StepStateKind.Saving);
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [reviewed(A1), A2], "rel-priya": [A3] }));
     rerender({ req: windowRequest(Some(STEP_A1)) });
-    expect(row(model(), STEP_A1).done).toBe(true);
-    expect(leadText(model())).toBe("hint:Completed. Change the status to reopen it.");
+    expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reviewed });
+    expect(leadText(model())).toBe(REVIEWED_HINT);
   });
 
-  it("rolls back a failed Mark completed and retries the update", async () => {
-    h.updateAction.mockRejectedValueOnce(new Error("boom"));
+  it("rolls back a failed Mark reviewed and retries it", async () => {
+    h.markReviewed.mockRejectedValueOnce(new Error("boom"));
     const { model } = open(windowRequest(Some(STEP_A1)));
     confirm(model());
     await flush();
-    expect(h.toastError).toHaveBeenCalledWith("Couldn't update the action", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
-    expect(leadText(model())).toBe("confirm:Mark completed");
+    expect(h.toastError).toHaveBeenCalledWith("Couldn't mark this reviewed", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
+    expect(leadText(model())).toBe(MARK_REVIEWED);
+    expect(row(model(), STEP_A1).done).toBe(false);
     act(() => lastToastAction()());
     await flush();
-    expect(h.updateAction).toHaveBeenCalledTimes(2);
-    expect(h.updateAction).toHaveBeenLastCalledWith("a1", { ...A1, status: ItemStatus.Completed });
+    expect(h.markReviewed).toHaveBeenCalledTimes(2);
+    expect(row(model(), STEP_A1).done).toBe(true);
   });
 
-  it("saves a body status change without advancing", async () => {
-    const { model } = open(windowRequest(Some(STEP_A1)));
+  it("reviews through a body status change without advancing", async () => {
+    const { model, rerender } = open(windowRequest(Some(STEP_A1)));
     act(() => model().onStatusChange(ItemStatus.OnHold));
     await flush();
     expect(h.updateAction).toHaveBeenCalledWith("a1", { ...A1, status: ItemStatus.OnHold });
-    expect(leadText(model())).toBe("hint:On hold. Change the status to reopen it.");
+    expect(h.markReviewed).not.toHaveBeenCalled();
+    expect(leadText(model())).toBe(REVIEWED_HINT);
     advance(600);
     expect(model().dialog.focusKey).toBe(STEP_A1);
+    const onHold = reviewed({ ...A1, status: ItemStatus.OnHold });
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [onHold, A2], "rel-priya": [A3] }));
+    rerender({ req: windowRequest(Some(STEP_A1)) });
+    expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reviewed });
+    expect(leadText(model())).toBe(REVIEWED_HINT);
+  });
+
+  it("reopens a reviewed action the other person changed, and flags it changed", () => {
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [reviewed(A1), A2], "rel-priya": [A3] }));
+    const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+    expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reviewed });
+    expect(model().view.changed).toBe(false);
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [changedSinceReview(A1), A2], "rel-priya": [A3] }));
+    rerender({ req: windowRequest(Some(STEP_A1)) });
+    expect(model().view.state.kind).toBe(StepStateKind.Open);
+    expect(model().view.changed).toBe(true);
+    expect(leadText(model())).toBe(MARK_REVIEWED);
   });
 
   describe("reassigning", () => {
-    const REASSIGNED_HINT = "hint:Reassigned to Ehab. Add yourself to reopen it.";
-    const withoutA1 = () => loaded([EHAB, PRIYA], { "rel-ehab": [A2], "rel-priya": [A3] });
-
-    it("removes the viewer, reads Reassigned once the list drops the action, and stays on the step", async () => {
+    it("removes the viewer, keeps the action in the set, reads Reviewed and stays on the step", async () => {
       const { model, rerender } = open(windowRequest(Some(STEP_A1)));
       act(() => model().onAssigneesChange([OTHER]));
       expect(h.updateAction).toHaveBeenCalledWith("a1", { ...A1, assignee_ids: [OTHER] });
       expect(model().view.state.kind).toBe(StepStateKind.Saving);
-      expect(leadText(model())).toBe(REASSIGNED_HINT);
+      expect(leadText(model())).toBe(REVIEWED_HINT);
       await flush();
-      setTasks(withoutA1());
+      const theirs = reviewed({ ...A1, assignee_ids: [OTHER] });
+      setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [theirs, A2], "rel-priya": [A3] }));
       rerender({ req: windowRequest(Some(STEP_A1)) });
-      expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reassigned, assigneeIds: [OTHER] });
-      expect(leadText(model())).toBe(REASSIGNED_HINT);
+      expect(model().view.state).toEqual({ kind: StepStateKind.Done, reason: DoneReason.Reviewed });
+      expect(leadText(model())).toBe(REVIEWED_HINT);
       expect(row(model(), STEP_A1).done).toBe(true);
-      expect(model().view.action).toEqual(Some({ ...A1, assignee_ids: [OTHER] }));
+      expect(model().view.action).toEqual(Some(theirs));
       advance(600);
       expect(model().dialog.focusKey).toBe(STEP_A1);
-    });
-
-    it("says nobody is assigned when the viewer removes everyone", async () => {
-      const { model, rerender } = open(windowRequest(Some(STEP_A1)));
-      act(() => model().onAssigneesChange([]));
-      await flush();
-      setTasks(withoutA1());
-      rerender({ req: windowRequest(Some(STEP_A1)) });
-      expect(leadText(model())).toBe("hint:Nobody is assigned. Add yourself to reopen it.");
-    });
-
-    it("reopens when the viewer adds themselves back", async () => {
-      const { model, rerender } = open(windowRequest(Some(STEP_A1)));
-      act(() => model().onAssigneesChange([OTHER]));
-      await flush();
-      setTasks(withoutA1());
-      rerender({ req: windowRequest(Some(STEP_A1)) });
-      act(() => model().onAssigneesChange([OTHER, VIEWER]));
-      expect(h.updateAction).toHaveBeenLastCalledWith("a1", { ...A1, assignee_ids: [OTHER, VIEWER] });
-      expect(leadText(model())).toBe("confirm:Mark completed");
-      await flush();
-      const readded = { ...A1, assignee_ids: [OTHER, VIEWER] };
-      setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [readded, A2], "rel-priya": [A3] }));
-      rerender({ req: windowRequest(Some(STEP_A1)) });
-      expect(model().view.state.kind).toBe(StepStateKind.Open);
-      expect(row(model(), STEP_A1).done).toBe(false);
-      expect(leadText(model())).toBe("confirm:Mark completed");
     });
 
     it("rolls back a failed reassign and retries it", async () => {
@@ -339,20 +351,20 @@ describe("useYourTasksDialog", () => {
       const { model } = open(windowRequest(Some(STEP_A1)));
       act(() => model().onAssigneesChange([OTHER]));
       await flush();
-      expect(h.toastError).toHaveBeenCalledWith("Couldn't update the action", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
-      expect(leadText(model())).toBe("confirm:Mark completed");
+      expect(h.toastError).toHaveBeenCalledWith("Couldn't change who is assigned", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
+      expect(leadText(model())).toBe(MARK_REVIEWED);
       expect(model().view.action).toEqual(Some(A1));
       act(() => lastToastAction()());
       await flush();
       expect(h.updateAction).toHaveBeenLastCalledWith("a1", { ...A1, assignee_ids: [OTHER] });
     });
+  });
 
-    it("reads an action someone else took off the viewer as no longer needed", () => {
-      const { model, rerender } = open(windowRequest(Some(STEP_A1)));
-      setTasks(withoutA1());
-      rerender({ req: windowRequest(Some(STEP_A1)) });
-      expect(leadText(model())).toBe("hint:This no longer needs you.");
-    });
+  it("reads an action the list no longer holds as no longer needed", () => {
+    const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [A2], "rel-priya": [A3] }));
+    rerender({ req: windowRequest(Some(STEP_A1)) });
+    expect(leadText(model())).toBe("hint:This no longer needs you.");
   });
 
   it("cancels the advance when the person moves first", async () => {
@@ -467,7 +479,7 @@ describe("useYourTasksDialog", () => {
   });
 
   it("re-shows the toast when a retry fails again", async () => {
-    h.updateAction.mockRejectedValueOnce(new Error("boom")).mockRejectedValueOnce(new Error("again"));
+    h.markReviewed.mockRejectedValueOnce(new Error("boom")).mockRejectedValueOnce(new Error("again"));
     const { model } = open(windowRequest(Some(STEP_A1)));
     confirm(model());
     await flush();
@@ -480,7 +492,7 @@ describe("useYourTasksDialog", () => {
     expect(h.toastDismiss).not.toHaveBeenCalled();
     act(() => lastToastAction()());
     await flush();
-    expect(h.updateAction).toHaveBeenCalledTimes(3);
+    expect(h.markReviewed).toHaveBeenCalledTimes(3);
     expect(h.toastDismiss).toHaveBeenCalledWith(YOUR_TASKS_SAVE_TOAST);
   });
 
@@ -528,7 +540,7 @@ describe("useYourTasksDialog", () => {
     expect(leadText(model())).not.toBe("confirm:Close");
   });
 
-  it("advances past a completed action step in session scope", async () => {
+  it("advances past a reviewed action step in session scope", async () => {
     h.reducedMotion.mockReturnValue(true);
     h.week = { ...h.week, sessions: [EHAB] };
     const { model } = open({ kind: "session", session: EHAB });

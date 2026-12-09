@@ -1,5 +1,6 @@
 import type { DateTime } from "ts-luxon";
 import { type StepDialogLead, type StepRail, type StepRailItem, StepRailKind, flatRail } from "@/components/ui/step-dialog";
+import { isChanged } from "@/lib/actions-due";
 import type { TaskWindow } from "@/lib/briefing-window";
 import { otherParticipantInSession, participantName } from "@/lib/participants";
 import { initialsOf } from "@/lib/people";
@@ -8,11 +9,12 @@ import { minutesUntil } from "@/lib/session-window";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import {
   actionSubline,
+  changedNotice,
   closeLabel,
   doneHint,
   goneHint,
-  markCompletedLabel,
   markPreparedLabel,
+  markReviewedLabel,
   personHeaderDetail,
   prepareRowText,
   prepareSubline,
@@ -27,7 +29,7 @@ import {
   DoneReason,
   type StepState,
   StepStateKind,
-  doneFromChange,
+  doneReasonOf,
   findAction,
   isStepDone,
   stateOf,
@@ -53,22 +55,8 @@ export interface StepView {
   state: StepState;
   session: EnrichedCoachingSession;
   action: Option<Action>;
-}
-
-export interface OwnWrite {
-  relationshipId: Id;
-  action: Action;
-}
-
-/** `input` plus the dialog's last write of each action the list no longer holds, e.g. one that removed the viewer. */
-export function withOwnWrites(input: TaskInput, writes: ReadonlyMap<Id, OwnWrite>): TaskInput {
-  if (writes.size === 0) return input;
-  const actionsByRelationship = new Map(input.actionsByRelationship);
-  writes.forEach(({ relationshipId, action }) => {
-    const listed = actionsByRelationship.get(relationshipId) ?? [];
-    if (!listed.some((candidate) => candidate.id === action.id)) actionsByRelationship.set(relationshipId, [...listed, action]);
-  });
-  return { ...input, actionsByRelationship };
+  /** The viewer reviewed the action before and it has changed since. */
+  changed: boolean;
 }
 
 function liveAction(step: DialogStep, session: EnrichedCoachingSession, input: TaskInput): Option<Action> {
@@ -80,7 +68,8 @@ function liveAction(step: DialogStep, session: EnrichedCoachingSession, input: T
 export function stepViews(steps: DialogStep[], states: ReadonlyMap<string, StepState>, input: TaskInput): StepView[] {
   return steps.map((step) => {
     const session = input.sessions.find((candidate) => candidate.id === step.session.id) ?? step.session;
-    return { step, state: stateOf(states, step.id), session, action: liveAction(step, session, input) };
+    const action = liveAction(step, session, input);
+    return { step, state: stateOf(states, step.id), session, action, changed: action.some && isChanged(action.val) };
   });
 }
 
@@ -109,7 +98,8 @@ function rowText(view: StepView): string {
 
 function railItem(view: StepView, currentId: string): StepRailItem {
   const { id } = view.step;
-  return { id, label: "", value: rowText(view), done: isStepDone(view.state), current: id === currentId };
+  const item = { id, label: "", value: rowText(view), done: isStepDone(view.state), current: id === currentId };
+  return view.changed ? { ...item, notice: changedNotice } : item;
 }
 
 interface Person {
@@ -223,13 +213,11 @@ function confirmWith(label: string, onConfirm: () => void, disabled = false): St
   return { kind: "confirm", label, disabled, pending: false, onConfirm };
 }
 
-type FirstNames = (ids: Id[]) => string[];
-
-function prepareLead(state: StepState, ctx: LeadContext, confirm: () => void, names: FirstNames): StepDialogLead {
+function prepareLead(state: StepState, ctx: LeadContext, confirm: () => void): StepDialogLead {
   switch (state.kind) {
     case StepStateKind.Done:
     case StepStateKind.Saving:
-      return hint(doneHint({ kind: StepStateKind.Done, reason: DoneReason.Prepared }, names));
+      return hint(doneHint(DoneReason.Prepared));
     case StepStateKind.Open:
     case StepStateKind.Failed:
       return confirmWith(markPreparedLabel, confirm, ctx.topicCount === 0 && !ctx.draftHasText);
@@ -242,17 +230,15 @@ function prepareLead(state: StepState, ctx: LeadContext, confirm: () => void, na
   }
 }
 
-function actionLead(state: StepState, confirm: () => void, names: FirstNames): StepDialogLead {
+function actionLead(state: StepState, confirm: () => void): StepDialogLead {
   switch (state.kind) {
     case StepStateKind.Done:
-      return hint(doneHint(state, names));
-    case StepStateKind.Saving: {
-      const target = doneFromChange(state.change);
-      return isStepDone(state) && target.some ? hint(doneHint(target.val, names)) : confirmWith(markCompletedLabel, confirm);
-    }
+      return hint(doneHint(state.reason));
+    case StepStateKind.Saving:
+      return hint(doneHint(doneReasonOf(state.change)));
     case StepStateKind.Open:
     case StepStateKind.Failed:
-      return confirmWith(markCompletedLabel, confirm);
+      return confirmWith(markReviewedLabel, confirm);
     case StepStateKind.Gone:
       return hint(goneHint);
     default: {
@@ -264,12 +250,11 @@ function actionLead(state: StepState, confirm: () => void, names: FirstNames): S
 
 export function leadFor(view: StepView, ctx: LeadContext, on: LeadHandlers): StepDialogLead {
   if (ctx.allDone) return confirmWith(closeLabel, on.close);
-  const names = (ids: Id[]) => firstNamesOf(view.session, ids);
   switch (view.step.kind) {
     case TaskKind.Prepare:
-      return prepareLead(view.state, ctx, on.confirm, names);
+      return prepareLead(view.state, ctx, on.confirm);
     case TaskKind.ActionDue:
-      return actionLead(view.state, on.confirm, names);
+      return actionLead(view.state, on.confirm);
     default: {
       const _exhaustive: never = view.step;
       throw new Error(`Unhandled step: ${JSON.stringify(_exhaustive)}`);

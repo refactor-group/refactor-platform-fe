@@ -1,6 +1,8 @@
 // Unified API for fetching actions for a user
 // Replaces: list functions from actions.ts
 
+import { useMemo } from "react";
+import type { SWRConfiguration } from "swr";
 import { siteConfig } from "@/site.config";
 import { Id, ItemStatus } from "@/types/general";
 import { transformAction, type Action } from "@/types/action";
@@ -9,6 +11,7 @@ import {
   UserActionsScope,
   UserActionsAssigneeFilter,
 } from "@/types/assigned-actions";
+import { useApiSWR } from "@/lib/hooks/use-api-swr";
 import { EntityApi } from "./entity-api";
 import { buildQueryString } from "./query-params";
 
@@ -121,3 +124,47 @@ export const useUserActionsList = (
     refresh,
   };
 };
+
+type ActionsByRelationship = Record<Id, Action[]>;
+
+/**
+ * The Due tab's action lists (`scope=sessions`) for several relationships under one SWR key,
+ * grouped by relationship id. The key's URL is the user actions endpoint, so action events refresh it.
+ *
+ * @param userId The viewer, or null to skip fetching
+ * @param relationshipIds The relationships to fetch; order doesn't matter
+ * @param options SWR overrides, e.g. to keep the last lists while a new key loads
+ */
+export function useUserActionsByRelationship(
+  userId: Id | null,
+  relationshipIds: Id[],
+  options?: SWRConfiguration<ActionsByRelationship>
+) {
+  const ids = useMemo(() => [...relationshipIds].sort(), [relationshipIds]);
+  const scope = UserActionsScope.Sessions;
+  const key = userId
+    ? [`${USERS_BASEURL}/${userId}/actions`, { user_id: userId, scope, coaching_relationship_ids: ids }]
+    : null;
+  const fetcher = userId
+    ? async () => {
+        const lists = await Promise.all(
+          ids.map((id) => UserActionsApi.list(userId, { scope, coaching_relationship_id: id }))
+        );
+        return Object.fromEntries(ids.map((id, i) => [id, lists[i]]));
+      }
+    : null;
+
+  // A plain object, not a Map: SWR's dequal/lite compare reads any two Maps as equal and drops the refetch.
+  const { data, error, isLoading, mutate } = useApiSWR<ActionsByRelationship>(key, fetcher, {
+    revalidateOnMount: true,
+    ...options,
+  });
+  const actionsByRelationship: ReadonlyMap<Id, Action[]> = useMemo(() => new Map(Object.entries(data ?? {})), [data]);
+
+  return {
+    actionsByRelationship,
+    isLoading,
+    isError: !!error,
+    refresh: mutate,
+  };
+}
