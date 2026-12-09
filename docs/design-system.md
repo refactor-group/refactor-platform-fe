@@ -488,11 +488,12 @@ over `bg-scrim`. Two columns:
   view when the step changes. The `rail` prop takes `flatRail(steps)` for one ordered list
   (every dialog today) or a grouped rail.
   - **Grouped rail** (`{ kind: StepRailKind.Grouped, groups, onSelect }`): each group has a
-    header, a 20px `PersonAvatar` (`aria-hidden`) and a `text-xs font-semibold` label. The
-    header isn't a step, isn't counted in "n of m" (the caller owns position), and names its
-    group's list for screen readers. Rows indent 28px (`ml-7`) so their marks sit under the
-    header text, and show one truncated line, the value. Rows are buttons: hover `bg-well`,
-    keyboard focus `bg-fill`, and a click calls `onSelect(stepId)`.
+    header, a 20px `PersonAvatar` (`aria-hidden`) and a `text-item font-semibold
+    text-foreground` label (13.5px / 600), the header above its rows. The header isn't a
+    step, isn't counted in "n of m" (the caller owns position), and names its group's list
+    for screen readers. Rows indent 28px (`ml-7`) so their marks sit under the header text,
+    and show one truncated line, the value, in `text-label` (12.5px). Rows are buttons:
+    hover `bg-well`, keyboard focus `bg-fill`, and a click calls `onSelect(stepId)`.
 - **Pane**: `bg-well`, step title `text-headline`, body the only scroll region, footer
   with the lead (hint or confirm), "n of m" in `text-label tabular-nums`, and step arrows.
 - **Opt-ins** (off by default):
