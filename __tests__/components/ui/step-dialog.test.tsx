@@ -429,6 +429,27 @@ describe("StepDialog flat rail", () => {
     expect(within(list).getAllByRole("listitem")).toHaveLength(3);
     expect(within(list).queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("renders unindented selectable rows when given onSelect", () => {
+    viewport(true);
+    const onSelect = vi.fn();
+    renderDialog({ rail: flatRail(STEPS, onSelect) });
+    const list = screen.getByRole("list", { name: "Steps" });
+    const buttons = within(list).getAllByRole("button");
+    expect(buttons.map((button) => button.textContent)).toEqual([
+      "Ehab Badawi, done",
+      "Tuesday, August 18, 2:30 PM, done",
+      "Doesn't repeat",
+    ]);
+    expect(buttons[1]).toHaveAttribute("aria-current", "step");
+    expect(list.querySelectorAll('[aria-current="step"]')).toHaveLength(1);
+    within(list)
+      .getAllByRole("listitem")
+      .forEach((row) => expect(row).not.toHaveClass("ml-7"));
+    fireEvent.click(screen.getByRole("button", { name: "Doesn't repeat" }));
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect).toHaveBeenCalledWith("repeat");
+  });
 });
 
 describe("StepDialog rail notice", () => {
@@ -762,5 +783,73 @@ describe("StepDialog return focus", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(document.activeElement).not.toBe(opener);
+  });
+});
+
+describe("StepDialog empty lead", () => {
+  it("shows only the position and arrows in the desktop footer", () => {
+    viewport(true);
+    renderDialog({ lead: { kind: "none" } });
+    const footer = screen.getByText("2 of 3").parentElement as HTMLElement;
+    const names = within(footer).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    expect(names).toEqual(["Previous step", "Next step"]);
+    expect(footer.children).toHaveLength(4);
+    expect(footer.firstElementChild).toHaveClass("flex-1");
+    expect(footer.firstElementChild).toBeEmptyDOMElement();
+  });
+
+  it("leaves only the arrows in the phone stepper footer", () => {
+    viewport(false);
+    renderDialog({ mobileFooter: MobileFooterLayout.Stepper, lead: { kind: "none" } });
+    const footer = screen.getByRole("button", { name: "Previous step" }).parentElement as HTMLElement;
+    const names = within(footer).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    expect(names).toEqual(["Previous step", "Next step"]);
+    expect(footer.children[1]).toBeEmptyDOMElement();
+  });
+});
+
+describe("StepDialog title mark", () => {
+  const titleMark = (done: boolean) => ({ done, doneLabel: "Done", notDoneLabel: "Not done" });
+
+  const titleRow = () => screen.getByRole("heading", { name: "When" }).parentElement as HTMLElement;
+
+  it("puts an empty circle before the phone title, labeled not done", () => {
+    viewport(false);
+    renderDialog({ titleMark: titleMark(false) });
+    const row = titleRow();
+    const mark = row.firstElementChild as HTMLElement;
+    expect(mark).toHaveAttribute("data-step-mark", "pending");
+    expect(mark).toHaveClass("h-5", "w-5");
+    expect(row.lastElementChild).toBe(screen.getByRole("heading", { name: "When" }));
+    expect(screen.getByRole("heading", { name: "When" })).toHaveAccessibleDescription("Not done");
+  });
+
+  it("puts the check disc before the phone title once done, labeled done", () => {
+    viewport(false);
+    renderDialog({ titleMark: titleMark(true) });
+    const row = titleRow();
+    const mark = row.firstElementChild as HTMLElement;
+    expect(mark).toHaveAttribute("data-step-mark", "done");
+    expect(mark.firstElementChild).toHaveClass("h-5", "w-5", "bg-positive-solid");
+    expect(row.lastElementChild).toBe(screen.getByRole("heading", { name: "When" }));
+    expect(screen.getByRole("heading", { name: "When" })).toHaveAccessibleDescription("Done");
+  });
+
+  it("is absent on desktop, where the rail shows the mark", () => {
+    viewport(true);
+    renderDialog({ titleMark: titleMark(true) });
+    const heading = screen.getByRole("heading", { name: "When" });
+    expect(heading.previousElementSibling).toBeNull();
+    expect(heading).not.toHaveAttribute("aria-describedby");
+    expect(screen.queryByText("Done")).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])("leaves the title alone without the opt-in (desktop %s)", (desktop) => {
+    viewport(desktop);
+    renderDialog();
+    const heading = screen.getByRole("heading", { name: "When" });
+    expect(heading.previousElementSibling).toBeNull();
+    expect(heading).not.toHaveAttribute("aria-describedby");
+    expect(heading).not.toHaveClass("min-w-0");
   });
 });

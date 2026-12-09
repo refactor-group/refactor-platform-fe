@@ -499,14 +499,20 @@ over `bg-scrim`. Two columns:
     for screen readers. Rows indent 28px (`ml-7`) so their marks sit under the header text,
     and show one truncated line, the value, in `text-label` (12.5px). Rows are buttons:
     hover `bg-well`, keyboard focus `bg-fill`, and a click calls `onSelect(stepId)`.
+  - **Selectable flat rail** (`flatRail(steps, onSelect)`): rows are the grouped rail's
+    buttons without the 28px indent. Without `onSelect`, flat rows stay plain.
 - **Pane**: `bg-well`, step title `text-headline`, body the only scroll region, footer
-  with the lead (hint or confirm), "n of m" in `text-label tabular-nums`, and step arrows.
+  with the lead (hint, confirm, or none), "n of m" in `text-label tabular-nums`, and step arrows.
+  - **Empty lead** (`{ kind: "none" }`): for a done step. Desktop shows only "n of m" and the
+    arrows, unmoved; the phone stepper footer shows only the arrows.
 - **Opt-ins** (off by default):
   - `closeLast`: on desktop, Close comes last in the tab order without moving on screen.
   - `focusKey?: string`: when the key (the caller's step id) changes, focus moves to
     the step heading so screen readers announce the new step. Never on open, and a title
     change alone doesn't move it.
   - `titleClamp`: the step title clamps to three lines (`line-clamp-3`).
+  - `titleMark?: { done, doneLabel, notDoneLabel }`: below 900px only, the rail's mark at 20px
+    sits before the step title in a fixed slot; the caller's label describes the heading.
   - `sublineAdornment?: ReactNode`: sits inline after the step subline (a wrapping
     `flex items-center gap-x-2` row), e.g. a "Changed" pill. Needs `stepSubline`.
   - `mobileFooter`: see [Full-screen step view](#full-screen-step-view).
