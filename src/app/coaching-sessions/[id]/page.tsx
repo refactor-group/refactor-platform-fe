@@ -48,9 +48,11 @@ import { None, Some, type Option } from "@/types/option";
 import { isPastSession } from "@/types/coaching-session";
 import type { CoachingSession } from "@/types/coaching-session";
 import { RelationshipRole } from "@/types/relationship-role";
+import { RESTRICTED_VIEWER } from "@/types/coaching-relationship";
 import {
   LockExtent,
   NO_AFTER_SESSION_LOCK,
+  addLockedSections,
   type AfterSessionLock,
 } from "@/types/after-session-lock";
 import {
@@ -76,7 +78,7 @@ const FLEX_COL = "minmax(0,1fr)";
  * After-session lock scopes by concern, gated on whether the session has ended
  * (end-of-day in the viewer's timezone). The panel resolves each scope against
  * the viewer's role:
- *  - Goals/Agreements lock for the coachee (the coach edits retroactively),
+ *  - Agreements lock for the coachee (the coach edits retroactively),
  *  - the new-topic affordance locks for both (a concluded session takes no new
  *    topics; existing topics stay editable),
  *  - nothing is locked while the session is still current.
@@ -191,8 +193,15 @@ export default function CoachingSessionsPage() {
   const { currentCoachingRelationshipId, setCurrentCoachingRelationshipId, refresh } =
     useCurrentCoachingRelationship();
 
-  // Coaches can still add/remove goals on past sessions; coachees cannot
-  const { controlsRecording } = useCurrentRelationshipRole();
+  const { controlsRecording, relationship_role } = useCurrentRelationshipRole();
+  const afterSessionLock = currentCoachingSession
+    ? afterSessionLockFor(currentCoachingSession, timezone)
+    : NO_AFTER_SESSION_LOCK;
+  // Same role fallback as the panel, so the notes never offer a locked section.
+  const lockedNoteSections = addLockedSections(
+    afterSessionLock,
+    relationship_role.some ? relationship_role.val : RESTRICTED_VIEWER.role
+  );
 
   // Three-pane layout state (focus mode + transcript visibility). URL-backed.
   const layout = useCoachingSessionLayout();
@@ -411,12 +420,7 @@ export default function CoachingSessionsPage() {
               coachingRelationshipId={currentCoachingRelationshipId}
               collapsed={layout.isGoalsCollapsed}
               onToggleCollapsed={layout.toggleGoalsCollapsed}
-              afterSessionLock={currentCoachingSession
-                ? afterSessionLockFor(
-                    currentCoachingSession,
-                    timezone
-                  )
-                : NO_AFTER_SESSION_LOCK}
+              afterSessionLock={afterSessionLock}
               defaultSection={panelSection}
               onSectionChange={handlePanelSectionChange}
               noteSelection={noteSelection}
@@ -444,6 +448,7 @@ export default function CoachingSessionsPage() {
               isMaximized={layout.isNotesMaximized}
               onToggleMaximize={layout.toggleNotesMaximized}
               onAddFromNote={addFromNote}
+              lockedNoteSections={lockedNoteSections}
             />
           )}
         </div>
