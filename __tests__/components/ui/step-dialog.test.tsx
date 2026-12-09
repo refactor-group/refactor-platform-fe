@@ -785,3 +785,71 @@ describe("StepDialog return focus", () => {
     expect(document.activeElement).not.toBe(opener);
   });
 });
+
+describe("StepDialog empty lead", () => {
+  it("shows only the position and arrows in the desktop footer", () => {
+    viewport(true);
+    renderDialog({ lead: { kind: "none" } });
+    const footer = screen.getByText("2 of 3").parentElement as HTMLElement;
+    const names = within(footer).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    expect(names).toEqual(["Previous step", "Next step"]);
+    expect(footer.children).toHaveLength(4);
+    expect(footer.firstElementChild).toHaveClass("flex-1");
+    expect(footer.firstElementChild).toBeEmptyDOMElement();
+  });
+
+  it("leaves only the arrows in the phone stepper footer", () => {
+    viewport(false);
+    renderDialog({ mobileFooter: MobileFooterLayout.Stepper, lead: { kind: "none" } });
+    const footer = screen.getByRole("button", { name: "Previous step" }).parentElement as HTMLElement;
+    const names = within(footer).getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+    expect(names).toEqual(["Previous step", "Next step"]);
+    expect(footer.children[1]).toBeEmptyDOMElement();
+  });
+});
+
+describe("StepDialog title mark", () => {
+  const titleMark = (done: boolean) => ({ done, doneLabel: "Done", notDoneLabel: "Not done" });
+
+  const titleRow = () => screen.getByRole("heading", { name: "When" }).parentElement as HTMLElement;
+
+  it("puts an empty circle before the phone title, labeled not done", () => {
+    viewport(false);
+    renderDialog({ titleMark: titleMark(false) });
+    const row = titleRow();
+    const mark = row.firstElementChild as HTMLElement;
+    expect(mark).toHaveAttribute("data-step-mark", "pending");
+    expect(mark).toHaveClass("h-5", "w-5");
+    expect(row.lastElementChild).toBe(screen.getByRole("heading", { name: "When" }));
+    expect(screen.getByRole("heading", { name: "When" })).toHaveAccessibleDescription("Not done");
+  });
+
+  it("puts the check disc before the phone title once done, labeled done", () => {
+    viewport(false);
+    renderDialog({ titleMark: titleMark(true) });
+    const row = titleRow();
+    const mark = row.firstElementChild as HTMLElement;
+    expect(mark).toHaveAttribute("data-step-mark", "done");
+    expect(mark.firstElementChild).toHaveClass("h-5", "w-5", "bg-positive-solid");
+    expect(row.lastElementChild).toBe(screen.getByRole("heading", { name: "When" }));
+    expect(screen.getByRole("heading", { name: "When" })).toHaveAccessibleDescription("Done");
+  });
+
+  it("is absent on desktop, where the rail shows the mark", () => {
+    viewport(true);
+    renderDialog({ titleMark: titleMark(true) });
+    const heading = screen.getByRole("heading", { name: "When" });
+    expect(heading.previousElementSibling).toBeNull();
+    expect(heading).not.toHaveAttribute("aria-describedby");
+    expect(screen.queryByText("Done")).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])("leaves the title alone without the opt-in (desktop %s)", (desktop) => {
+    viewport(desktop);
+    renderDialog();
+    const heading = screen.getByRole("heading", { name: "When" });
+    expect(heading.previousElementSibling).toBeNull();
+    expect(heading).not.toHaveAttribute("aria-describedby");
+    expect(heading).not.toHaveClass("min-w-0");
+  });
+});

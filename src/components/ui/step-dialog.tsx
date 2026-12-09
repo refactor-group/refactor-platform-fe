@@ -70,6 +70,12 @@ export type StepDialogLead =
 
 type ConfirmLead = Extract<StepDialogLead, { kind: "confirm" }>;
 
+export interface StepTitleMark {
+  done: boolean;
+  doneLabel: string;
+  notDoneLabel: string;
+}
+
 interface StepPosition {
   index: number;
   total: number;
@@ -96,6 +102,7 @@ interface StepDialogProps {
   closeLast?: boolean;
   focusKey?: string;
   titleClamp?: boolean;
+  titleMark?: StepTitleMark;
 }
 
 const FIELD_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
@@ -230,16 +237,24 @@ function StepSubline({ text, adornment }: { text: string; adornment?: ReactNode 
 
 // ─── Desktop: rail + pane ────────────────────────────────────────────
 
-function StepMark({ done }: { done: boolean }) {
+type MarkSize = 16 | 20;
+
+const MARK_CLASSES: Record<MarkSize, { offset: string; ring: string }> = {
+  16: { offset: "mt-0.5", ring: "h-4 w-4" },
+  20: { offset: "mt-1.5", ring: "h-5 w-5" },
+};
+
+function StepMark({ done, size }: { done: boolean; size: MarkSize }) {
+  const { offset, ring } = MARK_CLASSES[size];
   return done ? (
     <span data-step-mark="done" className="contents">
-      <CheckDisc size={16} tone="positive" className="mt-0.5" />
+      <CheckDisc size={size} tone="positive" className={offset} />
     </span>
   ) : (
     <span
       aria-hidden
       data-step-mark="pending"
-      className="mt-0.5 h-4 w-4 shrink-0 rounded-full border-[1.5px] border-status-idle"
+      className={cn(offset, ring, "shrink-0 rounded-full border-[1.5px] border-status-idle")}
     />
   );
 }
@@ -309,7 +324,7 @@ function RailRow({ step, currentId, currentRef }: { step: StepRailItem } & RowSc
       aria-current={step.current ? "step" : undefined}
       className={cn("flex", ROW, step.current && "bg-rail-current")}
     >
-      <StepMark done={step.done} />
+      <StepMark done={step.done} size={16} />
       <div className="min-w-0 flex-1">
         <div className="truncate text-xs font-medium text-muted-foreground">{step.label}</div>
         <div className={cn("line-clamp-2 break-words text-item font-medium", valueTone(step.done))}>
@@ -341,7 +356,7 @@ function SelectableRailRow({
           step.current ? "bg-rail-current" : "transition-colors duration-150 hover:bg-well"
         )}
       >
-        <StepMark done={step.done} />
+        <StepMark done={step.done} size={16} />
         <span className={cn("min-w-0 flex-1 truncate text-label font-medium", valueTone(step.done))}>
           {step.value}
         </span>
@@ -447,6 +462,25 @@ function Rail({
   );
 }
 
+function MarkedTitle({
+  mark,
+  renderHeading,
+}: {
+  mark: StepTitleMark;
+  renderHeading: (describedBy: Option<string>) => ReactNode;
+}) {
+  const labelId = useId();
+  return (
+    <div className="flex items-start gap-2.5">
+      <StepMark done={mark.done} size={20} />
+      <span id={labelId} className="sr-only">
+        {mark.done ? mark.doneLabel : mark.notDoneLabel}
+      </span>
+      {renderHeading(Some(labelId))}
+    </div>
+  );
+}
+
 function StepHeading({
   desktop,
   stepTitle,
@@ -454,27 +488,34 @@ function StepHeading({
   sublineAdornment,
   focusable,
   clamp,
+  mark,
   headingRef,
 }: Pick<StepDialogProps, "stepTitle" | "stepSubline" | "sublineAdornment"> & {
   desktop: boolean;
   focusable: boolean;
   clamp: boolean;
+  mark: Option<StepTitleMark>;
   headingRef: RefObject<HTMLHeadingElement | null>;
 }) {
+  const heading = (describedBy: Option<string>) => (
+    <h2
+      ref={headingRef}
+      tabIndex={focusable ? -1 : undefined}
+      data-step-heading={focusable ? "" : undefined}
+      aria-describedby={describedBy.some ? describedBy.val : undefined}
+      className={cn(
+        desktop ? "text-headline leading-[1.15]" : "text-section",
+        focusable && "outline-none",
+        clamp && "line-clamp-3 break-words",
+        mark.some && "min-w-0"
+      )}
+    >
+      {stepTitle}
+    </h2>
+  );
   return (
     <div>
-      <h2
-        ref={headingRef}
-        tabIndex={focusable ? -1 : undefined}
-        data-step-heading={focusable ? "" : undefined}
-        className={cn(
-          desktop ? "text-headline leading-[1.15]" : "text-section",
-          focusable && "outline-none",
-          clamp && "line-clamp-3 break-words"
-        )}
-      >
-        {stepTitle}
-      </h2>
+      {mark.some ? <MarkedTitle mark={mark.val} renderHeading={heading} /> : heading(None)}
       {stepSubline && <StepSubline text={stepSubline} adornment={sublineAdornment} />}
     </div>
   );
@@ -673,9 +714,11 @@ function StepDialogContent({
   closeLast = false,
   focusKey: rawFocusKey,
   titleClamp = false,
+  titleMark,
   ...props
 }: StepDialogProps & { desktop: boolean }) {
   const focusKey = useMemo(() => (rawFocusKey === undefined ? None : Some(rawFocusKey)), [rawFocusKey]);
+  const phoneTitleMark = !desktop && titleMark !== undefined ? Some(titleMark) : None;
   const single = props.variant === StepDialogVariant.Single;
   const contentRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
@@ -720,6 +763,7 @@ function StepDialogContent({
           sublineAdornment={props.sublineAdornment}
           focusable={focusKey.some}
           clamp={titleClamp}
+          mark={phoneTitleMark}
           headingRef={headingRef}
         />
         {/* Desktop insets the scroll box by its negative margins so edge focus rings aren't clipped. */}
