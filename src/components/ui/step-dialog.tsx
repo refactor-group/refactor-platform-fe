@@ -145,6 +145,27 @@ function focusContent(event: Event) {
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
 }
 
+function activeElement(): Option<HTMLElement> {
+  const focused = document.activeElement;
+  return focused instanceof HTMLElement && focused !== document.body ? Some(focused) : None;
+}
+
+/** No Dialog.Trigger opens these dialogs, so Radix has nothing to refocus on close. */
+function useReturnFocus() {
+  const opener = useRef<Option<HTMLElement>>(None);
+  return {
+    onOpenAutoFocus(event: Event) {
+      opener.current = activeElement();
+      focusContent(event);
+    },
+    onCloseAutoFocus(event: Event) {
+      event.preventDefault();
+      const target = opener.current;
+      if (target.some && target.val.isConnected) target.val.focus();
+    },
+  };
+}
+
 function isInsideToaster(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
 }
@@ -622,12 +643,14 @@ function StepDialogContent({
   const headingRef = useRef<HTMLHeadingElement>(null);
   const aboveKeyboard = useAboveKeyboard(desktop, contentRef);
   useFocusOnKeyChange(focusKey, headingRef, contentRef);
+  const returnFocus = useReturnFocus();
   return (
     <DialogPrimitive.Content
       ref={contentRef}
       style={aboveKeyboard}
       tabIndex={-1}
-      onOpenAutoFocus={focusContent}
+      onOpenAutoFocus={returnFocus.onOpenAutoFocus}
+      onCloseAutoFocus={returnFocus.onCloseAutoFocus}
       onInteractOutside={keepOpenForToasts}
       aria-describedby={undefined}
       onKeyDown={single ? undefined : confirmOnEnter(props.lead)}
