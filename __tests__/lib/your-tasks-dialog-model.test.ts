@@ -33,6 +33,7 @@ import {
   StepStateKind,
   initialState,
   isStepDone,
+  isStepSettled,
   liveFacts,
   reviewNotRecorded,
   stepTransition,
@@ -42,6 +43,7 @@ import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { ItemStatus } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 import { CHICAGO, EHAB, NOW, OTHER, PRIYA, VIEWER, dueAction, local, personSession, topic } from "./your-tasks-fixtures";
+import type { WireInstant } from "@/types/wire-instant";
 import { microsWireOf } from "../test-utils";
 
 const NEXT_WEEK = local("2026-08-26T09:00:00");
@@ -81,13 +83,15 @@ const COMPLETE: PendingChange = { kind: ChangeKind.Status, status: ItemStatus.Co
 const DUE_CHANGE: PendingChange = { kind: ChangeKind.DueDate, dueBy: NEXT_WEEK };
 const REASSIGN: PendingChange = { kind: ChangeKind.Assignees, assigneeIds: [OTHER] };
 
-const saving = (change: PendingChange, acknowledged = false, queued: Option<PendingChange> = None): StepState => ({
-  kind: StepStateKind.Saving,
-  change,
-  acknowledged,
-  queued,
-});
-const failed = (change: PendingChange): StepState => ({ kind: StepStateKind.Failed, change });
+const V0 = action().updated_at_wire;
+const baseOf = (change: PendingChange): Option<WireInstant> => (change.kind === ChangeKind.MarkViewed ? None : Some(V0));
+const saving = (
+  change: PendingChange,
+  acknowledged = false,
+  queued: Option<PendingChange> = None,
+  base: Option<WireInstant> = baseOf(change)
+): StepState => ({ kind: StepStateKind.Saving, change, base, acknowledged, queued });
+const failed = (change: PendingChange): StepState => ({ kind: StepStateKind.Failed, change, base: baseOf(change) });
 const REVIEWED: StepState = { kind: StepStateKind.Done };
 const OPEN: StepState = { kind: StepStateKind.Open };
 const GONE: StepState = { kind: StepStateKind.Gone };
@@ -96,6 +100,11 @@ const GONE: StepState = { kind: StepStateKind.Gone };
 const reviewed = (a: Action): Action => ({ ...a, viewer_last_reviewed_at: Some(a.updated_at_wire) });
 /** Reviewed before, changed since. */
 const changed = (a: Action): Action => ({ ...a, viewer_last_reviewed_at: Some(microsWireOf(a.updated_at.minus({ hours: 1 }))) });
+const newer = (a: Action): Action => ({
+  ...a,
+  updated_at: a.updated_at.plus({ minutes: 1 }),
+  updated_at_wire: microsWireOf(a.updated_at.plus({ minutes: 1 })),
+});
 const changedAfterReview = (a: Action): Action => ({
   ...a,
   updated_at: a.updated_at.plus({ minutes: 5 }),
@@ -105,16 +114,16 @@ const changedAfterReview = (a: Action): Action => ({
 
 type Facts = ReturnType<typeof liveFacts>;
 const present = (live: Action, stillDue: boolean): Facts => Some({ action: Some(live), stillDue });
-const liveEvent = (facts: Facts, fresh = false): StepEvent => ({ kind: StepEventKind.Live, facts, fresh });
+const liveEvent = (facts: Facts): StepEvent => ({ kind: StepEventKind.Live, facts });
 const MOVED_AWAY = action({ due_by: Some(NEXT_WEEK) });
 
 const EVENTS = {
   confirmText: { kind: StepEventKind.Confirm, pendingText: "Hiring plan" },
   confirmBlank: { kind: StepEventKind.Confirm, pendingText: "  " },
   review: { kind: StepEventKind.Review, version: action().updated_at_wire },
-  bodyChange: { kind: StepEventKind.BodyChange, change: DUE_CHANGE },
-  bodyStatus: { kind: StepEventKind.BodyChange, change: COMPLETE },
-  bodyReassign: { kind: StepEventKind.BodyChange, change: REASSIGN },
+  bodyChange: { kind: StepEventKind.BodyChange, change: DUE_CHANGE, version: V0 },
+  bodyStatus: { kind: StepEventKind.BodyChange, change: COMPLETE, version: V0 },
+  bodyReassign: { kind: StepEventKind.BodyChange, change: REASSIGN, version: V0 },
   saved: { kind: StepEventKind.Saved },
   saveFailed: { kind: StepEventKind.SaveFailed },
   retry: { kind: StepEventKind.Retry },
@@ -128,8 +137,9 @@ const EVENTS = {
   liveCompletedReviewed: liveEvent(present(reviewed(action({ status: ItemStatus.Completed })), true)),
   liveLeftReviewed: liveEvent(present(reviewed(MOVED_AWAY), false)),
   liveLeftUnreviewed: liveEvent(present(MOVED_AWAY, false)),
-  freshUnreviewed: liveEvent(present(action(), true), true),
-  freshReviewed: liveEvent(present(reviewed(action()), true), true),
+  liveNewer: liveEvent(present(newer(action()), true)),
+  liveNewerReviewed: liveEvent(present(reviewed(newer(action())), true)),
+  liveCompletedNewer: liveEvent(present(newer(action({ status: ItemStatus.Completed })), true)),
 } satisfies Record<string, StepEvent>;
 type EventName = keyof typeof EVENTS;
 const EVENT_NAMES = Object.keys(EVENTS) as EventName[];
@@ -202,7 +212,7 @@ const ACTION_TABLE: Row = {
       liveCompletedReviewed: REVIEWED,
       liveLeftReviewed: GONE,
       liveLeftUnreviewed: GONE,
-      freshReviewed: REVIEWED,
+      liveNewerReviewed: REVIEWED,
     },
     saving: {
       ...queuedBehind(MARK_REVIEWED, false),
@@ -223,18 +233,19 @@ const ACTION_TABLE: Row = {
       liveChangedAfterReview: OPEN,
       liveCompleted: OPEN,
       liveLeftUnreviewed: GONE,
-      freshUnreviewed: OPEN,
-      freshReviewed: REVIEWED,
+      liveNewer: OPEN,
+      liveNewerReviewed: REVIEWED,
+      liveCompletedNewer: OPEN,
     },
-    // Settles once the list shows the status, or on newer data: Done with the review, Open without.
+    // Settles only on a version newer than its base: Done with the review, Open without.
     savingStatusAcknowledged: {
       ...queuedBehind(COMPLETE, true),
       saveFailed: failed(COMPLETE),
       liveGone: GONE,
-      liveCompletedReviewed: REVIEWED,
-      liveCompleted: OPEN,
-      freshUnreviewed: OPEN,
-      freshReviewed: REVIEWED,
+      liveChangedAfterReview: OPEN,
+      liveNewer: OPEN,
+      liveNewerReviewed: REVIEWED,
+      liveCompletedNewer: OPEN,
     },
     savingQueued: {
       ...queuedBehind(COMPLETE, false),
@@ -242,15 +253,15 @@ const ACTION_TABLE: Row = {
       saveFailed: saving(DUE_CHANGE),
       liveGone: GONE,
     },
-    // Settling sends the queued change instead.
+    // Settling sends the queued change instead, based on the newer version.
     savingAcknowledgedQueued: {
       ...queuedBehind(COMPLETE, true),
       saveFailed: saving(DUE_CHANGE),
       liveGone: GONE,
-      liveCompleted: saving(DUE_CHANGE),
-      liveCompletedReviewed: saving(DUE_CHANGE),
-      freshUnreviewed: saving(DUE_CHANGE),
-      freshReviewed: saving(DUE_CHANGE),
+      liveChangedAfterReview: saving(DUE_CHANGE, false, None, Some(changedAfterReview(action()).updated_at_wire)),
+      liveNewer: saving(DUE_CHANGE, false, None, Some(newer(action()).updated_at_wire)),
+      liveNewerReviewed: saving(DUE_CHANGE, false, None, Some(newer(action()).updated_at_wire)),
+      liveCompletedNewer: saving(DUE_CHANGE, false, None, Some(newer(action()).updated_at_wire)),
     },
     done: {
       ...BODY_WRITES,
@@ -260,7 +271,8 @@ const ACTION_TABLE: Row = {
       liveChanged: OPEN,
       liveChangedAfterReview: OPEN,
       liveLeftUnreviewed: GONE,
-      freshUnreviewed: OPEN,
+      liveNewer: OPEN,
+      liveCompletedNewer: OPEN,
     },
     failed: {
       review: saving(MARK_REVIEWED),
@@ -337,19 +349,19 @@ describe("Action step", () => {
     expect(reviewNotRecorded(acknowledged, settled, Some(changedAfterReview(action())))).toBe(false);
   });
 
-  it("reviews through a status change, settling once the list agrees", () => {
+  it("reviews through a status change, settling once the list reads a newer version", () => {
     const pending = stepTransition(ACTION, OPEN, EVENTS.bodyStatus);
     expect(pending).toEqual(saving(COMPLETE));
     const acknowledged = stepTransition(ACTION, pending, EVENTS.saved);
-    expect(stepTransition(ACTION, acknowledged, EVENTS.liveUnreviewed)).toBe(acknowledged);
-    expect(stepTransition(ACTION, acknowledged, EVENTS.liveCompletedReviewed)).toEqual(REVIEWED);
+    expect(stepTransition(ACTION, acknowledged, EVENTS.liveCompletedReviewed)).toBe(acknowledged);
+    expect(stepTransition(ACTION, acknowledged, EVENTS.liveNewerReviewed)).toEqual(REVIEWED);
   });
 
   it("reopens a saved status change whose review didn't record", () => {
     const acknowledged = stepTransition(ACTION, stepTransition(ACTION, OPEN, EVENTS.bodyStatus), EVENTS.saved);
-    const settled = stepTransition(ACTION, acknowledged, EVENTS.liveCompleted);
+    const settled = stepTransition(ACTION, acknowledged, EVENTS.liveCompletedNewer);
     expect(settled).toEqual(OPEN);
-    expect(reviewNotRecorded(acknowledged, settled, Some(action({ status: ItemStatus.Completed })))).toBe(false);
+    expect(reviewNotRecorded(acknowledged, settled, Some(newer(action({ status: ItemStatus.Completed }))))).toBe(false);
   });
 
   it("reopens a reviewed step when the other person changes the action", () => {
@@ -397,6 +409,18 @@ describe("isStepDone", () => {
     ["Failed", failed(MARK_REVIEWED), false],
   ])("%s is %s", (_, state, expected) => {
     expect(isStepDone(state)).toBe(expected);
+  });
+});
+
+describe("isStepSettled", () => {
+  it.each<[string, StepState, boolean]>([
+    ["Done", REVIEWED, true],
+    ["Gone", GONE, true],
+    ["Saving", saving(MARK_REVIEWED), false],
+    ["Open", OPEN, false],
+    ["Failed", failed(MARK_REVIEWED), false],
+  ])("%s is %s", (_, state, expected) => {
+    expect(isStepSettled(state)).toBe(expected);
   });
 });
 

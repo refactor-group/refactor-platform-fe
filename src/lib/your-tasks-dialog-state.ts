@@ -39,10 +39,10 @@ export type PendingChange =
 
 export type StepState =
   | { kind: StepStateKind.Open }
-  /** `acknowledged`: the request succeeded; waiting for live data. `queued`: the latest body change, sent once this settles. */
-  | { kind: StepStateKind.Saving; change: PendingChange; acknowledged: boolean; queued: Option<PendingChange> }
+  /** `base`: the action's version when the write started. `acknowledged`: the request succeeded; waiting for live data. `queued`: the latest body change, sent once this settles. */
+  | { kind: StepStateKind.Saving; change: PendingChange; base: Option<WireInstant>; acknowledged: boolean; queued: Option<PendingChange> }
   | { kind: StepStateKind.Done }
-  | { kind: StepStateKind.Failed; change: PendingChange }
+  | { kind: StepStateKind.Failed; change: PendingChange; base: Option<WireInstant> }
   | { kind: StepStateKind.Gone };
 
 export function stateOf(states: ReadonlyMap<string, StepState>, stepId: string): StepState {
@@ -95,20 +95,19 @@ export type StepEvent =
   /** `pendingText`: the Prepare add field. */
   | { kind: StepEventKind.Confirm; pendingText: string }
   | { kind: StepEventKind.Review; version: WireInstant }
-  /** A status, due date or assignee change in the body; it never advances. */
-  | { kind: StepEventKind.BodyChange; change: PendingChange }
+  /** A status, due date or assignee change in the body, on the action at `version`; it never advances. */
+  | { kind: StepEventKind.BodyChange; change: PendingChange; version: WireInstant }
   | { kind: StepEventKind.Saved }
   | { kind: StepEventKind.SaveFailed }
   | { kind: StepEventKind.Retry }
-  /** `fresh`: new live data, not a re-read of the data already seen. */
-  | { kind: StepEventKind.Live; facts: Option<Live>; fresh: boolean };
+  | { kind: StepEventKind.Live; facts: Option<Live> };
 
 const OPEN: StepState = { kind: StepStateKind.Open };
 const GONE: StepState = { kind: StepStateKind.Gone };
 const DONE: StepState = { kind: StepStateKind.Done };
 
-function saving(change: PendingChange): StepState {
-  return { kind: StepStateKind.Saving, change, acknowledged: false, queued: None };
+function saving(change: PendingChange, base: Option<WireInstant>): StepState {
+  return { kind: StepStateKind.Saving, change, base, acknowledged: false, queued: None };
 }
 
 export function initialState(step: DialogStep, facts: Option<Live>): StepState {
@@ -128,27 +127,10 @@ export function initialState(step: DialogStep, facts: Option<Live>): StepState {
   }
 }
 
-function agrees(change: PendingChange, action: Action): boolean {
-  switch (change.kind) {
-    case ChangeKind.MarkViewed:
-      return false;
-    case ChangeKind.MarkReviewed:
-      return true;
-    case ChangeKind.Status:
-      return action.status === change.status;
-    case ChangeKind.DueDate:
-      return action.due_by.some && action.due_by.val.setZone(change.dueBy.zone).hasSame(change.dueBy, "day");
-    case ChangeKind.Assignees:
-      return sameIds(action.assignee_ids ?? [], change.assigneeIds);
-    default: {
-      const _exhaustive: never = change;
-      throw new Error(`Unhandled change: ${JSON.stringify(_exhaustive)}`);
-    }
-  }
-}
-
-function sameIds(a: Id[], b: Id[]): boolean {
-  return a.length === b.length && a.every((id) => b.includes(id));
+/** A Mark reviewed is acknowledged only after its refetch; a body write waits for a version newer than its base. */
+function settles(change: PendingChange, base: Option<WireInstant>, action: Action): boolean {
+  if (change.kind === ChangeKind.MarkReviewed) return true;
+  return base.some && compareWireInstants(action.updated_at_wire, base.val) > 0;
 }
 
 function canSave(state: StepState): boolean {
@@ -160,11 +142,11 @@ function prepareTransition(state: StepState, event: StepEvent): StepState {
     case StepEventKind.Confirm: {
       if (!canSave(state)) return state;
       const text = event.pendingText.trim();
-      return saving({ kind: ChangeKind.MarkViewed, text: text ? Some(text) : None });
+      return saving({ kind: ChangeKind.MarkViewed, text: text ? Some(text) : None }, None);
     }
     case StepEventKind.Saved:
       if (state.kind !== StepStateKind.Saving || state.change.kind !== ChangeKind.MarkViewed) return state;
-      return state.change.text.some ? saving({ kind: ChangeKind.MarkViewed, text: None }) : DONE;
+      return state.change.text.some ? saving({ kind: ChangeKind.MarkViewed, text: None }, None) : DONE;
     case StepEventKind.Review:
     case StepEventKind.BodyChange:
     case StepEventKind.SaveFailed:
@@ -178,12 +160,12 @@ function prepareTransition(state: StepState, event: StepEvent): StepState {
   }
 }
 
-/** Live data for an action step: a saved write settles once the list shows it or newer data arrives, reviewed or not. */
-function actionLive(state: StepState, { action, stillDue }: Live, fresh: boolean): StepState {
+/** Live data for an action step: an acknowledged write settles, reviewed or not, once the action reads newer than the write's base. */
+function actionLive(state: StepState, { action, stillDue }: Live): StepState {
   switch (state.kind) {
     case StepStateKind.Saving: {
-      if (!state.acknowledged || action.none || !(fresh || agrees(state.change, action.val))) return state;
-      if (state.queued.some) return saving(state.queued.val);
+      if (!state.acknowledged || action.none || !settles(state.change, state.base, action.val)) return state;
+      if (state.queued.some) return saving(state.queued.val, Some(action.val.updated_at_wire));
       if (isReviewed(action.val)) return DONE;
       // Saved without a recorded review, or overtaken by newer data.
       return stillDue ? OPEN : GONE;
@@ -207,14 +189,14 @@ function actionLive(state: StepState, { action, stillDue }: Live, fresh: boolean
 function actionTransition(state: StepState, event: StepEvent): StepState {
   switch (event.kind) {
     case StepEventKind.Review:
-      return canSave(state) ? saving({ kind: ChangeKind.MarkReviewed, version: event.version }) : state;
+      return canSave(state) ? saving({ kind: ChangeKind.MarkReviewed, version: event.version }, Some(event.version)) : state;
     case StepEventKind.BodyChange:
       if (state.kind === StepStateKind.Saving) return { ...state, queued: Some(event.change) };
-      return canSave(state) || state.kind === StepStateKind.Done ? saving(event.change) : state;
+      return canSave(state) || state.kind === StepStateKind.Done ? saving(event.change, Some(event.version)) : state;
     case StepEventKind.Saved:
       return state.kind === StepStateKind.Saving && !state.acknowledged ? { ...state, acknowledged: true } : state;
     case StepEventKind.Live:
-      return event.facts.some ? actionLive(state, event.facts.val, event.fresh) : state;
+      return event.facts.some ? actionLive(state, event.facts.val) : state;
     case StepEventKind.Confirm:
     case StepEventKind.SaveFailed:
     case StepEventKind.Retry:
@@ -230,8 +212,8 @@ function sharedTransition(state: StepState, event: StepEvent): Option<StepState>
   if (state.kind === StepStateKind.Gone) return Some(state);
   if (event.kind === StepEventKind.Live && event.facts.none) return Some(GONE);
   if (event.kind === StepEventKind.SaveFailed && state.kind === StepStateKind.Saving)
-    return Some(state.queued.some ? saving(state.queued.val) : { kind: StepStateKind.Failed, change: state.change });
-  if (event.kind === StepEventKind.Retry && state.kind === StepStateKind.Failed) return Some(saving(state.change));
+    return Some(state.queued.some ? saving(state.queued.val, state.base) : { kind: StepStateKind.Failed, change: state.change, base: state.base });
+  if (event.kind === StepEventKind.Retry && state.kind === StepStateKind.Failed) return Some(saving(state.change, state.base));
   return None;
 }
 
@@ -293,6 +275,11 @@ function withChange(action: Action, change: PendingChange): Action {
       throw new Error(`Unhandled change: ${JSON.stringify(_exhaustive)}`);
     }
   }
+}
+
+/** Done or Gone: nothing left to save. */
+export function isStepSettled(state: StepState): boolean {
+  return state.kind === StepStateKind.Done || state.kind === StepStateKind.Gone;
 }
 
 /** Saving counts as done: the write it waits on finishes the step. */

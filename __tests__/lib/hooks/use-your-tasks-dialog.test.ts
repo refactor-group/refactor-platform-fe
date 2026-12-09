@@ -3,7 +3,7 @@ import { act, renderHook } from "@testing-library/react";
 import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Settings } from "ts-luxon";
-import { errAsync, okAsync } from "neverthrow";
+import { ResultAsync, errAsync, okAsync } from "neverthrow";
 import { type StepRail, type StepRailItem, StepRailKind } from "@/components/ui/step-dialog";
 import { UserActionsApi } from "@/lib/api/user-actions";
 import { TaskWindow } from "@/lib/briefing-window";
@@ -98,6 +98,12 @@ function reviewed(action: Action): Action {
 function changedSinceReview(action: Action): Action {
   const updated = action.updated_at.plus({ hours: 1 });
   return { ...action, viewer_last_reviewed_at: Some(action.updated_at_wire), updated_at: updated, updated_at_wire: microsWireOf(updated) };
+}
+
+/** `action` with `fields` as the list reads it once a write lands, at a newer version. */
+function written(action: Action, fields: Partial<Action>): Action {
+  const updated = action.updated_at.plus({ minutes: 1 });
+  return { ...action, ...fields, updated_at: updated, updated_at_wire: microsWireOf(updated) };
 }
 
 const NO_LEAD = "none";
@@ -367,7 +373,7 @@ describe("useYourTasksDialog", () => {
     expect(leadText(model())).toBe(NO_LEAD);
     advance(600);
     expect(model().dialog.focusKey).toBe(STEP_A1);
-    const onHold = reviewed({ ...A1, status: ItemStatus.OnHold });
+    const onHold = reviewed(written(A1, { status: ItemStatus.OnHold }));
     setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [onHold, A2], "rel-priya": [A3] }));
     rerender({ req: windowRequest(Some(STEP_A1)) });
     expect(model().view.state).toEqual({ kind: StepStateKind.Done });
@@ -409,7 +415,7 @@ describe("useYourTasksDialog", () => {
       expect(model().view.state.kind).toBe(StepStateKind.Saving);
       expect(leadText(model())).toBe(NO_LEAD);
       await flush();
-      const theirs = reviewed({ ...A1, assignee_ids: [OTHER] });
+      const theirs = reviewed(written(A1, { assignee_ids: [OTHER] }));
       setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [theirs, A2], "rel-priya": [A3] }));
       rerender({ req: windowRequest(Some(STEP_A1)) });
       expect(model().view.state).toEqual({ kind: StepStateKind.Done });
@@ -617,7 +623,12 @@ describe("useYourTasksDialog", () => {
     await act(async () => finishFirst({}));
     await flush();
     expect(h.updateAction).toHaveBeenCalledTimes(1);
-    const onHold = { ...A1, status: ItemStatus.OnHold };
+    setTasks(loaded());
+    rerender({ req: windowRequest(Some(STEP_A1)) });
+    await flush();
+    expect(h.updateAction).toHaveBeenCalledTimes(1);
+    expect(model().view.state.kind).toBe(StepStateKind.Saving);
+    const onHold = written(A1, { status: ItemStatus.OnHold });
     setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [onHold, A2], "rel-priya": [A3] }));
     rerender({ req: windowRequest(Some(STEP_A1)) });
     await flush();
@@ -626,6 +637,72 @@ describe("useYourTasksDialog", () => {
       ["a1", { ...onHold, due_by: Some(due) }],
     ]);
     expect(shown()).toMatchObject({ status: ItemStatus.OnHold, due_by: Some(due) });
+  });
+
+  it("holds Mark reviewed's advance until its request succeeds", async () => {
+    let finish = () => {};
+    h.markReviewed.mockReturnValueOnce(ResultAsync.fromSafePromise(new Promise<void>((resolve) => (finish = resolve))));
+    const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+    confirm(model());
+    advance(600);
+    expect(model().dialog.focusKey).toBe(STEP_A1);
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [reviewed(A1), A2], "rel-priya": [A3] }));
+    rerender({ req: windowRequest(Some(STEP_A1)) });
+    act(() => finish());
+    await flush();
+    expect(model().dialog.focusKey).toBe(STEP_A1);
+    advance(600);
+    expect(model().dialog.focusKey).toBe(STEP_A2);
+  });
+
+  it("never advances on a failed Mark reviewed, and keeps the draft", async () => {
+    let fail = (_: unknown) => {};
+    h.create.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const { model } = open();
+    typeDraft(model(), "Hiring plan");
+    confirm(model());
+    advance(600);
+    expect(model().dialog.focusKey).toBe(EHAB_PREPARE);
+    await act(async () => fail(new Error("boom")));
+    await flush();
+    advance(600);
+    expect(model().dialog.focusKey).toBe(EHAB_PREPARE);
+    expect(model().draft.value).toBe("Hiring plan");
+    expect(h.markViewed).not.toHaveBeenCalled();
+  });
+
+  it("keeps the last step's lead off Close while it saves", async () => {
+    let finish = (_: unknown) => {};
+    h.markViewed.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    setTasks(loaded([EHAB], {}));
+    h.week = { ...h.week, sessions: [EHAB] };
+    const { model } = open({ kind: "session", session: EHAB });
+    await flush();
+    confirm(model());
+    advance(600);
+    expect(model().view.state.kind).toBe(StepStateKind.Saving);
+    expect(leadText(model())).toBe(NO_LEAD);
+    await act(async () => finish({}));
+    await flush();
+    advance(600);
+    expect(leadText(model())).toBe("confirm:Close");
+  });
+
+  it("drops Try again once the dialog closes", async () => {
+    h.markReviewed.mockReturnValueOnce(errAsync(new Error("boom")));
+    let fail = (_: unknown) => {};
+    h.updateAction.mockReturnValueOnce(new Promise((_, reject) => (fail = reject)));
+    const { model, unmount } = open(windowRequest(Some(STEP_A1)));
+    confirm(model());
+    await flush();
+    lastToastAction();
+    select(model(), STEP_A2);
+    act(() => model().onStatusChange(ItemStatus.OnHold));
+    unmount();
+    expect(h.toastError).toHaveBeenLastCalledWith("Couldn't mark this reviewed", { id: YOUR_TASKS_SAVE_TOAST });
+    await act(async () => fail(new Error("boom")));
+    await flush();
+    expect(h.toastError).toHaveBeenLastCalledWith("Couldn't update the action", { id: YOUR_TASKS_SAVE_TOAST });
   });
 
   it("settles an acknowledged save when newer live data disagrees", async () => {

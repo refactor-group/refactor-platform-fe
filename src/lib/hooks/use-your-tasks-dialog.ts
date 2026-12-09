@@ -52,6 +52,7 @@ import {
   StepStateKind,
   initialState,
   isStepDone,
+  isStepSettled,
   liveFacts,
   queueDrained,
   reviewNotRecorded,
@@ -124,7 +125,7 @@ enum StepsActionKind {
 type StepsAction =
   | { kind: StepsActionKind.Open; snapshot: Snapshot }
   | { kind: StepsActionKind.Event; stepId: string; event: StepEvent }
-  | { kind: StepsActionKind.Live; input: TaskInput; fresh: boolean };
+  | { kind: StepsActionKind.Live; input: TaskInput };
 
 const SAVED: StepEvent = { kind: StepEventKind.Saved };
 const SAVE_FAILED: StepEvent = { kind: StepEventKind.SaveFailed };
@@ -159,11 +160,9 @@ function stepsReducer(snapshot: Option<Snapshot>, action: StepsAction): Option<S
     }
     case StepsActionKind.Live: {
       if (snapshot.none) return snapshot;
-      const { input, fresh } = action;
+      const { input } = action;
       return Some(
-        withStates(snapshot.val, (step, state) =>
-          stepTransition(step, state, { kind: StepEventKind.Live, facts: liveFacts(step, input), fresh })
-        )
+        withStates(snapshot.val, (step, state) => stepTransition(step, state, { kind: StepEventKind.Live, facts: liveFacts(step, input) }))
       );
     }
     default: {
@@ -297,47 +296,60 @@ function useSteps(request: YourTasksRequest, live: Option<LiveInput>, tasks: Opt
   }
   // An ack re-reads live data too: a refetch that changed nothing never changes `live`.
   const acknowledged = snapshot.some ? acknowledgedIds(snapshot.val) : "";
-  const seen = useRef<Option<TaskInput>>(None);
   useEffect(() => {
-    if (live.none) return;
-    const { input } = live.val;
-    const fresh = seen.current.none || seen.current.val !== input;
-    seen.current = Some(input);
-    dispatch({ kind: StepsActionKind.Live, input, fresh });
+    if (live.some) dispatch({ kind: StepsActionKind.Live, input: live.val.input });
   }, [live, acknowledged]);
   return { snapshot, dispatch };
 }
 
+/** A confirm arms the advance; its save's success starts the timer. */
+interface PendingAdvance {
+  stepId: string;
+  move: () => void;
+  timer: Option<ReturnType<typeof setTimeout>>;
+}
+
 function useAdvance() {
-  const pendingRef = useRef<Option<{ stepId: string; timer: ReturnType<typeof setTimeout> }>>(None);
+  const pendingRef = useRef<Option<PendingAdvance>>(None);
   const [pending, setPending] = useState(false);
   const clear = () => {
-    if (pendingRef.current.some) clearTimeout(pendingRef.current.val.timer);
+    if (pendingRef.current.some && pendingRef.current.val.timer.some) clearTimeout(pendingRef.current.val.timer.val);
     pendingRef.current = None;
   };
   const cancel = () => {
     clear();
     setPending(false);
   };
-  const schedule = (stepId: string, move: () => void) => {
-    cancel();
-    if (prefersReducedMotion()) return move();
+  const pendingFor = (stepId: string): Option<PendingAdvance> =>
+    pendingRef.current.some && pendingRef.current.val.stepId === stepId ? pendingRef.current : None;
+  const start = (armed: PendingAdvance) => {
+    if (prefersReducedMotion()) {
+      pendingRef.current = None;
+      return armed.move();
+    }
     setPending(true);
     const timer = setTimeout(() => {
       pendingRef.current = None;
       setPending(false);
-      move();
+      armed.move();
     }, ADVANCE_MS);
-    pendingRef.current = Some({ stepId, timer });
+    pendingRef.current = Some({ ...armed, timer: Some(timer) });
   };
   useEffect(() => clear, []);
   return {
     pending,
-    schedule,
     cancel,
+    arm: (stepId: string, move: () => void) => {
+      cancel();
+      pendingRef.current = Some({ stepId, move, timer: None });
+    },
+    succeeded: (stepId: string) => {
+      const armed = pendingFor(stepId);
+      if (armed.some && armed.val.timer.none) start(armed.val);
+    },
     // A failed save stops only its own step's advance.
     cancelFor: (stepId: string) => {
-      if (pendingRef.current.some && pendingRef.current.val.stepId === stepId) cancel();
+      if (pendingFor(stepId).some) cancel();
     },
   };
 }
@@ -373,20 +385,39 @@ function fromPromise(promise: () => Promise<unknown>): ResultAsync<void, unknown
 }
 
 interface SaveToast {
+  /** After unmount, shows `message` without Try again. */
   show: (stepId: string, message: string, retry: () => void) => void;
   /** Dismisses the toast only while `stepId` owns it. */
   dismiss: (stepId: string) => void;
 }
 
+interface ShownToast {
+  stepId: string;
+  message: string;
+}
+
 function useSaveToast(): SaveToast {
-  const owner = useRef<Option<string>>(None);
+  const owner = useRef<Option<ShownToast>>(None);
+  const detached = useRef(false);
+  useEffect(() => {
+    detached.current = false;
+    return () => {
+      detached.current = true;
+      if (owner.current.some) toast.error(owner.current.val.message, { id: YOUR_TASKS_SAVE_TOAST });
+      owner.current = None;
+    };
+  }, []);
   return {
     show: (stepId, message, retry) => {
-      owner.current = Some(stepId);
+      if (detached.current) {
+        toast.error(message, { id: YOUR_TASKS_SAVE_TOAST });
+        return;
+      }
+      owner.current = Some({ stepId, message });
       toast.error(message, { id: YOUR_TASKS_SAVE_TOAST, action: { label: tryAgainLabel, onClick: retry, keepOpen: true } });
     },
     dismiss: (stepId) => {
-      if (owner.current.none || owner.current.val !== stepId) return;
+      if (owner.current.none || owner.current.val.stepId !== stepId) return;
       owner.current = None;
       toast.dismiss(YOUR_TASKS_SAVE_TOAST);
     },
@@ -416,12 +447,14 @@ interface SaverDeps {
   latestStates: () => ReadonlyMap<string, StepState>;
   dispatch: (action: StepsAction) => void;
   clearDraft: (stepId: string) => void;
+  /** The step's last pending write succeeded. */
+  onSucceeded: (stepId: string) => void;
   onFailed: (stepId: string) => void;
   saveToast: SaveToast;
 }
 
 /** Runs a Saving state's change, feeding the result back into the machine. */
-function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearDraft, onFailed, saveToast }: SaverDeps) {
+function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearDraft, onSucceeded, onFailed, saveToast }: SaverDeps) {
   const { update: updateAction } = useActionMutation();
   const refetchActionLists = useRefetchActionLists();
   const send = (step: DialogStep, event: StepEvent) => dispatch({ kind: StepsActionKind.Event, stepId: step.id, event });
@@ -464,7 +497,9 @@ function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearD
       () => {
         saveToast.dismiss(step.id);
         send(step, SAVED);
-        run(step, stepTransition(step, state, SAVED));
+        const next = stepTransition(step, state, SAVED);
+        if (next.kind === StepStateKind.Saving && !next.acknowledged) run(step, next);
+        else onSucceeded(step.id);
       },
       () => {
         send(step, SAVE_FAILED);
@@ -604,7 +639,7 @@ function handlersFor({ current, dispatch, save, advance, latestViews, moveTo, dr
       const next = apply(current.action.some ? review(current.action.val) : { kind: StepEventKind.Confirm, pendingText: draftText });
       if (next.none) return;
       if (isStepDone(next.val)) {
-        advance.schedule(step.id, () => {
+        advance.arm(step.id, () => {
           const target = nextStepAfterConfirm(latestViews(), step.id);
           if (target.some) moveTo(target.val);
         });
@@ -612,7 +647,8 @@ function handlersFor({ current, dispatch, save, advance, latestViews, moveTo, dr
       save(step, next.val);
     },
     bodyChange: (change: PendingChange) => {
-      const next = apply({ kind: StepEventKind.BodyChange, change });
+      if (current.action.none) return;
+      const next = apply({ kind: StepEventKind.BodyChange, change, version: current.action.val.updated_at_wire });
       if (next.some && current.state.kind !== StepStateKind.Saving) save(step, next.val);
     },
     navigate: (id: string) => {
@@ -641,7 +677,7 @@ interface ModelInput {
 function dialogModelOf({ request, views, current, live, draft, advancing, creating, handlers, topicEdits }: ModelInput): YourTasksDialogModel {
   const { input, now } = live;
   const { step } = current;
-  const allDone = views.every((view) => isStepDone(view.state)) && !advancing;
+  const allDone = views.every((view) => isStepSettled(view.state)) && !advancing;
   const ctx = { allDone, topicCount: topicCountOf(current.session), draftHasText: draft.value.trim().length > 0, creating };
   const prev = adjacentStep(views, step.id, -1);
   const next = adjacentStep(views, step.id, 1);
@@ -693,6 +729,7 @@ export function useYourTasksDialog(request: YourTasksRequest, onClose: () => voi
     latestStates,
     dispatch,
     clearDraft: draft.clearFor,
+    onSucceeded: advance.succeeded,
     onFailed: advance.cancelFor,
     saveToast,
   });
