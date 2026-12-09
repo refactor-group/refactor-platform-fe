@@ -443,10 +443,7 @@ function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearD
       case ChangeKind.MarkReviewed: {
         const { id } = liveActionOf(latestViews(), step);
         const { version } = change;
-        return fromPromise(async () => {
-          await ActionReviewApi.markReviewed(id, version);
-          await refetchActionLists();
-        });
+        return ActionReviewApi.markReviewed(id, version).andThen(() => fromPromise(refetchActionLists));
       }
       case ChangeKind.Status:
         return updateWith(step, { status: change.status });
