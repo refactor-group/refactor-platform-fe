@@ -597,7 +597,7 @@ Click **Prepare** on A's week grid card.
 **Pass:**
 - The dialog opens on the topics step, "Review 2 topics", with the position "1 of 3".
 - The flat rail lists the topics row, then A1 and A2, oldest due first: the same actions as A's row on the today card.
-- Next goes to A1, an Action due step as in section 4, with "Due before today's {time} session with A". Both arrows work.
+- Next goes to A1, an Action due step as in section 4, with "Action due before today's {time} session with A". Both arrows work.
 - On G's day-X card, the dialog doesn't list G1, since G's today session claims it.
 
 ### Case 5.2: another week

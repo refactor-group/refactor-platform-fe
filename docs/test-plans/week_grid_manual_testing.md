@@ -241,6 +241,7 @@ Click **Prepare** on A's card.
 **Pass:**
 - The Prepare dialog opens for A's session on its topics step; neither the reschedule dialog nor a drag starts.
 - After the topics step, the rail lists the session's actions due, oldest due first, and the position reads "1 of {n}" (n is 1 with none).
+- The lead is "Mark reviewed". On desktop, clicking a rail row goes to that step.
 - Screen readers announce the pill as "Prepare for {name}".
 
 ### Case 3.1b: a session under way
@@ -253,15 +254,15 @@ Click **Prepare** on its card.
 
 ### Case 3.2: becoming Ready
 
-Add a topic in the Prepare dialog that 3.1 opened, then close it.
+Add a topic in the Prepare dialog that 3.1 opened, press Mark reviewed, then close it.
 
-**Pass:** A's card now reads "1 topic" and **✓ Ready**.
+**Pass:** the topics step's rail row shows a check, with no done message; the dialog moves on to the next action due, or the lead reads "Close" when there is none. A's card now reads "1 topic" and **✓ Ready**.
 
 ### Case 3.2b: adding topics once Ready
 
 Click A's **✓ Ready** pill, add another topic, then close the dialog.
 
-**Pass:** the Prepare dialog opens on A's topics step, followed by any actions due, with "1 of {n}". The new topic saves, and A's card reads "2 topics" and stays **✓ Ready**.
+**Pass:** the Prepare dialog opens on A's topics step, followed by any actions due, with "1 of {n}". The topics step is already checked, with an empty lead while any action step remains and "Close" when none does. The new topic saves, and A's card reads "2 topics" and stays **✓ Ready**.
 
 ### Case 3.3: other weeks
 

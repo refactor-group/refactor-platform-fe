@@ -561,6 +561,7 @@ test.describe('Week grid Prepare pill', () => {
     const dialog = prepareDialog(page)
     await expect(dialog.locator('[data-step-heading]')).toHaveText('Add topics for Priya')
     await expect(dialog.getByText('1 of 2', { exact: true })).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Mark reviewed', exact: true })).toBeVisible()
     if (!isMobile) {
       const rows = dialog.getByRole('list', { name: 'Steps' }).getByRole('listitem')
       await expect(rows).toHaveCount(2)
@@ -570,7 +571,18 @@ test.describe('Week grid Prepare pill', () => {
     await dialog.getByRole('button', { name: 'Next step' }).click()
     await expect(dialog.locator('[data-step-heading]')).toHaveText(P1)
     await expect(dialog.getByText('2 of 2', { exact: true })).toBeVisible()
-    await expect(dialog.getByText(/^Due before /)).toBeVisible()
+    await expect(dialog.getByText(/^Action due before /)).toBeVisible()
+  })
+
+  test('on desktop, a rail row opens its step', async ({ page, context, isMobile }) => {
+    test.skip(isMobile, 'The rail shows on desktop only')
+    await openGrid(page, context)
+    await sessionCard(page, PRIYA_TODAY).getByRole('button', { name: 'Prepare for Priya Shah' }).click()
+    const dialog = prepareDialog(page)
+    await expect(dialog.locator('[data-step-heading]')).toHaveText('Add topics for Priya')
+    await dialog.getByRole('list', { name: 'Steps' }).getByRole('listitem').nth(1).getByRole('button').click()
+    await expect(dialog.locator('[data-step-heading]')).toHaveText(P1)
+    await expect(dialog.getByText('2 of 2', { exact: true })).toBeVisible()
   })
 
   test('a Ready upcoming session opens the one-step dialog to add more topics', async ({ page, context, isMobile }) => {
@@ -582,6 +594,7 @@ test.describe('Week grid Prepare pill', () => {
     await expect(dialog.getByText('1 of 1', { exact: true })).toBeVisible()
     if (!isMobile) await expect(dialog.getByRole('list', { name: 'Steps' }).locator('[data-step-mark="done"]')).toHaveCount(1)
     await expect(dialog.getByPlaceholder('Add a topic…')).toBeVisible()
+    await expect(dialog.getByRole('button', { name: 'Mark reviewed', exact: true })).toHaveCount(0)
     await expect(dialog.getByRole('button', { name: 'Close', exact: true }).filter({ hasText: 'Close' })).toBeVisible()
   })
 
