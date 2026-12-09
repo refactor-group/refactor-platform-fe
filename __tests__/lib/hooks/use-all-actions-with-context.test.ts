@@ -115,6 +115,7 @@ function makeTestAction(overrides: Partial<Action> = {}): Action {
     created_at: now,
     updated_at: now,
     assignee_ids: ["user-1"],
+    viewer_last_reviewed_at: None,
     ...overrides,
   };
 }

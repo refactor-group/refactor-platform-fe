@@ -2,6 +2,7 @@ import { DateTime } from "ts-luxon";
 import { minutesUntil, relativeStartText, sessionStartIn } from "@/lib/session-window";
 import { calculateSessionUrgency, getSessionParticipantInfo } from "@/lib/utils/session";
 import { nowLineProgress } from "@/lib/week-grid/week";
+import { PreparationKind, preparationOf } from "@/lib/session-readiness";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { type Id, countOf } from "@/types/general";
 import { None, type Option } from "@/types/option";
@@ -54,7 +55,7 @@ export interface GridCard extends CardView {
   highlighted: boolean;
 }
 
-const NO_TOPICS_YET = "No topics yet";
+export const NO_TOPICS_YET = "No topics yet";
 
 export function cardView(session: EnrichedCoachingSession, context: CardContext): CardView {
   const urgency = calculateSessionUrgency(session, context.now);
@@ -70,7 +71,7 @@ export function cardView(session: EnrichedCoachingSession, context: CardContext)
     started: start.toMillis() <= context.now.toMillis(),
     elapsed: nowLineProgress(start, session.duration_minutes, context.now),
     note: noteOf(urgency, minutesUntil(start, context.now), topicCount),
-    footer: footerOf(urgency, topicCount),
+    footer: footerOf(urgency, session, context.viewerId),
     canManage: participant?.canSchedule ?? false,
     editable: !sessionLocked(session, context.now, context.timezone),
     schedulingOpen: participant?.schedulingOpen ?? true,
@@ -150,14 +151,20 @@ function noteOf(urgency: SessionUrgency, minutes: number, topicCount: number): C
   }
 }
 
-function footerOf(urgency: SessionUrgency, topicCount: number): CardFooter {
+function footerOf(urgency: SessionUrgency, session: EnrichedCoachingSession, viewerId: Id): CardFooter {
   if (urgency === SessionUrgency.Past) return CardFooter.Done;
-  return isReady(topicCount) ? CardFooter.Ready : CardFooter.Prepare;
-}
-
-// Temporary readiness rule until the server supplies it.
-function isReady(topicCount: number): boolean {
-  return topicCount >= 1;
+  const preparation = preparationOf(session, viewerId);
+  switch (preparation.kind) {
+    case PreparationKind.Set:
+    case PreparationKind.Review:
+      return CardFooter.Prepare;
+    case PreparationKind.Ready:
+      return CardFooter.Ready;
+    default: {
+      const _exhaustive: never = preparation;
+      throw new Error(`Unhandled preparation: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
 }
 
 function topicCountText(count: number): string {

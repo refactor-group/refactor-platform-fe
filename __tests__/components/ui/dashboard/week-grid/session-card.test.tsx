@@ -14,7 +14,8 @@ const NOW = DateTime.fromISO("2026-08-18T18:45:00Z", { zone: "utc" });
 const COACH: CardContext = { viewerId: "coach-1", now: NOW, timezone: TZ };
 const COACHEE: CardContext = { viewerId: "coachee-1", now: NOW, timezone: TZ };
 
-const topics = (n: number) => Array.from({ length: n }, () => defaultCoachingSessionTopic());
+const topics = (n: number, user_id: string) =>
+  Array.from({ length: n }, () => ({ ...defaultCoachingSessionTopic(), user_id }));
 
 const BASE = createMockEnrichedSession();
 
@@ -25,7 +26,7 @@ function view(utc: string, topicCount: number, context = COACH, series = false) 
       id: "s-1",
       date: utc,
       duration_minutes: 50,
-      topics: Some(topics(topicCount)),
+      topics: Some(topics(topicCount, context.viewerId)),
       ...(series && { coaching_session_series_id: Some("series-1") }),
     }),
     context

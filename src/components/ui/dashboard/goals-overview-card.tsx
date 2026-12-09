@@ -9,7 +9,11 @@ import {
   ChevronDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  BriefingCard,
+  BriefingCardTone,
+  PlaceholderBar,
+} from "@/components/ui/dashboard/briefing-card";
 import {
   Collapsible,
   CollapsibleContent,
@@ -114,17 +118,23 @@ function aggregateProgress(goals: GoalWithProgress[]): GoalProgress {
 
 function GoalsOverviewCardSkeleton() {
   return (
-    <Card data-testid="goals-overview-card" className="border shadow-none h-full">
-      <CardContent className="p-6">
-        <div className="flex items-center gap-4 animate-pulse">
-          <div className="h-12 w-12 rounded-full bg-muted" />
-          <div className="space-y-2 flex-1">
-            <div className="h-3 w-32 bg-muted rounded" />
-            <div className="h-5 w-8 bg-muted rounded" />
-          </div>
+    <BriefingCard tone={BriefingCardTone.Standard} testId="goals-overview-card">
+      <div className="flex items-center gap-4">
+        <PlaceholderBar className="h-12 w-12 shrink-0 rounded-full" />
+        <div className="flex-1 space-y-2">
+          <PlaceholderBar className="h-3 w-32" />
+          <PlaceholderBar className="h-5 w-8" />
         </div>
-      </CardContent>
-    </Card>
+      </div>
+      <div className="mt-[22px] border-t pt-2">
+        {[0, 1, 2].map((row) => (
+          <div key={row} className="space-y-1.5 py-3">
+            <PlaceholderBar className="h-4 w-3/4" />
+            <PlaceholderBar className="h-3 w-1/2" />
+          </div>
+        ))}
+      </div>
+    </BriefingCard>
   );
 }
 
@@ -136,11 +146,9 @@ function GoalsOverviewCardError({
   retry: Option<() => void>;
 }) {
   return (
-    <Card data-testid="goals-overview-card" className="border shadow-none h-full flex flex-col">
-      <CardContent className="p-4 sm:p-6 flex flex-col flex-1">
-        <CardError title={title} retry={retry} />
-      </CardContent>
-    </Card>
+    <BriefingCard tone={BriefingCardTone.Plain} testId="goals-overview-card">
+      <CardError title={title} retry={retry} />
+    </BriefingCard>
   );
 }
 
@@ -238,29 +246,25 @@ export function GoalsOverviewCard() {
   const overallProgress = aggregateProgress(activeGoals);
 
   return (
-    <Card data-testid="goals-overview-card" className="border shadow-none h-full">
-      <Collapsible
-        open={expanded}
-        onOpenChange={setExpanded}
-        className="flex flex-col h-full"
-      >
-        <CardContent className="p-0 flex flex-col flex-1">
-          <CollapsibleTrigger asChild>
-            <button
-              type="button"
-              className="w-full flex items-center justify-between gap-4 p-6 text-left hover:bg-muted/20 transition-colors rounded-xl"
-            >
-              {/* Left: ring + label/value. The outer button's computed
-                  accessible name already includes "{completed} of {total}
-                  actions completed" + the count + the health signal, so the
-                  ring is presentational — no role="img" / aria-label /
-                  tooltip needed (and the previous wrapper div's
-                  stopPropagation was breaking the collapse toggle when the
-                  ring was tapped on touch devices). */}
-              <div className="flex items-center gap-4 flex-1 min-w-0">
+    <BriefingCard tone={BriefingCardTone.Standard} testId="goals-overview-card">
+      <Collapsible open={expanded} onOpenChange={setExpanded} className="flex flex-1 flex-col">
+        <CollapsibleTrigger asChild>
+          <button
+            type="button"
+            className="-mx-[22px] -mt-[22px] flex items-start gap-3 rounded-t-card p-[22px] text-left transition-colors hover:bg-muted/20"
+          >
+            {/* Left: ring + label/value. The outer button's computed
+                accessible name already includes "{completed} of {total}
+                actions completed" + the count + the health signal, so the
+                ring is presentational — no role="img" / aria-label /
+                tooltip needed (and the previous wrapper div's
+                stopPropagation was breaking the collapse toggle when the
+                ring was tapped on touch devices). */}
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              <div className="flex min-w-0 items-center gap-4">
                 <ProgressRing percent={overallPercent} />
-                <div>
-                  <p className="text-xs text-muted-foreground">
+                <div className="min-w-0">
+                  <p className="line-clamp-2 text-xs text-muted-foreground">
                     {participantInfo ? goalsHeading(participantInfo.userRole, participantInfo.participantName) : "Your active goals"}
                   </p>
                   <p className="text-lg font-semibold tabular-nums -mt-0.5">
@@ -269,66 +273,64 @@ export function GoalsOverviewCard() {
                 </div>
               </div>
 
-              {/* Right: health signal + chevron. Hide the signal when there
-                  are no goals — aggregateProgress([]) defaults to
-                  SolidMomentum, which would otherwise flash a misleading
-                  "Solid momentum" badge next to a count of 0. */}
-              <div className="flex items-center gap-3 shrink-0">
-                {activeGoals.length > 0 && (
-                  <HealthSignal progress={overallProgress} />
-                )}
-                <ChevronDown
-                  className={cn(
-                    "h-4 w-4 text-muted-foreground/40 transition-transform duration-200",
-                    expanded && "rotate-180"
-                  )}
-                />
-              </div>
-            </button>
-          </CollapsibleTrigger>
-
-          {/* Expandable goal list */}
-          <CollapsibleContent className="flex-1 flex flex-col data-[state=closed]:flex-initial">
-            <div className="border-t mx-6" />
-            <div className="px-6 pb-5 pt-2 flex flex-col flex-1">
-              {activeGoals.length === 0 ? (
-                <p className="text-sm text-muted-foreground py-4 text-center">
-                  No active goals
-                </p>
-              ) : (
-                <div className="divide-y divide-border/50">
-                  {activeGoals.map((goal) => (
-                    <GoalRow
-                      key={goal.goal_id}
-                      title={goal.title}
-                      actionsCompleted={
-                        goal.progress_metrics.actions_completed
-                      }
-                      actionsTotal={goal.progress_metrics.actions_total}
-                      linkedSessionCount={
-                        goal.progress_metrics.linked_coaching_session_count
-                      }
-                    />
-                  ))}
-                </div>
-              )}
-              {SHOW_VIEW_ALL_GOALS_LINK && (
-                <div className="pt-3 mt-auto flex justify-end">
-                  <Button
-                    variant="tertiary"
-                    size="sm"
-                    className="text-xs gap-1 h-7"
-                    disabled
-                  >
-                    View all goals
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </Button>
-                </div>
+              {/* Hide the signal when there are no goals —
+                  aggregateProgress([]) defaults to SolidMomentum, which would
+                  otherwise flash a misleading "Solid momentum" badge next to
+                  a count of 0. */}
+              {activeGoals.length > 0 && (
+                <HealthSignal progress={overallProgress} />
               )}
             </div>
-          </CollapsibleContent>
-        </CardContent>
+            <span className="flex h-12 shrink-0 items-center">
+              <ChevronDown
+                className={cn(
+                  "h-4 w-4 text-muted-foreground/40 transition-transform duration-200",
+                  expanded && "rotate-180"
+                )}
+              />
+            </span>
+          </button>
+        </CollapsibleTrigger>
+
+        {/* Expandable goal list */}
+        <CollapsibleContent className="flex-1 flex flex-col data-[state=closed]:flex-initial">
+          <div className="border-t" />
+          <div className="pt-2 flex flex-col flex-1">
+            {activeGoals.length === 0 ? (
+              <p className="text-sm text-muted-foreground py-4 text-center">
+                No active goals
+              </p>
+            ) : (
+              <div className="divide-y divide-border/50">
+                {activeGoals.map((goal) => (
+                  <GoalRow
+                    key={goal.goal_id}
+                    title={goal.title}
+                    actionsCompleted={goal.progress_metrics.actions_completed}
+                    actionsTotal={goal.progress_metrics.actions_total}
+                    linkedSessionCount={
+                      goal.progress_metrics.linked_coaching_session_count
+                    }
+                  />
+                ))}
+              </div>
+            )}
+            {SHOW_VIEW_ALL_GOALS_LINK && (
+              <div className="pt-3 mt-auto flex justify-end">
+                <Button
+                  variant="tertiary"
+                  size="sm"
+                  className="text-xs gap-1 h-7"
+                  disabled
+                >
+                  View all goals
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Button>
+              </div>
+            )}
+          </div>
+        </CollapsibleContent>
       </Collapsible>
-    </Card>
+    </BriefingCard>
   );
 }

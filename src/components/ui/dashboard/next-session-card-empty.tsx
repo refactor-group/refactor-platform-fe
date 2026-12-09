@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import { NextSessionLabel } from "@/components/ui/dashboard/next-session-label";
+import { BriefingCardLabel } from "@/components/ui/dashboard/briefing-card";
 
 interface NextSessionCardEmptyProps {
   canSchedule: boolean;
@@ -10,7 +10,7 @@ interface NextSessionCardEmptyProps {
 export function NextSessionCardEmpty({ canSchedule, onCreateSession }: NextSessionCardEmptyProps) {
   return (
     <>
-      <NextSessionLabel />
+      <BriefingCardLabel text="Next session" />
       <div className="my-auto">
         <p className="text-card-title">No more sessions this week.</p>
         <p className="mt-1.5 text-sm text-muted-foreground">Check back on Monday.</p>

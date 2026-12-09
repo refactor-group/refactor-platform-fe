@@ -81,6 +81,7 @@ function makeAction(overrides: Partial<Action> = {}): Action {
     created_at: now,
     updated_at: now,
     assignee_ids: [],
+    viewer_last_reviewed_at: None,
     ...overrides,
   };
 }

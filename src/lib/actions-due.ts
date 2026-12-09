@@ -119,14 +119,31 @@ export function actionsDueAt(
   );
 }
 
-/** Open (not started or in progress) and due on a day before today in `now`'s zone. Pass `now` in the user's zone. */
+export function isOpenAction(action: Pick<Action, "status">): boolean {
+  return action.status === ItemStatus.NotStarted || action.status === ItemStatus.InProgress;
+}
+
+type ReviewMarked = Pick<Action, "viewer_last_reviewed_at" | "updated_at">;
+
+/** The viewer has reviewed `action` since it last changed. */
+export function isReviewed(action: ReviewMarked): boolean {
+  return (
+    action.viewer_last_reviewed_at.some &&
+    action.viewer_last_reviewed_at.val.toMillis() >= action.updated_at.toMillis()
+  );
+}
+
+/** The viewer reviewed `action` before and it has changed since. */
+export function isChanged(action: ReviewMarked): boolean {
+  return action.viewer_last_reviewed_at.some && !isReviewed(action);
+}
+
+/** Open and due on a day before today in `now`'s zone. Pass `now` in the user's zone. */
 export function isOverdue(
   action: Pick<Action, "status" | "due_by">,
   now: DateTime
 ): boolean {
-  if (action.status !== ItemStatus.NotStarted && action.status !== ItemStatus.InProgress) {
-    return false;
-  }
+  if (!isOpenAction(action)) return false;
   if (action.due_by.none) return false;
   return action.due_by.val.setZone(now.zone).startOf("day") < now.startOf("day");
 }

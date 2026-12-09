@@ -72,6 +72,7 @@ function makeAction(id: string, sessionId: string, status: ItemStatus, dueIso: s
     created_at: pinnedNow,
     updated_at: pinnedNow,
     assignee_ids: [],
+    viewer_last_reviewed_at: None,
   };
 }
 

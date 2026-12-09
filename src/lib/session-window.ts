@@ -188,3 +188,13 @@ export function relativeStartText(minutes: number): string {
   if (hours === 0) return `in ${rest} min`;
   return rest === 0 ? `in ${hours} hr` : `in ${hours} hr ${rest} min`;
 }
+
+/** "Thursday". */
+export function weekdayName(dt: DateTime): string {
+  return dt.toFormat("cccc");
+}
+
+/** "Thu 10:00 AM". */
+export function weekdayTime(dt: DateTime): string {
+  return dt.toFormat("ccc h:mm a");
+}

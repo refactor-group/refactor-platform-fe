@@ -5,6 +5,7 @@ import { GoalsOverviewCard } from "@/components/ui/dashboard/goals-overview-card
 import { NextSessionCard } from "@/components/ui/dashboard/next-session-card";
 import { TodaysBriefingPanel } from "@/components/ui/dashboard/todays-briefing-panel";
 import { WeekPanel } from "@/components/ui/dashboard/week-grid/week-panel";
+import { YourTasksCards } from "@/components/ui/dashboard/your-tasks-cards";
 import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
@@ -53,6 +54,8 @@ export function DashboardContainer() {
     [],
   );
 
+  const openYourTasks = useCallback(() => {}, []);
+
   const handleSeriesMutated = useCallback(() => {
     refreshNextSession?.();
   }, [refreshNextSession]);
@@ -65,6 +68,7 @@ export function DashboardContainer() {
           onRefreshNeeded={handleNextSessionRefreshNeeded}
         />
         <GoalsOverviewCard />
+        <YourTasksCards onOpen={openYourTasks} />
       </TodaysBriefingPanel>
 
       <div className="mt-8 w-full">

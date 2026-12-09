@@ -232,6 +232,7 @@ export function createMockEnrichedSession(
     },
     goals: [],
     topics: None,
+    viewer_last_viewed_at: None,
     ...overrides,
   };
   if (overrides?.participants || !session.relationship) return { ...session, participants: overrides?.participants ?? None };
@@ -291,6 +292,7 @@ export function createMockAction(overrides?: Partial<Action>): Action {
     created_at: now,
     updated_at: now,
     assignee_ids: ["user-1"],
+    viewer_last_reviewed_at: None,
     ...overrides,
   };
 }

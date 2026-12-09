@@ -1,5 +1,5 @@
 import { DateTime } from "ts-luxon";
-import { Id } from "@/types/general";
+import { Id, parseViewerMarker } from "@/types/general";
 import { SortOrder } from "@/types/sorting";
 import { CoachingRelationship } from "@/types/coaching-relationship";
 import { isParticipants, type Participants } from "@/types/participant";
@@ -90,6 +90,9 @@ export interface EnrichedCoachingSession extends CoachingSession {
 
   /** None when not included (include=topics). */
   topics: Option<CoachingSessionTopic[]>;
+
+  /** When the viewer last opened this session; None if never, or when the read doesn't carry it. */
+  viewer_last_viewed_at: Option<DateTime>;
 }
 
 export function isCoachingSession(value: unknown): value is CoachingSession {
@@ -177,7 +180,9 @@ export type CoachingSessionWire = Omit<
  * the EnrichedCoachingSession include-fields (coach/coachee/goals/…) pass
  * through untouched when this is reused for the enriched list endpoint. */
 export function transformCoachingSession(raw: any): EnrichedCoachingSession {
-  if (raw == null) return { ...defaultCoachingSession(), topics: None, participants: None };
+  if (raw == null) {
+    return { ...defaultCoachingSession(), topics: None, participants: None, viewer_last_viewed_at: None };
+  }
   return {
     ...raw,
     participants: transformParticipants(raw),
@@ -201,6 +206,7 @@ export function transformCoachingSession(raw: any): EnrichedCoachingSession {
     topics: Array.isArray(raw.topics)
       ? Some(raw.topics.map(transformCoachingSessionTopic))
       : None,
+    viewer_last_viewed_at: parseViewerMarker(raw.viewer_last_viewed_at),
   };
 }
 
@@ -224,14 +230,16 @@ function transformSeriesSummary(raw: any): Option<CoachingSessionSeriesSummary> 
 
 /** Converts a CoachingSession to wire format, unwrapping the Option title. */
 export function serializeCoachingSession(
-  session: CoachingSession & Partial<Pick<EnrichedCoachingSession, "series" | "topics">>
+  session: CoachingSession &
+    Partial<Pick<EnrichedCoachingSession, "series" | "topics" | "viewer_last_viewed_at">>
 ): CoachingSessionWire {
-  // display_title, series, organization_id and topics are read-only — never send them back.
+  // display_title, series, organization_id, topics and viewer_last_viewed_at are read-only — never send them back.
   const {
     display_title: _displayTitle,
     series: _series,
     organization_id: _organizationId,
     topics: _topics,
+    viewer_last_viewed_at: _viewerLastViewedAt,
     ...rest
   } = session;
   return {

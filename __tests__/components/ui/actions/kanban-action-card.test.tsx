@@ -42,6 +42,7 @@ function makeCtx(
       created_at: now,
       updated_at: now,
       assignee_ids: ["user-1"],
+      viewer_last_reviewed_at: None,
     },
     relationship: createMockRelationship(
       { id: "rel-1", coach_id: "coach-1", coachee_id: "coachee-1" },

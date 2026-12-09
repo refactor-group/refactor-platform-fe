@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
-import { Some } from "@/types/option";
+import { None, Some, type Option } from "@/types/option";
 import { COACHEE_VIEWER, COLLEAGUE_VIEWER, createMockEnrichedSession } from "../../test-utils";
 import type { RelationshipViewer } from "@/types/coaching-relationship";
 import { defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
@@ -12,7 +12,8 @@ const NOW = DateTime.fromISO("2026-08-18T18:45:00Z", { zone: "utc" });
 const COACH: CardContext = { viewerId: "coach-1", now: NOW, timezone: TZ };
 const COACHEE: CardContext = { viewerId: "coachee-1", now: NOW, timezone: TZ };
 
-const topics = (n: number) => Array.from({ length: n }, () => defaultCoachingSessionTopic());
+const topics = (n: number, user_id = COACH.viewerId, created_at = NOW.minus({ days: 2 })) =>
+  Array.from({ length: n }, () => ({ ...defaultCoachingSessionTopic(), user_id, created_at }));
 
 // Backend dates are naive UTC strings.
 function session(utc: string, topicCount: number, minutes = 50) {
@@ -93,6 +94,41 @@ describe("cardView", () => {
   it("is Ready with at least one topic and Prepare without", () => {
     expect(cardView(session("2026-08-19T15:00:00", 1), COACH).footer).toBe(CardFooter.Ready);
     expect(cardView(session("2026-08-19T15:00:00", 0), COACH).footer).toBe(CardFooter.Prepare);
+  });
+
+  describe("footer readiness", () => {
+    const UPCOMING = "2026-08-19T15:00:00";
+    const UNDER_WAY = "2026-08-18T18:30:00";
+    const byOther = (utc: string, viewed: Option<DateTime> = None) =>
+      createMockEnrichedSession({
+        date: utc,
+        duration_minutes: 50,
+        topics: Some(topics(1, "coachee-1")),
+        viewer_last_viewed_at: viewed,
+      });
+
+    it("is Ready with topics only by the viewer", () => {
+      expect(cardView(session(UPCOMING, 2), COACH).footer).toBe(CardFooter.Ready);
+    });
+
+    it("is Prepare with a topic by the other person the viewer has never seen", () => {
+      expect(cardView(byOther(UPCOMING), COACH).footer).toBe(CardFooter.Prepare);
+    });
+
+    it("is Ready once the viewer has viewed the session after that topic", () => {
+      expect(cardView(byOther(UPCOMING, Some(NOW.minus({ days: 1 }))), COACH).footer).toBe(CardFooter.Ready);
+    });
+
+    it("is Prepare while under way with an unseen topic by the other person", () => {
+      const view = cardView(byOther(UNDER_WAY), COACH);
+      expect(view.tense).toBe(CardTense.Live);
+      expect(view.footer).toBe(CardFooter.Prepare);
+    });
+
+    it("is Done for a past session, whatever its topics", () => {
+      expect(cardView(byOther("2026-08-17T15:00:00"), COACH).footer).toBe(CardFooter.Done);
+      expect(cardView(session("2026-08-17T15:00:00", 0), COACH).footer).toBe(CardFooter.Done);
+    });
   });
 
   it("is Past and Done once the session has ended, keeping its topic count", () => {

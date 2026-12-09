@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { GoalsOverviewCard } from "@/components/ui/dashboard/goals-overview-card";
+import { BriefingCard, BriefingCardTone } from "@/components/ui/dashboard/briefing-card";
 import { AssigneeScope } from "@/types/assigned-actions";
 import { GoalProgress } from "@/types/goal-progress";
 import type { GoalWithProgress } from "@/types/goal-progress";
@@ -122,7 +123,7 @@ describe("GoalsOverviewCard", () => {
     mockUseCurrentOrganization.mockReturnValue({ currentOrganizationId: "org-1" });
   });
 
-  it("renders loading skeleton while today's sessions are loading", () => {
+  it("renders a static loading skeleton in the briefing shell while today's sessions are loading", () => {
     mockAuthStore.mockReturnValue({ userId: "user-1" });
     mockUseNextSession.mockReturnValue(nextSession(undefined, true));
     mockUseGoalProgressList.mockReturnValue({
@@ -132,8 +133,11 @@ describe("GoalsOverviewCard", () => {
       refresh: vi.fn(),
     });
 
-    const { container } = render(<GoalsOverviewCard />);
-    expect(container.querySelector(".animate-pulse")).toBeInTheDocument();
+    render(<GoalsOverviewCard />);
+    const card = screen.getByTestId("goals-overview-card");
+    expect(card).toHaveClass("min-h-[420px]");
+    expect(card.querySelector(".animate-pulse")).not.toBeInTheDocument();
+    expect(card.querySelectorAll(".bg-fill").length).toBeGreaterThan(0);
   });
 
   it("renders the empty state with role-neutral copy when there is no upcoming session", () => {
@@ -249,6 +253,28 @@ describe("GoalsOverviewCard", () => {
     expect(screen.getByText("2")).toBeInTheDocument();
     expect(screen.getByText("Goal A")).toBeInTheDocument();
     expect(screen.getByText("Goal B")).toBeInTheDocument();
+  });
+
+  it("uses the Your tasks cards' Standard shell, shadow included", () => {
+    setupDefault();
+    mockUseGoalProgressList.mockReturnValue({
+      goalsWithProgress: [makeGoalWithProgress({ goal_id: "g1", title: "Goal A" })],
+      isLoading: false,
+      isError: undefined,
+      refresh: vi.fn(),
+    });
+
+    render(
+      <>
+        <GoalsOverviewCard />
+        <BriefingCard tone={BriefingCardTone.Standard} testId="standard-card">
+          {null}
+        </BriefingCard>
+      </>
+    );
+    const goals = screen.getByTestId("goals-overview-card");
+    expect(goals).not.toHaveClass("shadow-none");
+    expect(goals.className).toBe(screen.getByTestId("standard-card").className);
   });
 
   it("renders 'Your active goals' when the user is the coachee in the upcoming session", () => {
