@@ -195,12 +195,12 @@ test.describe('Rescanning a transcript from the Actions panel', () => {
     expect(backend.posts).toEqual([])
   })
 
-  test('stays for the coachee after the session day, though Add does not', async ({ page }) => {
+  test('stays for the coachee after the session day, as does Add', async ({ page }) => {
     await mockBackend(page, AS_COACHEE, ENDED, 'failed')
     const panel = await openActionsPanel(page)
 
     await expect(panel.getByRole('button', { name: NAME })).toBeVisible()
-    await expect(panel.getByRole('button', { name: 'Add' })).toHaveCount(0)
+    await expect(panel.getByRole('button', { name: 'Add' })).toBeVisible()
   })
 })
 

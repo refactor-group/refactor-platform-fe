@@ -8,7 +8,7 @@ import { useCurrentCoachingSession } from '@/lib/hooks/use-current-coaching-sess
 import { useCurrentCoachingRelationship } from '@/lib/hooks/use-current-coaching-relationship'
 import { useCurrentRelationshipRole } from '@/lib/hooks/use-current-relationship-role'
 import { createMockCoachingSession } from '../../factories/coaching-session.factory'
-import { None, Some } from '@/types/option'
+import { None, Some, type Option } from '@/types/option'
 import { RelationshipRole } from '@/types/relationship-role'
 import { EntityApiError } from '@/types/entity-api-error'
 
@@ -96,8 +96,8 @@ vi.mock('@/components/ui/coaching-sessions/coaching-session-panel', () => ({
 }))
 
 vi.mock('@/components/ui/coaching-sessions/coaching-tabs-container', () => ({
-  CoachingTabsContainer: ({ onAddFromNote }: any) => (
-    <div data-testid="coaching-tabs-container">
+  CoachingTabsContainer: ({ onAddFromNote, lockedNoteSections }: any) => (
+    <div data-testid="coaching-tabs-container" data-locked-note-sections={(lockedNoteSections ?? []).join(',')}>
       <button
         data-testid="trigger-add-action"
         onClick={() => onAddFromNote('actions', '  Hello from the notes  ')}
@@ -500,9 +500,13 @@ describe('CoachingSessionsPage - after-session lock scopes', () => {
     })
   })
 
-  function renderForSessionDate(date: string) {
-    // Role is irrelevant to the scopes the page emits; the panel resolves them.
+  function renderForSessionDate(date: string, role: Option<RelationshipRole> = Some(RelationshipRole.Coach)) {
+    // The panel's scopes are role-independent; the notes' locked sections aren't.
     mockRoleAsCoach()
+    vi.mocked(useCurrentRelationshipRole).mockReturnValue({
+      ...vi.mocked(useCurrentRelationshipRole)(),
+      relationship_role: role,
+    })
     const mockSession = createMockCoachingSession({
       id: 'session-123',
       coaching_relationship_id: 'rel-123',
@@ -528,6 +532,20 @@ describe('CoachingSessionsPage - after-session lock scopes', () => {
     const panel = renderForSessionDate(pastDate)
     expect(panel).toHaveAttribute('data-sections-scope', 'coachee')
     expect(panel).toHaveAttribute('data-newtopic-scope', 'Both')
+  })
+
+  it.each([
+    { name: 'coachee', role: Some(RelationshipRole.Coachee), date: pastDate, locked: 'agreements' },
+    { name: 'coach', role: Some(RelationshipRole.Coach), date: pastDate, locked: '' },
+    { name: 'coachee', role: Some(RelationshipRole.Coachee), date: futureDate, locked: '' },
+    // Unknown role falls back to the coachee, matching the panel.
+    { name: 'unknown role', role: None, date: pastDate, locked: 'agreements' },
+  ])('notes lock "$locked" for a $name ($date)', ({ role, date, locked }) => {
+    renderForSessionDate(date, role)
+    expect(screen.getByTestId('coaching-tabs-container')).toHaveAttribute(
+      'data-locked-note-sections',
+      locked
+    )
   })
 
   it('locks nothing while the session is still current', () => {
