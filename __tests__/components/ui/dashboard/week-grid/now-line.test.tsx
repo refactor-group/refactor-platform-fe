@@ -13,7 +13,7 @@ const SESSION = createMockEnrichedSession({ id: "s-1", date: "2026-08-18T18:40:0
 
 function Today({ now }: { now: DateTime }) {
   const card = { ...cardView(SESSION, { viewerId: "coach-1", now, timezone: TZ }), dimmed: false, highlighted: false };
-  const nodes = [<SessionCard key={card.session.id} view={card} onAction={vi.fn()} onOpen={vi.fn()} />];
+  const nodes = [<SessionCard key={card.session.id} view={card} onAction={vi.fn()} onOpen={vi.fn()} onPrepare={vi.fn()} />];
   return <div>{withNowLine(nodes, [card], Some(now))}</div>;
 }
 

@@ -412,7 +412,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 3d | Dialog hook: snapshot at open, feeding events into `stepTransition` (clicks, save results, live data), toasts, the 600ms advance | 3 | done `a14028ec` + `6c92d901` + `5a9173e7`, approved |
 | 3e | View, both step bodies, host, card wiring, phone | 3 | done `b3df4c77` + `ff00b385` + integration test, approved |
 | 3f | Mocked e2e `your-tasks.spec.ts` (cards and dialog) | 3 | done, 13 passed / 1 skipped (phone-only on chromium); found the toast-closes-dialog bug fixed in #604 `b382c012`, approved |
-| 4a | Prepare pill opens the one-step dialog; its e2e cases; updates to the week grid plan and test plan | 4 | |
+| 4a | Prepare pill opens the one-step dialog; its e2e cases; updates to the week grid plan and test plan | 4 | done, awaiting Jim |
 | — | Overseer: run the manual plan against the real backend, take light, dark and phone screenshots, open draft PRs | all | |
 
 Baseline on main `c9e5e3d` (Node 24): tsc clean, lint 0 errors / 30 warnings, unit tests 354 files / 3613 tests.

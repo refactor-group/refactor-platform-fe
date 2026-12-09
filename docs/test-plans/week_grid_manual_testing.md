@@ -238,7 +238,9 @@ Use a session from earlier today that has already ended.
 
 Click **Prepare** on A's card.
 
-**Pass:** the session page opens. Neither the reschedule dialog nor a drag starts.
+**Pass:** the one-step Prepare dialog opens for A's session; neither the reschedule dialog nor a drag starts.
+
+A session that has started keeps its Prepare pill as a link to the session page.
 
 ### Case 3.2: becoming Ready
 

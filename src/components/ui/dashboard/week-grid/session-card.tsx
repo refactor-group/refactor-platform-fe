@@ -24,6 +24,7 @@ import { SessionCardMenu, type OnSessionAction } from "./session-card-menu";
 export interface SessionCardHandlers {
   onAction: OnSessionAction;
   onOpen: (view: CardView) => void;
+  onPrepare: (view: CardView) => void;
   onMove?: (view: CardView) => void;
   onHighlightEnd?: () => void;
 }
@@ -93,6 +94,7 @@ export function SessionCard({
   justDragged = None,
   onAction,
   onOpen,
+  onPrepare,
   onMove,
   onHighlightEnd,
 }: SessionCardProps) {
@@ -179,7 +181,7 @@ export function SessionCard({
           <CardNoteLine note={view.note} />
           {view.elapsed.some && <NowDot elapsed={view.elapsed.val} />}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5">
-            <CardFooterLine footer={view.footer} sessionId={view.session.id} />
+            <CardFooterLine view={view} onPrepare={onPrepare} />
             {isAgenda && (
               <div className="ml-auto flex items-center gap-1.5">
                 {canMove && onMove && <CardButton label="Move" name="Move" onClick={() => onMove(view)} />}
@@ -252,6 +254,13 @@ const PILL_TONE: Record<PillTone, string> = {
   [PillTone.Positive]: "bg-positive-tint text-positive hover:bg-positive-wash",
 };
 
+function pillClass(tone: PillTone): string {
+  return cn(
+    "inline-flex h-[26px] items-center gap-1 rounded-full px-2.5 text-tiny font-medium transition-colors duration-150",
+    PILL_TONE[tone]
+  );
+}
+
 function CardFooterPill({
   sessionId,
   tone,
@@ -266,10 +275,7 @@ function CardFooterPill({
       href={`/coaching-sessions/${sessionId}`}
       onClick={stopPropagation}
       onKeyDown={stopPropagation}
-      className={cn(
-        "inline-flex h-[26px] items-center gap-1 rounded-full px-2.5 text-tiny font-medium transition-colors duration-150",
-        PILL_TONE[tone]
-      )}
+      className={pillClass(tone)}
     >
       {children}
       <ArrowRight className="h-3 w-3" aria-hidden />
@@ -277,25 +283,45 @@ function CardFooterPill({
   );
 }
 
-function CardFooterLine({ footer, sessionId }: { footer: CardFooter; sessionId: string }) {
-  switch (footer) {
+function PreparePill({ view, onPrepare }: { view: CardView; onPrepare: (view: CardView) => void }) {
+  if (view.started) {
+    return (
+      <CardFooterPill sessionId={view.session.id} tone={PillTone.Neutral}>
+        Prepare
+      </CardFooterPill>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onPrepare(view);
+      }}
+      onKeyDown={stopPropagation}
+      className={pillClass(PillTone.Neutral)}
+    >
+      Prepare
+      <ArrowRight className="h-3 w-3" aria-hidden />
+    </button>
+  );
+}
+
+function CardFooterLine({ view, onPrepare }: { view: CardView; onPrepare: (view: CardView) => void }) {
+  switch (view.footer) {
     case CardFooter.Ready:
       return (
-        <CardFooterPill sessionId={sessionId} tone={PillTone.Positive}>
+        <CardFooterPill sessionId={view.session.id} tone={PillTone.Positive}>
           <Check className="h-3 w-3" aria-hidden />
           Ready
         </CardFooterPill>
       );
     case CardFooter.Prepare:
-      return (
-        <CardFooterPill sessionId={sessionId} tone={PillTone.Neutral}>
-          Prepare
-        </CardFooterPill>
-      );
+      return <PreparePill view={view} onPrepare={onPrepare} />;
     case CardFooter.Done:
       return <span className="text-tiny font-medium text-faint">Done</span>;
     default: {
-      const _exhaustive: never = footer;
+      const _exhaustive: never = view.footer;
       throw new Error(`Unhandled card footer: ${_exhaustive}`);
     }
   }

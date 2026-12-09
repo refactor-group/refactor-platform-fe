@@ -36,8 +36,9 @@ function view(utc: string, topicCount: number, context = COACH, series = false) 
 function renderCard(v = view("2026-08-19T15:00:00", 3)) {
   const onAction = vi.fn();
   const onOpen = vi.fn();
-  render(<SessionCard view={v} onAction={onAction} onOpen={onOpen} />);
-  return { onAction, onOpen, card: screen.getByTestId("session-card-s-1") };
+  const onPrepare = vi.fn();
+  render(<SessionCard view={v} onAction={onAction} onOpen={onOpen} onPrepare={onPrepare} />);
+  return { onAction, onOpen, onPrepare, card: screen.getByTestId("session-card-s-1") };
 }
 
 function openMenu(card: HTMLElement) {
@@ -73,7 +74,7 @@ describe("SessionCard", () => {
   it("tells screen reader users when the filter leaves a card out", () => {
     const onAction = vi.fn();
     const onOpen = vi.fn();
-    render(<SessionCard view={view("2026-08-19T15:00:00", 3)} dimmed onAction={onAction} onOpen={onOpen} />);
+    render(<SessionCard view={view("2026-08-19T15:00:00", 3)} dimmed onAction={onAction} onOpen={onOpen} onPrepare={vi.fn()} />);
     expect(screen.getByTestId("session-card-s-1")).toHaveAccessibleDescription(/Filtered out/);
     cleanup();
     const { card } = renderCard();
@@ -108,16 +109,35 @@ describe("SessionCard", () => {
     expect(renderCard(view("2026-08-19T15:00:00", 0)).card).toHaveTextContent("No topics yet");
   });
 
-  it("links Prepare to the session page when topics are missing", () => {
-    const { card } = renderCard(view("2026-08-19T15:00:00", 0));
-    expect(within(card).getByRole("link", { name: /Prepare/ })).toHaveAttribute("href", "/coaching-sessions/s-1");
+  it("opens the Prepare dialog from the pill on an upcoming card with topics missing", () => {
+    const v = view("2026-08-19T15:00:00", 0);
+    const { card, onOpen, onPrepare } = renderCard(v);
+    fireEvent.click(within(card).getByRole("button", { name: /Prepare/ }));
+    expect(onPrepare).toHaveBeenCalledTimes(1);
+    expect(onPrepare).toHaveBeenCalledWith(v);
+    expect(onOpen).not.toHaveBeenCalled();
+    expect(within(card).queryByRole("link", { name: /Prepare/ })).not.toBeInTheDocument();
     expect(card).not.toHaveTextContent("Ready");
+  });
+
+  it("opens the Prepare dialog from a live card that hasn't started yet", () => {
+    const { card, onPrepare } = renderCard(view("2026-08-18T19:30:00", 0));
+    fireEvent.click(within(card).getByRole("button", { name: /Prepare/ }));
+    expect(onPrepare).toHaveBeenCalledTimes(1);
+  });
+
+  it("links Prepare to the session page once the session has started", () => {
+    const { card, onPrepare } = renderCard(view("2026-08-18T18:25:00", 0));
+    const prepare = within(card).getByRole("link", { name: /Prepare/ });
+    expect(prepare).toHaveAttribute("href", "/coaching-sessions/s-1");
+    fireEvent.click(prepare);
+    expect(onPrepare).not.toHaveBeenCalled();
   });
 
   it("links Ready to the session page, as a pill like Prepare", () => {
     const shape = (el: HTMLElement) =>
       el.className.split(" ").filter((c) => c && !/^(bg|text|hover:bg)-/.test(c)).sort();
-    const prepareShape = shape(within(renderCard(view("2026-08-19T15:00:00", 0)).card).getByRole("link", { name: /Prepare/ }));
+    const prepareShape = shape(within(renderCard(view("2026-08-19T15:00:00", 0)).card).getByRole("button", { name: /Prepare/ }));
     cleanup();
     const { card } = renderCard();
     const ready = within(card).getByRole("link", { name: /Ready/ });
@@ -127,11 +147,11 @@ describe("SessionCard", () => {
   });
 
   it.each([
-    ["Prepare", 0],
-    ["Ready", 3],
-  ])("ends the %s pill with the same arrow", (name, topicCount) => {
-    const { card } = renderCard(view("2026-08-19T15:00:00", topicCount));
-    const pill = within(card).getByRole("link", { name: new RegExp(name as string) });
+    ["Prepare", "button", 0],
+    ["Ready", "link", 3],
+  ])("ends the %s pill with the same arrow", (name, role, topicCount) => {
+    const { card } = renderCard(view("2026-08-19T15:00:00", topicCount as number));
+    const pill = within(card).getByRole(role as "button" | "link", { name: new RegExp(name as string) });
     expect(pill.lastElementChild?.getAttribute("class")).toMatch(/lucide-arrow-right/);
   });
 
@@ -228,8 +248,16 @@ describe("SessionCard clicks", () => {
     expect(onOpen).toHaveBeenCalledWith(v);
   });
 
-  it("leaves Prepare to its own link", () => {
+  it("leaves Prepare to its own button", () => {
     const { card, onOpen } = renderCard(view("2026-08-19T15:00:00", 0));
+    const prepare = within(card).getByRole("button", { name: /Prepare/ });
+    fireEvent.keyDown(prepare, { key: "Enter" });
+    fireEvent.click(prepare);
+    expect(onOpen).not.toHaveBeenCalled();
+  });
+
+  it("leaves a started session's Prepare to its own link", () => {
+    const { card, onOpen } = renderCard(view("2026-08-18T18:25:00", 0));
     const prepare = within(card).getByRole("link", { name: /Prepare/ });
     fireEvent.keyDown(prepare, { key: "Enter" });
     fireEvent.click(prepare);

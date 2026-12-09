@@ -102,6 +102,11 @@ vi.mock("@/components/ui/dashboard/use-session-actions", () => ({
 }));
 vi.mock("@/components/ui/dashboard/session-action-dialogs", () => ({ SessionActionDialogs: () => null }));
 
+const openSession = vi.fn();
+vi.mock("@/lib/providers/your-tasks-dialog-store-provider", () => ({
+  useYourTasksDialogStore: (select: (s: unknown) => unknown) => select({ openSession }),
+}));
+
 const onReschedule = vi.fn();
 const onSeriesMutated = vi.fn();
 const onSchedule = vi.fn();
@@ -459,6 +464,14 @@ describe("WeekPanel card clicks", () => {
     renderPanel();
     fireEvent.click(screen.getByTestId("session-card-underway"));
     expect(run).toHaveBeenCalledWith(SessionAction.OpenSession, underway);
+  });
+
+  it("opens the Prepare dialog for the card's session from its Prepare pill", () => {
+    renderPanel();
+    fireEvent.click(within(screen.getByTestId("session-card-thursday")).getByRole("button", { name: /Prepare/ }));
+    expect(openSession).toHaveBeenCalledTimes(1);
+    expect(openSession).toHaveBeenCalledWith(THURSDAY);
+    expect(run).not.toHaveBeenCalled();
   });
 
   it("never reschedules or shows a toast on a click", () => {
