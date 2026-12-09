@@ -153,11 +153,7 @@ function reorderedTopics(topics: CoachingSessionTopic[], orderedIds: Id[]): Coac
   });
 }
 
-/**
- * Topic writes that take the session id per call, so one hook serves many
- * sessions. Each success revalidates that session's topics as
- * useEntityMutation does; a delete drops the topic's own keys unrefetched.
- */
+/** Topic writes that take the session id per call, so one hook serves many sessions. */
 export const useCoachingSessionTopicWrites = () => {
   const { mutate } = useSWRConfig();
   const { run: write, isLoading, error } = EntityApi.useWriteState();

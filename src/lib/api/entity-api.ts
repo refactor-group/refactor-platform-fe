@@ -539,10 +539,6 @@ export namespace EntityApi {
     const { run, isLoading, error } = useWriteState();
     const { mutate } = useSWRConfig();
 
-    /**
-     * Executes an async operation while managing loading and error states.
-     * Also invalidates the entity cache after successful operations.
-     */
     const executeWithState = <R>(
       operation: () => Promise<R>,
       deletedId: Option<Id> = None

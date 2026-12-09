@@ -7,7 +7,8 @@ import { RailHeaderKind } from "@/lib/your-tasks-dialog-model";
 import { StepRailKind } from "@/components/ui/step-dialog";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { type Option, None, Some } from "@/types/option";
-import { CHICAGO, OTHER, VIEWER, actionView, dialogModel, dueAction, viewport } from "./your-tasks-dialog-fixtures";
+import { CHICAGO, OTHER, VIEWER, dueAction } from "../../../lib/your-tasks-fixtures";
+import { actionView, dialogModel, viewport } from "./your-tasks-dialog-fixtures";
 
 const h = vi.hoisted(() => ({ model: { none: true, some: false } as unknown }));
 

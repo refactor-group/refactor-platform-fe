@@ -1,8 +1,9 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { YourTasksPrepareStep } from "@/components/ui/dashboard/your-tasks-prepare-step";
-import { type CoachingSessionTopic, defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
-import { OTHER, SESSION, VIEWER, clickLink, local, topicEdits } from "./your-tasks-dialog-fixtures";
+import type { CoachingSessionTopic } from "@/types/coaching-session-topic";
+import { OTHER, VIEWER, local, topic as baseTopic } from "../../../lib/your-tasks-fixtures";
+import { SESSION, clickLink, topicEdits } from "./your-tasks-dialog-fixtures";
 
 const h = vi.hoisted(() => ({
   list: { topics: [] as unknown[], isLoading: false, isError: undefined as unknown, refresh: vi.fn() },
@@ -17,15 +18,8 @@ vi.mock("@/lib/api/coaching-session-topics", async (importOriginal) => ({
   },
 }));
 
-const topic = (id: string, body: string, userId = OTHER): CoachingSessionTopic => ({
-  ...defaultCoachingSessionTopic(),
-  id,
-  coaching_session_id: "s1",
-  user_id: userId,
-  body,
-  created_at: local("2026-08-17T09:00:00"),
-  updated_at: local("2026-08-17T09:00:00"),
-});
+const topic = (id: string, body: string, userId = OTHER): CoachingSessionTopic =>
+  baseTopic(id, { coaching_session_id: "s1", user_id: userId, body, updated_at: local("2026-08-17T09:00:00") });
 
 function renderStep() {
   const onClose = vi.fn();

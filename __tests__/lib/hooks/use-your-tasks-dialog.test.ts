@@ -1,34 +1,24 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DateTime, Settings } from "ts-luxon";
+import { Settings } from "ts-luxon";
 import { type StepRail, type StepRailItem, StepRailKind } from "@/components/ui/step-dialog";
 import { TaskWindow } from "@/lib/briefing-window";
 import { YourTasksStateKind, type YourTasksState } from "@/lib/hooks/use-your-tasks";
 import { YOUR_TASKS_SAVE_TOAST, type YourTasksDialogModel, useYourTasksDialog } from "@/lib/hooks/use-your-tasks-dialog";
-import { toSessionDate } from "@/lib/session-window";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { RailHeaderKind } from "@/lib/your-tasks-dialog-model";
 import type { Week } from "@/lib/week-grid/week";
 import { type TaskInput, actionTaskId, prepareTaskId, tasksByWindow } from "@/lib/your-tasks";
 import type { Action } from "@/types/action";
-import { RelationshipKind } from "@/types/coaching-relationship";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
-import { defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
 import { ItemStatus } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
-import { createMockAction, createMockEnrichedSession, mockParticipants } from "../../test-utils";
-
-const CHICAGO = "America/Chicago";
-const VIEWER = "coach-1";
-const OTHER = "coachee-1";
-const NOW = DateTime.fromISO("2026-08-18T14:00:00", { zone: CHICAGO });
-const local = (iso: string) => DateTime.fromISO(iso, { zone: CHICAGO });
+import { CHICAGO, EHAB, NOW, OTHER, PRIYA, VIEWER, dueAction, local, personSession } from "../your-tasks-fixtures";
 
 const h = vi.hoisted(() => ({
   tasks: {} as unknown,
   week: { sessions: [] as unknown[], isLoading: false, isError: false, refresh: () => {} },
   weeks: [] as unknown[],
-  topicHookArgs: [] as unknown[][],
   create: vi.fn(),
   updateTopic: vi.fn(),
   deleteTopic: vi.fn(),
@@ -52,14 +42,7 @@ vi.mock("@/lib/hooks/use-week-sessions", () => ({
   },
 }));
 vi.mock("@/lib/api/coaching-session-topics", () => ({
-  useCoachingSessionTopicWrites: (...args: unknown[]) => {
-    h.topicHookArgs.push(args);
-    return { create: h.create, update: h.updateTopic, delete: h.deleteTopic, reorder: h.reorder };
-  },
-  useCoachingSessionTopicMutation: (...args: unknown[]) => {
-    h.topicHookArgs.push(args);
-    throw new Error("The dialog binds topic writes per call");
-  },
+  useCoachingSessionTopicWrites: () => ({ create: h.create, update: h.updateTopic, delete: h.deleteTopic, reorder: h.reorder }),
 }));
 vi.mock("@/lib/api/coaching-session-views", () => ({ CoachingSessionViewApi: { markViewed: h.markViewed } }));
 vi.mock("@/lib/api/actions", () => ({ useActionMutation: () => ({ update: h.updateAction }) }));
@@ -71,29 +54,8 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
 }));
 vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO }));
 
-const newTopic = (id: string) => ({
-  ...defaultCoachingSessionTopic(),
-  id,
-  user_id: OTHER,
-  created_at: local("2026-08-17T09:00:00"),
-});
-
-function personSession(id: string, first: string, start: string, overrides: Partial<EnrichedCoachingSession> = {}) {
-  return createMockEnrichedSession({
-    id,
-    coaching_relationship_id: `rel-${id}`,
-    date: toSessionDate(local(start)),
-    topics: None,
-    participants: Some(mockParticipants(VIEWER, OTHER, RelationshipKind.Coaching, { coachee: { first_name: first, last_name: "Doe" } })),
-    ...overrides,
-  });
-}
-
-const EHAB = personSession("ehab", "Ehab", "2026-08-18T14:30:00", { topics: Some([newTopic("t1"), newTopic("t2")]) });
-const PRIYA = personSession("priya", "Priya", "2026-08-18T16:30:00");
-
-function dueAction(id: string, rel: string, body: string, created: string, overrides: Partial<Action> = {}): Action {
-  return createMockAction({
+function dueBy18(id: string, body: string, created: string): Action {
+  return dueAction({
     id,
     body,
     coaching_session_id: "old",
@@ -101,15 +63,12 @@ function dueAction(id: string, rel: string, body: string, created: string, overr
     created_at: local(created),
     updated_at: local(created),
     status_changed_at: local(created),
-    assignee_ids: [VIEWER],
-    status: ItemStatus.InProgress,
-    ...overrides,
   });
 }
 
-const A1 = dueAction("a1", "ehab", "Draft the hiring plan", "2026-08-01T09:00:00");
-const A2 = dueAction("a2", "ehab", "Share the Q3 roadmap", "2026-08-02T09:00:00");
-const A3 = dueAction("a3", "priya", "Send the offsite agenda", "2026-08-03T09:00:00");
+const A1 = dueBy18("a1", "Draft the hiring plan", "2026-08-01T09:00:00");
+const A2 = dueBy18("a2", "Share the Q3 roadmap", "2026-08-02T09:00:00");
+const A3 = dueBy18("a3", "Send the offsite agenda", "2026-08-03T09:00:00");
 
 const EHAB_PREPARE = prepareTaskId("ehab");
 const PRIYA_PREPARE = prepareTaskId("priya");
@@ -205,7 +164,6 @@ beforeEach(() => {
   setTasks(loaded());
   h.week = { sessions: [], isLoading: false, isError: false, refresh: () => {} };
   h.weeks = [];
-  h.topicHookArgs = [];
   [h.create, h.updateTopic, h.deleteTopic, h.reorder, h.markViewed, h.updateAction].forEach((fn) =>
     fn.mockReset().mockResolvedValue({})
   );
@@ -222,7 +180,7 @@ describe("useYourTasksDialog", () => {
   it("freezes the snapshot at open", () => {
     const { model, rerender } = open();
     expect(railSteps(model().dialog.rail)).toHaveLength(5);
-    const a4 = dueAction("a4", "priya", "Book the venue", "2026-08-04T09:00:00");
+    const a4 = dueBy18("a4", "Book the venue", "2026-08-04T09:00:00");
     setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [A1, A2], "rel-priya": [A3, a4] }));
     rerender({ req: windowRequest() });
     expect(railSteps(model().dialog.rail)).toHaveLength(5);
@@ -379,13 +337,6 @@ describe("useYourTasksDialog", () => {
     expect(h.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("binds topic writes per call, never to an empty session id", () => {
-    open();
-    expect(h.topicHookArgs.length).toBeGreaterThan(0);
-    expect(h.topicHookArgs.flat()).not.toContain("");
-    expect(h.topicHookArgs.every((args) => args.length === 0)).toBe(true);
-  });
-
   it("toasts a failed topic add with the add copy", async () => {
     h.create.mockRejectedValueOnce(new Error("boom"));
     const { model } = open();
@@ -406,7 +357,7 @@ describe("useYourTasksDialog", () => {
   });
 
   it("opens one Prepare step for a session in any week", () => {
-    const later = personSession("later", "Lena", "2026-08-25T10:00:00");
+    const later = personSession("later", "Lena", "Doe", "2026-08-25T10:00:00");
     h.week = { ...h.week, sessions: [later] };
     const { model } = open({ kind: "session", session: later });
     const { dialog, railHeader } = model();

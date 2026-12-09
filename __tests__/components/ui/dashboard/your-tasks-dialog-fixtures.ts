@@ -1,63 +1,29 @@
 import { vi } from "vitest";
 import { okAsync } from "neverthrow";
-import { DateTime } from "ts-luxon";
 import { StepRailKind } from "@/components/ui/step-dialog";
 import type { StepDialogFields, TopicEdits, YourTasksDialogModel } from "@/lib/hooks/use-your-tasks-dialog";
 import { PreparationKind } from "@/lib/session-readiness";
-import { toSessionDate } from "@/lib/session-window";
 import { RailHeaderKind, type StepView, snapshotSteps } from "@/lib/your-tasks-dialog-model";
 import { type StepState, StepStateKind } from "@/lib/your-tasks-dialog-state";
 import { TaskKind, actionTaskId, prepareTaskId } from "@/lib/your-tasks";
 import type { Action } from "@/types/action";
-import { RelationshipKind } from "@/types/coaching-relationship";
-import type { EnrichedCoachingSession } from "@/types/coaching-session";
-import { ItemStatus } from "@/types/general";
 import { None, Some } from "@/types/option";
-import { createMockAction, createMockEnrichedSession, mockParticipants } from "../../../test-utils";
+import { NOW, OTHER, personSession } from "../../../lib/your-tasks-fixtures";
 
-export const CHICAGO = "America/Chicago";
-export const VIEWER = "coach-1";
-export const OTHER = "coachee-1";
-/** Tuesday, Aug 18. */
-export const NOW = DateTime.fromISO("2026-08-18T14:00:00", { zone: CHICAGO });
-export const local = (iso: string) => DateTime.fromISO(iso, { zone: CHICAGO });
+export const SESSION = personSession("s1", "Priya", "Raman", "2026-08-18T16:30:00");
 
-export const SESSION: EnrichedCoachingSession = createMockEnrichedSession({
-  id: "s1",
-  date: toSessionDate(local("2026-08-18T16:30:00")),
-  participants: Some(
-    mockParticipants(VIEWER, OTHER, RelationshipKind.Coaching, {
-      coach: { first_name: "Jim", last_name: "Hodapp" },
-      coachee: { first_name: "Priya", last_name: "Raman" },
-    })
-  ),
-});
+const OPEN: StepState = { kind: StepStateKind.Open };
 
-export const OPEN: StepState = { kind: StepStateKind.Open };
-
-export function prepareView(session = SESSION): StepView {
+function prepareView(): StepView {
   const [step] = snapshotSteps([
-    { kind: TaskKind.Prepare, id: prepareTaskId(session.id), session, preparation: { kind: PreparationKind.Set } },
+    { kind: TaskKind.Prepare, id: prepareTaskId(SESSION.id), session: SESSION, preparation: { kind: PreparationKind.Set } },
   ]);
-  return { step, state: OPEN, session, action: None };
+  return { step, state: OPEN, session: SESSION, action: None };
 }
 
-export function dueAction(overrides: Partial<Action> = {}): Action {
-  return createMockAction({
-    id: "a1",
-    coaching_session_id: "prev",
-    body: "Send Priya the notes",
-    status: ItemStatus.InProgress,
-    status_changed_at: local("2026-08-12T09:00:00"),
-    due_by: Some(local("2026-08-14T12:00:00")),
-    assignee_ids: [VIEWER],
-    ...overrides,
-  });
-}
-
-export function actionView(action: Action, state: StepState = OPEN, session = SESSION): StepView {
-  const [step] = snapshotSteps([{ kind: TaskKind.ActionDue, id: actionTaskId(action.id), session, action }]);
-  return { step, state, session, action: Some(action) };
+export function actionView(action: Action): StepView {
+  const [step] = snapshotSteps([{ kind: TaskKind.ActionDue, id: actionTaskId(action.id), session: SESSION, action }]);
+  return { step, state: OPEN, session: SESSION, action: Some(action) };
 }
 
 export function topicEdits(): TopicEdits {

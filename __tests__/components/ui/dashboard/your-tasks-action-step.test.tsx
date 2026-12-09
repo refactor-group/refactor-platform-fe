@@ -4,7 +4,8 @@ import { YourTasksActionStep } from "@/components/ui/dashboard/your-tasks-action
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
 import type { Action } from "@/types/action";
 import { None, Some } from "@/types/option";
-import { CHICAGO, NOW, SESSION, VIEWER, clickLink, dueAction, local } from "./your-tasks-dialog-fixtures";
+import { CHICAGO, NOW, VIEWER, dueAction, local } from "../../../lib/your-tasks-fixtures";
+import { SESSION, clickLink } from "./your-tasks-dialog-fixtures";
 import { createMockGoal } from "../../../test-utils";
 
 const h = vi.hoisted(() => ({

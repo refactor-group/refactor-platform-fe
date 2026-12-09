@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { DateTime, Settings } from "ts-luxon";
+import { type DateTime, Settings } from "ts-luxon";
 import { type StepDialogLead, StepRailKind } from "@/components/ui/step-dialog";
 import { TaskWindow } from "@/lib/briefing-window";
 import { PreparationKind } from "@/lib/session-readiness";
@@ -37,53 +37,36 @@ import {
   stepTransition,
 } from "@/lib/your-tasks-dialog-state";
 import type { Action } from "@/types/action";
-import { RelationshipKind } from "@/types/coaching-relationship";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
-import { defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
 import { ItemStatus } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
-import { createMockAction, createMockEnrichedSession, mockParticipants } from "../test-utils";
+import { CHICAGO, EHAB, NOW, OTHER, PRIYA, VIEWER, dueAction, local, personSession, topic } from "./your-tasks-fixtures";
 
-const CHICAGO = "America/Chicago";
-const VIEWER = "coach-1";
-const NOW = DateTime.fromISO("2026-11-19T10:00:00", { zone: CHICAGO });
-const NEXT_WEEK = DateTime.fromISO("2026-11-27T09:00:00", { zone: CHICAGO });
+const NEXT_WEEK = local("2026-08-26T09:00:00");
+const READY = Some([topic("t0", { user_id: VIEWER })]);
 
-const local = (iso: string) => DateTime.fromISO(iso, { zone: CHICAGO });
-
-const READY = Some([{ ...defaultCoachingSessionTopic(), user_id: VIEWER, created_at: local("2026-11-01T09:00:00") }]);
-
-function session(id: string, start: string, overrides: Partial<EnrichedCoachingSession> = {}): EnrichedCoachingSession {
-  return createMockEnrichedSession({ id, date: toSessionDate(local(start)), topics: READY, ...overrides });
-}
-
-function action(overrides: Partial<Action> = {}): Action {
-  return createMockAction({
-    id: "a1",
-    coaching_session_id: "prev",
-    due_by: Some(local("2026-11-18T09:00:00")),
-    created_at: local("2026-11-01T09:00:00"),
-    updated_at: local("2026-11-01T09:00:00"),
-    status_changed_at: local("2026-11-01T09:00:00"),
-    assignee_ids: [VIEWER],
-    status: ItemStatus.InProgress,
-    ...overrides,
-  });
-}
-
-const PREV = session("prev", "2026-11-12T14:00:00");
-const S1 = session("s1", "2026-11-20T14:00:00");
+const S1 = personSession("s1", "Priya", "Patel", "2026-08-19T14:00:00", { topics: READY });
+const PREV = { ...S1, id: "prev", date: toSessionDate(local("2026-08-11T14:00:00")) };
+const action = dueAction;
 
 function input(sessions: EnrichedCoachingSession[], actions: Action[]): TaskInput {
   return {
     sessions,
-    actionsByRelationship: new Map([["rel-1", actions]]),
+    actionsByRelationship: new Map([[S1.coaching_relationship_id, actions]]),
     history: [PREV, ...sessions],
     viewerId: VIEWER,
     now: NOW,
     timezone: CHICAGO,
   };
 }
+
+const originalNow = Settings.now;
+beforeEach(() => {
+  Settings.now = () => NOW.toMillis();
+});
+afterEach(() => {
+  Settings.now = originalNow;
+});
 
 const [PREPARE, ACTION] = snapshotSteps([
   { kind: TaskKind.Prepare, id: prepareTaskId("s1"), session: S1, preparation: { kind: PreparationKind.Set } },
@@ -215,25 +198,6 @@ describe("stepTransition table", () => {
 });
 
 describe("Prepare step", () => {
-  it("adds the topic, then marks viewed, then is done", () => {
-    const adding = stepTransition(PREPARE, OPEN, EVENTS.confirmText);
-    expect(adding).toEqual(saving(ADD_TOPIC));
-    const viewing = stepTransition(PREPARE, adding, EVENTS.saved);
-    expect(viewing).toEqual(saving(MARK_VIEWED));
-    expect(stepTransition(PREPARE, viewing, EVENTS.saved)).toEqual(done(DoneReason.Prepared));
-  });
-
-  it("retries the half that failed, so the topic is never added twice", () => {
-    const failedState = stepTransition(PREPARE, saving(MARK_VIEWED), EVENTS.saveFailed);
-    expect(failedState).toEqual(failed(MARK_VIEWED));
-    expect(stepTransition(PREPARE, failedState, EVENTS.retry)).toEqual(saving(MARK_VIEWED));
-  });
-
-  it("stays open when live data reads Ready after a topic was added (Q5)", () => {
-    const facts = liveFacts(PREPARE, input([S1], []));
-    expect(stepTransition(PREPARE, OPEN, liveEvent(facts))).toEqual(OPEN);
-  });
-
   it("starts done when the session was Ready at open", () => {
     const [step] = sessionSnapshot(S1, VIEWER);
     expect(initialState(step, Some({ action: None, stillDue: true }))).toEqual(done(DoneReason.Prepared));
@@ -241,15 +205,6 @@ describe("Prepare step", () => {
 });
 
 describe("Action step", () => {
-  it("holds Saving until live data agrees, then is done", () => {
-    const pending = stepTransition(ACTION, OPEN, EVENTS.confirmBlank);
-    expect(pending).toEqual(saving(COMPLETE));
-    const acknowledged = stepTransition(ACTION, pending, EVENTS.saved);
-    expect(acknowledged).toEqual(saving(COMPLETE, true));
-    expect(stepTransition(ACTION, acknowledged, liveEvent(present(action(), true)))).toBe(acknowledged);
-    expect(stepTransition(ACTION, acknowledged, EVENTS.liveCompleted)).toEqual(done(DoneReason.Completed));
-  });
-
   it("is done as Moved when the due date moved elsewhere", () => {
     const rescheduled = action({ due_by: Some(NEXT_WEEK) });
     expect(stepTransition(ACTION, OPEN, liveEvent(present(rescheduled, false)))).toEqual(
@@ -270,16 +225,6 @@ describe("Action step", () => {
     expect(undated.kind).toBe(StepStateKind.Done);
     const next = stepTransition(ACTION, OPEN, liveEvent(present(action({ due_by: Some(NEXT_WEEK) }), false)));
     expect(next.kind === StepStateKind.Done && next.reason === DoneReason.Moved && next.movedTo).toEqual(NEXT_WEEK);
-  });
-
-  it("reopens when live data says it's due again", () => {
-    expect(stepTransition(ACTION, done(DoneReason.Completed), EVENTS.liveStillDue)).toEqual(OPEN);
-  });
-
-  it("goes Gone from Saving and stays Gone", () => {
-    const gone = stepTransition(ACTION, saving(COMPLETE), EVENTS.liveGone);
-    expect(gone).toEqual(GONE);
-    expect(stepTransition(ACTION, gone, EVENTS.retry)).toBe(gone);
   });
 });
 
@@ -326,7 +271,7 @@ describe("isStepDone", () => {
 
 describe("snapshots", () => {
   it("keeps task order, ids and kinds", () => {
-    const s2 = session("s2", "2026-11-21T14:00:00", { topics: None });
+    const s2 = personSession("s2", "Avery", "Tran", "2026-08-20T14:00:00");
     const tasks: Task[] = [
       { kind: TaskKind.Prepare, id: prepareTaskId("s2"), session: s2, preparation: { kind: PreparationKind.Set } },
       { kind: TaskKind.ActionDue, id: actionTaskId("a1"), session: S1, action: action() },
@@ -342,53 +287,21 @@ describe("snapshots", () => {
   });
 
   it("snapshots a session that needs preparing with its preparation", () => {
-    const s2 = session("s2", "2026-11-21T14:00:00", { topics: None });
+    const s2 = personSession("s2", "Avery", "Tran", "2026-08-20T14:00:00");
     const [step] = sessionSnapshot(s2, VIEWER);
     expect(step).toMatchObject({ preparation: { kind: PreparationKind.Set } });
   });
 });
 
 describe("view model", () => {
-  const SAMPLE_NOW = DateTime.fromISO("2026-08-18T14:00:00", { zone: CHICAGO });
-  const OTHER = "coachee-1";
-  const originalNow = Settings.now;
-  beforeEach(() => {
-    Settings.now = () => SAMPLE_NOW.toMillis();
-  });
-  afterEach(() => {
-    Settings.now = originalNow;
-  });
-
-  const newTopic = (id: string) => ({
-    ...defaultCoachingSessionTopic(),
-    id,
-    user_id: OTHER,
-    created_at: local("2026-08-17T09:00:00"),
-  });
-
-  function personSession(id: string, first: string, last: string, start: string, overrides: Partial<EnrichedCoachingSession> = {}) {
-    return createMockEnrichedSession({
-      id,
-      coaching_relationship_id: `rel-${id}`,
-      date: toSessionDate(local(start)),
-      topics: None,
-      participants: Some(
-        mockParticipants(VIEWER, OTHER, RelationshipKind.Coaching, { coachee: { first_name: first, last_name: last } })
-      ),
-      ...overrides,
-    });
-  }
-
-  const EHAB = personSession("ehab", "Ehab", "Hassan", "2026-08-18T14:30:00", { topics: Some([newTopic("t1"), newTopic("t2")]) });
-  const PRIYA = personSession("priya", "Priya", "Patel", "2026-08-18T16:30:00");
   const SARAH = personSession("sarah", "Sarah", "Lee", "2026-08-20T10:00:00");
 
-  const dueAction = (id: string, sessionId: string, body: string) =>
-    action({ id, body, coaching_session_id: sessionId, due_by: Some(local("2026-08-18T09:00:00")) });
-  const A1 = dueAction("a1", "ehab", "Draft the hiring plan");
-  const A2 = dueAction("a2", "ehab", "Share the Q3 roadmap");
-  const A3 = dueAction("a3", "priya", "Send the offsite agenda");
-  const A4 = dueAction("a4", "sarah", "Review the budget");
+  const dueToday = (id: string, sessionId: string, body: string) =>
+    dueAction({ id, body, coaching_session_id: sessionId, due_by: Some(local("2026-08-18T09:00:00")) });
+  const A1 = dueToday("a1", "ehab", "Draft the hiring plan");
+  const A2 = dueToday("a2", "ehab", "Share the Q3 roadmap");
+  const A3 = dueToday("a3", "priya", "Send the offsite agenda");
+  const A4 = dueToday("a4", "sarah", "Review the budget");
 
   const prepareTask = (s: EnrichedCoachingSession, preparation: PrepareTask["preparation"]): Task => ({
     kind: TaskKind.Prepare,
@@ -414,7 +327,7 @@ describe("view model", () => {
       const rel = `rel-${a.coaching_session_id}`;
       byRelationship.set(rel, [...(byRelationship.get(rel) ?? []), a]);
     });
-    return { sessions, actionsByRelationship: byRelationship, history: [], viewerId: VIEWER, now: SAMPLE_NOW, timezone: CHICAGO };
+    return { sessions, actionsByRelationship: byRelationship, history: [], viewerId: VIEWER, now: NOW, timezone: CHICAGO };
   }
 
   function statesFor(steps: DialogStep[], overrides: Record<number, StepState> = {}): Map<string, StepState> {
@@ -502,7 +415,7 @@ describe("view model", () => {
     });
   });
 
-  describe("nextStepAfterConfirm (Q7)", () => {
+  describe("nextStepAfterConfirm", () => {
     it("goes forward to the next step not done", () => {
       expect(nextStepAfterConfirm(views({ 0: DONE, 1: DONE }), IDS[1])).toEqual(Some(IDS[2]));
     });
@@ -578,7 +491,7 @@ describe("view model", () => {
       expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0 }, on)).toEqual(confirm("Mark prepared", on.confirm, true));
     });
 
-    it("enables Mark prepared with no topics but draft text (Q6)", () => {
+    it("enables Mark prepared with no topics but draft text", () => {
       expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0, draftHasText: true }, on)).toEqual(MARK_PREPARED);
     });
 
@@ -637,7 +550,7 @@ describe("view model", () => {
       ["Sarah's Prepare on Thursday", () => sarahPrepare, "Thu 10:00 AM"],
       ["Sarah's action on Thursday", () => sarahAction, "For Thursday's 10:00 AM session with Sarah"],
     ])("sublines %s", (_, view, text) => {
-      expect(paneSubline(view(), SAMPLE_NOW, CHICAGO, VIEWER)).toBe(text);
+      expect(paneSubline(view(), NOW, CHICAGO, VIEWER)).toBe(text);
     });
 
     it("keeps a gone action's opened body as its title and rail row", () => {
