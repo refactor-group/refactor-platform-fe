@@ -153,7 +153,7 @@ test.describe('Week grid drag to move', () => {
     if (!m) throw new Error('no box')
     await page.mouse.move(m.x + m.width / 2, m.y + 40, { steps: 10 })
     await expect(page.getByTestId(/^drop-slot-2026-10-19-/)).toHaveCount(0)
-    const title = await page.getByRole('heading', { name: 'This week' }).boundingBox()
+    const title = await page.getByRole('heading', { name: 'This week', exact: true }).boundingBox()
     if (!title) throw new Error('no box')
     await page.mouse.move(title.x + 10, title.y + 5, { steps: 10 })
     await page.mouse.up()
