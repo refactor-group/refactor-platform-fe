@@ -1,4 +1,5 @@
 import { RelationshipRole } from "@/types/relationship-role";
+import { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
 
 /**
  * Non-role extents for an after-session lock: locks nobody, or everybody.
@@ -15,7 +16,10 @@ export type AfterSessionLockScope = RelationshipRole | LockExtent;
 
 /** Per-concern after-session lock scopes for a coaching session panel. */
 export interface AfterSessionLock {
-  /** Goals, Agreements, and action deletion. */
+  /**
+   * Agreements and action deletion. Goals never lock after a session: a goal
+   * belongs to the relationship, not the session.
+   */
   sections: AfterSessionLockScope;
   /** The "add a new topic" affordance. */
   newTopic: AfterSessionLockScope;
@@ -48,4 +52,12 @@ export function isLockedFor(
     case RelationshipRole.Colleague:
       return viewerRole === RelationshipRole.Colleague;
   }
+}
+
+/** Panel sections `viewerRole` can't add to under `lock`, from the panel or the notes. */
+export function addLockedSections(
+  lock: AfterSessionLock,
+  viewerRole: RelationshipRole
+): readonly PanelSection[] {
+  return isLockedFor(lock.sections, viewerRole) ? [PanelSection.Agreements] : [];
 }
