@@ -14,12 +14,15 @@ interface CoachingTabsContainerProps {
   onToggleMaximize?: () => void;
   /** Forwards text selected in the notes to a panel section's add-flow. */
   onAddFromNote: (section: PanelSection, selectedText: string) => void;
+  /** Sections the viewer can't add to from the notes. */
+  lockedNoteSections?: readonly PanelSection[];
 }
 
 const CoachingTabsContainer = ({
   isMaximized = false,
   onToggleMaximize,
   onAddFromNote,
+  lockedNoteSections = [],
 }: CoachingTabsContainerProps) => {
   const isCancelled = useIsCoachingSessionCancelled();
   return (
@@ -57,7 +60,7 @@ const CoachingTabsContainer = ({
 
       <CardContent className="p-4 pt-0 flex-1 flex flex-col min-h-0 min-w-0">
         <div className="mt-4 flex-1 flex flex-col min-h-0 min-w-0">
-          <CoachingNotes onAddAs={onAddFromNote} />
+          <CoachingNotes onAddAs={onAddFromNote} lockedSections={lockedNoteSections} />
         </div>
       </CardContent>
     </Card>

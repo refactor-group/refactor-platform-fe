@@ -24,9 +24,10 @@ const PREPARING_HINT_DELAY_MS = 1500;
 
 interface CoachingNotesProps {
   onAddAs?: (section: PanelSection, selectedText: string) => void;
+  lockedSections?: readonly PanelSection[];
 }
 
-const CoachingNotes = ({ onAddAs }: CoachingNotesProps) => {
+const CoachingNotes = ({ onAddAs, lockedSections = [] }: CoachingNotesProps) => {
   const { extensions, isReady, isLoading, error, resetCache } = useEditorCache();
   const isCancelled = useIsCoachingSessionCancelled();
 
@@ -42,7 +43,7 @@ const CoachingNotes = ({ onAddAs }: CoachingNotesProps) => {
     return <LoadingState />;
   }
 
-  return renderReadyEditor(extensions, isReady && !isCancelled, isCancelled ? undefined : onAddAs);
+  return renderReadyEditor(extensions, isReady && !isCancelled, isCancelled ? undefined : onAddAs, lockedSections);
 };
 
 const LoadingState = () => {
@@ -111,9 +112,10 @@ const renderReadyEditor = (
   extensions: Extensions,
   editable: boolean,
   onAddAs?: (section: PanelSection, selectedText: string) => void,
+  lockedSections: readonly PanelSection[] = [],
 ) => {
   try {
-    return renderReadyEditorContent(extensions, editable, onAddAs);
+    return renderReadyEditorContent(extensions, editable, onAddAs, lockedSections);
   } catch (error) {
     console.error("Editor initialization failed:", error);
     return (
@@ -135,6 +137,7 @@ const renderReadyEditorContent = (
   extensions: Extensions,
   editable: boolean,
   onAddAs?: (section: PanelSection, selectedText: string) => void,
+  lockedSections: readonly PanelSection[] = [],
 ) => (
   <div className="coaching-notes-editor">
     <EditorProvider
@@ -161,7 +164,7 @@ const renderReadyEditorContent = (
     >
       <NotesEditorRegistrar editable={editable} />
       <LinkBubbleMenu />
-      {onAddAs && <SelectionBubbleMenu onAddAs={onAddAs} />}
+      {onAddAs && <SelectionBubbleMenu onAddAs={onAddAs} lockedSections={lockedSections} />}
     </EditorProvider>
   </div>
 );
