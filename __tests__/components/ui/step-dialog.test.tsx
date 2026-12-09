@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { useState } from "react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   flatRail,
   MobileFooterLayout,
@@ -633,5 +634,72 @@ describe("StepDialog second review fixes", () => {
     props.view.rerender(<StepDialog {...props} focusKey="b" stepTitle="Step B" />);
     expect(document.activeElement).toBe(portaled);
     portaled.remove();
+  });
+});
+
+function FocusHost({ unmountOnClose }: { unmountOnClose: boolean }) {
+  const [open, setOpen] = useState(false);
+  const dialog = (
+    <StepDialog
+      open={open}
+      onClose={() => setOpen(false)}
+      title="New session"
+      rail={flatRail(STEPS)}
+      stepTitle="When"
+      position={{ index: 2, total: 3 }}
+      lead={{ kind: "none" }}
+      onPrev={None}
+      onNext={None}
+      height={StepDialogHeight.Tall}
+      variant={StepDialogVariant.Steps}
+    >
+      <p>Step body</p>
+    </StepDialog>
+  );
+  return (
+    <>
+      <button type="button" onClick={() => setOpen(true)}>
+        Open
+      </button>
+      {unmountOnClose ? open && dialog : dialog}
+    </>
+  );
+}
+
+async function openThenEscape(unmountOnClose: boolean): Promise<HTMLElement> {
+  render(<FocusHost unmountOnClose={unmountOnClose} />);
+  const opener = screen.getByRole("button", { name: "Open" });
+  opener.focus();
+  fireEvent.click(opener);
+  const dialog = screen.getByRole("dialog");
+  expect(document.activeElement).toBe(dialog);
+  fireEvent.keyDown(dialog, { key: "Escape" });
+  await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+  return opener;
+}
+
+describe("StepDialog return focus", () => {
+  it("returns focus to the opener on close", async () => {
+    viewport(true);
+    const opener = await openThenEscape(false);
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("returns focus to the opener when the host unmounts the dialog on close", async () => {
+    viewport(true);
+    const opener = await openThenEscape(true);
+    await waitFor(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("leaves focus alone when the opener is gone", async () => {
+    viewport(true);
+    const opener = outsideElement({ tabindex: "0" });
+    opener.focus();
+    const props = renderDialog();
+    opener.remove();
+    props.view.rerender(<StepDialog {...props} open={false} />);
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(document.activeElement).not.toBe(opener);
   });
 });
