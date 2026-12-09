@@ -407,6 +407,8 @@ A `rounded-xl border bg-card` field card with hairline rows and an 84px label co
 - The step comes from `preparationOf` alone. It has no action steps and no window.
 - The session is read live by id, so it works in any week (D8).
 - Refresh uses `useRefreshCoachingSessions()`, so the week grid the pill came from updates too.
+- Its actions come from the cards' Due-tab lists. The cards load only relationships with a session today or this week, so when the pill's relationship isn't loaded the dialog fetches it alone with `useUserActionsByRelationship` and merges it in. It never refetches one the cards hold.
+- A pill click opens the dialog at once: title "Prepare", placeholder bars for the person header and the body, an empty lead and no position, no spinner. The same `StepDialog` swaps to the real step when the data lands, and Escape and Close work meanwhile. Window requests open from loaded cards, so they keep no shell.
 - `week-grid.md` D2 and D3 are updated.
 
 ## Phases

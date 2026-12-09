@@ -607,6 +607,25 @@ Page the week grid to next week and click **Prepare** on J's card.
 
 **Pass:** the same one-step dialog opens for J. Mark reviewed works, and J's pill turns Ready.
 
+### Case 5.2b: a session two weeks out
+
+Schedule a session for H two weeks from today, with no topics. H has no session today or this week.
+
+**Pass:** H's **Prepare** pill opens the dialog with "Add topics", then H1. The position reads "1 of 2".
+
+Cancel H's new session.
+
+### Case 5.2c: a slow load
+
+Throttle the network to Slow 3G and reload. Once the week grid shows, click **Prepare** on B's card.
+
+**Pass:**
+- The dialog opens at once, titled "Prepare", with quiet placeholder bars and no spinner.
+- It fills in with B's step without flashing or reopening.
+- Click **Prepare** again and press Escape before it fills in: the dialog closes.
+
+Remove the throttle.
+
 ### Case 5.3: a started session
 
 Reschedule B to have started 5 minutes ago, with no topics.

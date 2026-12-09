@@ -11,6 +11,7 @@ import { useActionMutation, useRefetchActionLists } from "@/lib/api/actions";
 import { useCoachingSessionList } from "@/lib/api/coaching-sessions";
 import { useCoachingSessionTopicWrites } from "@/lib/api/coaching-session-topics";
 import { CoachingSessionViewApi } from "@/lib/api/coaching-session-views";
+import { useUserActionsByRelationship } from "@/lib/api/user-actions";
 import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWeekAt } from "@/lib/hooks/use-week-at";
@@ -214,6 +215,24 @@ function useLoadedActions(state: YourTasksState, tasks: Option<LoadedTasks>): Op
   );
 }
 
+/** The loaded actions, plus the session's relationship's when the cards' window left it out. */
+function useSessionActions(
+  session: Option<EnrichedCoachingSession>,
+  actions: Option<ReadonlyMap<Id, Action[]>>
+): Option<ReadonlyMap<Id, Action[]>> {
+  const viewerId = useAuthStore((s) => s.userId);
+  const relationshipId = session.some ? session.val.coaching_relationship_id : "";
+  const missing = session.some && actions.some && !actions.val.has(relationshipId);
+  const ids = useMemo(() => (missing ? [relationshipId] : []), [missing, relationshipId]);
+  const extra = useUserActionsByRelationship(missing ? Some(viewerId) : None, ids);
+  const { actionsByRelationship, isError } = extra;
+  return useMemo(() => {
+    if (actions.none || !missing) return actions;
+    if (!actionsByRelationship.has(relationshipId) && !isError) return None;
+    return Some(new Map([...actions.val, ...actionsByRelationship]));
+  }, [actions, missing, relationshipId, actionsByRelationship, isError]);
+}
+
 /** The session's week and its relationship's sessions as a task input, once the viewer's actions load. */
 function useSessionScopeInput(
   session: Option<EnrichedCoachingSession>,
@@ -251,7 +270,8 @@ function useLiveInput(request: YourTasksRequest): { live: Option<LiveInput>; tas
   const { state, now } = useYourTasks();
   const tasks = useLastLoaded(state);
   const session = useMemo(() => sessionOf(request), [request]);
-  const sessionInput = useSessionScopeInput(session, now, useLoadedActions(state, tasks));
+  const actions = useSessionActions(session, useLoadedActions(state, tasks));
+  const sessionInput = useSessionScopeInput(session, now, actions);
   const live = useMemo<Option<LiveInput>>(() => {
     if (request.kind === "session") return sessionInput.some ? Some({ input: sessionInput.val, now }) : None;
     return tasks.some ? Some({ input: tasks.val.input, now }) : None;

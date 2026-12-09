@@ -9,7 +9,7 @@ import { changedLabel, goneLine } from "@/lib/your-tasks-copy";
 import { flatRail } from "@/components/ui/step-dialog";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { type Option, None, Some } from "@/types/option";
-import { CHICAGO, OTHER, VIEWER, dueAction } from "../../../lib/your-tasks-fixtures";
+import { CHICAGO, EHAB, OTHER, VIEWER, dueAction } from "../../../lib/your-tasks-fixtures";
 import { actionView, dialogModel, viewport } from "./your-tasks-dialog-fixtures";
 
 const h = vi.hoisted(() => ({ model: { none: true, some: false } as unknown, bodyProps: {} as object }));
@@ -68,6 +68,32 @@ describe("YourTasksDialog", () => {
     viewport(true);
     renderWith(None);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("opens a session request at once with a quiet placeholder, then swaps in the step", () => {
+    viewport(true);
+    h.model = None;
+    const onClose = vi.fn();
+    const session: YourTasksRequest = { kind: "session", session: EHAB };
+    const { rerender } = render(<YourTasksDialog request={session} onClose={onClose} locale="us" />);
+    const dialog = screen.getByRole("dialog", { name: "Prepare" });
+    expect(within(dialog).getByTestId("your-tasks-dialog-placeholder")).toHaveAttribute("aria-busy", "true");
+    expect(within(dialog).queryByRole("status")).not.toBeInTheDocument();
+    expect(within(dialog).queryByText(/ of /)).not.toBeInTheDocument();
+    h.model = Some(dialogModel({}, { title: "Prepare" }));
+    rerender(<YourTasksDialog request={session} onClose={onClose} locale="us" />);
+    expect(screen.getByRole("dialog", { name: "Prepare" })).toBe(dialog);
+    expect(within(dialog).getByTestId("prepare-body")).toBeInTheDocument();
+    expect(within(dialog).queryByTestId("your-tasks-dialog-placeholder")).not.toBeInTheDocument();
+  });
+
+  it("closes the loading shell", () => {
+    viewport(true);
+    h.model = None;
+    const onClose = vi.fn();
+    render(<YourTasksDialog request={{ kind: "session", session: EHAB }} onClose={onClose} locale="us" />);
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Prepare" })).getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 
   it("renders the grouped rail, a polite remaining count, and the step heading", () => {

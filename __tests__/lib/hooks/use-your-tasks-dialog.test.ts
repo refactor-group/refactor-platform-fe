@@ -1,7 +1,10 @@
+import { type ReactNode, createElement } from "react";
 import { act, renderHook } from "@testing-library/react";
+import { SWRConfig } from "swr";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Settings } from "ts-luxon";
 import { type StepRail, type StepRailItem, StepRailKind } from "@/components/ui/step-dialog";
+import { UserActionsApi } from "@/lib/api/user-actions";
 import { TaskWindow } from "@/lib/briefing-window";
 import { YourTasksStateKind, type YourTasksState } from "@/lib/hooks/use-your-tasks";
 import { YOUR_TASKS_SAVE_TOAST, type YourTasksDialogModel, useYourTasksDialog } from "@/lib/hooks/use-your-tasks-dialog";
@@ -126,8 +129,11 @@ function setTasks(state: YourTasksState) {
 
 const windowRequest = (start: Option<string> = None): YourTasksRequest => ({ kind: "window", window: TaskWindow.Today, start });
 
+const freshCache = ({ children }: { children: ReactNode }) =>
+  createElement(SWRConfig, { value: { provider: () => new Map(), dedupingInterval: 0 } }, children);
+
 function open(request: YourTasksRequest = windowRequest(), onClose = vi.fn()) {
-  const hook = renderHook(({ req }) => useYourTasksDialog(req, onClose), { initialProps: { req: request } });
+  const hook = renderHook(({ req }) => useYourTasksDialog(req, onClose), { initialProps: { req: request }, wrapper: freshCache });
   const model = (): YourTasksDialogModel => {
     const result = hook.result.current;
     if (result.none) throw new Error("Dialog has no model");
@@ -207,9 +213,11 @@ beforeEach(() => {
   );
   [h.refresh, h.refreshActions, h.toastError, h.toastDismiss].forEach((fn) => fn.mockReset());
   h.reducedMotion.mockReset().mockReturnValue(false);
+  vi.spyOn(UserActionsApi, "list").mockResolvedValue([]);
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.useRealTimers();
   Settings.now = originalNow;
 });
@@ -454,6 +462,7 @@ describe("useYourTasksDialog", () => {
     setTasks(loaded([EHAB], {}));
     h.week = { ...h.week, sessions: [EHAB] };
     const { model, onClose } = open({ kind: "session", session: EHAB });
+    await flush();
     confirm(model());
     await flush();
     expect(leadText(model())).toBe(NO_LEAD);
@@ -676,10 +685,11 @@ describe("useYourTasksDialog", () => {
     expect(h.weekEnabled.every((enabled) => !enabled)).toBe(true);
   });
 
-  it("opens one Prepare step for a session in any week", () => {
+  it("opens one Prepare step for a session in any week", async () => {
     const later = personSession("later", "Lena", "Doe", "2026-08-25T10:00:00");
     h.week = { ...h.week, sessions: [later] };
     const { model } = open({ kind: "session", session: later });
+    await flush();
     const { dialog, railHeader } = model();
     expect(dialog.title).toBe("Prepare");
     expect(dialog.rail.kind).toBe(StepRailKind.Flat);
@@ -749,6 +759,27 @@ describe("useYourTasksDialog", () => {
     h.relationship = { ...h.relationship, isLoading: true };
     h.week = { ...h.week, sessions: [EHAB] };
     expect(open({ kind: "session", session: EHAB }).result.current).toEqual(None);
+  });
+
+  it("loads the actions of a session whose relationship the cards left out", async () => {
+    const later = personSession("later", "Lena", "Doe", "2026-09-01T10:00:00");
+    const due = dueAction({ id: "a9", body: "Plan the retro", due_by: Some(local("2026-08-25T09:00:00")) });
+    const list = vi.mocked(UserActionsApi.list).mockResolvedValue([due]);
+    h.week = { ...h.week, sessions: [later] };
+    const { result, model } = open({ kind: "session", session: later });
+    expect(result.current).toEqual(None);
+    await flush();
+    expect(list).toHaveBeenCalledTimes(1);
+    expect(list).toHaveBeenCalledWith(VIEWER, expect.objectContaining({ coaching_relationship_id: "rel-later" }));
+    expect(railSteps(model().dialog.rail).map(({ id }) => id)).toEqual([prepareTaskId("later"), actionTaskId("a9")]);
+  });
+
+  it("reuses the cards' actions for a session whose relationship they loaded", async () => {
+    h.week = { ...h.week, sessions: [EHAB] };
+    const { model } = open({ kind: "session", session: EHAB });
+    await flush();
+    expect(UserActionsApi.list).not.toHaveBeenCalled();
+    expect(railSteps(model().dialog.rail)).toHaveLength(3);
   });
 
   it("reads a step whose session is gone as no longer needed", () => {
