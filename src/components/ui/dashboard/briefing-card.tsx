@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { cn } from "@/components/lib/utils";
 import { Card } from "@/components/ui/card";
 
@@ -46,6 +46,17 @@ export function PlaceholderBar({ className }: { className: string }) {
   return <span aria-hidden className={cn("block rounded-md bg-fill", className)} />;
 }
 
+const LABEL_CLASS = "text-label font-medium text-ink-2";
+
 export function BriefingCardLabel({ text }: { text: string }) {
-  return <p className="text-label font-medium text-ink-2">{text}</p>;
+  return <p className={LABEL_CLASS}>{text}</p>;
+}
+
+/** A label that can take focus when the control holding it inside the card goes away. */
+export function FocusableBriefingCardLabel({ text, ref }: { text: string; ref: Ref<HTMLParagraphElement> }) {
+  return (
+    <p ref={ref} tabIndex={-1} className={cn(LABEL_CLASS, "outline-none")}>
+      {text}
+    </p>
+  );
 }
