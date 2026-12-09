@@ -503,6 +503,7 @@ over `bg-scrim`. Two columns:
     change alone doesn't move it.
   - `titleClamp`: the step title clamps to three lines (`line-clamp-3`).
   - `mobileFooter`: see [Full-screen step view](#full-screen-step-view).
+  - `notice?: string` on a rail step: a 6px `bg-brand` dot at the row's end, read as ", {notice}".
 
 Below 900px it becomes the [full-screen step view](#full-screen-step-view).
 `StepDialogVariant.Single` drops position, arrows, footer and step list. The base `Dialog`,
