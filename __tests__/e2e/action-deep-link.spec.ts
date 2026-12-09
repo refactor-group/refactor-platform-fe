@@ -187,7 +187,7 @@ async function dismissDevErrorOverlay(page: Page) {
 // Tests
 // ---------------------------------------------------------------------------
 
-test.describe('Action deep-link: email link loads session, switches panel, scrolls, and highlights', () => {
+test.describe('Action deep-link: email link loads session, switches panel, scrolls, and highlights', { tag: '@desktop' }, () => {
   test.beforeEach(async ({ page, context }) => {
     await setupAuthentication(page, context)
     await setupCoachingSessionPage(page)
@@ -195,11 +195,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
 
   test('deep-link to session action auto-switches to Actions panel and shows the card', async ({
     page,
-    isMobile,
   }) => {
-    // Mobile uses a bottom-sheet layout where the panel content is collapsed
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     const targetAction = SESSION_ACTIONS[1] // "Schedule team sync"
 
     await page.goto(
@@ -218,10 +214,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
 
   test('deep-link to review action switches to "Due" tab and shows the card', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     const targetAction = REVIEW_ACTIONS[0] // "Finish onboarding checklist"
 
     await page.goto(
@@ -237,11 +230,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
 
   test('deep-link briefly highlights the target action card', async ({
     page,
-    isMobile,
   }) => {
-    // Skip on mobile — the bottom sheet layout has different rendering
-    test.skip(!!isMobile, 'Highlight ring assertion applies to desktop panel only')
-
     const targetAction = SESSION_ACTIONS[0] // "Draft quarterly report"
 
     await page.goto(
@@ -267,10 +256,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
 
   test('deep-link with legacy ?tab= param also switches to Actions panel', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     const targetAction = SESSION_ACTIONS[0] // "Draft quarterly report"
 
     // Use the legacy "tab" param (old bookmarks / email links)
@@ -287,11 +273,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
 
   test('deep-link scrolls a below-the-fold action into viewport', async ({
     page,
-    isMobile,
   }) => {
-    // Skip on mobile — the bottom sheet layout has different scroll mechanics
-    test.skip(!!isMobile, 'Scroll assertion applies to desktop panel only')
-
     // Create enough session actions that the last one is below the visible area
     const manyActions = Array.from({ length: 12 }, (_, i) =>
       mockSessionAction(`action-many-${i}`, `Action item number ${i + 1}`)
@@ -334,10 +316,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
 
   test('deep-link with non-existent action ID loads panel without crash or highlight', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     await page.goto(
       `/coaching-sessions/${SESSION_ID}?panel=actions&highlight=bogus-action-id`
     )
@@ -365,10 +344,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
 
   test('panel=actions without highlight param shows Actions panel with no highlight', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     await page.goto(`/coaching-sessions/${SESSION_ID}?panel=actions`)
 
     await dismissDevErrorOverlay(page)
@@ -394,10 +370,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
 
   test('deep-link highlight ring is applied immediately and clears after ~2 seconds', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Highlight ring assertion applies to desktop panel only')
-
     const targetAction = SESSION_ACTIONS[0] // "Draft quarterly report"
 
     await page.goto(
@@ -422,10 +395,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
 
   test('deep-link to review action auto-switches to Due tab', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     const targetAction = REVIEW_ACTIONS[0] // "Finish onboarding checklist"
 
     // First, load without highlight — default "New" tab is active
@@ -447,10 +417,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
 
   test('?actions=due opens the Actions panel on the Due tab', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     await page.goto(`/coaching-sessions/${SESSION_ID}?panel=actions&actions=due`)
     await dismissDevErrorOverlay(page)
 
@@ -466,10 +433,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
 
   test('review action card back-view has correct deep-link href', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     const targetAction = REVIEW_ACTIONS[0] // "Finish onboarding checklist"
 
     await page.goto(`/coaching-sessions/${SESSION_ID}?panel=actions`)

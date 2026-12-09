@@ -53,7 +53,7 @@ test.describe('Week grid navigation and clicks', () => {
     await expect(page.getByTestId('session-card-thursday')).toBeVisible()
   })
 
-  test('pages between weeks and back to this week', async ({ page }) => {
+  test('pages between weeks and back to this week', { tag: '@desktop' }, async ({ page }) => {
     await page.getByRole('button', { name: 'Next week' }).click()
     await expect(panel(page, 'Next week')).toContainText('Oct 26 – Nov 1')
     await page.getByRole('button', { name: 'This week' }).click()
@@ -62,7 +62,7 @@ test.describe('Week grid navigation and clicks', () => {
     await expect(panel(page, 'Last week')).toBeVisible()
   })
 
-  test('a new week slides in from the side it lies on', async ({ page }) => {
+  test('a new week slides in from the side it lies on', { tag: '@desktop' }, async ({ page }) => {
     await expect(weekDays(page)).toHaveCSS('animation-name', 'none')
     await page.getByRole('button', { name: 'Next week' }).click()
     await expect(weekDays(page)).toHaveCSS('animation-name', 'week-enter-from-right')
@@ -70,14 +70,14 @@ test.describe('Week grid navigation and clicks', () => {
     await expect(weekDays(page)).toHaveCSS('animation-name', 'week-enter-from-left')
   })
 
-  test('the week does not slide when motion is reduced', async ({ page }) => {
+  test('the week does not slide when motion is reduced', { tag: '@desktop' }, async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })
     await page.getByRole('button', { name: 'Next week' }).click()
     await expect(panel(page, 'Next week')).toBeVisible()
     await expect(weekDays(page)).toHaveCSS('animation-name', 'none')
   })
 
-  test('an empty week goes to the last session and flashes it', async ({ page }) => {
+  test('an empty week goes to the last session and flashes it', { tag: '@desktop' }, async ({ page }) => {
     await page.route(
       (url) => url.pathname === `/users/${MOCK_USER_ID}/coaching_sessions`,
       (route) => route.fulfill(json([THURSDAY, MONDAY_PAST, FAR_BACK]))
@@ -93,7 +93,7 @@ test.describe('Week grid navigation and clicks', () => {
     await expect(card).toHaveAttribute('data-highlighted', 'false', { timeout: 5000 })
   })
 
-  test('on a phone the week arrows hold still across weeks, even while one loads', async ({ page }) => {
+  test('on a phone the week arrows hold still across weeks, even while one loads', { tag: '@phone' }, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     // Held until released, prefetches included, so each new week is shown loading first.
     const held: { from: string; release: () => void }[] = []
@@ -127,7 +127,7 @@ test.describe('Week grid navigation and clicks', () => {
     }
   })
 
-  test('on a phone the filter, week arrows and Schedule share one row inside the panel', async ({ page }) => {
+  test('on a phone the filter, week arrows and Schedule share one row inside the panel', { tag: '@phone' }, async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 })
     const section = panel(page, 'This week')
     const panelBox = (await section.boundingBox())!
@@ -141,17 +141,17 @@ test.describe('Week grid navigation and clicks', () => {
     }
   })
 
-  test('a single click opens an upcoming session', async ({ page }) => {
+  test('a single click opens an upcoming session', { tag: '@desktop' }, async ({ page }) => {
     await page.getByTestId('session-card-thursday').click()
     await page.waitForURL('**/coaching-sessions/thursday')
   })
 
-  test('a single click opens a past session', async ({ page }) => {
+  test('a single click opens a past session', { tag: '@desktop' }, async ({ page }) => {
     await page.getByTestId('session-card-monday-past').click()
     await page.waitForURL('**/coaching-sessions/monday-past')
   })
 
-  test('Schedule session and an empty day open the dialog', async ({ page }) => {
+  test('Schedule session and an empty day open the dialog', { tag: '@desktop' }, async ({ page }) => {
     await page.getByRole('button', { name: 'Schedule session' }).click()
     await expect(page.getByRole('dialog')).toBeVisible()
     await page.keyboard.press('Escape')

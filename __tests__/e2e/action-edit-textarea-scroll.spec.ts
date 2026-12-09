@@ -269,7 +269,7 @@ async function assertTextareaScrollTrapped(page: Page) {
 // Tests
 // ---------------------------------------------------------------------------
 
-test.describe('Action edit textarea scroll trapping', () => {
+test.describe('Action edit textarea scroll trapping', { tag: '@desktop' }, () => {
   test.describe('Coaching session page', () => {
     test.beforeEach(async ({ page, context }) => {
       await setupAuthentication(page, context)
@@ -278,10 +278,7 @@ test.describe('Action edit textarea scroll trapping', () => {
 
     test('textarea scrolls without moving the panel scroll container', async ({
       page,
-      isMobile,
     }) => {
-      test.skip(!!isMobile, 'flip card edit not available on mobile')
-
       await page.goto(`/coaching-sessions/${SESSION_ID}?panel=actions`)
       await dismissDevErrorOverlay(page)
       await assertTextareaScrollTrapped(page)
@@ -296,10 +293,7 @@ test.describe('Action edit textarea scroll trapping', () => {
 
     test('textarea scrolls without moving the page', async ({
       page,
-      isMobile,
     }) => {
-      test.skip(!!isMobile, 'flip card edit not available on mobile')
-
       await page.goto('/actions')
       await dismissDevErrorOverlay(page)
       await assertTextareaScrollTrapped(page)

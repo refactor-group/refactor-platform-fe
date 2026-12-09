@@ -117,7 +117,7 @@ async function menuItems(page: Page, id: string) {
   return names.map((n) => n.trim())
 }
 
-test.describe('Week grid for someone who coaches nobody (7.1)', () => {
+test.describe('Week grid for someone who coaches nobody (7.1)', { tag: ['@desktop', '@chromium-only'] }, () => {
   test.beforeEach(async ({ page, context }) => {
     await open(page, context, {
       isACoach: false,
@@ -154,7 +154,7 @@ test.describe('Week grid for someone who coaches nobody (7.1)', () => {
   })
 })
 
-test.describe('Week grid for someone who coaches and is coached (7.2)', () => {
+test.describe('Week grid for someone who coaches and is coached (7.2)', { tag: ['@desktop', '@chromium-only'] }, () => {
   test.beforeEach(async ({ page, context }) => {
     await open(page, context, {
       isACoach: true,
@@ -193,7 +193,7 @@ test.describe('Week grid for someone who coaches and is coached (7.2)', () => {
   })
 })
 
-test.describe('Week grid on a phone for someone who coaches', () => {
+test.describe('Week grid on a phone for someone who coaches', { tag: '@phone' }, () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
   test.beforeEach(async ({ page, context }) => {
