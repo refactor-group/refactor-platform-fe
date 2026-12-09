@@ -320,7 +320,7 @@ function SelectableRailRow({
         )}
       >
         <StepMark done={step.done} />
-        <span className={cn("min-w-0 flex-1 truncate text-item font-medium", valueTone(step.done))}>
+        <span className={cn("min-w-0 flex-1 truncate text-label font-medium", valueTone(step.done))}>
           {step.value}
         </span>
         {step.done && <span className="sr-only">, done</span>}
@@ -351,7 +351,7 @@ function GroupedSteps({
         const headerId = `${baseId}-${index}`;
         return (
           <div key={group.id}>
-            <div className="flex items-center gap-2 px-2.5 pb-1 pt-3 text-xs font-semibold text-foreground">
+            <div className="flex items-center gap-2 px-2.5 pb-1 pt-3 text-item font-semibold text-foreground">
               <span aria-hidden className="inline-flex shrink-0">
                 <PersonAvatar userId={group.person.userId} initials={group.person.initials} size={20} />
               </span>
