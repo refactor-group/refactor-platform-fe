@@ -10,9 +10,9 @@ import {
   TaskKind,
   TopicsSummaryKind,
   isActionDueAt,
-  openTaskCount,
   sessionRows,
   tasksByWindow,
+  unreviewedTaskCount,
   windowSessions,
 } from "@/lib/your-tasks";
 import type { Action } from "@/types/action";
@@ -58,6 +58,9 @@ function action(id: string, due: string, overrides: Partial<Action> = {}): Actio
 }
 
 const PREV = session("prev", "2026-11-12T14:00:00");
+
+const UPDATED = local("2026-11-10T09:00:00");
+const REVIEWED = { updated_at: UPDATED, viewer_last_reviewed_at: Some(UPDATED) };
 
 function input(
   sessions: EnrichedCoachingSession[],
@@ -123,27 +126,50 @@ describe("prepare", () => {
 
 describe("Due set", () => {
   const t = session("t", "2026-11-19T14:00:00");
+  const clock = { now: NOW, timezone: CHICAGO };
+  const today = (actions: Action[]) => tasksByWindow(input([t], actions))[TaskWindow.Today];
 
-  it("makes every action a task, whoever it's assigned to and whatever its status, and counts only open ones", () => {
+  it("makes every action a task, whoever it's assigned to and whatever its status", () => {
     const actions = [
       action("completed", "2026-11-17T12:00:00", { status: ItemStatus.Completed }),
       action("mine", "2026-11-17T12:00:00"),
       action("theirs", "2026-11-17T12:00:00", { assignee_ids: [OTHER] }),
     ];
     const data = input([t], actions);
-    const tasks = tasksByWindow(data)[TaskWindow.Today];
-    expect(taskIds(tasks).sort()).toEqual(["action:completed", "action:mine", "action:theirs"]);
+    expect(taskIds(tasksByWindow(data)[TaskWindow.Today]).sort()).toEqual([
+      "action:completed",
+      "action:mine",
+      "action:theirs",
+    ]);
     expect(actions.every((a) => isActionDueAt(a, t, data))).toBe(true);
-    expect(openTaskCount(tasks)).toBe(2);
   });
 
-  it("gives a session with only a completed action and Ready topics no row", () => {
-    const tasks = tasksByWindow(
-      input([t], [action("completed", "2026-11-17T12:00:00", { status: ItemStatus.Completed })])
-    )[TaskWindow.Today];
-    expect(openTaskCount(tasks)).toBe(0);
-    expect(tasks.some((task) => task.kind === TaskKind.Prepare)).toBe(false);
-    expect(sessionRows(tasks, { now: NOW, timezone: CHICAGO })).toEqual([]);
+  it("counts the unreviewed actions, and only an open one turns the row amber", () => {
+    const tasks = today([
+      action("reviewed-done", "2026-11-17T12:00:00", { status: ItemStatus.Completed, ...REVIEWED }),
+      action("unreviewed-done", "2026-11-17T12:00:00", { status: ItemStatus.Completed }),
+      action("unreviewed-open", "2026-11-17T12:00:00"),
+    ]);
+    expect(unreviewedTaskCount(tasks)).toBe(2);
+    const [row] = sessionRows(tasks, clock);
+    expect(row.actions).toEqual({ count: 2, urgent: true });
+  });
+
+  it("never turns the row amber for a completed action awaiting review", () => {
+    const tasks = today([action("unreviewed-done", "2026-11-17T12:00:00", { status: ItemStatus.Completed })]);
+    expect(unreviewedTaskCount(tasks)).toBe(1);
+    const [row] = sessionRows(tasks, clock);
+    expect(row.actions).toEqual({ count: 1, urgent: false });
+  });
+
+  it("gives a Ready session whose actions are all reviewed no row", () => {
+    const tasks = today([
+      action("done", "2026-11-17T12:00:00", { status: ItemStatus.Completed, ...REVIEWED }),
+      action("open", "2026-11-17T12:00:00", REVIEWED),
+    ]);
+    expect(tasks).toHaveLength(2);
+    expect(unreviewedTaskCount(tasks)).toBe(0);
+    expect(sessionRows(tasks, clock)).toEqual([]);
   });
 });
 

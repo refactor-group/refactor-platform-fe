@@ -1,5 +1,5 @@
 import type { DateTime } from "ts-luxon";
-import { actionsDueAt, isOpenAction, isOverdue } from "@/lib/actions-due";
+import { actionsDueAt, isOpenAction, isOverdue, isReviewed } from "@/lib/actions-due";
 import { TaskWindow, windowRange } from "@/lib/briefing-window";
 import { type Preparation, PreparationKind, preparationOf } from "@/lib/session-readiness";
 import { sessionStartIn } from "@/lib/session-window";
@@ -85,13 +85,13 @@ export function isActionDueAt(action: Action, session: EnrichedCoachingSession, 
   return dueSetAt(session, input).some((due) => due.id === action.id);
 }
 
-/** Whether `task` still needs doing: every Prepare task, and an open action. */
-export function isOpenTask(task: Task): boolean {
-  return task.kind === TaskKind.Prepare || isOpenAction(task.action);
+/** Whether `task` still needs doing: every Prepare task, and an action the viewer hasn't reviewed. */
+export function isUnreviewedTask(task: Task): boolean {
+  return task.kind === TaskKind.Prepare || !isReviewed(task.action);
 }
 
-export function openTaskCount(tasks: Task[]): number {
-  return tasks.filter(isOpenTask).length;
+export function unreviewedTaskCount(tasks: Task[]): number {
+  return tasks.filter(isUnreviewedTask).length;
 }
 
 function prepareTasks(session: EnrichedCoachingSession, viewerId: Id): PrepareTask[] {
@@ -152,7 +152,9 @@ function topicsOf(tasks: Task[]): TopicsSummary {
   }
 }
 
+/** Open and overdue or due today. A completed action awaiting review is never urgent. */
 function isUrgent(action: Action, now: DateTime): boolean {
+  if (!isOpenAction(action)) return false;
   const dueToday = action.due_by.some && action.due_by.val.setZone(now.zone).hasSame(now, "day");
   return dueToday || isOverdue(action, now);
 }
@@ -168,11 +170,11 @@ function rowOf(tasks: Task[], clock: Clock): TaskSessionRow {
   };
 }
 
-/** One row per session with an open task, in task order. */
+/** One row per session with an unreviewed task, in task order. */
 export function sessionRows(tasks: Task[], clock: Clock): TaskSessionRow[] {
   const bySession = new Map<Id, Task[]>();
   tasks
-    .filter(isOpenTask)
+    .filter(isUnreviewedTask)
     .forEach((task) => bySession.set(task.session.id, [...(bySession.get(task.session.id) ?? []), task]));
   return [...bySession.values()].map((group) => rowOf(group, clock));
 }

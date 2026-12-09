@@ -17,7 +17,7 @@ import { type DisplayRow, RowPhase, useSettlingRows } from "@/components/ui/dash
 import { TaskWindow } from "@/lib/briefing-window";
 import { type YourTasksState, YourTasksStateKind } from "@/lib/hooks/use-your-tasks";
 import { sessionStartIn } from "@/lib/session-window";
-import { type Task, type TaskInput, openTaskCount, sessionRows, windowSessions } from "@/lib/your-tasks";
+import { type Task, type TaskInput, sessionRows, unreviewedTaskCount, windowSessions } from "@/lib/your-tasks";
 import { cardLabel, headline, moreText, workThroughLabel } from "@/lib/your-tasks-copy";
 import { type Option, None, Some } from "@/types/option";
 
@@ -179,11 +179,11 @@ function YourTasksBody({ window, input, tasks, onOpen, held }: YourTasksBodyProp
   const sessions = useMemo(() => windowSessions(window, input), [window, input]);
   const windowSessionIds = useMemo(() => new Set(sessions.map((session) => session.id)), [sessions]);
   const rows = useMemo(() => sessionRows(tasks, input), [tasks, input]);
-  const openCount = openTaskCount(tasks);
+  const unreviewedCount = unreviewedTaskCount(tasks);
   const displayed = useSettlingRows(rows, windowSessionIds, held);
   const title = headline(
     window,
-    openCount,
+    unreviewedCount,
     sessions.map((session) => sessionStartIn(session.date, input.timezone))
   );
   // The last finished rows settle under the headline they had.
@@ -202,9 +202,9 @@ function YourTasksBody({ window, input, tasks, onOpen, held }: YourTasksBodyProp
               <h3 className="mt-2.5 text-subhead leading-[1.12] break-words">{shownTitle.val}</h3>
           <RowList rows={displayed.slice(0, VISIBLE_ROWS)} window={window} input={input} onOpen={onOpen} />
           <MoreSessions hidden={displayed.slice(VISIBLE_ROWS)} onOpen={onOpen} />
-          {openCount > 0 && (
+          {unreviewedCount > 0 && (
             <Button variant="secondary" className="mt-auto w-full min-h-11 sm:min-h-10" onClick={() => onOpen(None)}>
-              {workThroughLabel(openCount)}
+              {workThroughLabel(unreviewedCount)}
             </Button>
           )}
         </>

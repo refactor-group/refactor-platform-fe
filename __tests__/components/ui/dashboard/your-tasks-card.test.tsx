@@ -58,6 +58,7 @@ function action(id: string, due: string, overrides: Partial<Action> = {}): Actio
 }
 
 const PREV = session("prev", "2026-11-12T14:00:00");
+const REVIEWED = { updated_at: local("2026-11-10T09:00:00"), viewer_last_reviewed_at: Some(local("2026-11-18T09:00:00")) };
 
 function loaded(sessions: EnrichedCoachingSession[], actions: Action[] = []): YourTasksState {
   const input: TaskInput = {
@@ -195,16 +196,17 @@ describe("YourTasksCard", () => {
     expect(screen.getByText("Review 1 action due")).not.toHaveClass("text-warning-text");
   });
 
-  it("counts only open actions", () => {
+  it("counts only unreviewed actions", () => {
+    const reviewed = action("seen", "2026-11-17T12:00:00", REVIEWED);
     const completed = action("done", "2026-11-17T12:00:00", { status: ItemStatus.Completed });
-    renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00", "Alex", { topics: READY })], [completed, action("x", "2026-11-17T12:00:00")]));
+    renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00", "Alex", { topics: READY })], [reviewed, completed]));
     expect(screen.getByRole("heading")).toHaveTextContent("1 due before today's session");
-    expect(screen.getByText("Review 1 action due")).toBeInTheDocument();
+    expect(screen.getByText("Review 1 action due")).not.toHaveClass("text-warning-text");
     expect(screen.getByRole("button", { name: "Work through it" })).toBeInTheDocument();
   });
 
-  it("stays empty when the only action is completed", () => {
-    const completed = action("done", "2026-11-17T12:00:00", { status: ItemStatus.Completed });
+  it("stays empty when the only action is reviewed", () => {
+    const completed = action("done", "2026-11-17T12:00:00", { status: ItemStatus.Completed, ...REVIEWED });
     renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00", "Alex", { topics: READY })], [completed]));
     expect(screen.getByText("Nothing due today")).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
