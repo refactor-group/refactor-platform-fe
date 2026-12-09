@@ -91,17 +91,18 @@ const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 /**
  * Swap `handle` to change how the selected person's `/nearest` window answers
  * from then on. The carousel's one-either-side requests land in `activity` and
- * are always served.
+ * are always served; the Your tasks cards' requests for fewer people land in `yourTasks`.
  */
 type NearestControl = {
   requests: NearestRequest[]
   activity: NearestRequest[]
+  yourTasks: NearestRequest[]
   weekEdges: string[]
   handle: NearestHandler
 }
 
 async function setup(page: Page, context: Parameters<typeof setupAuthentication>[1]) {
-  const nearest: NearestControl = { requests: [], activity: [], weekEdges: [], handle: serveNearest }
+  const nearest: NearestControl = { requests: [], activity: [], yourTasks: [], weekEdges: [], handle: serveNearest }
   await page.clock.setFixedTime(NOW)
   await setupAuthentication(page, context)
   await mockCommonApiRoutes(page, { relationships: RELATIONSHIPS })
@@ -128,7 +129,8 @@ async function setup(page: Page, context: Parameters<typeof setupAuthentication>
       return serveNearest(route, relationshipId)
     }
     if (request.before === '1' && request.after === '1') {
-      nearest.activity.push(request)
+      const everyone = relationshipId.split(',').length === PEOPLE.length
+      ;(everyone ? nearest.activity : nearest.yourTasks).push(request)
       return serveNearest(route, relationshipId)
     }
     nearest.requests.push(request)
