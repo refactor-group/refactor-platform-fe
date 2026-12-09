@@ -21,6 +21,7 @@ export interface StepRailItem {
   value: string;
   done: boolean;
   current: boolean;
+  notice?: string;
 }
 
 export enum StepRailKind {
@@ -234,6 +235,16 @@ function StepMark({ done }: { done: boolean }) {
   );
 }
 
+function RowNotice({ notice }: { notice?: string }) {
+  if (notice === undefined) return null;
+  return (
+    <>
+      <span aria-hidden data-step-notice className="size-1.5 shrink-0 self-center rounded-full bg-brand" />
+      <span className="sr-only">, {notice}</span>
+    </>
+  );
+}
+
 type CurrentRef = RefObject<HTMLLIElement | null>;
 
 const ROW = "gap-2.5 rounded-lg p-2.5";
@@ -296,6 +307,7 @@ function RailRow({ step, currentId, currentRef }: { step: StepRailItem } & RowSc
           {step.value}
         </div>
       </div>
+      <RowNotice notice={step.notice} />
     </li>
   );
 }
@@ -324,6 +336,7 @@ function SelectableRailRow({
           {step.value}
         </span>
         {step.done && <span className="sr-only">, done</span>}
+        <RowNotice notice={step.notice} />
       </button>
     </li>
   );

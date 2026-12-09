@@ -431,6 +431,38 @@ describe("StepDialog flat rail", () => {
   });
 });
 
+describe("StepDialog rail notice", () => {
+  const noticeIn = (row: Element | null) => row?.querySelector("[data-step-notice]");
+  const noticeText = (row: Element | null) =>
+    Array.from(row?.querySelectorAll(".sr-only") ?? []).map((node) => node.textContent);
+
+  it("marks a grouped row with a hidden dot and a read notice, leaving others bare", () => {
+    viewport(true);
+    const [first, second] = GROUPS;
+    renderGrouped([
+      { ...first, steps: [first.steps[0], { ...first.steps[1], notice: "changed" }] },
+      second,
+    ]);
+    const marked = rowFor("Send Ehab the notes from Aug 11");
+    expect(noticeIn(marked)).toHaveAttribute("aria-hidden");
+    expect(noticeText(marked)).toContain(", changed");
+    expect(screen.getByText("Send Ehab the notes from Aug 11")).toHaveClass("truncate", "min-w-0", "flex-1");
+    expect(noticeIn(rowFor("Add topics"))).toBeNull();
+    expect(noticeText(rowFor("Add topics"))).not.toContain(", changed");
+  });
+
+  it("marks a flat row the same way", () => {
+    viewport(true);
+    renderDialog({ rail: flatRail([{ ...STEPS[0], notice: "changed" }, STEPS[1]]) });
+    const marked = rowFor("Ehab Badawi");
+    expect(noticeIn(marked)).toHaveAttribute("aria-hidden");
+    expect(noticeText(marked)).toContain(", changed");
+    expect(screen.getByText("Ehab Badawi").parentElement).toHaveClass("min-w-0", "flex-1");
+    expect(noticeIn(rowFor("Tuesday, August 18, 2:30 PM"))).toBeNull();
+    expect(noticeText(rowFor("Tuesday, August 18, 2:30 PM"))).not.toContain(", changed");
+  });
+});
+
 describe("StepDialog rail type sizes", () => {
   it("sets grouped headers larger than their rows, leaving flat rows as they were", () => {
     viewport(true);
