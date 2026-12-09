@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { type FocusEvent, useEffect, useMemo, useRef, useState } from "react";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CardError } from "@/components/ui/errors/card-error";
@@ -8,6 +8,7 @@ import {
   BriefingCard,
   BriefingCardLabel,
   BriefingCardTone,
+  FocusableBriefingCardLabel,
   PlaceholderBar,
 } from "@/components/ui/dashboard/briefing-card";
 import { YourTasksCardEmpty } from "@/components/ui/dashboard/your-tasks-card-empty";
@@ -154,6 +155,26 @@ function useLastSome<T>(value: Option<T>): Option<T> {
   return value.some ? value : last;
 }
 
+/** Moves focus to the card label when the focused control inside the card is removed. */
+function useKeepFocusInCard() {
+  const labelRef = useRef<HTMLParagraphElement>(null);
+  const focused = useRef<Option<Element>>(None);
+  useEffect(() => {
+    const active = document.activeElement;
+    const dropped = active === null || active === document.body;
+    if (dropped && focused.current.some && !focused.current.val.isConnected) labelRef.current?.focus();
+  });
+  const onFocus = (event: FocusEvent) => {
+    focused.current = Some(event.target);
+  };
+  // A removed control can still fire blur; only a move elsewhere clears the memory.
+  const onBlur = (event: FocusEvent<HTMLDivElement>) => {
+    const left = !event.currentTarget.contains(event.relatedTarget);
+    if (left && event.target.isConnected) focused.current = None;
+  };
+  return { labelRef, onFocus, onBlur };
+}
+
 function YourTasksBody({ window, input, tasks, onOpen, held }: YourTasksBodyProps) {
   const sessions = useMemo(() => windowSessions(window, input), [window, input]);
   const windowSessionIds = useMemo(() => new Set(sessions.map((session) => session.id)), [sessions]);
@@ -167,22 +188,27 @@ function YourTasksBody({ window, input, tasks, onOpen, held }: YourTasksBodyProp
   // The last finished rows settle under the headline they had.
   const shownTitle = useLastSome(title);
   const settling = displayed.some((display) => display.phase !== RowPhase.Live);
+  const { labelRef, onFocus, onBlur } = useKeepFocusInCard();
+  const empty = shownTitle.none || (title.none && !settling);
 
-  if (shownTitle.none || (title.none && !settling)) {
-    return <YourTasksCardEmpty window={window} sessionCount={sessions.length} />;
-  }
   return (
-    <>
-      <BriefingCardLabel text={cardLabel(window)} />
-      <h3 className="mt-2.5 text-subhead leading-[1.12] break-words">{shownTitle.val}</h3>
-      <RowList rows={displayed.slice(0, VISIBLE_ROWS)} window={window} input={input} onOpen={onOpen} />
-      <MoreSessions hidden={displayed.slice(VISIBLE_ROWS)} onOpen={onOpen} />
-      {tasks.length > 0 && (
-        <Button variant="secondary" className="mt-auto w-full min-h-11 sm:min-h-10" onClick={() => onOpen(None)}>
-          {workThroughLabel(tasks.length)}
-        </Button>
+    <div className="contents" onFocus={onFocus} onBlur={onBlur}>
+      <FocusableBriefingCardLabel ref={labelRef} text={cardLabel(window)} />
+      {empty ? (
+        <YourTasksCardEmpty window={window} sessionCount={sessions.length} />
+      ) : (
+        <>
+              <h3 className="mt-2.5 text-subhead leading-[1.12] break-words">{shownTitle.val}</h3>
+          <RowList rows={displayed.slice(0, VISIBLE_ROWS)} window={window} input={input} onOpen={onOpen} />
+          <MoreSessions hidden={displayed.slice(VISIBLE_ROWS)} onOpen={onOpen} />
+          {tasks.length > 0 && (
+            <Button variant="secondary" className="mt-auto w-full min-h-11 sm:min-h-10" onClick={() => onOpen(None)}>
+              {workThroughLabel(tasks.length)}
+            </Button>
+          )}
+        </>
       )}
-    </>
+    </div>
   );
 }
 
