@@ -82,6 +82,7 @@ interface StepDialogProps {
   railFooter?: ReactNode;
   stepTitle: string;
   stepSubline?: string;
+  sublineAdornment?: ReactNode;
   children: ReactNode;
   lead: StepDialogLead;
   position: StepPosition;
@@ -215,8 +216,14 @@ function StepArrow({ direction, onStep }: { direction: "prev" | "next"; onStep: 
   );
 }
 
-function StepSubline({ text }: { text: string }) {
-  return <p className="mt-2 text-sm text-ink-2">{text}</p>;
+function StepSubline({ text, adornment }: { text: string; adornment?: ReactNode }) {
+  if (!adornment) return <p className="mt-2 text-sm text-ink-2">{text}</p>;
+  return (
+    <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1">
+      <p className="text-sm text-ink-2">{text}</p>
+      {adornment}
+    </div>
+  );
 }
 
 // ─── Desktop: rail + pane ────────────────────────────────────────────
@@ -427,10 +434,11 @@ function StepHeading({
   desktop,
   stepTitle,
   stepSubline,
+  sublineAdornment,
   focusable,
   clamp,
   headingRef,
-}: Pick<StepDialogProps, "stepTitle" | "stepSubline"> & {
+}: Pick<StepDialogProps, "stepTitle" | "stepSubline" | "sublineAdornment"> & {
   desktop: boolean;
   focusable: boolean;
   clamp: boolean;
@@ -450,7 +458,7 @@ function StepHeading({
       >
         {stepTitle}
       </h2>
-      {stepSubline && <StepSubline text={stepSubline} />}
+      {stepSubline && <StepSubline text={stepSubline} adornment={sublineAdornment} />}
     </div>
   );
 }
@@ -692,6 +700,7 @@ function StepDialogContent({
           desktop={desktop}
           stepTitle={props.stepTitle}
           stepSubline={props.stepSubline}
+          sublineAdornment={props.sublineAdornment}
           focusable={focusKey.some}
           clamp={titleClamp}
           headingRef={headingRef}
