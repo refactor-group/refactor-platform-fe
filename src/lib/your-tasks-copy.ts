@@ -5,7 +5,7 @@ import { relativeStartText, shortDate, timeOfDay, weekdayDate, weekdayName, week
 import { NO_TOPICS_YET } from "@/lib/week-grid/card";
 import { type TaskSessionRow, type TopicsSummary, TopicsSummaryKind } from "@/lib/your-tasks";
 import { ChangeKind, type DoneStepState, DoneReason, type PendingChange } from "@/lib/your-tasks-dialog-state";
-import { countOf } from "@/types/general";
+import { type Id, countOf } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
 export function cardLabel(window: TaskWindow): string {
@@ -197,8 +197,25 @@ export function actionSubline(start: DateTime, today: boolean, first: string): s
 }
 
 const REOPEN = " Change the status to reopen it.";
+const ADD_YOURSELF = " Add yourself to reopen it.";
 
-export function doneHint(state: DoneStepState): string {
+function namesText(names: string[]): string {
+  return names.join(" and ");
+}
+
+/** `firstNames` are the assignees', in order. */
+export function reassignedHint(firstNames: string[]): string {
+  return firstNames.length === 0 ? `Nobody is assigned.${ADD_YOURSELF}` : `Reassigned to ${namesText(firstNames)}.${ADD_YOURSELF}`;
+}
+
+/** "You", "James", or "You and James"; None when nobody is assigned. */
+export function assigneesText(viewerAssigned: boolean, otherFirstNames: string[]): Option<string> {
+  const names = viewerAssigned ? ["You", ...otherFirstNames] : otherFirstNames;
+  return names.length === 0 ? None : Some(namesText(names));
+}
+
+/** `firstNamesOf` names a Reassigned step's assignees. */
+export function doneHint(state: DoneStepState, firstNamesOf: (ids: Id[]) => string[]): string {
   switch (state.reason) {
     case DoneReason.Prepared:
       return "Prepared.";
@@ -210,6 +227,8 @@ export function doneHint(state: DoneStepState): string {
       return `Closed.${REOPEN}`;
     case DoneReason.Moved:
       return `Moved to ${shortDate(state.movedTo)}.`;
+    case DoneReason.Reassigned:
+      return reassignedHint(firstNamesOf(state.assigneeIds));
     default: {
       const _exhaustive: never = state;
       throw new Error(`Unhandled done state: ${JSON.stringify(_exhaustive)}`);
@@ -225,6 +244,7 @@ export function saveErrorMessage(change: PendingChange): string {
     case ChangeKind.MarkPrepared:
       return change.text.some ? topicAddErrorMessage : "Couldn't mark this prepared";
     case ChangeKind.Status:
+    case ChangeKind.Assignees:
       return "Couldn't update the action";
     case ChangeKind.DueDate:
       return "Couldn't change the due date";
@@ -246,7 +266,7 @@ export function emptyTopicsText(first: string): string {
 export const actionFieldLabel = {
   status: "Status",
   due: "Due",
-  with: "With",
+  assignedTo: "Assigned to",
   goal: "Goal",
   from: "From",
 } as const;
@@ -255,15 +275,23 @@ export const fromSessionTooltip = "Open the session this action came from";
 export const changeDueLabel = "Change";
 export const dueTodayText = "Today";
 
-export function sinceText(date: DateTime): string {
-  return `since ${shortDate(date)}`;
+function calendarDaysSince(date: DateTime, now: DateTime): number {
+  return Math.round(now.startOf("day").diff(date.setZone(now.zone).startOf("day"), "days").days);
+}
+
+const SINCE_DATE_AFTER_DAYS = 30;
+
+/** Reads after the status pill: "since today", "for 11 days", or "since Aug 14", in calendar days in `now`'s zone. */
+export function statusDurationText(changedAt: DateTime, now: DateTime): string {
+  const days = calendarDaysSince(changedAt, now);
+  if (days <= 0) return "since today";
+  if (days > SINCE_DATE_AFTER_DAYS) return `since ${shortDate(changedAt.setZone(now.zone))}`;
+  return `for ${countOf(days, "day")}`;
 }
 
 /** "Fri, Aug 14 · 4 days overdue", counting calendar days in `now`'s zone. */
 export function overdueText(dueBy: DateTime, now: DateTime): string {
-  const due = dueBy.setZone(now.zone);
-  const days = Math.round(now.startOf("day").diff(due.startOf("day"), "days").days);
-  return `${weekdayDate(due)} · ${countOf(days, "day")} overdue`;
+  return `${weekdayDate(dueBy.setZone(now.zone))} · ${countOf(calendarDaysSince(dueBy, now), "day")} overdue`;
 }
 
 export function fromSessionText(date: DateTime): string {

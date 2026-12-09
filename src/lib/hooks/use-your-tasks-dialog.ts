@@ -21,6 +21,7 @@ import { CURRENT_WEEK, weekOffsetOf } from "@/lib/week-grid/week";
 import { type TaskInput, TaskKind, startOf } from "@/lib/your-tasks";
 import { saveErrorMessage, topicAddErrorMessage, topicSaveErrorMessage, tryAgainLabel } from "@/lib/your-tasks-copy";
 import {
+  type OwnWrite,
   type RailHeader,
   type StepView,
   adjacentStep,
@@ -36,6 +37,7 @@ import {
   snapshotSteps,
   stepViews,
   topicCountOf,
+  withOwnWrites,
 } from "@/lib/your-tasks-dialog-model";
 import {
   ChangeKind,
@@ -91,6 +93,7 @@ export interface YourTasksDialogModel {
   topicEdits: TopicEdits;
   onStatusChange: (status: ItemStatus) => void;
   onDueDateChange: (date: DateTime) => void;
+  onAssigneesChange: (assigneeIds: Id[]) => void;
 }
 
 type LoadedTasks = Extract<YourTasksState, { kind: YourTasksStateKind.Loaded }>;
@@ -222,6 +225,17 @@ function useLiveInput(request: YourTasksRequest): { live: Option<LiveInput>; tas
   return { live, tasks };
 }
 
+/** Keeps the dialog's own action writes visible once the viewer-scoped list drops them. */
+function useOwnWrites(listed: Option<LiveInput>) {
+  const [writes, setWrites] = useState<ReadonlyMap<Id, OwnWrite>>(new Map());
+  const live = useMemo<Option<LiveInput>>(
+    () => (listed.some ? Some({ ...listed.val, input: withOwnWrites(listed.val.input, writes) }) : listed),
+    [listed, writes]
+  );
+  const record = (write: OwnWrite) => setWrites((current) => new Map(current).set(write.action.id, write));
+  return { live, record };
+}
+
 function useSteps(request: YourTasksRequest, live: Option<LiveInput>, tasks: Option<LoadedTasks>) {
   const [snapshot, dispatch] = useReducer(stepsReducer, undefined, () => takeSnapshot(request, live, tasks));
   if (snapshot.none) {
@@ -331,16 +345,19 @@ interface SaverDeps {
   dispatch: (action: StepsAction) => void;
   clearDraft: (stepId: string) => void;
   onFailed: (stepId: string) => void;
+  recordWrite: (write: OwnWrite) => void;
 }
 
 /** Runs a Saving state's change, feeding the result back into the machine. */
-function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearDraft, onFailed }: SaverDeps) {
+function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearDraft, onFailed, recordWrite }: SaverDeps) {
   const { update: updateAction } = useActionMutation();
   const send = (step: DialogStep, event: StepEvent) => dispatch({ kind: StepsActionKind.Event, stepId: step.id, event });
 
-  const updateWith = (step: DialogStep, fields: Pick<Action, "status"> | Pick<Action, "due_by">) => {
-    const action = liveActionOf(latestViews(), step);
-    return fromPromise(() => updateAction(action.id, { ...action, ...fields }));
+  const updateWith = (step: DialogStep, fields: Pick<Action, "status"> | Pick<Action, "due_by"> | Pick<Action, "assignee_ids">) => {
+    const action: Action = { ...liveActionOf(latestViews(), step), ...fields };
+    return fromPromise(() => updateAction(action.id, action)).map(() =>
+      recordWrite({ relationshipId: step.session.coaching_relationship_id, action })
+    );
   };
 
   const runChange = (step: DialogStep, change: PendingChange): ResultAsync<void, unknown> => {
@@ -356,6 +373,8 @@ function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearD
         return updateWith(step, { status: change.status });
       case ChangeKind.DueDate:
         return updateWith(step, { due_by: Some(change.dueBy) });
+      case ChangeKind.Assignees:
+        return updateWith(step, { assignee_ids: change.assigneeIds });
       default: {
         const _exhaustive: never = change;
         throw new Error(`Unhandled change: ${JSON.stringify(_exhaustive)}`);
@@ -511,12 +530,15 @@ function dialogModelOf({ request, views, current, live, draft, advancing, handle
     topicEdits,
     onStatusChange: (status) => handlers.bodyChange({ kind: ChangeKind.Status, status }),
     onDueDateChange: (dueBy) => handlers.bodyChange({ kind: ChangeKind.DueDate, dueBy }),
+    onAssigneesChange: (assigneeIds) =>
+      handlers.bodyChange({ kind: ChangeKind.Assignees, assigneeIds, viewerId: input.viewerId }),
   };
 }
 
 /** The Your tasks dialog's state and side effects; None until its first usable input. */
 export function useYourTasksDialog(request: YourTasksRequest, onClose: () => void): Option<YourTasksDialogModel> {
-  const { live, tasks } = useLiveInput(request);
+  const { live: listed, tasks } = useLiveInput(request);
+  const { live, record: recordWrite } = useOwnWrites(listed);
   const { snapshot, dispatch } = useSteps(request, live, tasks);
   const [chosen, setChosen] = useState<Option<string>>(None);
   const currentId = chosen.some ? chosen : snapshot.some ? Some(snapshot.val.startId) : None;
@@ -528,7 +550,7 @@ export function useYourTasksDialog(request: YourTasksRequest, onClose: () => voi
   const latestStates = useLatest(snapshot.some ? snapshot.val.states : new Map<string, StepState>());
   const topics = useCoachingSessionTopicWrites();
   const refresh = useRefreshCoachingSessions();
-  const save = useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearDraft: draft.clearFor, onFailed: advance.cancelFor });
+  const save = useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearDraft: draft.clearFor, onFailed: advance.cancelFor, recordWrite });
 
   const current = views.find((view) => currentId.some && view.step.id === currentId.val);
   if (live.none || !current) return None;

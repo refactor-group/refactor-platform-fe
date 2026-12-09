@@ -20,6 +20,7 @@ import {
   sessionSnapshot,
   snapshotSteps,
   stepViews,
+  withOwnWrites,
 } from "@/lib/your-tasks-dialog-model";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import {
@@ -76,29 +77,44 @@ const [PREPARE, ACTION] = snapshotSteps([
 const markPrepared = (text: Option<string> = None): PendingChange => ({ kind: ChangeKind.MarkPrepared, text });
 const COMPLETE: PendingChange = { kind: ChangeKind.Status, status: ItemStatus.Completed };
 const DUE_CHANGE: PendingChange = { kind: ChangeKind.DueDate, dueBy: NEXT_WEEK };
+const assign = (assigneeIds: string[]): PendingChange => ({ kind: ChangeKind.Assignees, assigneeIds, viewerId: VIEWER });
+const REASSIGN = assign([OTHER]);
+const UNASSIGN_ALL = assign([]);
+const RE_ADD = assign([OTHER, VIEWER]);
 
 const saving = (change: PendingChange, acknowledged = false): StepState => ({ kind: StepStateKind.Saving, change, acknowledged });
 const failed = (change: PendingChange): StepState => ({ kind: StepStateKind.Failed, change });
-const done = (reason: Exclude<DoneReason, DoneReason.Moved>): StepState => ({ kind: StepStateKind.Done, reason });
+const done = (reason: Exclude<DoneReason, DoneReason.Moved | DoneReason.Reassigned>): StepState => ({
+  kind: StepStateKind.Done,
+  reason,
+});
+const reassigned = (assigneeIds: string[]): StepState => ({ kind: StepStateKind.Done, reason: DoneReason.Reassigned, assigneeIds });
 const moved = (movedTo: DateTime): StepState => ({ kind: StepStateKind.Done, reason: DoneReason.Moved, movedTo });
 const OPEN: StepState = { kind: StepStateKind.Open };
 const GONE: StepState = { kind: StepStateKind.Gone };
 
 type Facts = ReturnType<typeof liveFacts>;
-const present = (live: Action, stillDue: boolean): Facts => Some({ action: Some(live), stillDue });
+const present = (live: Action, stillDue: boolean): Facts =>
+  Some({ action: Some(live), stillDue, viewerAssigned: (live.assignee_ids ?? []).includes(VIEWER) });
 const liveEvent = (facts: Facts): StepEvent => ({ kind: StepEventKind.Live, facts });
 
 const EVENTS = {
   confirmText: { kind: StepEventKind.Confirm, pendingText: "Hiring plan" },
   confirmBlank: { kind: StepEventKind.Confirm, pendingText: "  " },
   bodyChange: { kind: StepEventKind.BodyChange, change: DUE_CHANGE },
+  bodyReassign: { kind: StepEventKind.BodyChange, change: REASSIGN },
+  bodyUnassignAll: { kind: StepEventKind.BodyChange, change: UNASSIGN_ALL },
+  bodyReAdd: { kind: StepEventKind.BodyChange, change: RE_ADD },
   saved: { kind: StepEventKind.Saved },
   saveFailed: { kind: StepEventKind.SaveFailed },
   retry: { kind: StepEventKind.Retry },
   liveGone: liveEvent(None),
-  livePrepare: liveEvent(Some({ action: None, stillDue: true })),
+  livePrepare: liveEvent(Some({ action: None, stillDue: true, viewerAssigned: true })),
   liveStillDue: liveEvent(present(action(), true)),
   liveCompleted: liveEvent(present(action({ status: ItemStatus.Completed }), false)),
+  liveReassigned: liveEvent(present(action({ assignee_ids: [OTHER] }), false)),
+  liveUnassigned: liveEvent(present(action({ assignee_ids: [] }), false)),
+  liveReAdded: liveEvent(present(action({ assignee_ids: [OTHER, VIEWER] }), true)),
 } satisfies Record<string, StepEvent>;
 type EventName = keyof typeof EVENTS;
 const EVENT_NAMES = Object.keys(EVENTS) as EventName[];
@@ -145,15 +161,26 @@ const ACTION_TABLE: Row = {
     done: done(DoneReason.Completed),
     failed: failed(COMPLETE),
     gone: GONE,
+    savingReassign: saving(REASSIGN),
+    savingReassignAcknowledged: saving(REASSIGN, true),
+    reassigned: reassigned([OTHER]),
+    nobodyAssigned: reassigned([]),
+    savingReAddAcknowledged: saving(RE_ADD, true),
+    failedReassign: failed(REASSIGN),
   },
   listed: {
     open: {
       confirmText: saving(COMPLETE),
       confirmBlank: saving(COMPLETE),
       bodyChange: saving(DUE_CHANGE),
+      bodyReassign: saving(REASSIGN),
+      bodyUnassignAll: saving(UNASSIGN_ALL),
+      bodyReAdd: saving(RE_ADD),
       liveGone: GONE,
       liveStillDue: OPEN,
       liveCompleted: done(DoneReason.Completed),
+      liveReassigned: reassigned([OTHER]),
+      liveUnassigned: reassigned([]),
     },
     saving: { saved: saving(COMPLETE, true), saveFailed: failed(COMPLETE), liveGone: GONE },
     savingAcknowledged: {
@@ -164,19 +191,75 @@ const ACTION_TABLE: Row = {
     },
     done: {
       bodyChange: saving(DUE_CHANGE),
+      bodyReassign: saving(REASSIGN),
+      bodyUnassignAll: saving(UNASSIGN_ALL),
+      bodyReAdd: saving(RE_ADD),
       liveGone: GONE,
       livePrepare: OPEN,
       liveStillDue: OPEN,
       liveCompleted: done(DoneReason.Completed),
+      liveReassigned: reassigned([OTHER]),
+      liveUnassigned: reassigned([]),
+      liveReAdded: OPEN,
     },
     failed: {
       confirmText: saving(COMPLETE),
       confirmBlank: saving(COMPLETE),
       bodyChange: saving(DUE_CHANGE),
+      bodyReassign: saving(REASSIGN),
+      bodyUnassignAll: saving(UNASSIGN_ALL),
+      bodyReAdd: saving(RE_ADD),
       retry: saving(COMPLETE),
       liveGone: GONE,
     },
     gone: {},
+    savingReassign: { saved: saving(REASSIGN, true), saveFailed: failed(REASSIGN), liveGone: GONE },
+    savingReassignAcknowledged: {
+      saveFailed: failed(REASSIGN),
+      liveGone: GONE,
+      livePrepare: OPEN,
+      liveReassigned: reassigned([OTHER]),
+    },
+    reassigned: {
+      bodyChange: saving(DUE_CHANGE),
+      bodyReassign: saving(REASSIGN),
+      bodyUnassignAll: saving(UNASSIGN_ALL),
+      bodyReAdd: saving(RE_ADD),
+      liveGone: GONE,
+      livePrepare: OPEN,
+      liveStillDue: OPEN,
+      liveCompleted: done(DoneReason.Completed),
+      liveUnassigned: reassigned([]),
+      liveReAdded: OPEN,
+    },
+    nobodyAssigned: {
+      bodyChange: saving(DUE_CHANGE),
+      bodyReassign: saving(REASSIGN),
+      bodyUnassignAll: saving(UNASSIGN_ALL),
+      bodyReAdd: saving(RE_ADD),
+      liveGone: GONE,
+      livePrepare: OPEN,
+      liveStillDue: OPEN,
+      liveCompleted: done(DoneReason.Completed),
+      liveReassigned: reassigned([OTHER]),
+      liveReAdded: OPEN,
+    },
+    savingReAddAcknowledged: {
+      saveFailed: failed(RE_ADD),
+      liveGone: GONE,
+      livePrepare: OPEN,
+      liveReAdded: OPEN,
+    },
+    failedReassign: {
+      confirmText: saving(COMPLETE),
+      confirmBlank: saving(COMPLETE),
+      bodyChange: saving(DUE_CHANGE),
+      bodyReassign: saving(REASSIGN),
+      bodyUnassignAll: saving(UNASSIGN_ALL),
+      bodyReAdd: saving(RE_ADD),
+      retry: saving(REASSIGN),
+      liveGone: GONE,
+    },
   },
 };
 
@@ -200,7 +283,7 @@ describe("stepTransition table", () => {
 describe("Prepare step", () => {
   it("starts done when the session was Ready at open", () => {
     const [step] = sessionSnapshot(S1, VIEWER);
-    expect(initialState(step, Some({ action: None, stillDue: true }))).toEqual(done(DoneReason.Prepared));
+    expect(initialState(step, Some({ action: None, stillDue: true, viewerAssigned: true }))).toEqual(done(DoneReason.Prepared));
   });
 });
 
@@ -213,7 +296,7 @@ describe("Action step", () => {
   });
 
   it("takes the done reason from the pending change while the action isn't loaded", () => {
-    const facts: Facts = Some({ action: None, stillDue: false });
+    const facts: Facts = Some({ action: None, stillDue: false, viewerAssigned: true });
     expect(stepTransition(ACTION, saving(DUE_CHANGE, true), liveEvent(facts))).toEqual(
       moved(NEXT_WEEK)
     );
@@ -238,8 +321,9 @@ describe("liveFacts", () => {
     expect(liveFacts(ACTION, input([S1], []))).toEqual(None);
   });
 
-  it("is Gone when the viewer is no longer assigned", () => {
-    expect(liveFacts(ACTION, input([S1], [action({ assignee_ids: ["coachee-1"] })]))).toEqual(None);
+  it("reads an action the viewer no longer holds as present but not due", () => {
+    const elsewhere = action({ assignee_ids: [OTHER] });
+    expect(liveFacts(ACTION, input([S1], [elsewhere]))).toEqual(present(elsewhere, false));
   });
 
   it("is Gone when the due date was cleared", () => {
@@ -250,6 +334,26 @@ describe("liveFacts", () => {
     expect(liveFacts(ACTION, input([S1], [action()]))).toEqual(present(action(), true));
     const onHold = action({ status: ItemStatus.OnHold });
     expect(liveFacts(ACTION, input([S1], [onHold]))).toEqual(present(onHold, false));
+  });
+});
+
+describe("withOwnWrites", () => {
+  const written = action({ assignee_ids: [OTHER] });
+  const writes = new Map([[written.id, { relationshipId: S1.coaching_relationship_id, action: written }]]);
+
+  it("supplies a written action the list no longer holds, so the step reads Reassigned rather than Gone", () => {
+    const overlaid = withOwnWrites(input([S1], []), writes);
+    expect(liveFacts(ACTION, overlaid)).toEqual(present(written, false));
+    expect(stepTransition(ACTION, OPEN, liveEvent(liveFacts(ACTION, overlaid)))).toEqual(reassigned([OTHER]));
+  });
+
+  it("prefers the listed action once the list holds it again", () => {
+    const listed = action({ assignee_ids: [OTHER, VIEWER] });
+    expect(liveFacts(ACTION, withOwnWrites(input([S1], [listed]), writes))).toEqual(present(listed, true));
+  });
+
+  it("leaves an action someone else reassigned Gone", () => {
+    expect(liveFacts(ACTION, withOwnWrites(input([S1], []), new Map()))).toEqual(None);
   });
 });
 
@@ -264,6 +368,12 @@ describe("isStepDone", () => {
     ["Failed", failed(COMPLETE), false],
     ["Saving Status InProgress", saving({ kind: ChangeKind.Status, status: ItemStatus.InProgress }), false],
     ["Saving DueDate", saving(DUE_CHANGE), false],
+    ["Reassigned", reassigned([OTHER]), true],
+    ["Nobody assigned", reassigned([]), true],
+    ["Saving reassign", saving(REASSIGN), true],
+    ["Saving unassign all", saving(UNASSIGN_ALL), true],
+    ["Saving re-add", saving(RE_ADD), false],
+    ["Failed reassign", failed(REASSIGN), false],
   ])("%s is %s", (_, state, expected) => {
     expect(isStepDone(state)).toBe(expected);
   });
@@ -500,6 +610,8 @@ describe("view model", () => {
       ["On hold", done(DoneReason.OnHold), "On hold. Change the status to reopen it."],
       ["Closed", done(DoneReason.Closed), "Closed. Change the status to reopen it."],
       ["Moved", moved(local("2026-08-25T09:00:00")), "Moved to Aug 25."],
+      ["Reassigned", reassigned([OTHER]), "Reassigned to Ehab. Add yourself to reopen it."],
+      ["Nobody assigned", reassigned([]), "Nobody is assigned. Add yourself to reopen it."],
     ])("Action Done %s hints exactly", (_, state, text) => {
       expect(leadFor(act(state), ctx, on)).toEqual(hint(text));
     });
@@ -508,6 +620,8 @@ describe("view model", () => {
       ["Completed", COMPLETE, "Completed. Change the status to reopen it."],
       ["Status WontDo", { kind: ChangeKind.Status, status: ItemStatus.WontDo }, "Closed. Change the status to reopen it."],
       ["Status OnHold", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "On hold. Change the status to reopen it."],
+      ["reassign", REASSIGN, "Reassigned to Ehab. Add yourself to reopen it."],
+      ["unassign all", UNASSIGN_ALL, "Nobody is assigned. Add yourself to reopen it."],
     ])("Action Saving %s hints its target", (_, change, text) => {
       expect(leadFor(act(saving(change)), ctx, on)).toEqual(hint(text));
     });
@@ -517,6 +631,8 @@ describe("view model", () => {
       ["Failed", failed(COMPLETE)],
       ["Saving Status InProgress", saving({ kind: ChangeKind.Status, status: ItemStatus.InProgress })],
       ["Saving DueDate", saving(DUE_CHANGE)],
+      ["Saving re-add", saving(RE_ADD)],
+      ["Failed reassign", failed(REASSIGN)],
     ])("Action %s confirms Mark completed", (_, state) => {
       expect(leadFor(act(state), ctx, on)).toEqual(MARK_COMPLETED);
     });

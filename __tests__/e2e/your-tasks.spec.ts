@@ -42,7 +42,14 @@ const topic = (id: string, sessionId: string, userId: string, body: string, crea
 })
 type Topic = ReturnType<typeof topic>
 
-const action = (id: string, sessionId: string, body: string, dueBy: string, goalId: string | null = null) => ({
+const action = (
+  id: string,
+  sessionId: string,
+  body: string,
+  dueBy: string,
+  goalId: string | null = null,
+  assigneeIds: string[] = [MOCK_USER_ID]
+) => ({
   id,
   coaching_session_id: sessionId,
   goal_id: goalId,
@@ -53,7 +60,7 @@ const action = (id: string, sessionId: string, body: string, dueBy: string, goal
   due_by: dueBy,
   created_at: '2026-08-11T20:30:00Z',
   updated_at: '2026-08-11T20:30:00Z',
-  assignee_ids: [MOCK_USER_ID],
+  assignee_ids: assigneeIds,
 })
 type Action = ReturnType<typeof action>
 
@@ -98,7 +105,7 @@ function seedBackend(): Backend {
     ]),
     actions: new Map(
       [
-        action('a1', EHAB_PREV.id, A1, '2026-08-14T17:00:00Z', GOAL.id),
+        action('a1', EHAB_PREV.id, A1, '2026-08-14T17:00:00Z', GOAL.id, [MOCK_USER_ID, 'user-ehab']),
         action('a2', EHAB_PREV.id, A2, '2026-08-18T17:00:00Z'),
         action('p1', PRIYA_PREV.id, P1, '2026-08-18T17:00:00Z'),
       ].map((a) => [a.id, a])
@@ -128,8 +135,9 @@ function sessionJson(seed: SessionSeed, backend: Backend) {
   }
 }
 
-function actionsByRelationship(backend: Backend) {
-  const all = [...backend.actions.values()]
+/** Like the backend, `assignee` keeps only actions assigned to that user. */
+function actionsByRelationship(backend: Backend, assignee: string | null) {
+  const all = [...backend.actions.values()].filter((a) => assignee === null || a.assignee_ids.includes(assignee))
   const of = (prev: SessionSeed) => all.filter((a) => a.coaching_session_id === prev.id)
   return { actions_by_relationship: { [EHAB.id]: of(EHAB_PREV), [PRIYA.id]: of(PRIYA_PREV) } }
 }
@@ -156,7 +164,7 @@ async function mockBackend(page: Page, backend: Backend) {
   )
   await page.route(
     (url) => url.pathname === '/organizations/org-1/coaching_relationships/actions',
-    (route) => route.fulfill(json(actionsByRelationship(backend)))
+    (route) => route.fulfill(json(actionsByRelationship(backend, new URL(route.request().url()).searchParams.get('assignee'))))
   )
   await page.route(
     (url) => SESSION_PATH.test(url.pathname),
@@ -208,7 +216,7 @@ async function mockBackend(page: Page, backend: Backend) {
       const body = request.postDataJSON()
       backend.puts.push({ id, body })
       if (backend.failPut.value) return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
-      const updated = { ...backend.actions.get(id)!, status: body.status }
+      const updated = { ...backend.actions.get(id)!, status: body.status, assignee_ids: body.assignee_ids }
       backend.actions.set(id, updated)
       return route.fulfill(json(updated))
     }
@@ -314,6 +322,34 @@ test.describe('Your tasks cards and dialog', () => {
     await expect(dialog(page).getByText(COMPLETED_HINT)).toBeVisible()
     expect(puts(backend, 'a2')).toHaveLength(2)
     expect(puts(backend, 'a2')[1].body).toMatchObject({ status: 'Completed' })
+  })
+
+  test('remove yourself from an action, then add yourself back', async ({ page, context, isMobile }) => {
+    await open(page, context)
+    await openFromEhab(page)
+    await goTo(page, A1)
+    await expect(dialog(page).getByText('You and Ehab', { exact: true })).toBeVisible()
+
+    await dialog(page).getByRole('button', { name: 'Assignees' }).click()
+    const removed = page.waitForRequest((r: Request) => r.method() === 'PUT' && r.url().endsWith('/actions/a1'))
+    const dropped = page.waitForResponse(
+      async (r) => r.url().includes('/coaching_relationships/actions?') && !(await r.text()).includes('"a1"')
+    )
+    await page.getByRole('option', { name: 'Test User' }).click()
+    expect((await removed).postDataJSON()).toMatchObject({ id: 'a1', assignee_ids: ['user-ehab'] })
+    await dropped
+
+    await expect(dialog(page).getByText('Reassigned to Ehab. Add yourself to reopen it.')).toBeVisible()
+    await page.clock.runFor(600)
+    await expect(stepHeading(page)).toHaveText(A1)
+    if (!isMobile) {
+      await expect(dialog(page).locator('button[aria-current="step"] [data-step-mark="done"]')).toBeVisible()
+    }
+
+    const readded = page.waitForRequest((r: Request) => r.method() === 'PUT' && r.url().endsWith('/actions/a1'))
+    await page.getByRole('option', { name: 'Test User' }).click()
+    expect((await readded).postDataJSON()).toMatchObject({ assignee_ids: ['user-ehab', MOCK_USER_ID] })
+    await expect(confirm(page, 'Mark completed')).toBeVisible()
   })
 
   test('Mark prepared with a draft', async ({ page, context }) => {

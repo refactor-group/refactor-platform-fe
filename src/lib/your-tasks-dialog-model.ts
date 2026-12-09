@@ -54,6 +54,22 @@ export interface StepView {
   action: Option<Action>;
 }
 
+export interface OwnWrite {
+  relationshipId: Id;
+  action: Action;
+}
+
+/** `input` plus the dialog's last write of each action the list no longer holds, e.g. one that removed the viewer. */
+export function withOwnWrites(input: TaskInput, writes: ReadonlyMap<Id, OwnWrite>): TaskInput {
+  if (writes.size === 0) return input;
+  const actionsByRelationship = new Map(input.actionsByRelationship);
+  writes.forEach(({ relationshipId, action }) => {
+    const listed = actionsByRelationship.get(relationshipId) ?? [];
+    if (!listed.some((candidate) => candidate.id === action.id)) actionsByRelationship.set(relationshipId, [...listed, action]);
+  });
+  return { ...input, actionsByRelationship };
+}
+
 function liveAction(step: DialogStep, session: EnrichedCoachingSession, input: TaskInput): Option<Action> {
   if (step.kind === TaskKind.Prepare) return None;
   const found = findAction(input, session, step.action.id);
@@ -108,6 +124,12 @@ export function personOf(session: EnrichedCoachingSession, viewerId: Id): Option
   if (other.none) return None;
   const { id, first_name, last_name } = other.val;
   return Some({ userId: id, first: first_name, initials: initialsOf(first_name, last_name), fullName: participantName(other.val) });
+}
+
+/** The first names of `ids` among the session's participants, in order. */
+export function firstNamesOf(session: EnrichedCoachingSession, ids: Id[]): string[] {
+  const participants = session.participants.some ? session.participants.val : [];
+  return ids.flatMap((id) => participants.find((p) => p.id === id)?.first_name ?? []);
 }
 
 function firstNameOf(session: EnrichedCoachingSession, viewerId: Id): string {
@@ -200,11 +222,13 @@ function confirmWith(label: string, onConfirm: () => void, disabled = false): St
   return { kind: "confirm", label, disabled, pending: false, onConfirm };
 }
 
-function prepareLead(state: StepState, ctx: LeadContext, confirm: () => void): StepDialogLead {
+type FirstNames = (ids: Id[]) => string[];
+
+function prepareLead(state: StepState, ctx: LeadContext, confirm: () => void, names: FirstNames): StepDialogLead {
   switch (state.kind) {
     case StepStateKind.Done:
     case StepStateKind.Saving:
-      return hint(doneHint({ kind: StepStateKind.Done, reason: DoneReason.Prepared }));
+      return hint(doneHint({ kind: StepStateKind.Done, reason: DoneReason.Prepared }, names));
     case StepStateKind.Open:
     case StepStateKind.Failed:
       return confirmWith(markPreparedLabel, confirm, ctx.topicCount === 0 && !ctx.draftHasText);
@@ -217,13 +241,13 @@ function prepareLead(state: StepState, ctx: LeadContext, confirm: () => void): S
   }
 }
 
-function actionLead(state: StepState, confirm: () => void): StepDialogLead {
+function actionLead(state: StepState, confirm: () => void, names: FirstNames): StepDialogLead {
   switch (state.kind) {
     case StepStateKind.Done:
-      return hint(doneHint(state));
+      return hint(doneHint(state, names));
     case StepStateKind.Saving: {
       const target = doneFromChange(state.change);
-      return isStepDone(state) && target.some ? hint(doneHint(target.val)) : confirmWith(markCompletedLabel, confirm);
+      return isStepDone(state) && target.some ? hint(doneHint(target.val, names)) : confirmWith(markCompletedLabel, confirm);
     }
     case StepStateKind.Open:
     case StepStateKind.Failed:
@@ -239,11 +263,12 @@ function actionLead(state: StepState, confirm: () => void): StepDialogLead {
 
 export function leadFor(view: StepView, ctx: LeadContext, on: LeadHandlers): StepDialogLead {
   if (ctx.allDone) return confirmWith(closeLabel, on.close);
+  const names = (ids: Id[]) => firstNamesOf(view.session, ids);
   switch (view.step.kind) {
     case TaskKind.Prepare:
-      return prepareLead(view.state, ctx, on.confirm);
+      return prepareLead(view.state, ctx, on.confirm, names);
     case TaskKind.ActionDue:
-      return actionLead(view.state, on.confirm);
+      return actionLead(view.state, on.confirm, names);
     default: {
       const _exhaustive: never = view.step;
       throw new Error(`Unhandled step: ${JSON.stringify(_exhaustive)}`);

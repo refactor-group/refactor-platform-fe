@@ -30,6 +30,10 @@ Living plan for the Your tasks build.
 | Button label | "Work through them" ("Work through it" for one) |
 | Seen topics | Recorded only when "Mark prepared" is pressed. Opening the step does not count |
 | Session rows on phones | Below `sm`: name alone on line 1; time, then the summary on line 2, wrapping between parts and never truncating; no chevron; avatar kept (Claude Design, Dec 8) |
+| Assigned to | The Action due card's With row becomes "Assigned to": the session page's `AssigneePickerPopover`, then the names ("You", "James", "You and James"; none when unassigned). It saves with the session page's action update (Claude Design, 2026-12-09) |
+| Removing yourself | The step counts as done and the dialog stays. Hint: "Reassigned to {names}. Add yourself to reopen it." or "Nobody is assigned. Add yourself to reopen it."; adding yourself back reopens it. The dialog keeps its own last write of an action the viewer-scoped list drops, so the step reads Reassigned, not Gone. Someone else removing you still reads Gone (Claude Design, 2026-12-09) |
+| Status duration | After the status pill: "since today", "for 1 day", "for {n} days" up to 30, then "since {MMM d}", in calendar days in the user's zone (Claude Design, 2026-12-09) |
+| Picker rows on phones | At least 44px tall below `sm` (`min-h-11 sm:min-h-9`), on the session page too (Claude Design, 2026-12-09) |
 
 README points settled by reading it closely:
 
@@ -412,6 +416,7 @@ One phase is one commit. A fresh implementer builds each phase, and the overseer
 | 3d | Dialog hook: snapshot at open, feeding events into `stepTransition` (clicks, save results, live data), toasts, the 600ms advance | 3 | done `a14028ec` + `6c92d901` + `5a9173e7`, approved |
 | 3e | View, both step bodies, host, card wiring, phone | 3 | done `b3df4c77` + `ff00b385` + integration test, approved |
 | 3f | Mocked e2e `your-tasks.spec.ts` (cards and dialog) | 3 | done, 13 passed / 1 skipped (phone-only on chromium); found the toast-closes-dialog bug fixed in #604 `b382c012`, approved |
+| 3k | Assigned to in the Action due card, Reassigned done reason with the own-write overlay, status duration, picker phone rows | 3 | |
 | 4a | Prepare pill opens the one-step dialog; its e2e cases; updates to the week grid plan and test plan | 4 | |
 | — | Overseer: run the manual plan against the real backend, take light, dark and phone screenshots, open draft PRs | all | |
 

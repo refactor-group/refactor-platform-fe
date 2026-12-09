@@ -5,8 +5,8 @@ import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { DateTime } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
-import { PersonAvatar } from "@/components/ui/avatar";
-import { DueDatePicker } from "@/components/ui/coaching-sessions/action-card-parts";
+import { AssigneePickerPopover, DueDatePicker, resolveAssignees } from "@/components/ui/coaching-sessions/action-card-parts";
+import { NonMemberIdsProvider } from "@/components/ui/coaching-sessions/non-member-ids-context";
 import { PlaceholderBar } from "@/components/ui/dashboard/briefing-card";
 import { ActionStatusControl } from "@/components/ui/status/action-status-control";
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
@@ -14,16 +14,18 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { isOverdue } from "@/lib/actions-due";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
 import { useGoal } from "@/lib/api/goals";
+import { Seat, nonMemberIds, participantName, seatParticipant } from "@/lib/participants";
 import { sessionStartIn, weekdayDate } from "@/lib/session-window";
-import { personOf } from "@/lib/your-tasks-dialog-model";
+import { firstNamesOf } from "@/lib/your-tasks-dialog-model";
 import {
   actionFieldLabel,
+  assigneesText,
   changeDueLabel,
   dueTodayText,
   fromSessionText,
   fromSessionTooltip,
   overdueText,
-  sinceText,
+  statusDurationText,
 } from "@/lib/your-tasks-copy";
 import type { Action } from "@/types/action";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
@@ -87,17 +89,19 @@ function LinkRow({ label, href, text, placeholderWidth, tooltip, onClose }: Link
 
 interface StatusRowProps {
   action: Action;
-  timezone: string;
+  now: DateTime;
   onStatusChange: (status: ItemStatus) => void;
 }
 
-function StatusRow({ action, timezone, onStatusChange }: StatusRowProps) {
+function SupportingText({ children }: { children: ReactNode }) {
+  return <span className="truncate text-sm tabular-nums text-muted-foreground">{children}</span>;
+}
+
+function StatusRow({ action, now, onStatusChange }: StatusRowProps) {
   return (
     <FieldRow label={actionFieldLabel.status}>
       <ActionStatusControl status={action.status} onStatusChange={onStatusChange} />
-      <span className="truncate text-sm tabular-nums text-muted-foreground">
-        {sinceText(action.status_changed_at.setZone(timezone))}
-      </span>
+      <SupportingText>{statusDurationText(action.status_changed_at, now)}</SupportingText>
     </FieldRow>
   );
 }
@@ -143,14 +147,46 @@ function DueRow({ action, dueBy, done, now, locale, onDueDateChange }: DueRowPro
   );
 }
 
-function WithRow({ session, viewerId }: { session: EnrichedCoachingSession; viewerId: Id }) {
-  const person = personOf(session, viewerId);
-  if (person.none) return null;
-  const { userId, initials, fullName } = person.val;
+interface AssigneesRowProps {
+  action: Action;
+  session: EnrichedCoachingSession;
+  viewerId: Id;
+  onAssigneesChange: (assigneeIds: Id[]) => void;
+}
+
+function AssigneesRow({ action, session, viewerId, onAssigneesChange }: AssigneesRowProps) {
+  const { relationship, participants } = session;
+  if (!relationship || participants.none) return null;
+  const rel = { ...relationship, participants: participants.val };
+  const coach = seatParticipant(rel, Seat.Coach);
+  const coachee = seatParticipant(rel, Seat.Coachee);
+  const assigneeIds = action.assignee_ids ?? [];
+  const { allAssignees, resolvedAssignees } = resolveAssignees(
+    assigneeIds,
+    coach.id,
+    participantName(coach),
+    coachee.id,
+    participantName(coachee)
+  );
+  const toggle = (id: Id) =>
+    onAssigneesChange(assigneeIds.includes(id) ? assigneeIds.filter((a) => a !== id) : [...assigneeIds, id]);
+  const names = assigneesText(
+    assigneeIds.includes(viewerId),
+    firstNamesOf(session, assigneeIds.filter((id) => id !== viewerId))
+  );
   return (
-    <FieldRow label={actionFieldLabel.with}>
-      <PersonAvatar userId={userId} initials={initials} size={26} />
-      <span className="truncate text-sm text-foreground">{fullName}</span>
+    <FieldRow label={actionFieldLabel.assignedTo}>
+      <TooltipProvider delayDuration={300}>
+        <NonMemberIdsProvider ids={nonMemberIds(rel)}>
+          <AssigneePickerPopover
+            allAssignees={allAssignees}
+            resolvedAssignees={resolvedAssignees}
+            assigneeIds={assigneeIds}
+            onToggle={toggle}
+          />
+        </NonMemberIdsProvider>
+      </TooltipProvider>
+      {names.some && <SupportingText>{names.val}</SupportingText>}
     </FieldRow>
   );
 }
@@ -193,6 +229,7 @@ interface YourTasksActionStepProps {
   now: DateTime;
   onStatusChange: (status: ItemStatus) => void;
   onDueDateChange: (date: DateTime) => void;
+  onAssigneesChange: (assigneeIds: Id[]) => void;
   viewerId: Id;
   timezone: string;
   locale: string;
@@ -207,6 +244,7 @@ export function YourTasksActionStep({
   now,
   onStatusChange,
   onDueDateChange,
+  onAssigneesChange,
   viewerId,
   timezone,
   locale,
@@ -214,7 +252,7 @@ export function YourTasksActionStep({
 }: YourTasksActionStepProps) {
   return (
     <div className="divide-y divide-hairline rounded-xl border bg-card">
-      <StatusRow action={action} timezone={timezone} onStatusChange={onStatusChange} />
+      <StatusRow action={action} now={now} onStatusChange={onStatusChange} />
       {action.due_by.some && (
         <DueRow
           action={action}
@@ -225,7 +263,7 @@ export function YourTasksActionStep({
           onDueDateChange={onDueDateChange}
         />
       )}
-      <WithRow session={session} viewerId={viewerId} />
+      <AssigneesRow action={action} session={session} viewerId={viewerId} onAssigneesChange={onAssigneesChange} />
       {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={session.id} onClose={onClose} />}
       <FromRow sourceId={action.coaching_session_id} timezone={timezone} onClose={onClose} />
     </div>

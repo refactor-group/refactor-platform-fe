@@ -25,21 +25,25 @@ export enum DoneReason {
   OnHold = "on_hold",
   Closed = "closed",
   Moved = "moved",
+  Reassigned = "reassigned",
 }
 
-export type SettledReason = Exclude<DoneReason, DoneReason.Moved>;
+export type SettledReason = Exclude<DoneReason, DoneReason.Moved | DoneReason.Reassigned>;
+type StatusReason = Exclude<DoneReason, DoneReason.Reassigned>;
 
 export enum ChangeKind {
   MarkPrepared = "mark_prepared",
   Status = "status",
   DueDate = "due_date",
+  Assignees = "assignees",
 }
 
 export type PendingChange =
   /** `text`: a topic to add before marking viewed. */
   | { kind: ChangeKind.MarkPrepared; text: Option<string> }
   | { kind: ChangeKind.Status; status: ItemStatus }
-  | { kind: ChangeKind.DueDate; dueBy: DateTime };
+  | { kind: ChangeKind.DueDate; dueBy: DateTime }
+  | { kind: ChangeKind.Assignees; assigneeIds: Id[]; viewerId: Id };
 
 export type StepState =
   | { kind: StepStateKind.Open }
@@ -47,6 +51,7 @@ export type StepState =
   | { kind: StepStateKind.Saving; change: PendingChange; acknowledged: boolean }
   | { kind: StepStateKind.Done; reason: SettledReason }
   | { kind: StepStateKind.Done; reason: DoneReason.Moved; movedTo: DateTime }
+  | { kind: StepStateKind.Done; reason: DoneReason.Reassigned; assigneeIds: Id[] }
   | { kind: StepStateKind.Failed; change: PendingChange }
   | { kind: StepStateKind.Gone };
 
@@ -66,6 +71,7 @@ export function findAction(input: TaskInput, session: EnrichedCoachingSession, a
 interface Live {
   action: Option<Action>;
   stillDue: boolean;
+  viewerAssigned: boolean;
 }
 
 /** None when the step's session or action is gone. */
@@ -74,11 +80,12 @@ export function liveFacts(step: DialogStep, input: TaskInput): Option<Live> {
   if (!session) return None;
   switch (step.kind) {
     case TaskKind.Prepare:
-      return Some({ action: None, stillDue: true });
+      return Some({ action: None, stillDue: true, viewerAssigned: true });
     case TaskKind.ActionDue: {
       const action = findAction(input, session, step.action.id);
-      if (action.none || !isAssignedTo(action.val, input.viewerId) || action.val.due_by.none) return None;
-      return Some({ action, stillDue: isActionDueAt(action.val, session, input) });
+      if (action.none || action.val.due_by.none) return None;
+      const viewerAssigned = isAssignedTo(action.val, input.viewerId);
+      return Some({ action, stillDue: isActionDueAt(action.val, session, input), viewerAssigned });
     }
     default: {
       const _exhaustive: never = step;
@@ -117,6 +124,10 @@ function moved(movedTo: DateTime): DoneStepState {
   return { kind: StepStateKind.Done, reason: DoneReason.Moved, movedTo };
 }
 
+function reassigned(assigneeIds: Id[]): DoneStepState {
+  return { kind: StepStateKind.Done, reason: DoneReason.Reassigned, assigneeIds };
+}
+
 function saving(change: PendingChange): StepState {
   return { kind: StepStateKind.Saving, change, acknowledged: false };
 }
@@ -127,12 +138,12 @@ export function initialState(step: DialogStep, facts: Option<Live>): StepState {
   return OPEN;
 }
 
-function doneOf(reason: DoneReason, dueBy: Option<DateTime>): Option<DoneStepState> {
+function doneOf(reason: StatusReason, dueBy: Option<DateTime>): Option<DoneStepState> {
   if (reason !== DoneReason.Moved) return Some(done(reason));
   return dueBy.some ? Some(moved(dueBy.val)) : None;
 }
 
-function doneReasonOf(action: Pick<Action, "status">): DoneReason {
+function doneReasonOf(action: Pick<Action, "status">): StatusReason {
   switch (action.status) {
     case ItemStatus.Completed:
       return DoneReason.Completed;
@@ -158,6 +169,8 @@ export function doneFromChange(change: PendingChange): Option<DoneStepState> {
       return doneOf(doneReasonOf(change), None);
     case ChangeKind.DueDate:
       return Some(moved(change.dueBy));
+    case ChangeKind.Assignees:
+      return change.assigneeIds.includes(change.viewerId) ? None : Some(reassigned(change.assigneeIds));
     default: {
       const _exhaustive: never = change;
       throw new Error(`Unhandled change: ${JSON.stringify(_exhaustive)}`);
@@ -173,6 +186,8 @@ function agrees(change: PendingChange, action: Action): boolean {
       return action.status === change.status;
     case ChangeKind.DueDate:
       return action.due_by.some && action.due_by.val.setZone(change.dueBy.zone).hasSame(change.dueBy, "day");
+    case ChangeKind.Assignees:
+      return sameIds(action.assignee_ids ?? [], change.assigneeIds);
     default: {
       const _exhaustive: never = change;
       throw new Error(`Unhandled change: ${JSON.stringify(_exhaustive)}`);
@@ -180,16 +195,26 @@ function agrees(change: PendingChange, action: Action): boolean {
   }
 }
 
+function sameIds(a: Id[], b: Id[]): boolean {
+  return a.length === b.length && a.every((id) => b.includes(id));
+}
+
 function sameDone(a: StepState, b: StepState): boolean {
   if (a.kind !== StepStateKind.Done || b.kind !== StepStateKind.Done) return false;
   if (a.reason === DoneReason.Moved && b.reason === DoneReason.Moved) return a.movedTo.equals(b.movedTo);
+  if (a.reason === DoneReason.Reassigned && b.reason === DoneReason.Reassigned) return sameIds(a.assigneeIds, b.assigneeIds);
   return a.reason === b.reason;
+}
+
+function liveDoneOf(action: Action, viewerAssigned: boolean): Option<DoneStepState> {
+  if (!viewerAssigned) return Some(reassigned(action.assignee_ids ?? []));
+  return doneOf(doneReasonOf(action), action.due_by);
 }
 
 function settle(state: StepState, facts: Live, fallback: Option<PendingChange>): StepState {
   if (facts.stillDue) return state.kind === StepStateKind.Open ? state : OPEN;
   const next = facts.action.some
-    ? doneOf(doneReasonOf(facts.action.val), facts.action.val.due_by)
+    ? liveDoneOf(facts.action.val, facts.viewerAssigned)
     : fallback.some
       ? doneFromChange(fallback.val)
       : None;
