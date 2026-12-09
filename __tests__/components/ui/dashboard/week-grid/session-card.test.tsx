@@ -126,6 +126,26 @@ describe("SessionCard", () => {
     expect(onPrepare).toHaveBeenCalledTimes(1);
   });
 
+  it("names the Prepare button for the person", () => {
+    const { card } = renderCard(view("2026-08-19T15:00:00", 0));
+    expect(within(card).getByRole("button", { name: "Prepare for Alex Chen" })).toHaveTextContent("Prepare");
+  });
+
+  it("links Prepare to the session page on an upcoming card without a Prepare handler", () => {
+    render(<SessionCard view={view("2026-08-19T15:00:00", 0)} onAction={vi.fn()} onOpen={vi.fn()} />);
+    const card = screen.getByTestId("session-card-s-1");
+    expect(within(card).queryByRole("button", { name: /Prepare/ })).not.toBeInTheDocument();
+    expect(within(card).getByRole("link", { name: "Prepare for Alex Chen" })).toHaveAttribute(
+      "href",
+      "/coaching-sessions/s-1"
+    );
+  });
+
+  it("names the Ready link for the person", () => {
+    const { card } = renderCard(view("2026-08-19T15:00:00", 3));
+    expect(within(card).getByRole("link", { name: "Ready for Alex Chen" })).toHaveTextContent("Ready");
+  });
+
   it("links Prepare to the session page once the session has started", () => {
     const { card, onPrepare } = renderCard(view("2026-08-18T18:25:00", 0));
     const prepare = within(card).getByRole("link", { name: /Prepare/ });

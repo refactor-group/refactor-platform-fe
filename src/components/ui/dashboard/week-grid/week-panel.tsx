@@ -145,11 +145,11 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
     () => ({
       onAction: run,
       onOpen: (view) => run(SessionAction.OpenSession, view.session),
-      onPrepare: (view) => openPrepare(view.session),
       onHighlightEnd: clearHighlight,
+      ...(!readOnly && { onPrepare: (view: CardView) => openPrepare(view.session) }),
       ...(canSchedule && { onMove: (view: CardView) => setMoveTarget(Some(view)) }),
     }),
-    [run, openPrepare, canSchedule, clearHighlight]
+    [run, openPrepare, readOnly, canSchedule, clearHighlight]
   );
 
   const hours = useWorkingHours();

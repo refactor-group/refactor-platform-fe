@@ -238,13 +238,21 @@ Use a session from earlier today that has already ended.
 
 Click **Prepare** on A's card.
 
-**Pass:** the one-step Prepare dialog opens for A's session; neither the reschedule dialog nor a drag starts.
+**Pass:**
+- The one-step Prepare dialog opens for A's session; neither the reschedule dialog nor a drag starts.
+- Screen readers announce the pill as "Prepare for {name}".
 
-A session that has started keeps its Prepare pill as a link to the session page.
+### Case 3.1b: a session under way
+
+**Setup:** a session already under way with no topics.
+
+Click **Prepare** on its card.
+
+**Pass:** the session page opens and no dialog appears.
 
 ### Case 3.2: becoming Ready
 
-Add a topic to A's session on that page, then go back to the dashboard.
+Add a topic in the Prepare dialog that 3.1 opened, then close it.
 
 **Pass:** A's card now reads "1 topic" and **✓ Ready**.
 

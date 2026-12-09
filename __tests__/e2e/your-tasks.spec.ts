@@ -418,13 +418,13 @@ test.describe('Week grid Prepare pill', () => {
 
   test('an upcoming session opens the one-step dialog', async ({ page, context }) => {
     await openGrid(page, context)
-    await sessionCard(page, PRIYA_TODAY).getByRole('button', { name: 'Prepare' }).click()
+    await sessionCard(page, PRIYA_TODAY).getByRole('button', { name: 'Prepare for Priya Shah' }).click()
     await expectOneStepDialog(page)
   })
 
   test('a session under way opens the session page', async ({ page, context }) => {
     await openGrid(page, context)
-    const prepare = sessionCard(page, PRIYA_NOW).getByRole('link', { name: 'Prepare' })
+    const prepare = sessionCard(page, PRIYA_NOW).getByRole('link', { name: 'Prepare for Priya Shah' })
     await expect(prepare).toHaveAttribute('href', `/coaching-sessions/${PRIYA_NOW.id}`)
     await prepare.click()
     await page.waitForURL(`**/coaching-sessions/${PRIYA_NOW.id}`)
@@ -433,7 +433,7 @@ test.describe('Week grid Prepare pill', () => {
   test('next week, an upcoming session opens the one-step dialog', async ({ page, context }) => {
     await openGrid(page, context)
     await page.getByRole('button', { name: 'Next week' }).click()
-    await sessionCard(page, PRIYA_NEXT_WEEK).getByRole('button', { name: 'Prepare' }).click()
+    await sessionCard(page, PRIYA_NEXT_WEEK).getByRole('button', { name: 'Prepare for Priya Shah' }).click()
     await expectOneStepDialog(page)
   })
 })

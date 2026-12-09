@@ -474,6 +474,17 @@ describe("WeekPanel card clicks", () => {
     expect(run).not.toHaveBeenCalled();
   });
 
+  it("keeps Prepare a link to the session page on a read-only week", () => {
+    result = { ...result, isError: true };
+    renderPanel();
+    const card = screen.getByTestId("session-card-thursday");
+    expect(within(card).queryByRole("button", { name: /Prepare/ })).not.toBeInTheDocument();
+    const prepare = within(card).getByRole("link", { name: /Prepare/ });
+    expect(prepare).toHaveAttribute("href", `/coaching-sessions/${THURSDAY.id}`);
+    fireEvent.click(prepare);
+    expect(openSession).not.toHaveBeenCalled();
+  });
+
   it("never reschedules or shows a toast on a click", () => {
     renderPanel();
     fireEvent.click(screen.getByTestId("session-card-thursday"));

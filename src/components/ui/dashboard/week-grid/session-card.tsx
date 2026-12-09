@@ -24,7 +24,7 @@ import { SessionCardMenu, type OnSessionAction } from "./session-card-menu";
 export interface SessionCardHandlers {
   onAction: OnSessionAction;
   onOpen: (view: CardView) => void;
-  onPrepare: (view: CardView) => void;
+  onPrepare?: (view: CardView) => void;
   onMove?: (view: CardView) => void;
   onHighlightEnd?: () => void;
 }
@@ -264,15 +264,18 @@ function pillClass(tone: PillTone): string {
 function CardFooterPill({
   sessionId,
   tone,
+  label,
   children,
 }: {
   sessionId: string;
   tone: PillTone;
+  label: string;
   children: ReactNode;
 }) {
   return (
     <Link
       href={`/coaching-sessions/${sessionId}`}
+      aria-label={label}
       onClick={stopPropagation}
       onKeyDown={stopPropagation}
       className={pillClass(tone)}
@@ -283,10 +286,13 @@ function CardFooterPill({
   );
 }
 
-function PreparePill({ view, onPrepare }: { view: CardView; onPrepare: (view: CardView) => void }) {
-  if (view.started) {
+type PrepareHandler = SessionCardHandlers["onPrepare"];
+
+function PreparePill({ view, onPrepare }: { view: CardView; onPrepare: PrepareHandler }) {
+  const label = `Prepare for ${view.name}`;
+  if (view.started || !onPrepare) {
     return (
-      <CardFooterPill sessionId={view.session.id} tone={PillTone.Neutral}>
+      <CardFooterPill sessionId={view.session.id} tone={PillTone.Neutral} label={label}>
         Prepare
       </CardFooterPill>
     );
@@ -294,6 +300,7 @@ function PreparePill({ view, onPrepare }: { view: CardView; onPrepare: (view: Ca
   return (
     <button
       type="button"
+      aria-label={label}
       onClick={(e) => {
         e.stopPropagation();
         onPrepare(view);
@@ -307,11 +314,11 @@ function PreparePill({ view, onPrepare }: { view: CardView; onPrepare: (view: Ca
   );
 }
 
-function CardFooterLine({ view, onPrepare }: { view: CardView; onPrepare: (view: CardView) => void }) {
+function CardFooterLine({ view, onPrepare }: { view: CardView; onPrepare: PrepareHandler }) {
   switch (view.footer) {
     case CardFooter.Ready:
       return (
-        <CardFooterPill sessionId={view.session.id} tone={PillTone.Positive}>
+        <CardFooterPill sessionId={view.session.id} tone={PillTone.Positive} label={`Ready for ${view.name}`}>
           <Check className="h-3 w-3" aria-hidden />
           Ready
         </CardFooterPill>
