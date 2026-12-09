@@ -81,7 +81,12 @@ const COMPLETE: PendingChange = { kind: ChangeKind.Status, status: ItemStatus.Co
 const DUE_CHANGE: PendingChange = { kind: ChangeKind.DueDate, dueBy: NEXT_WEEK };
 const REASSIGN: PendingChange = { kind: ChangeKind.Assignees, assigneeIds: [OTHER] };
 
-const saving = (change: PendingChange, acknowledged = false): StepState => ({ kind: StepStateKind.Saving, change, acknowledged });
+const saving = (change: PendingChange, acknowledged = false, queued: Option<PendingChange> = None): StepState => ({
+  kind: StepStateKind.Saving,
+  change,
+  acknowledged,
+  queued,
+});
 const failed = (change: PendingChange): StepState => ({ kind: StepStateKind.Failed, change });
 const REVIEWED: StepState = { kind: StepStateKind.Done };
 const OPEN: StepState = { kind: StepStateKind.Open };
@@ -100,7 +105,7 @@ const changedAfterReview = (a: Action): Action => ({
 
 type Facts = ReturnType<typeof liveFacts>;
 const present = (live: Action, stillDue: boolean): Facts => Some({ action: Some(live), stillDue });
-const liveEvent = (facts: Facts): StepEvent => ({ kind: StepEventKind.Live, facts });
+const liveEvent = (facts: Facts, fresh = false): StepEvent => ({ kind: StepEventKind.Live, facts, fresh });
 const MOVED_AWAY = action({ due_by: Some(NEXT_WEEK) });
 
 const EVENTS = {
@@ -123,6 +128,8 @@ const EVENTS = {
   liveCompletedReviewed: liveEvent(present(reviewed(action({ status: ItemStatus.Completed })), true)),
   liveLeftReviewed: liveEvent(present(reviewed(MOVED_AWAY), false)),
   liveLeftUnreviewed: liveEvent(present(MOVED_AWAY, false)),
+  freshUnreviewed: liveEvent(present(action(), true), true),
+  freshReviewed: liveEvent(present(reviewed(action()), true), true),
 } satisfies Record<string, StepEvent>;
 type EventName = keyof typeof EVENTS;
 const EVENT_NAMES = Object.keys(EVENTS) as EventName[];
@@ -167,12 +174,21 @@ const BODY_WRITES = {
   bodyReassign: saving(REASSIGN),
 };
 
+/** A body change while Saving waits behind the current write. */
+const queuedBehind = (change: PendingChange, acknowledged: boolean) => ({
+  bodyChange: saving(change, acknowledged, Some(DUE_CHANGE)),
+  bodyStatus: saving(change, acknowledged, Some(COMPLETE)),
+  bodyReassign: saving(change, acknowledged, Some(REASSIGN)),
+});
+
 const ACTION_TABLE: Row = {
   states: {
     open: OPEN,
     saving: saving(MARK_REVIEWED),
     savingAcknowledged: saving(MARK_REVIEWED, true),
     savingStatusAcknowledged: saving(COMPLETE, true),
+    savingQueued: saving(COMPLETE, false, Some(DUE_CHANGE)),
+    savingAcknowledgedQueued: saving(COMPLETE, true, Some(DUE_CHANGE)),
     done: REVIEWED,
     failed: failed(MARK_REVIEWED),
     gone: GONE,
@@ -186,9 +202,16 @@ const ACTION_TABLE: Row = {
       liveCompletedReviewed: REVIEWED,
       liveLeftReviewed: GONE,
       liveLeftUnreviewed: GONE,
+      freshReviewed: REVIEWED,
     },
-    saving: { saved: saving(MARK_REVIEWED, true), saveFailed: failed(MARK_REVIEWED), liveGone: GONE },
+    saving: {
+      ...queuedBehind(MARK_REVIEWED, false),
+      saved: saving(MARK_REVIEWED, true),
+      saveFailed: failed(MARK_REVIEWED),
+      liveGone: GONE,
+    },
     savingAcknowledged: {
+      ...queuedBehind(MARK_REVIEWED, true),
       saveFailed: failed(MARK_REVIEWED),
       liveGone: GONE,
       liveReviewed: REVIEWED,
@@ -200,13 +223,34 @@ const ACTION_TABLE: Row = {
       liveChangedAfterReview: OPEN,
       liveCompleted: OPEN,
       liveLeftUnreviewed: GONE,
+      freshUnreviewed: OPEN,
+      freshReviewed: REVIEWED,
     },
-    // Settles once the list shows the status: Done with the review, Open without.
+    // Settles once the list shows the status, or on newer data: Done with the review, Open without.
     savingStatusAcknowledged: {
+      ...queuedBehind(COMPLETE, true),
       saveFailed: failed(COMPLETE),
       liveGone: GONE,
       liveCompletedReviewed: REVIEWED,
       liveCompleted: OPEN,
+      freshUnreviewed: OPEN,
+      freshReviewed: REVIEWED,
+    },
+    savingQueued: {
+      ...queuedBehind(COMPLETE, false),
+      saved: saving(COMPLETE, true, Some(DUE_CHANGE)),
+      saveFailed: saving(DUE_CHANGE),
+      liveGone: GONE,
+    },
+    // Settling sends the queued change instead.
+    savingAcknowledgedQueued: {
+      ...queuedBehind(COMPLETE, true),
+      saveFailed: saving(DUE_CHANGE),
+      liveGone: GONE,
+      liveCompleted: saving(DUE_CHANGE),
+      liveCompletedReviewed: saving(DUE_CHANGE),
+      freshUnreviewed: saving(DUE_CHANGE),
+      freshReviewed: saving(DUE_CHANGE),
     },
     done: {
       ...BODY_WRITES,
@@ -216,6 +260,7 @@ const ACTION_TABLE: Row = {
       liveChanged: OPEN,
       liveChangedAfterReview: OPEN,
       liveLeftUnreviewed: GONE,
+      freshUnreviewed: OPEN,
     },
     failed: {
       review: saving(MARK_REVIEWED),
@@ -546,7 +591,7 @@ describe("view model", () => {
   });
 
   describe("leadFor", () => {
-    const ctx = { allDone: false, topicCount: 2, draftHasText: false };
+    const ctx = { allDone: false, topicCount: 2, draftHasText: false, creating: false };
     const on = { confirm: () => {}, close: () => {} };
     const viewAt = (index: number, state: StepState): StepView => views({ [index]: state })[index];
     const prepare = (state: StepState) => viewAt(3, state);
@@ -596,6 +641,10 @@ describe("view model", () => {
 
     it("disables Mark reviewed on a topics step with no topics and no draft", () => {
       expect(leadFor(prepare(OPEN), { ...ctx, topicCount: 0 }, on)).toEqual(confirm("Mark reviewed", on.confirm, true));
+    });
+
+    it("disables Mark reviewed on a topics step while a topic add is in flight", () => {
+      expect(leadFor(prepare(OPEN), { ...ctx, creating: true }, on)).toEqual(confirm("Mark reviewed", on.confirm, true));
     });
 
     it("enables Mark reviewed on a topics step with no topics but draft text", () => {

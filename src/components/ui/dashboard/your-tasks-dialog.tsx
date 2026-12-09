@@ -11,7 +11,7 @@ import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { TaskKind } from "@/lib/your-tasks";
 import { goneLine } from "@/lib/your-tasks-copy";
 import { type RailHeader, RailHeaderKind } from "@/lib/your-tasks-dialog-model";
-import { isStepDone, StepStateKind } from "@/lib/your-tasks-dialog-state";
+import { isStepDone, shownAction, StepStateKind } from "@/lib/your-tasks-dialog-state";
 import type { Id } from "@/types/general";
 import { Some } from "@/types/option";
 
@@ -56,6 +56,7 @@ function StepBody({ model, viewerId, timezone, locale }: StepBodyProps) {
         <YourTasksPrepareStep
           session={view.session}
           draft={model.draft}
+          addDisabled={view.state.kind === StepStateKind.Saving}
           edits={model.topicEdits}
           viewerId={viewerId}
         />
@@ -64,7 +65,7 @@ function StepBody({ model, viewerId, timezone, locale }: StepBodyProps) {
       if (view.action.none) return null;
       return (
         <YourTasksActionStep
-          action={view.action.val}
+          action={shownAction(view.action.val, view.state)}
           session={view.session}
           done={isStepDone(view.state)}
           now={model.now}

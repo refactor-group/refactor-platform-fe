@@ -7,7 +7,7 @@ import { YourTasksStateKind, type YourTasksState } from "@/lib/hooks/use-your-ta
 import { YOUR_TASKS_SAVE_TOAST, type YourTasksDialogModel, useYourTasksDialog } from "@/lib/hooks/use-your-tasks-dialog";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { RailHeaderKind } from "@/lib/your-tasks-dialog-model";
-import { StepStateKind } from "@/lib/your-tasks-dialog-state";
+import { StepStateKind, shownAction } from "@/lib/your-tasks-dialog-state";
 import type { Week } from "@/lib/week-grid/week";
 import { type TaskInput, actionTaskId, prepareTaskId, tasksByWindow } from "@/lib/your-tasks";
 import type { Action } from "@/types/action";
@@ -21,6 +21,7 @@ const h = vi.hoisted(() => ({
   tasks: {} as unknown,
   week: { sessions: [] as unknown[], isLoading: false, isError: false, refresh: () => {} },
   weeks: [] as unknown[],
+  weekEnabled: [] as boolean[],
   relationship: { coachingSessions: [] as unknown[], isLoading: false, isError: false, refresh: () => {} },
   create: vi.fn(),
   updateTopic: vi.fn(),
@@ -41,8 +42,9 @@ vi.mock("@/lib/hooks/use-your-tasks", async (importOriginal) => ({
   useYourTasks: () => h.tasks,
 }));
 vi.mock("@/lib/hooks/use-week-sessions", () => ({
-  useWeekSessions: (week: unknown) => {
+  useWeekSessions: (week: unknown, enabled = true) => {
     h.weeks.push(week);
+    h.weekEnabled.push(enabled);
     return h.week;
   },
 }));
@@ -166,6 +168,10 @@ function leadText(model: YourTasksDialogModel): string {
   }
 }
 
+function select(model: YourTasksDialogModel, id: string) {
+  act(() => model.dialog.rail.onSelect(id));
+}
+
 function typeDraft(model: YourTasksDialogModel, value: string) {
   act(() => model.draft.onChange(value));
 }
@@ -194,6 +200,7 @@ beforeEach(() => {
   setTasks(loaded());
   h.week = { sessions: [], isLoading: false, isError: false, refresh: () => {} };
   h.weeks = [];
+  h.weekEnabled = [];
   h.relationship = { coachingSessions: [], isLoading: false, isError: false, refresh: () => {} };
   [h.create, h.updateTopic, h.deleteTopic, h.reorder, h.markViewed, h.updateAction, h.markReviewed].forEach((fn) =>
     fn.mockReset().mockResolvedValue({})
@@ -552,11 +559,121 @@ describe("useYourTasksDialog", () => {
     expect(h.toastDismiss).toHaveBeenCalledWith(YOUR_TASKS_SAVE_TOAST);
   });
 
-  it("dismisses the error toast after a successful save", async () => {
+  it("a success dismisses only its own step's error toast", async () => {
+    h.markReviewed.mockRejectedValueOnce(new Error("boom"));
     const { model } = open(windowRequest(Some(STEP_A1)));
     confirm(model());
     await flush();
+    const retryA1 = lastToastAction();
+    select(model(), STEP_A2);
+    act(() => model().onStatusChange(ItemStatus.OnHold));
+    await flush();
+    expect(h.updateAction).toHaveBeenCalledWith("a2", { ...A2, status: ItemStatus.OnHold });
+    expect(h.toastDismiss).not.toHaveBeenCalled();
+    act(() => retryA1());
+    await flush();
     expect(h.toastDismiss).toHaveBeenCalledWith(YOUR_TASKS_SAVE_TOAST);
+  });
+
+  it("dismisses a Try again with nothing left to retry", async () => {
+    h.markReviewed.mockRejectedValueOnce(new Error("boom"));
+    h.updateAction.mockReturnValueOnce(new Promise(() => {}));
+    const { model } = open(windowRequest(Some(STEP_A1)));
+    confirm(model());
+    await flush();
+    act(() => model().onStatusChange(ItemStatus.OnHold));
+    act(() => lastToastAction()());
+    await flush();
+    expect(h.markReviewed).toHaveBeenCalledTimes(1);
+    expect(h.toastDismiss).toHaveBeenCalledWith(YOUR_TASKS_SAVE_TOAST);
+  });
+
+  it("queues a body change made while saving and sends it once the first settles", async () => {
+    let finishFirst = (_: unknown) => {};
+    h.updateAction.mockReturnValueOnce(new Promise((resolve) => (finishFirst = resolve)));
+    const due = local("2026-08-21T09:00:00");
+    const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+    act(() => model().onStatusChange(ItemStatus.OnHold));
+    act(() => model().onDueDateChange(due));
+    expect(h.updateAction).toHaveBeenCalledTimes(1);
+    const shown = () => {
+      const { action, state } = model().view;
+      if (action.none) throw new Error("No action");
+      return shownAction(action.val, state);
+    };
+    expect(shown()).toMatchObject({ status: ItemStatus.OnHold, due_by: Some(due) });
+    await act(async () => finishFirst({}));
+    await flush();
+    expect(h.updateAction).toHaveBeenCalledTimes(1);
+    const onHold = { ...A1, status: ItemStatus.OnHold };
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [onHold, A2], "rel-priya": [A3] }));
+    rerender({ req: windowRequest(Some(STEP_A1)) });
+    await flush();
+    expect(h.updateAction.mock.calls).toEqual([
+      ["a1", { ...A1, status: ItemStatus.OnHold }],
+      ["a1", { ...onHold, due_by: Some(due) }],
+    ]);
+    expect(shown()).toMatchObject({ status: ItemStatus.OnHold, due_by: Some(due) });
+  });
+
+  it("settles an acknowledged save when newer live data disagrees", async () => {
+    const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+    act(() => model().onStatusChange(ItemStatus.OnHold));
+    await flush();
+    expect(model().view.state.kind).toBe(StepStateKind.Saving);
+    const later = A1.updated_at.plus({ minutes: 1 });
+    const theirs = { ...A1, status: ItemStatus.Completed, updated_at: later, updated_at_wire: microsWireOf(later) };
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [theirs, A2], "rel-priya": [A3] }));
+    rerender({ req: windowRequest(Some(STEP_A1)) });
+    expect(model().view.state.kind).toBe(StepStateKind.Open);
+    expect(h.toastError).not.toHaveBeenCalled();
+  });
+
+  it("clears only the draft a topic add was for, and only if unchanged", async () => {
+    const finishes: Array<(value: unknown) => void> = [];
+    h.create.mockImplementation(() => new Promise((resolve) => finishes.push(resolve)));
+    const { model } = open();
+    typeDraft(model(), "Budget");
+    act(() => void model().topicEdits.onCreate("Budget"));
+    typeDraft(model(), "Budget for Q3");
+    await act(async () => finishes[0]({}));
+    await flush();
+    expect(model().draft.value).toBe("Budget for Q3");
+    act(() => void model().topicEdits.onCreate("Budget for Q3"));
+    select(model(), PRIYA_PREPARE);
+    typeDraft(model(), "Budget for Q3");
+    await act(async () => finishes[1]({}));
+    await flush();
+    expect(model().draft.value).toBe("Budget for Q3");
+    act(() => void model().topicEdits.onCreate("Budget for Q3"));
+    await act(async () => finishes[2]({}));
+    await flush();
+    expect(model().draft.value).toBe("");
+  });
+
+  it("holds Mark reviewed while a topic add is in flight", async () => {
+    let finish = (_: unknown) => {};
+    h.create.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
+    const { model } = open();
+    typeDraft(model(), "Budget");
+    act(() => void model().topicEdits.onCreate("Budget"));
+    const { lead } = model().dialog;
+    expect(lead).toMatchObject({ kind: "confirm", disabled: true });
+    if (lead.kind === "confirm") act(() => lead.onConfirm());
+    expect(h.create).toHaveBeenCalledTimes(1);
+    await act(async () => finish({}));
+    await flush();
+    expect(model().dialog.lead).toMatchObject({ kind: "confirm", disabled: false });
+    confirm(model());
+    await flush();
+    expect(h.create).toHaveBeenCalledTimes(1);
+    expect(h.markViewed).toHaveBeenCalledWith("ehab");
+  });
+
+  it("skips the week fetch for a window request", () => {
+    open();
+    expect(h.weekEnabled.length).toBeGreaterThan(0);
+    expect(h.weekEnabled.every((enabled) => !enabled)).toBe(true);
   });
 
   it("opens one Prepare step for a session in any week", () => {

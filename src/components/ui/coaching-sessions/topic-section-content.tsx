@@ -330,6 +330,8 @@ export function TopicSectionContent({
   const [ownBody, setOwnBody] = useState("");
   const newBody = draft ? draft.value : ownBody;
   const setNewBody = draft ? draft.onChange : setOwnBody;
+  // An external draft's owner clears it once the add lands.
+  const clearOwnBody = () => setOwnBody("");
   const [creating, setCreating] = useState(false);
   const [activeId, setActiveId] = useState<Id | null>(null);
 
@@ -363,15 +365,12 @@ export function TopicSectionContent({
     if (!trimmed) return;
     const result = onCreate(trimmed);
     if (!(result instanceof ResultAsync)) {
-      setNewBody("");
+      clearOwnBody();
       return;
     }
     setCreating(true);
     void result
-      .match(
-        () => setNewBody(""),
-        () => undefined
-      )
+      .match(clearOwnBody, () => undefined)
       .finally(() => setCreating(false));
   };
 

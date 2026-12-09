@@ -58,12 +58,13 @@ function authorNameIn({ participants }: EnrichedCoachingSession) {
 interface TopicListProps {
   session: EnrichedCoachingSession;
   draft: Draft;
+  addDisabled: boolean;
   edits: TopicEdits;
   topics: CoachingSessionTopic[];
   viewerId: Id;
 }
 
-function TopicList({ session, draft, edits, topics, viewerId }: TopicListProps) {
+function TopicList({ session, draft, addDisabled, edits, topics, viewerId }: TopicListProps) {
   const other = otherParticipantInSession(session, viewerId);
   const info = getSessionParticipantInfo(session, viewerId);
   return (
@@ -73,6 +74,7 @@ function TopicList({ session, draft, edits, topics, viewerId }: TopicListProps) 
       lifecycle={false}
       emptyText={other.some ? emptyTopicsText(other.val.first_name) : undefined}
       draft={draft}
+      addDisabled={addDisabled}
       {...edits}
       canDeleteAny={info !== null && info.canSchedule}
       resolveAuthorName={authorNameIn(session)}
@@ -96,12 +98,13 @@ function OpenSessionLink({ sessionId }: { sessionId: Id }) {
 interface YourTasksPrepareStepProps {
   session: EnrichedCoachingSession;
   draft: Draft;
+  addDisabled: boolean;
   edits: TopicEdits;
   viewerId: Id;
 }
 
 /** A Prepare step's body: the session's topics, editable, then a link to the session. */
-export function YourTasksPrepareStep({ session, draft, edits, viewerId }: YourTasksPrepareStepProps) {
+export function YourTasksPrepareStep({ session, draft, addDisabled, edits, viewerId }: YourTasksPrepareStepProps) {
   const { topics, isLoading, isError, refresh } = useCoachingSessionTopicList(session.id);
   return (
     <div className="space-y-3">
@@ -110,7 +113,14 @@ export function YourTasksPrepareStep({ session, draft, edits, viewerId }: YourTa
       ) : isLoading ? (
         <TopicsLoading />
       ) : (
-        <TopicList session={session} draft={draft} edits={edits} topics={topics} viewerId={viewerId} />
+        <TopicList
+          session={session}
+          draft={draft}
+          addDisabled={addDisabled}
+          edits={edits}
+          topics={topics}
+          viewerId={viewerId}
+        />
       )}
       <OpenSessionLink sessionId={session.id} />
     </div>

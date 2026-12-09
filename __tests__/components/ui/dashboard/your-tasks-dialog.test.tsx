@@ -4,7 +4,7 @@ import { YourTasksDialog } from "@/components/ui/dashboard/your-tasks-dialog";
 import { TaskWindow } from "@/lib/briefing-window";
 import type { YourTasksDialogModel } from "@/lib/hooks/use-your-tasks-dialog";
 import { RailHeaderKind, type StepView } from "@/lib/your-tasks-dialog-model";
-import { StepStateKind } from "@/lib/your-tasks-dialog-state";
+import { ChangeKind, type StepState, StepStateKind } from "@/lib/your-tasks-dialog-state";
 import { changedLabel, goneLine } from "@/lib/your-tasks-copy";
 import { flatRail } from "@/components/ui/step-dialog";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
@@ -88,6 +88,23 @@ describe("YourTasksDialog", () => {
     renderWith(Some(dialogModel({ view: actionView(dueAction()) }, { focusKey: "action:a1" })));
     expect(screen.getByTestId("action-body")).toBeInTheDocument();
     expect(screen.queryByTestId("prepare-body")).not.toBeInTheDocument();
+  });
+
+  const SAVING_PREPARE: StepState = {
+    kind: StepStateKind.Saving,
+    change: { kind: ChangeKind.MarkViewed, text: None },
+    acknowledged: false,
+    queued: None,
+  };
+
+  it.each<[string, StepState, boolean]>([
+    ["Open", { kind: StepStateKind.Open }, false],
+    ["Saving", SAVING_PREPARE, true],
+  ])("Add is disabled on a %s prepare step: %s", (_kind, state, disabled) => {
+    viewport(true);
+    const { view } = dialogModel();
+    renderWith(Some(dialogModel({ view: { ...view, state } })));
+    expect(h.bodyProps).toHaveProperty("addDisabled", disabled);
   });
 
   it.each([

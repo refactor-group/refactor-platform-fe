@@ -100,7 +100,7 @@ describe("TopicSectionContent — opt-in props", () => {
     expect(onCreate).toHaveBeenCalledWith("Owned text");
   });
 
-  it("clears a controlled draft when onCreate resolves Ok", async () => {
+  it("leaves a controlled draft to its owner when onCreate resolves Ok", async () => {
     const onChange = vi.fn();
     render(
       <TopicSectionContent
@@ -113,8 +113,10 @@ describe("TopicSectionContent — opt-in props", () => {
         draft={{ value: "New topic", onChange }}
       />
     );
+    const button = screen.getByRole("button", { name: /add topic/i });
     fireEvent.keyDown(screen.getByPlaceholderText(/add a topic/i), { key: "Enter" });
-    await waitFor(() => expect(onChange).toHaveBeenCalledWith(""));
+    await waitFor(() => expect(button).toBeEnabled());
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("clears the internal field when onCreate resolves Ok", async () => {

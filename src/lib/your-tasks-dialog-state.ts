@@ -39,8 +39,8 @@ export type PendingChange =
 
 export type StepState =
   | { kind: StepStateKind.Open }
-  /** `acknowledged`: the request succeeded; waiting for live data to agree. */
-  | { kind: StepStateKind.Saving; change: PendingChange; acknowledged: boolean }
+  /** `acknowledged`: the request succeeded; waiting for live data. `queued`: the latest body change, sent once this settles. */
+  | { kind: StepStateKind.Saving; change: PendingChange; acknowledged: boolean; queued: Option<PendingChange> }
   | { kind: StepStateKind.Done }
   | { kind: StepStateKind.Failed; change: PendingChange }
   | { kind: StepStateKind.Gone };
@@ -100,14 +100,15 @@ export type StepEvent =
   | { kind: StepEventKind.Saved }
   | { kind: StepEventKind.SaveFailed }
   | { kind: StepEventKind.Retry }
-  | { kind: StepEventKind.Live; facts: Option<Live> };
+  /** `fresh`: new live data, not a re-read of the data already seen. */
+  | { kind: StepEventKind.Live; facts: Option<Live>; fresh: boolean };
 
 const OPEN: StepState = { kind: StepStateKind.Open };
 const GONE: StepState = { kind: StepStateKind.Gone };
 const DONE: StepState = { kind: StepStateKind.Done };
 
 function saving(change: PendingChange): StepState {
-  return { kind: StepStateKind.Saving, change, acknowledged: false };
+  return { kind: StepStateKind.Saving, change, acknowledged: false, queued: None };
 }
 
 export function initialState(step: DialogStep, facts: Option<Live>): StepState {
@@ -177,13 +178,14 @@ function prepareTransition(state: StepState, event: StepEvent): StepState {
   }
 }
 
-/** Live data for an action step: a saved write settles once the list shows it, reviewed or not. */
-function actionLive(state: StepState, { action, stillDue }: Live): StepState {
+/** Live data for an action step: a saved write settles once the list shows it or newer data arrives, reviewed or not. */
+function actionLive(state: StepState, { action, stillDue }: Live, fresh: boolean): StepState {
   switch (state.kind) {
     case StepStateKind.Saving: {
-      if (!state.acknowledged || action.none || !agrees(state.change, action.val)) return state;
+      if (!state.acknowledged || action.none || !(fresh || agrees(state.change, action.val))) return state;
+      if (state.queued.some) return saving(state.queued.val);
       if (isReviewed(action.val)) return DONE;
-      // The write saved but the review didn't record.
+      // Saved without a recorded review, or overtaken by newer data.
       return stillDue ? OPEN : GONE;
     }
     case StepStateKind.Open:
@@ -207,11 +209,12 @@ function actionTransition(state: StepState, event: StepEvent): StepState {
     case StepEventKind.Review:
       return canSave(state) ? saving({ kind: ChangeKind.MarkReviewed, version: event.version }) : state;
     case StepEventKind.BodyChange:
+      if (state.kind === StepStateKind.Saving) return { ...state, queued: Some(event.change) };
       return canSave(state) || state.kind === StepStateKind.Done ? saving(event.change) : state;
     case StepEventKind.Saved:
       return state.kind === StepStateKind.Saving && !state.acknowledged ? { ...state, acknowledged: true } : state;
     case StepEventKind.Live:
-      return event.facts.some ? actionLive(state, event.facts.val) : state;
+      return event.facts.some ? actionLive(state, event.facts.val, event.fresh) : state;
     case StepEventKind.Confirm:
     case StepEventKind.SaveFailed:
     case StepEventKind.Retry:
@@ -227,7 +230,7 @@ function sharedTransition(state: StepState, event: StepEvent): Option<StepState>
   if (state.kind === StepStateKind.Gone) return Some(state);
   if (event.kind === StepEventKind.Live && event.facts.none) return Some(GONE);
   if (event.kind === StepEventKind.SaveFailed && state.kind === StepStateKind.Saving)
-    return Some({ kind: StepStateKind.Failed, change: state.change });
+    return Some(state.queued.some ? saving(state.queued.val) : { kind: StepStateKind.Failed, change: state.change });
   if (event.kind === StepEventKind.Retry && state.kind === StepStateKind.Failed) return Some(saving(state.change));
   return None;
 }
@@ -255,6 +258,41 @@ export function reviewNotRecorded(before: StepState, after: StepState, live: Opt
     after.kind === StepStateKind.Open &&
     !(live.some && compareWireInstants(live.val.updated_at_wire, before.change.version) > 0)
   );
+}
+
+/** The queued body change became the one to send. */
+export function queueDrained(before: StepState, after: StepState): boolean {
+  return (
+    before.kind === StepStateKind.Saving &&
+    before.queued.some &&
+    after.kind === StepStateKind.Saving &&
+    after.change === before.queued.val
+  );
+}
+
+/** `action` with the step's unsettled body changes applied, latest last. */
+export function shownAction(action: Action, state: StepState): Action {
+  if (state.kind !== StepStateKind.Saving) return action;
+  const changes = state.queued.some ? [state.change, state.queued.val] : [state.change];
+  return changes.reduce(withChange, action);
+}
+
+function withChange(action: Action, change: PendingChange): Action {
+  switch (change.kind) {
+    case ChangeKind.MarkViewed:
+    case ChangeKind.MarkReviewed:
+      return action;
+    case ChangeKind.Status:
+      return { ...action, status: change.status };
+    case ChangeKind.DueDate:
+      return { ...action, due_by: Some(change.dueBy) };
+    case ChangeKind.Assignees:
+      return { ...action, assignee_ids: change.assigneeIds };
+    default: {
+      const _exhaustive: never = change;
+      throw new Error(`Unhandled change: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
 }
 
 /** Saving counts as done: the write it waits on finishes the step. */

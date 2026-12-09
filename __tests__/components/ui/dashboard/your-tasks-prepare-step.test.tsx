@@ -26,6 +26,7 @@ function renderStep() {
     <YourTasksPrepareStep
       session={SESSION}
       draft={{ value: "", onChange: vi.fn() }}
+      addDisabled={false}
       edits={topicEdits()}
       viewerId={VIEWER}
     />

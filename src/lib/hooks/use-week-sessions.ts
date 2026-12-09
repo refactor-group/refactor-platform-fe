@@ -23,14 +23,14 @@ const WEEK_INCLUDES = [
   CoachingSessionInclude.Goal,
 ];
 
-/** The viewer's sessions for one week, Monday through Sunday in the week's zone. */
-export function useWeekSessions(week: Week): WeekSessions {
+/** The viewer's sessions for one week, Monday through Sunday in the week's zone; `enabled: false` skips the fetch. */
+export function useWeekSessions(week: Week, enabled = true): WeekSessions {
   const userId = useAuthStore((s) => s.userId);
   const { currentOrganizationId } = useCurrentOrganization();
 
   // Fetching before the organization is known would briefly show every organization's sessions.
   const { enrichedSessions, isLoading, isError, refresh } = useEnrichedCoachingSessionsForUser(
-    currentOrganizationId ? userId : null,
+    currentOrganizationId && enabled ? userId : null,
     week.days[0],
     week.days[6],
     WEEK_INCLUDES,
