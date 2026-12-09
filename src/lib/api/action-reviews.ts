@@ -37,12 +37,14 @@ const toDateTimeOption = (value: unknown): Option<DateTime> => {
 
 export const ActionReviewApi = {
   /**
-   * `POST /actions/{id}/review` (no body). Idempotent upsert of the caller's
-   * marker to now(); returns the prior value atomically.
+   * `POST /actions/{id}/review` with the `updated_at` the viewer was shown. The
+   * backend sets the caller's marker to the earlier of that and the action's
+   * current `updated_at`; returns the prior value atomically.
    */
-  markReviewed: async (actionId: Id): Promise<MarkActionReviewed> => {
+  markReviewed: async (actionId: Id, version: DateTime): Promise<MarkActionReviewed> => {
     const res = await sessionGuard.post<ApiResponse<MarkActionReviewedWire>>(
-      `${ACTIONS_BASEURL}/${actionId}/review`
+      `${ACTIONS_BASEURL}/${actionId}/review`,
+      { updated_at: version.toISO() }
     );
     const data = res.data.data;
     const last = toDateTimeOption(data.last_reviewed_at);

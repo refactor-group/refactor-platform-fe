@@ -31,7 +31,7 @@ export enum ChangeKind {
 export type PendingChange =
   /** `text`: a topic to add before marking viewed. */
   | { kind: ChangeKind.MarkViewed; text: Option<string> }
-  | { kind: ChangeKind.MarkReviewed }
+  | { kind: ChangeKind.MarkReviewed; version: DateTime }
   | { kind: ChangeKind.Status; status: ItemStatus }
   | { kind: ChangeKind.DueDate; dueBy: DateTime }
   | { kind: ChangeKind.Assignees; assigneeIds: Id[] };
@@ -82,6 +82,7 @@ export function liveFacts(step: DialogStep, input: TaskInput): Option<Live> {
 
 export enum StepEventKind {
   Confirm = "confirm",
+  Review = "review",
   BodyChange = "body_change",
   Saved = "saved",
   SaveFailed = "save_failed",
@@ -92,6 +93,7 @@ export enum StepEventKind {
 export type StepEvent =
   /** `pendingText`: the Prepare add field. */
   | { kind: StepEventKind.Confirm; pendingText: string }
+  | { kind: StepEventKind.Review; version: DateTime }
   /** A status, due date or assignee change in the body; it never advances. */
   | { kind: StepEventKind.BodyChange; change: PendingChange }
   | { kind: StepEventKind.Saved }
@@ -161,6 +163,7 @@ function prepareTransition(state: StepState, event: StepEvent): StepState {
     case StepEventKind.Saved:
       if (state.kind !== StepStateKind.Saving || state.change.kind !== ChangeKind.MarkViewed) return state;
       return state.change.text.some ? saving({ kind: ChangeKind.MarkViewed, text: None }) : DONE;
+    case StepEventKind.Review:
     case StepEventKind.BodyChange:
     case StepEventKind.SaveFailed:
     case StepEventKind.Retry:
@@ -200,14 +203,15 @@ function actionLive(state: StepState, { action, stillDue }: Live): StepState {
 
 function actionTransition(state: StepState, event: StepEvent): StepState {
   switch (event.kind) {
-    case StepEventKind.Confirm:
-      return canSave(state) ? saving({ kind: ChangeKind.MarkReviewed }) : state;
+    case StepEventKind.Review:
+      return canSave(state) ? saving({ kind: ChangeKind.MarkReviewed, version: event.version }) : state;
     case StepEventKind.BodyChange:
       return canSave(state) || state.kind === StepStateKind.Done ? saving(event.change) : state;
     case StepEventKind.Saved:
       return state.kind === StepStateKind.Saving && !state.acknowledged ? { ...state, acknowledged: true } : state;
     case StepEventKind.Live:
       return event.facts.some ? actionLive(state, event.facts.val) : state;
+    case StepEventKind.Confirm:
     case StepEventKind.SaveFailed:
     case StepEventKind.Retry:
       return state;
@@ -242,12 +246,13 @@ export function stepTransition(step: DialogStep, state: StepState, event: StepEv
   }
 }
 
-/** A Mark reviewed that saved but whose refetch still read unreviewed: the only way it reopens. */
-export function reviewNotRecorded(before: StepState, after: StepState): boolean {
+/** A Mark reviewed that saved but still read unreviewed at the version it sent; a later version is a concurrent change. */
+export function reviewNotRecorded(before: StepState, after: StepState, live: Option<Action>): boolean {
   return (
     before.kind === StepStateKind.Saving &&
     before.change.kind === ChangeKind.MarkReviewed &&
-    after.kind === StepStateKind.Open
+    after.kind === StepStateKind.Open &&
+    !(live.some && live.val.updated_at.toMillis() > before.change.version.toMillis())
   );
 }
 

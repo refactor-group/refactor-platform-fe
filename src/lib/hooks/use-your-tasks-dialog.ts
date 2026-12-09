@@ -22,7 +22,7 @@ import { toast } from "@/lib/toast";
 import { prefersReducedMotion } from "@/lib/utils/motion";
 import { CURRENT_WEEK, weekOffsetOf } from "@/lib/week-grid/week";
 import { type TaskInput, TaskKind, startOf } from "@/lib/your-tasks";
-import { saveErrorMessage, topicAddErrorMessage, topicSaveErrorMessage, tryAgainLabel } from "@/lib/your-tasks-copy";
+import { markReviewedErrorMessage, saveErrorMessage, topicAddErrorMessage, topicSaveErrorMessage, tryAgainLabel } from "@/lib/your-tasks-copy";
 import {
   type RailHeader,
   type StepView,
@@ -127,7 +127,7 @@ type StepsAction =
 const SAVED: StepEvent = { kind: StepEventKind.Saved };
 const SAVE_FAILED: StepEvent = { kind: StepEventKind.SaveFailed };
 const RETRY: StepEvent = { kind: StepEventKind.Retry };
-const REVIEW_AGAIN: StepEvent = { kind: StepEventKind.Confirm, pendingText: "" };
+const review = (action: Action): StepEvent => ({ kind: StepEventKind.Review, version: action.updated_at });
 
 function sessionOf(request: YourTasksRequest): Option<EnrichedCoachingSession> {
   return request.kind === "session" ? Some(request.session) : None;
@@ -403,8 +403,9 @@ function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearD
       }
       case ChangeKind.MarkReviewed: {
         const { id } = liveActionOf(latestViews(), step);
+        const { version } = change;
         return fromPromise(async () => {
-          await ActionReviewApi.markReviewed(id);
+          await ActionReviewApi.markReviewed(id, version);
           await refetchActionLists();
         });
       }
@@ -449,14 +450,14 @@ function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearD
 
   const reviewLost = (step: DialogStep) => {
     onFailed(step.id);
-    showSaveError(saveErrorMessage({ kind: ChangeKind.MarkReviewed }), Some(() => resend(step, REVIEW_AGAIN)));
+    showSaveError(markReviewedErrorMessage, Some(() => resend(step, review(liveActionOf(latestViews(), step)))));
   };
 
   return { run, reviewLost };
 }
 
 /** Calls `onLost` for each step whose Mark reviewed saved but didn't record. */
-function useReviewNotRecorded(snapshot: Option<Snapshot>, onLost: (step: DialogStep) => void): void {
+function useReviewNotRecorded(snapshot: Option<Snapshot>, views: StepView[], onLost: (step: DialogStep) => void): void {
   const previous = useRef<ReadonlyMap<string, StepState>>(new Map());
   useEffect(() => {
     if (snapshot.none) return;
@@ -465,7 +466,8 @@ function useReviewNotRecorded(snapshot: Option<Snapshot>, onLost: (step: DialogS
     previous.current = states;
     steps.filter((step) => {
       const was = before.get(step.id);
-      return was !== undefined && reviewNotRecorded(was, stateOf(states, step.id));
+      const live = views.find((view) => view.step.id === step.id)?.action ?? None;
+      return was !== undefined && reviewNotRecorded(was, stateOf(states, step.id), live);
     }).forEach(onLost);
   });
 }
@@ -528,7 +530,7 @@ function handlersFor({ current, dispatch, save, advance, latestViews, moveTo, dr
   };
   return {
     confirmStep: () => {
-      const next = apply({ kind: StepEventKind.Confirm, pendingText: draftText });
+      const next = apply(current.action.some ? review(current.action.val) : { kind: StepEventKind.Confirm, pendingText: draftText });
       if (next.none) return;
       if (isStepDone(next.val)) {
         advance.schedule(step.id, () => {
@@ -619,7 +621,7 @@ export function useYourTasksDialog(request: YourTasksRequest, onClose: () => voi
     clearDraft: draft.clearFor,
     onFailed: advance.cancelFor,
   });
-  useReviewNotRecorded(snapshot, reviewLost);
+  useReviewNotRecorded(snapshot, views, reviewLost);
 
   const current = views.find((view) => currentId.some && view.step.id === currentId.val);
   if (live.none || !current) return None;

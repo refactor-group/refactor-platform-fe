@@ -199,8 +199,10 @@ async function mockBackend(page: Page, backend: Backend, sessions = SESSIONS) {
       backend.reviews.push(id)
       if (backend.failPut.value) return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
       const reviewed = backend.actions.get(id)!
-      backend.actions.set(id, { ...reviewed, viewer_last_reviewed_at: NOW })
-      return route.fulfill(json({ previous_last_reviewed_at: reviewed.viewer_last_reviewed_at, last_reviewed_at: NOW }))
+      const shown: string = route.request().postDataJSON().updated_at
+      const marker = Date.parse(shown) < Date.parse(reviewed.updated_at) ? shown : reviewed.updated_at
+      backend.actions.set(id, { ...reviewed, viewer_last_reviewed_at: marker })
+      return route.fulfill(json({ previous_last_reviewed_at: reviewed.viewer_last_reviewed_at, last_reviewed_at: marker }))
     }
   )
   await page.route(
@@ -351,7 +353,7 @@ test.describe('Your tasks cards and dialog', () => {
 
     const review = reviewPost(page, 'a1')
     await confirm(page, 'Mark reviewed').click()
-    await review
+    expect(Date.parse((await review).postDataJSON().updated_at)).toBe(Date.parse('2026-08-11T20:30:00Z'))
     await expectStepDone(page, isMobile)
 
     await page.clock.runFor(600)

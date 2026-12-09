@@ -272,7 +272,7 @@ describe("useYourTasksDialog", () => {
     const { model, rerender } = open(windowRequest(Some(STEP_A1)));
     expect(leadText(model())).toBe(MARK_REVIEWED);
     confirm(model());
-    expect(h.markReviewed).toHaveBeenCalledWith("a1");
+    expect(h.markReviewed).toHaveBeenCalledWith("a1", A1.updated_at);
     expect(h.updateAction).not.toHaveBeenCalled();
     expect(leadText(model())).toBe(NO_LEAD);
     await flush();
@@ -303,6 +303,23 @@ describe("useYourTasksDialog", () => {
     act(() => lastToastAction()());
     await flush();
     expect(h.markReviewed).toHaveBeenCalledTimes(2);
+  });
+
+  it("a concurrent change reopens with Changed and no toast", async () => {
+    let finishRefetch = () => {};
+    h.refreshActions.mockReturnValueOnce(new Promise<void>((resolve) => (finishRefetch = resolve)));
+    const { model, rerender } = open(windowRequest(Some(STEP_A1)));
+    confirm(model());
+    expect(h.markReviewed).toHaveBeenCalledWith("a1", A1.updated_at);
+    await flush();
+    setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [changedSinceReview(A1), A2], "rel-priya": [A3] }));
+    rerender({ req: windowRequest(Some(STEP_A1)) });
+    act(() => finishRefetch());
+    await flush();
+    expect(model().view.state.kind).toBe(StepStateKind.Open);
+    expect(model().view.changed).toBe(true);
+    expect(leadText(model())).toBe(MARK_REVIEWED);
+    expect(h.toastError).not.toHaveBeenCalled();
   });
 
   it("rolls back a failed Mark reviewed and retries it", async () => {
