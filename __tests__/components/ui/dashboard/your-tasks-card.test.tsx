@@ -45,7 +45,7 @@ function session(
   });
 }
 
-function action(id: string, due: string): Action {
+function action(id: string, due: string, overrides: Partial<Action> = {}): Action {
   return createMockAction({
     id,
     coaching_session_id: "prev",
@@ -53,6 +53,7 @@ function action(id: string, due: string): Action {
     created_at: local("2026-11-01T09:00:00"),
     assignee_ids: [VIEWER],
     status: ItemStatus.NotStarted,
+    ...overrides,
   });
 }
 
@@ -192,6 +193,21 @@ describe("YourTasksCard", () => {
   it("leaves the actions part muted when the action is due tomorrow", () => {
     renderCard(TaskWindow.ThisWeek, loaded([session("a", "2026-11-21T14:00:00")], [action("x", "2026-11-20T12:00:00")]));
     expect(screen.getByText("Review 1 action due")).not.toHaveClass("text-warning-text");
+  });
+
+  it("counts only open actions", () => {
+    const completed = action("done", "2026-11-17T12:00:00", { status: ItemStatus.Completed });
+    renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00", "Alex", { topics: READY })], [completed, action("x", "2026-11-17T12:00:00")]));
+    expect(screen.getByRole("heading")).toHaveTextContent("1 due before today's session");
+    expect(screen.getByText("Review 1 action due")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Work through it" })).toBeInTheDocument();
+  });
+
+  it("stays empty when the only action is completed", () => {
+    const completed = action("done", "2026-11-17T12:00:00", { status: ItemStatus.Completed });
+    renderCard(TaskWindow.Today, loaded([session("a", "2026-11-19T14:00:00", "Alex", { topics: READY })], [completed]));
+    expect(screen.getByText("Nothing due today")).toBeInTheDocument();
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
   it("shows the empty state for today when every session is ready", () => {

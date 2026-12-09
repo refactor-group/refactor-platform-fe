@@ -31,7 +31,7 @@ export type Task = PrepareTask | ActionDueTask;
 export interface TaskInput {
   /** The briefing's sessions: this week, plus next week up to the look-ahead. */
   sessions: EnrichedCoachingSession[];
-  /** The viewer's actions, grouped by relationship id. */
+  /** Each relationship's Due-tab actions, as the viewer sees them, by relationship id. */
   actionsByRelationship: ReadonlyMap<Id, Action[]>;
   /** Sessions to find each one's previous session in: the briefing sessions plus each relationship's last one before now. */
   history: CoachingSession[];
@@ -80,16 +80,18 @@ function dueSetAt(session: EnrichedCoachingSession, input: TaskInput): Action[] 
   return actionsDueAt(actions, input.history, session.id, input.timezone);
 }
 
-function isViewersOpenAction(action: Action, viewerId: Id): boolean {
-  return (action.assignee_ids ?? []).includes(viewerId) && isOpenAction(action);
+/** Whether `action` is in `session`'s Due set. */
+export function isActionDueAt(action: Action, session: EnrichedCoachingSession, input: TaskInput): boolean {
+  return dueSetAt(session, input).some((due) => due.id === action.id);
 }
 
-/** Whether `action` is still a task at `session`. */
-export function isActionDueAt(action: Action, session: EnrichedCoachingSession, input: TaskInput): boolean {
-  return (
-    isViewersOpenAction(action, input.viewerId) &&
-    dueSetAt(session, input).some((due) => due.id === action.id)
-  );
+/** Whether `task` still needs doing: every Prepare task, and an open action. */
+export function isOpenTask(task: Task): boolean {
+  return task.kind === TaskKind.Prepare || isOpenAction(task.action);
+}
+
+export function openTaskCount(tasks: Task[]): number {
+  return tasks.filter(isOpenTask).length;
 }
 
 function prepareTasks(session: EnrichedCoachingSession, viewerId: Id): PrepareTask[] {
@@ -117,7 +119,7 @@ function byDueThenCreated(a: Action, b: Action): number {
 
 function claimActionTasks(session: EnrichedCoachingSession, input: TaskInput, claimed: Set<Id>): ActionDueTask[] {
   const actions = dueSetAt(session, input)
-    .filter((action) => isViewersOpenAction(action, input.viewerId) && !claimed.has(action.id))
+    .filter((action) => !claimed.has(action.id))
     .sort(byDueThenCreated);
   actions.forEach((action) => claimed.add(action.id));
   return actions.map((action) => ({ kind: TaskKind.ActionDue, id: `action:${action.id}`, session, action }));
@@ -166,9 +168,11 @@ function rowOf(tasks: Task[], clock: Clock): TaskSessionRow {
   };
 }
 
-/** One row per session with a task, in task order. */
+/** One row per session with an open task, in task order. */
 export function sessionRows(tasks: Task[], clock: Clock): TaskSessionRow[] {
   const bySession = new Map<Id, Task[]>();
-  tasks.forEach((task) => bySession.set(task.session.id, [...(bySession.get(task.session.id) ?? []), task]));
+  tasks
+    .filter(isOpenTask)
+    .forEach((task) => bySession.set(task.session.id, [...(bySession.get(task.session.id) ?? []), task]));
   return [...bySession.values()].map((group) => rowOf(group, clock));
 }

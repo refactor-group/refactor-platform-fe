@@ -1,10 +1,7 @@
 import { useCallback, useMemo, useState } from "react";
 import type { DateTime } from "ts-luxon";
 import { nearestEachQuery, useNearestEachCoachingSessions } from "@/lib/api/coaching-sessions";
-import {
-  useBatchRelationshipActionsGrouped,
-  useForgetActionsOnOrganizationChange,
-} from "@/lib/api/relationship-actions";
+import { useUserActionsByRelationship } from "@/lib/api/user-actions";
 import { KEEP_WHILE_LOADING } from "@/lib/api/swr-options";
 import { TaskWindow } from "@/lib/briefing-window";
 import { useBriefingSessions } from "@/lib/hooks/use-briefing-sessions";
@@ -74,24 +71,22 @@ function mergeHistory(...lists: CoachingSession[][]): CoachingSession[] {
   return [...new Map(lists.flat().map((s) => [s.id, s])).values()];
 }
 
-/** The viewer's tasks for today and this week, from their sessions and assigned actions. */
+/** The viewer's tasks for today and this week, from their sessions and each one's Due-tab actions. */
 export function useYourTasks(): YourTasks {
   const viewerId = useAuthStore((s) => s.userId);
   const { currentOrganizationId } = useCurrentOrganization();
-  useForgetActionsOnOrganizationChange(currentOrganizationId);
   const timezone = useUserTimezone();
   const briefing = useBriefingSessions();
   const { now, sessions } = briefing;
 
   const ready = !!viewerId && !!currentOrganizationId;
-  const actions = useBatchRelationshipActionsGrouped(ready ? currentOrganizationId : null, {
-    assignee: viewerId,
-  });
-
   const relationshipIds = useMemo(
     () => windowRelationshipIds(sessions, viewerId, now, timezone),
     [sessions, viewerId, now, timezone]
   );
+  const actions = useUserActionsByRelationship(ready ? viewerId : null, relationshipIds, KEEP_WHILE_LOADING);
+  // Its key moves with the window's relationships; a refetch after the first load keeps the last lists.
+  const actionsLoadedOnce = useHasLoadedOnce(ready, actions.isLoading);
   const nearestQuery = ready
     ? nearestEachQuery(viewerId, relationshipIds, utcInstant(now.startOf("hour")))
     : None;
@@ -103,22 +98,25 @@ export function useYourTasks(): YourTasks {
 
   const history = useMemo(() => mergeHistory(sessions, nearest.sessions), [sessions, nearest.sessions]);
   const { actionsByRelationship } = actions;
+  const actionsComplete = !actions.isLoading || relationshipIds.every((id) => actionsByRelationship.has(id));
+  const complete = historyComplete && actionsComplete;
   const input = useMemo<TaskInput>(
     () => ({ sessions, actionsByRelationship, history, viewerId, now, timezone }),
     [sessions, actionsByRelationship, history, viewerId, now, timezone]
   );
 
   const isError = briefing.isError || actions.isError || !!nearest.isError;
-  const isLoading = !ready || briefing.isLoading || actions.isLoading || (nearest.isLoading && !nearestLoadedOnce);
+  const isLoading =
+    !ready || briefing.isLoading || (actions.isLoading && !actionsLoadedOnce) || (nearest.isLoading && !nearestLoadedOnce);
   const settled = !isError && !isLoading;
   const computed = useMemo<YourTasksState>(() => {
     if (isError) return ERROR;
-    if (!settled || !historyComplete) return LOADING;
+    if (!settled || !complete) return LOADING;
     return { kind: YourTasksStateKind.Loaded, input, tasks: tasksByWindow(input) };
-  }, [isError, settled, historyComplete, input]);
+  }, [isError, settled, complete, input]);
   const lastLoaded = useLastLoaded(computed);
-  // Without a new relationship's previous session, its tasks would over-count until it lands.
-  const state = settled && !historyComplete ? lastLoaded : computed;
+  // Without a new relationship's previous session or actions, its tasks would be wrong until they land.
+  const state = settled && !complete ? lastLoaded : computed;
 
   const { refresh: refreshBriefing } = briefing;
   const { refresh: refreshActions } = actions;
