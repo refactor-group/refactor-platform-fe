@@ -6,6 +6,7 @@ import { siteConfig } from "@/site.config";
 import { Id } from "@/types/general";
 import { DateTime } from "ts-luxon";
 import { type Option, Some, None } from "@/types/option";
+import type { WireInstant } from "@/types/wire-instant";
 import { sessionGuard } from "@/lib/auth/session-guard";
 import { ApiResponse } from "./entity-api";
 
@@ -41,10 +42,10 @@ export const ActionReviewApi = {
    * backend sets the caller's marker to the earlier of that and the action's
    * current `updated_at`; returns the prior value atomically.
    */
-  markReviewed: async (actionId: Id, version: DateTime): Promise<MarkActionReviewed> => {
+  markReviewed: async (actionId: Id, version: WireInstant): Promise<MarkActionReviewed> => {
     const res = await sessionGuard.post<ApiResponse<MarkActionReviewedWire>>(
       `${ACTIONS_BASEURL}/${actionId}/review`,
-      { updated_at: version.toISO() }
+      { updated_at: version }
     );
     const data = res.data.data;
     const last = toDateTimeOption(data.last_reviewed_at);

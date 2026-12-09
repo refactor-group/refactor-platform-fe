@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import { DateTime } from "ts-luxon";
+import { wireInstantOf } from "@/types/wire-instant";
 import { toast } from "@/lib/toast";
 import { ItemStatus } from "@/types/general";
 import { Some, None } from "@/types/option";
@@ -161,6 +162,7 @@ function makeCtx(
       due_by: Some(now.plus({ days: 7 })),
       created_at: now,
       updated_at: now,
+      updated_at_wire: wireInstantOf(now),
       assignee_ids: ["user-1"],
       viewer_last_reviewed_at: None,
     },

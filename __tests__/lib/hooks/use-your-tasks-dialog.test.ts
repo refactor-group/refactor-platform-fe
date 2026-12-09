@@ -15,6 +15,7 @@ import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { ItemStatus } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 import { CHICAGO, EHAB, NOW, OTHER, PRIYA, VIEWER, dueAction, local, personSession, topic } from "../your-tasks-fixtures";
+import { microsWireOf } from "../../test-utils";
 
 const h = vi.hoisted(() => ({
   tasks: {} as unknown,
@@ -84,12 +85,13 @@ const A3 = dueBy18("a3", "Send the offsite agenda", "2026-08-03T09:00:00");
 
 /** `action` as the list reads it once the viewer's review lands. */
 function reviewed(action: Action): Action {
-  return { ...action, viewer_last_reviewed_at: Some(action.updated_at.plus({ minutes: 1 })) };
+  return { ...action, viewer_last_reviewed_at: Some(action.updated_at_wire) };
 }
 
 /** `action` as the list reads it after the other person changes it, following the viewer's review. */
 function changedSinceReview(action: Action): Action {
-  return { ...action, viewer_last_reviewed_at: Some(action.updated_at), updated_at: action.updated_at.plus({ hours: 1 }) };
+  const updated = action.updated_at.plus({ hours: 1 });
+  return { ...action, viewer_last_reviewed_at: Some(action.updated_at_wire), updated_at: updated, updated_at_wire: microsWireOf(updated) };
 }
 
 const NO_LEAD = "none";
@@ -272,7 +274,7 @@ describe("useYourTasksDialog", () => {
     const { model, rerender } = open(windowRequest(Some(STEP_A1)));
     expect(leadText(model())).toBe(MARK_REVIEWED);
     confirm(model());
-    expect(h.markReviewed).toHaveBeenCalledWith("a1", A1.updated_at);
+    expect(h.markReviewed).toHaveBeenCalledWith("a1", A1.updated_at_wire);
     expect(h.updateAction).not.toHaveBeenCalled();
     expect(leadText(model())).toBe(NO_LEAD);
     await flush();
@@ -310,7 +312,7 @@ describe("useYourTasksDialog", () => {
     h.refreshActions.mockReturnValueOnce(new Promise<void>((resolve) => (finishRefetch = resolve)));
     const { model, rerender } = open(windowRequest(Some(STEP_A1)));
     confirm(model());
-    expect(h.markReviewed).toHaveBeenCalledWith("a1", A1.updated_at);
+    expect(h.markReviewed).toHaveBeenCalledWith("a1", A1.updated_at_wire);
     await flush();
     setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [changedSinceReview(A1), A2], "rel-priya": [A3] }));
     rerender({ req: windowRequest(Some(STEP_A1)) });
@@ -359,7 +361,8 @@ describe("useYourTasksDialog", () => {
     act(() => model().onStatusChange(ItemStatus.OnHold));
     await flush();
     expect(model().view.state.kind).toBe(StepStateKind.Saving);
-    const onHold = { ...A1, status: ItemStatus.OnHold, updated_at: A1.updated_at.plus({ minutes: 1 }) };
+    const later = A1.updated_at.plus({ minutes: 1 });
+    const onHold = { ...A1, status: ItemStatus.OnHold, updated_at: later, updated_at_wire: microsWireOf(later) };
     setTasks(loaded([EHAB, PRIYA], { "rel-ehab": [onHold, A2], "rel-priya": [A3] }));
     rerender({ req: windowRequest(Some(STEP_A1)) });
     expect(model().view.state.kind).toBe(StepStateKind.Open);

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
+import { wireInstantOf } from "@/types/wire-instant";
 import { TaskWindow } from "@/lib/briefing-window";
 import { type Preparation, PreparationKind } from "@/lib/session-readiness";
 import { ChangeKind, type PendingChange } from "@/lib/your-tasks-dialog-state";
@@ -208,7 +209,7 @@ describe("saveErrorMessage", () => {
     ["a status", { kind: ChangeKind.Status, status: ItemStatus.OnHold }, "Couldn't update the action"],
     ["a due date", { kind: ChangeKind.DueDate, dueBy: FRI_10AM }, "Couldn't change the due date"],
     ["the assignees", { kind: ChangeKind.Assignees, assigneeIds: [] }, "Couldn't change who is assigned"],
-    ["marking reviewed", { kind: ChangeKind.MarkReviewed, version: DateTime.now() }, "Couldn't mark this reviewed"],
+    ["marking reviewed", { kind: ChangeKind.MarkReviewed, version: wireInstantOf(DateTime.now()) }, "Couldn't mark this reviewed"],
   ])("words %s", (_, change, message) => {
     expect(saveErrorMessage(change)).toBe(message);
   });

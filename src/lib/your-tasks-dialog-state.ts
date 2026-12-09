@@ -6,6 +6,7 @@ import type { Action } from "@/types/action";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { Id, ItemStatus } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
+import { type WireInstant, compareWireInstants } from "@/types/wire-instant";
 
 /** A task as it was at open. A session-scope Prepare step may already be Ready. */
 export type DialogStep =
@@ -31,7 +32,7 @@ export enum ChangeKind {
 export type PendingChange =
   /** `text`: a topic to add before marking viewed. */
   | { kind: ChangeKind.MarkViewed; text: Option<string> }
-  | { kind: ChangeKind.MarkReviewed; version: DateTime }
+  | { kind: ChangeKind.MarkReviewed; version: WireInstant }
   | { kind: ChangeKind.Status; status: ItemStatus }
   | { kind: ChangeKind.DueDate; dueBy: DateTime }
   | { kind: ChangeKind.Assignees; assigneeIds: Id[] };
@@ -93,7 +94,7 @@ export enum StepEventKind {
 export type StepEvent =
   /** `pendingText`: the Prepare add field. */
   | { kind: StepEventKind.Confirm; pendingText: string }
-  | { kind: StepEventKind.Review; version: DateTime }
+  | { kind: StepEventKind.Review; version: WireInstant }
   /** A status, due date or assignee change in the body; it never advances. */
   | { kind: StepEventKind.BodyChange; change: PendingChange }
   | { kind: StepEventKind.Saved }
@@ -252,7 +253,7 @@ export function reviewNotRecorded(before: StepState, after: StepState, live: Opt
     before.kind === StepStateKind.Saving &&
     before.change.kind === ChangeKind.MarkReviewed &&
     after.kind === StepStateKind.Open &&
-    !(live.some && live.val.updated_at.toMillis() > before.change.version.toMillis())
+    !(live.some && compareWireInstants(live.val.updated_at_wire, before.change.version) > 0)
   );
 }
 

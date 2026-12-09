@@ -10,6 +10,7 @@
  */
 
 import { DateTime } from "ts-luxon";
+import { wireInstantOf } from "@/types/wire-instant";
 import type { Action } from "@/types/action";
 import type {
   AssignedActionWithContext,
@@ -124,6 +125,7 @@ export function createMockAction(options: MockActionOptions): Action {
     due_by: options.dueBy ? Some(options.dueBy) : None,
     created_at: options.createdAt ?? now.minus({ days: 7 }),
     updated_at: now,
+    updated_at_wire: wireInstantOf(now),
     assignee_ids: options.assigneeIds ?? [TEST_USER_IDS.CURRENT_USER],
     viewer_last_reviewed_at: None,
   };
