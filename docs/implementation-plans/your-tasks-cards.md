@@ -26,7 +26,7 @@ Living plan for the Your tasks build.
 | Action tasks | Follow the session page's Due tab. Long-overdue actions are handled elsewhere |
 | Grouping | The card lists sessions; the dialog lists tasks under session headers |
 | Rail marks | An empty circle on every step not done, in every stepped dialog |
-| Layout | Four columns, goals in the fourth; test the goals card on desktop and phone |
+| Layout | Four columns: next session, goals, then the two task cards. DOM order is visual order at every width. Test the goals card on desktop and phone (Jim, 2026-12-09) |
 | Button label | "Work through them" ("Work through it" for one) |
 | Seen topics | Recorded only when "Mark prepared" is pressed. Opening the step does not count |
 | Session rows on phones | Below `sm`: name alone on line 1; time, then the summary on line 2, wrapping between parts and never truncating; no chevron; avatar kept (Claude Design, Dec 8) |
@@ -244,9 +244,11 @@ export interface StepRailGroup { id: string; person: { userId: Id; initials: str
 
 | Width | Grid |
 |---|---|
-| `xl` and up | `xl:grid-cols-4`, 16px gap. About 300px per card at full width |
-| `md` to `xl` | `md:grid-cols-2`: next session and today on top, this week and goals below |
+| `xl` and up | `xl:grid-cols-4`, 16px gap, in the order next session, goals, today, this week. About 300px per card at full width |
+| `md` to `xl` | `md:grid-cols-2`: next session and goals on top, today and this week below |
 | Below `md` | One column, same order |
+
+The goals card uses the `Standard` tone, as the task cards do, so it carries the same card shadow. Its error state stays `Plain`, like theirs.
 
 The goals card's header is `flex justify-between gap-4 p-6`. It holds a `shrink-0` health signal and a label with no `min-w-0` (`goals-overview-card.tsx:250-285`). At about 250px of inner width, "{Name}'s active goals" and the badge collide. Expected fixes:
 

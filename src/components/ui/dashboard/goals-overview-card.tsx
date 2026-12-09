@@ -118,7 +118,7 @@ function aggregateProgress(goals: GoalWithProgress[]): GoalProgress {
 
 function GoalsOverviewCardSkeleton() {
   return (
-    <BriefingCard tone={BriefingCardTone.Plain} testId="goals-overview-card">
+    <BriefingCard tone={BriefingCardTone.Standard} testId="goals-overview-card">
       <div className="flex items-center gap-4">
         <PlaceholderBar className="h-12 w-12 shrink-0 rounded-full" />
         <div className="flex-1 space-y-2">
@@ -246,7 +246,7 @@ export function GoalsOverviewCard() {
   const overallProgress = aggregateProgress(activeGoals);
 
   return (
-    <BriefingCard tone={BriefingCardTone.Plain} testId="goals-overview-card">
+    <BriefingCard tone={BriefingCardTone.Standard} testId="goals-overview-card">
       <Collapsible open={expanded} onOpenChange={setExpanded} className="flex flex-1 flex-col">
         <CollapsibleTrigger asChild>
           <button

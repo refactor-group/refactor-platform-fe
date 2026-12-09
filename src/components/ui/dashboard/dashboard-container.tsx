@@ -67,8 +67,8 @@ export function DashboardContainer() {
           onCreateSession={handleCreateSession}
           onRefreshNeeded={handleNextSessionRefreshNeeded}
         />
-        <YourTasksCards onOpen={openYourTasks} />
         <GoalsOverviewCard />
+        <YourTasksCards onOpen={openYourTasks} />
       </TodaysBriefingPanel>
 
       <div className="mt-8 w-full">

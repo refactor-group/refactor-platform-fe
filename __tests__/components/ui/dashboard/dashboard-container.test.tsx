@@ -172,7 +172,7 @@ describe("DashboardContainer auto-refresh wiring", () => {
     expect(useYourTasks).not.toHaveBeenCalled();
   });
 
-  it("orders the briefing: next session, tasks today, tasks this week, goals", () => {
+  it("orders the briefing: next session, goals, tasks today, tasks this week", () => {
     render(<DashboardContainer />);
     const briefing = screen.getByRole("region", { name: "Today's Briefing" });
     const order = Array.from(briefing.querySelectorAll("[data-testid]"), (el) => el.getAttribute("data-testid")).filter(
@@ -184,9 +184,9 @@ describe("DashboardContainer auto-refresh wiring", () => {
     );
     expect(order).toEqual([
       "next-session-card-stub",
+      "goals-overview-card-stub",
       "your-tasks-today-card",
       "your-tasks-this-week-card",
-      "goals-overview-card-stub",
     ]);
   });
 });
