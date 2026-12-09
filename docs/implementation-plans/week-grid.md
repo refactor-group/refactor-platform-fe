@@ -43,7 +43,7 @@ The pure model lives in `src/lib/week-grid/`: `week.ts`, `card.ts`, `filter.ts` 
 | --- | --- |
 | D1 | Card actions go in a context menu: right-click, long-press, or the Menu key (shadcn `context-menu`). They reuse the existing dialogs. On mobile, Move… opens the Move sheet. |
 | D2 | The Prepare pill opens the Your tasks dialog for that session (#605); a session that has started opens the session page. |
-| D3 | Ready means the session has at least one topic (`include=topics`). It lives in one function, to be swapped for a server value later. |
+| D3 | Ready comes from the shared readiness rule, `preparationOf` in `src/lib/session-readiness.ts`: Prepare when the session has no topics or has topics from the other person the viewer hasn't seen; Ready otherwise (#605). |
 | D4 | An empty-day click opens the dialog at Who, with the day preset (`openSchedule(day)`). It works on any empty day from today on, in any week (Jim, 2026-11-05). |
 | D5 | Working hours are stored on the user and editable in Settings. They drive both the drop slots and the dialog's after-hours checks. |
 | D6 | Rights are per session. Drag, Move and the full menu appear only where the viewer coaches. Schedule and the filter appear when the viewer coaches anyone. |
@@ -127,7 +127,7 @@ Every PR runs `npx tsc --noEmit`, `npm run lint` and `npx -y knip`. The knip res
 - The menu follows D1 and D17 exactly. An upcoming session the viewer coaches gets every item. A past one gets Open session and Remove session…. A session the viewer is coached in gets Open session only.
 - Resend invite therefore never shows on a past card, so its disabled state and hint are deleted.
 - Menu test ids become `session-action-<action>`, since the row is gone.
-- The Prepare pill links to the session page now (D2), so PR 3 keeps only what's left of it.
+- The Prepare pill now opens the Your tasks Prepare dialog (D2), so PR 3 keeps only what's left of it.
 - `DashboardContainer` loses its `locale` prop, which only the old card used.
 
 ## PR 2 rules
