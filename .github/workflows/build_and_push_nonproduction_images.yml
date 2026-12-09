@@ -86,12 +86,12 @@ jobs:
   # === E2E JOB ===
   # Sharded across runners; each shard builds its own standalone server.
   e2e:
-    name: Build & E2E (${{ matrix.shard }}/3)
+    name: Build & E2E (${{ matrix.shard }}/4)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3]
+        shard: [1, 2, 3, 4]
     # Playwright container includes browsers + system deps, eliminating the
     # 5+ minute `npx playwright install --with-deps` step. Keep the image
     # tag in sync with the @playwright/test version in package.json.
@@ -154,12 +154,61 @@ jobs:
           cp -r public .next/standalone/public 2>/dev/null || true
 
       - name: Run E2E tests
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/3
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4 --reporter=blob
         env:
           # The standalone server uses HOSTNAME (defaults to container ID
           # inside Docker). Override to 0.0.0.0 so Playwright can reach
           # it at http://localhost:3000.
           HOSTNAME: 0.0.0.0
+
+      - name: Upload blob report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: blob-report-${{ matrix.shard }}
+          path: blob-report
+          retention-days: 7
+
+  # === E2E REPORT JOB ===
+  # Merges the shards' blob reports into one HTML report with per-test timings.
+  merge-reports:
+    name: Merge E2E Reports
+    runs-on: ubuntu-24.04
+    needs: [e2e]
+    if: always()
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v5
+        with:
+          node-version: 24.x
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
+
+      - name: Install dependencies
+        run: npm ci --prefer-offline
+
+      - name: Download blob reports
+        uses: actions/download-artifact@v4
+        with:
+          path: all-blobs
+          pattern: blob-report-*
+          merge-multiple: true
+
+      - name: Merge into HTML report
+        run: npx playwright merge-reports --reporter html ./all-blobs
+
+      - name: Upload HTML report
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: playwright-report
+          retention-days: 7
 
   # === DOCKER BUILD & PUSH JOB ===
   docker:
