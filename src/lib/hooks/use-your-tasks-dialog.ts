@@ -289,6 +289,8 @@ function useDraft(currentId: Option<string>) {
     },
     reset: () => setDraft(NO_DRAFT),
     clearFor: (stepId: string) => setDraft((d) => (isFor(d, stepId) ? { ...d, value: "" } : d)),
+    clearIfStill: (stepId: string, text: string) =>
+      setDraft((d) => (isFor(d, stepId) && d.value.trim() === text.trim() ? { ...d, value: "" } : d)),
   };
 }
 
@@ -297,7 +299,7 @@ function fromPromise(promise: () => Promise<unknown>): ResultAsync<void, unknown
 }
 
 function showSaveError(message: string, retry: Option<() => void>): void {
-  const action = retry.some ? { action: { label: tryAgainLabel, onClick: retry.val } } : {};
+  const action = retry.some ? { action: { label: tryAgainLabel, onClick: retry.val, keepOpen: true } } : {};
   toast.error(message, { id: YOUR_TASKS_SAVE_TOAST, ...action });
 }
 
@@ -388,7 +390,17 @@ function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearD
   return run;
 }
 
-function topicEditsFor(topics: Topics, sessionId: Id, refresh: () => void): TopicEdits {
+interface TopicTarget {
+  sessionId: Id;
+  stepId: string;
+}
+
+function topicEditsFor(
+  topics: Topics,
+  { sessionId, stepId }: TopicTarget,
+  refresh: () => void,
+  clearDraftIfStill: (stepId: string, text: string) => void
+): TopicEdits {
   const saved = () => {
     dismissSaveError();
     refresh();
@@ -396,14 +408,19 @@ function topicEditsFor(topics: Topics, sessionId: Id, refresh: () => void): Topi
   const attempt = (call: () => Promise<unknown>) => {
     void fromPromise(call).match(saved, () => showSaveError(topicSaveErrorMessage, Some(() => attempt(call))));
   };
+  const create = (body: string) => fromPromise(() => topics.create(sessionId, body)).map(saved);
+  const retryCreate = (body: string) => {
+    void create(body).match(
+      () => clearDraftIfStill(stepId, body),
+      () => showSaveError(topicAddErrorMessage, Some(() => retryCreate(body)))
+    );
+  };
   return {
     onCreate: (body) =>
-      fromPromise(() => topics.create(sessionId, body))
-        .map(saved)
-        .mapErr((error) => {
-          showSaveError(topicAddErrorMessage, None);
-          return error;
-        }),
+      create(body).mapErr((error) => {
+        showSaveError(topicAddErrorMessage, Some(() => retryCreate(body)));
+        return error;
+      }),
     onEdit: (id, body) => attempt(() => topics.update(sessionId, id, { body })),
     onDelete: (id) => attempt(() => topics.delete(sessionId, id)),
     onReorder: (orderedIds) => attempt(() => topics.reorder(sessionId, orderedIds)),
@@ -529,7 +546,7 @@ export function useYourTasksDialog(request: YourTasksRequest, onClose: () => voi
       draft: { value: draft.value, onChange: draft.onChange },
       advancing: advance.pending,
       handlers,
-      topicEdits: topicEditsFor(topics, current.session.id, refresh),
+      topicEdits: topicEditsFor(topics, { sessionId: current.session.id, stepId: current.step.id }, refresh, draft.clearIfStill),
     })
   );
 }

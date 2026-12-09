@@ -151,8 +151,11 @@ const flush = () =>
 const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
 function lastToastAction(): () => void {
-  const options = h.toastError.mock.calls.at(-1)?.[1] as { action: { label: string; onClick: () => void } };
+  const options = h.toastError.mock.calls.at(-1)?.[1] as {
+    action: { label: string; onClick: () => void; keepOpen?: boolean };
+  };
   expect(options.action.label).toBe("Try again");
+  expect(options.action.keepOpen).toBe(true);
   return options.action.onClick;
 }
 
@@ -347,6 +350,61 @@ describe("useYourTasksDialog", () => {
     });
     expect(result?.isErr()).toBe(true);
     expect(h.toastError).toHaveBeenCalledWith("Couldn't add the topic", expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST }));
+  });
+
+  it("retries a failed topic add and clears the draft it added", async () => {
+    h.create.mockRejectedValueOnce(new Error("boom"));
+    const { model } = open();
+    typeDraft(model(), "Budget");
+    await act(async () => {
+      await model().topicEdits.onCreate("Budget");
+    });
+    expect(h.toastError).toHaveBeenCalledWith(
+      "Couldn't add the topic",
+      expect.objectContaining({
+        id: YOUR_TASKS_SAVE_TOAST,
+        action: expect.objectContaining({ label: "Try again", keepOpen: true }),
+      })
+    );
+    expect(model().draft.value).toBe("Budget");
+    act(() => lastToastAction()());
+    await flush();
+    expect(h.create).toHaveBeenCalledTimes(2);
+    expect(h.create).toHaveBeenLastCalledWith("ehab", "Budget");
+    expect(h.toastDismiss).toHaveBeenCalledWith(YOUR_TASKS_SAVE_TOAST);
+    expect(model().draft.value).toBe("");
+  });
+
+  it("keeps a draft edited since the failed add", async () => {
+    h.create.mockRejectedValueOnce(new Error("boom"));
+    const { model } = open();
+    typeDraft(model(), "Budget");
+    await act(async () => {
+      await model().topicEdits.onCreate("Budget");
+    });
+    typeDraft(model(), "Budget for Q3");
+    act(() => lastToastAction()());
+    await flush();
+    expect(h.create).toHaveBeenCalledTimes(2);
+    expect(model().draft.value).toBe("Budget for Q3");
+  });
+
+  it("re-shows the toast when a retry fails again", async () => {
+    h.updateAction.mockRejectedValueOnce(new Error("boom")).mockRejectedValueOnce(new Error("again"));
+    const { model } = open(windowRequest(Some(STEP_A1)));
+    confirm(model());
+    await flush();
+    act(() => lastToastAction()());
+    await flush();
+    expect(h.toastError).toHaveBeenCalledTimes(2);
+    expect(h.toastError.mock.calls[1][1]).toEqual(
+      expect.objectContaining({ id: YOUR_TASKS_SAVE_TOAST, action: expect.objectContaining({ label: "Try again" }) })
+    );
+    expect(h.toastDismiss).not.toHaveBeenCalled();
+    act(() => lastToastAction()());
+    await flush();
+    expect(h.updateAction).toHaveBeenCalledTimes(3);
+    expect(h.toastDismiss).toHaveBeenCalledWith(YOUR_TASKS_SAVE_TOAST);
   });
 
   it("dismisses the error toast after a successful save", async () => {
