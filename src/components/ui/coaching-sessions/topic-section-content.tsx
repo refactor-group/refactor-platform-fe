@@ -1,6 +1,15 @@
 "use client";
 
-import { memo, useCallback, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { ReactNode } from "react";
+import { createPortal } from "react-dom";
 import {
   DndContext,
   DragOverlay,
@@ -31,6 +40,18 @@ import type {
   LastViewedAnchor,
 } from "@/types/coaching-session-topic";
 import type { Id } from "@/types/general";
+
+const subscribeNever = () => () => {};
+
+// A transformed ancestor (a centered dialog) would offset the fixed-position overlay.
+function BodyPortal({ children }: { children: ReactNode }) {
+  const isClient = useSyncExternalStore(
+    subscribeNever,
+    () => true,
+    () => false
+  );
+  return isClient ? createPortal(children, document.body) : children;
+}
 
 export interface Draft {
   value: string;
@@ -396,21 +417,23 @@ export function TopicSectionContent({
         >
           <div className="space-y-2">{rows}</div>
 
-          <DragOverlay>
-            {activeTopic ? (
-              <div className="flex items-start gap-2 rounded-xl border border-border-hover bg-card px-2 py-2 shadow-popover">
-                <GripVertical className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/40" />
-                <Avatar className="mt-0.5 h-6 w-6 shrink-0">
-                  <AvatarFallback className="bg-muted text-[10px] font-medium text-muted-foreground">
-                    {nameInitials(resolveAuthorName(activeTopic.user_id))}
-                  </AvatarFallback>
-                </Avatar>
-                <span className="px-1.5 py-1 text-item leading-snug line-clamp-3">
-                  {activeTopic.body}
-                </span>
-              </div>
-            ) : null}
-          </DragOverlay>
+          <BodyPortal>
+            <DragOverlay>
+              {activeTopic ? (
+                <div className="flex items-start gap-2 rounded-xl border border-border-hover bg-card px-2 py-2 shadow-popover">
+                  <GripVertical className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/40" />
+                  <Avatar className="mt-0.5 h-6 w-6 shrink-0">
+                    <AvatarFallback className="bg-muted text-[10px] font-medium text-muted-foreground">
+                      {nameInitials(resolveAuthorName(activeTopic.user_id))}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="px-1.5 py-1 text-item leading-snug line-clamp-3">
+                    {activeTopic.body}
+                  </span>
+                </div>
+              ) : null}
+            </DragOverlay>
+          </BodyPortal>
         </DndContext>
       )}
 

@@ -546,9 +546,9 @@ describe("view model", () => {
     it.each<[string, () => StepView, string]>([
       ["Ehab, within the hour", () => ehabPrepare, "Today 2:30 PM · in 30 min"],
       ["Priya, over an hour away", () => priyaPrepare, "Today 4:30 PM"],
-      ["an action today", () => a1, "For today's 2:30 PM session with Ehab"],
+      ["an action today", () => a1, "Due before today's 2:30 PM session with Ehab"],
       ["Sarah's Prepare on Thursday", () => sarahPrepare, "Thu 10:00 AM"],
-      ["Sarah's action on Thursday", () => sarahAction, "For Thursday's 10:00 AM session with Sarah"],
+      ["Sarah's action on Thursday", () => sarahAction, "Due before Thursday's 10:00 AM session with Sarah"],
     ])("sublines %s", (_, view, text) => {
       expect(paneSubline(view(), NOW, CHICAGO, VIEWER)).toBe(text);
     });

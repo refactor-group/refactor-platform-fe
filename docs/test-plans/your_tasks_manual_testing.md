@@ -385,7 +385,7 @@ Go to A1's step.
 
 **Pass:**
 - The title is A1's body, wrapping to at most three lines.
-- Subline "For today's {time} session with {A}".
+- Subline "Due before today's {time} session with {A}".
 - A field card with five rows:
   - **Status:** the status control reading Not started, then "since {MMM d}".
   - **Due:** A1's due date in amber with "· 2 days overdue", and "Change" at the right.
@@ -393,7 +393,7 @@ Go to A1's step.
   - **Goal:** the linked goal's title. Clicking it opens that goal.
   - **From:** "Session on {MMM d}", the date of last week's A session. Clicking it opens that session with its Actions panel.
 - On A2's step: Due reads the date with amber "Today". There is no Goal row.
-- Opened from the this week card, D1's subline reads "For {weekday}'s 10:00 AM session with {D}".
+- Opened from the this week card, D1's subline reads "Due before {weekday}'s 10:00 AM session with {D}".
 
 ### Case 4.10: Mark completed
 

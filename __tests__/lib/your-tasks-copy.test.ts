@@ -4,6 +4,7 @@ import { TaskWindow } from "@/lib/briefing-window";
 import { type Preparation, PreparationKind } from "@/lib/session-readiness";
 import { ChangeKind, type PendingChange } from "@/lib/your-tasks-dialog-state";
 import {
+  actionSubline,
   cardLabel,
   emptyLine,
   emptyTitle,
@@ -173,6 +174,13 @@ describe("dialog copy", () => {
     [TaskWindow.ThisWeek, 0, "This week · All done"],
   ])("rail header for %s with %i left", (window, remaining, text) => {
     expect(railHeaderLine(window, remaining)).toBe(text);
+  });
+
+  it.each<[string, boolean, string]>([
+    ["Friday", false, "Due before Friday's 10:00 AM session with James"],
+    ["today", true, "Due before today's 10:00 AM session with James"],
+  ])("action subline for %s", (_, today, text) => {
+    expect(actionSubline(FRI_10AM, today, "James")).toBe(text);
   });
 });
 
