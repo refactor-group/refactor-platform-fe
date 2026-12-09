@@ -201,6 +201,8 @@ interface LeadContext {
   allDone: boolean;
   topicCount: number;
   draftHasText: boolean;
+  /** A topic add for this step is in flight. */
+  creating: boolean;
 }
 
 interface LeadHandlers {
@@ -215,7 +217,7 @@ function confirmWith(label: string, onConfirm: () => void, disabled = false): St
 }
 
 function stepDisabled(step: DialogStep, ctx: LeadContext): boolean {
-  return step.kind === TaskKind.Prepare && ctx.topicCount === 0 && !ctx.draftHasText;
+  return step.kind === TaskKind.Prepare && (ctx.creating || (ctx.topicCount === 0 && !ctx.draftHasText));
 }
 
 export function leadFor(view: StepView, ctx: LeadContext, on: LeadHandlers): StepDialogLead {

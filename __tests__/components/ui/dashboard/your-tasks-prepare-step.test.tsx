@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { YourTasksPrepareStep } from "@/components/ui/dashboard/your-tasks-prepare-step";
 import type { CoachingSessionTopic } from "@/types/coaching-session-topic";
 import { OTHER, VIEWER, local, topic as baseTopic } from "../../../lib/your-tasks-fixtures";
-import { SESSION, clickLink, topicEdits } from "./your-tasks-dialog-fixtures";
+import { SESSION, expectOpensInNewTab, topicEdits } from "./your-tasks-dialog-fixtures";
 
 const h = vi.hoisted(() => ({
   list: { topics: [] as unknown[], isLoading: false, isError: undefined as unknown, refresh: vi.fn() },
@@ -22,17 +22,16 @@ const topic = (id: string, body: string, userId = OTHER): CoachingSessionTopic =
   baseTopic(id, { coaching_session_id: "s1", user_id: userId, body, updated_at: local("2026-08-17T09:00:00") });
 
 function renderStep() {
-  const onClose = vi.fn();
   const view = render(
     <YourTasksPrepareStep
       session={SESSION}
       draft={{ value: "", onChange: vi.fn() }}
+      addDisabled={false}
       edits={topicEdits()}
       viewerId={VIEWER}
-      onClose={onClose}
     />
   );
-  return { onClose, container: view.container };
+  return { container: view.container };
 }
 
 describe("YourTasksPrepareStep", () => {
@@ -79,11 +78,10 @@ describe("YourTasksPrepareStep", () => {
     expect(h.list.refresh).toHaveBeenCalledTimes(1);
   });
 
-  it("links to the session and closes the dialog on click", () => {
-    const { onClose } = renderStep();
-    const link = screen.getByRole("link", { name: "Open session" });
+  it("links to the session in a new tab", () => {
+    renderStep();
+    const link = screen.getByRole("link", { name: "Open session (opens in a new tab)" });
     expect(link).toHaveAttribute("href", "/coaching-sessions/s1");
-    clickLink(link);
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expectOpensInNewTab(link);
   });
 });

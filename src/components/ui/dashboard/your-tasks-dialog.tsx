@@ -11,7 +11,7 @@ import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { TaskKind } from "@/lib/your-tasks";
 import { goneLine } from "@/lib/your-tasks-copy";
 import { type RailHeader, RailHeaderKind } from "@/lib/your-tasks-dialog-model";
-import { isStepDone, StepStateKind } from "@/lib/your-tasks-dialog-state";
+import { isStepDone, shownAction, StepStateKind } from "@/lib/your-tasks-dialog-state";
 import type { Id } from "@/types/general";
 import { Some } from "@/types/option";
 
@@ -45,10 +45,9 @@ interface StepBodyProps {
   viewerId: Id;
   timezone: string;
   locale: string;
-  onClose: () => void;
 }
 
-function StepBody({ model, viewerId, timezone, locale, onClose }: StepBodyProps) {
+function StepBody({ model, viewerId, timezone, locale }: StepBodyProps) {
   const { view } = model;
   if (view.state.kind === StepStateKind.Gone) return <p className="text-sm text-muted-foreground">{goneLine}</p>;
   switch (view.step.kind) {
@@ -57,16 +56,16 @@ function StepBody({ model, viewerId, timezone, locale, onClose }: StepBodyProps)
         <YourTasksPrepareStep
           session={view.session}
           draft={model.draft}
+          addDisabled={view.state.kind === StepStateKind.Saving}
           edits={model.topicEdits}
           viewerId={viewerId}
-          onClose={onClose}
         />
       );
     case TaskKind.ActionDue:
       if (view.action.none) return null;
       return (
         <YourTasksActionStep
-          action={view.action.val}
+          action={shownAction(view.action.val, view.state)}
           session={view.session}
           done={isStepDone(view.state)}
           now={model.now}
@@ -76,7 +75,6 @@ function StepBody({ model, viewerId, timezone, locale, onClose }: StepBodyProps)
           viewerId={viewerId}
           timezone={timezone}
           locale={locale}
-          onClose={onClose}
         />
       );
     default: {
@@ -105,7 +103,7 @@ export function YourTasksDialog({ request, onClose, locale }: YourTasksDialogPro
       {...dialog}
       sublineAdornment={model.val.view.changed && <ChangedPill />}
     >
-      <StepBody key={dialog.focusKey} model={model.val} viewerId={viewerId} timezone={timezone} locale={locale} onClose={onClose} />
+      <StepBody key={dialog.focusKey} model={model.val} viewerId={viewerId} timezone={timezone} locale={locale} />
     </StepDialog>
   );
 }

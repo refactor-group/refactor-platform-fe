@@ -279,7 +279,7 @@ Phase 2g measures it at 1440, 1100 (two by two), 760 and 360. The manual plan re
 
 - **Requests.** `YourTasksRequest = { kind: "window"; window; start: Option<string> } | { kind: "session"; session: EnrichedCoachingSession }`. It mirrors `NewSessionRequest`.
 - **Store and host.** Both are app-level, beside the New session ones.
-- **Closing on leave.** The host closes the request when a body link is followed and when the dashboard unmounts, so a stale dialog never reopens.
+- **Closing on leave.** The host closes the request when the dashboard unmounts, so a stale dialog never reopens. Body links open in a new tab and leave the dialog open (Jim, Dec 9).
 
 ### Step lifecycle: a state machine (Jim, Dec 8)
 
@@ -302,7 +302,7 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 - A step reaches `Done` only from `Saving` once the live data agrees, or from a `Live` event that the rules allow:
   - **Prepare:** never from a live topic change (Q5). Readiness at open is decided when the snapshot is taken.
   - **Action (3m):** live data showing the action reviewed moves an open step to `Done`; live data showing it changed since the review reopens a done step. Status plays no part.
-- **`Saving` holds the optimistic state** until the live data agrees, so a step can't flicker back while `/actions` revalidates. Once the write is acknowledged and the list shows the change but no review, the step settles `Open`: the change saved, the review didn't.
+- **`Saving` holds the optimistic state** until the live data agrees, so a step can't flicker back while `/actions` revalidates. Once the write is acknowledged and the list shows the change but no review, the step settles `Open`: the change saved, the review didn't. Once acknowledged, newer live data settles it even if it disagrees (someone else's edit), with no toast.
 - **`PendingChange`** records the topics step's Mark reviewed half that failed (topic add, or mark viewed). `Retry` resumes there, so the topic is never added twice.
 - **`Gone`** is reached from a `Live` event saying the entity no longer exists, and it is final.
 - A session starting changes nothing (Q8).
@@ -352,12 +352,14 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 - **Advance.** After a confirm succeeds, the dialog waits 600ms and moves to the next step that isn't done (Q7). With reduced motion it moves at once. Navigating by hand, a new confirm, close or unmount cancels the timer.
 - **Body changes:**
   - status, due date, topic add, edit, remove and reorder use the same optimistic path and the same error toast;
+  - a change made while the step is `Saving` is queued (latest wins) and sent once the current save settles or fails, so PUTs never overlap; the controls show the latest chosen value;
+  - while a topic add is in flight, Mark reviewed is disabled, and Add is disabled while the topics step is `Saving`; the hook clears the add text on success only if it is still that step's unchanged text;
   - they never advance.
 - **Errors** (a toast, not the drawn banner):
   - `toast.error(message, { id: YOUR_TASKS_SAVE_TOAST, action: { label: "Try again", onClick: retry } })`.
   - Messages: "Couldn't update the action", "Couldn't mark this reviewed", "Couldn't add the topic", "Couldn't update the topic". These match the session page's wording.
-  - The fixed id keeps one toast at a time, and the next success dismisses it.
-  - Try again repeats the change. A failed add keeps its text in the field.
+  - The fixed id keeps one toast at a time. The hook tracks which step owns it, and only that step's success dismisses it.
+  - Try again repeats the change. A failed add keeps its text in the field. A Try again with nothing left to retry just dismisses the toast.
 
 ### Prepare body
 
@@ -374,7 +376,7 @@ export function stepTransition(state: StepState, event: StepEvent): StepState
 - Insert to notes is already opt-in, and the dialog doesn't pass it.
 - `canDeleteAny` is `getSessionParticipantInfo(...).canSchedule`, the same right the session page uses.
 - Author names come from the participants. `viewedAnchor` comes from `viewedAnchorOf(session)`.
-- Below the list sits a tertiary "Open session" link with an arrow.
+- Below the list sits a tertiary "Open session" link that opens in a new tab, marked as in `schedule-summary.tsx`.
 - Loading shows three placeholder rows; a failure shows `CardError` with Try again.
 
 ### Action due body
@@ -384,8 +386,8 @@ A `rounded-xl border bg-card` field card with hairline rows and an 84px label co
 - **Status:** `ActionStatusControl`, then "since {MMM d}" (`shortDate(status_changed_at)`).
 - **Due:** the action card's `DueDatePicker` pill (`variant="button"`), shown in every state. After it, amber "{n} days overdue" when overdue or "Today" when due today; nothing otherwise or when the step is done.
 - **With:** `PersonAvatar` and the full name.
-- **Goal:** the goal's title, linking to the goal (from `useGoal`). The row is left out when the action has no goal.
-- **From:** "Session on {MMM d}", from `useCoachingSession`, linking to `?panel=actions`.
+- **Goal:** the goal's title, linking to the goal in a new tab (from `useGoal`). The row is left out when the action has no goal.
+- **From:** "Session on {MMM d}", from `useCoachingSession`, linking to `?panel=actions` in a new tab.
 
 ### Phone
 

@@ -5,7 +5,7 @@ import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
 import type { Action } from "@/types/action";
 import { None, Some } from "@/types/option";
 import { CHICAGO, NOW, OTHER, VIEWER, dueAction, local } from "../../../lib/your-tasks-fixtures";
-import { SESSION, clickLink } from "./your-tasks-dialog-fixtures";
+import { SESSION, expectOpensInNewTab } from "./your-tasks-dialog-fixtures";
 import { createMockGoal } from "../../../test-utils";
 
 const h = vi.hoisted(() => ({
@@ -32,7 +32,6 @@ vi.mock("@/lib/api/coaching-sessions", async (importOriginal) => ({
 vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO }));
 
 function renderStep(action: Action = dueAction(), done = false) {
-  const onClose = vi.fn();
   const onAssigneesChange = vi.fn();
   const onDueDateChange = vi.fn();
   render(
@@ -47,10 +46,9 @@ function renderStep(action: Action = dueAction(), done = false) {
       viewerId={VIEWER}
       timezone={CHICAGO}
       locale="us"
-      onClose={onClose}
     />
   );
-  return { onClose, onAssigneesChange, onDueDateChange };
+  return { onAssigneesChange, onDueDateChange };
 }
 
 function fieldRow(label: string): HTMLElement {
@@ -156,11 +154,12 @@ describe("YourTasksActionStep", () => {
     });
   });
 
-  it("links the goal to the session's Goals panel", () => {
+  it("links the goal to the session's Goals panel in a new tab", () => {
     renderStep(dueAction({ goal_id: Some("g1") }));
     expect(h.goalIds.at(-1)).toBe("g1");
-    const link = screen.getByRole("link", { name: "Hand off the ops review" });
+    const link = screen.getByRole("link", { name: "Hand off the ops review (opens in a new tab)" });
     expect(link).toHaveAttribute("href", "/coaching-sessions/s1?panel=goals");
+    expectOpensInNewTab(link);
   });
 
   it("leaves the goal row out when the action has no goal", () => {
@@ -169,25 +168,19 @@ describe("YourTasksActionStep", () => {
     expect(h.goalIds).toHaveLength(0);
   });
 
-  it("links to the session the action came from", () => {
+  it("links to the session the action came from in a new tab", () => {
     renderStep();
     expect(h.sourceIds.at(-1)).toBe("prev");
-    const link = screen.getByRole("link", { name: "Session on Aug 11" });
+    const link = screen.getByRole("link", { name: "Session on Aug 11 (opens in a new tab)" });
     expect(link).toHaveAttribute("href", "/coaching-sessions/prev?panel=actions");
+    expectOpensInNewTab(link);
   });
 
   it("explains the From link in a tooltip on focus, and leaves the Goal link without one", async () => {
     renderStep(dueAction({ goal_id: Some("g1") }));
-    act(() => screen.getByRole("link", { name: "Hand off the ops review" }).focus());
+    act(() => screen.getByRole("link", { name: "Hand off the ops review (opens in a new tab)" }).focus());
     expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
-    act(() => screen.getByRole("link", { name: "Session on Aug 11" }).focus());
+    act(() => screen.getByRole("link", { name: "Session on Aug 11 (opens in a new tab)" }).focus());
     expect(await screen.findByRole("tooltip")).toHaveTextContent("Open the session this action came from");
-  });
-
-  it("closes the dialog when a link is followed", () => {
-    const { onClose } = renderStep(dueAction({ goal_id: Some("g1") }));
-    clickLink(screen.getByRole("link", { name: "Session on Aug 11" }));
-    clickLink(screen.getByRole("link", { name: "Hand off the ops review" }));
-    expect(onClose).toHaveBeenCalledTimes(2);
   });
 });

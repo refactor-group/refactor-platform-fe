@@ -1,4 +1,4 @@
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import { okAsync } from "neverthrow";
 import { StepRailKind } from "@/components/ui/step-dialog";
 import type { StepDialogFields, TopicEdits, YourTasksDialogModel } from "@/lib/hooks/use-your-tasks-dialog";
@@ -82,8 +82,9 @@ export function viewport(desktop: boolean) {
   );
 }
 
-/** Clicks a link without jsdom attempting the navigation. */
-export function clickLink(link: HTMLElement) {
-  link.addEventListener("click", (event) => event.preventDefault(), { once: true });
-  link.click();
+export function expectOpensInNewTab(link: HTMLElement) {
+  expect(link).toHaveAttribute("target", "_blank");
+  expect(link.getAttribute("rel")).toContain("noopener");
+  expect(link.querySelector("svg.lucide-external-link")).toHaveAttribute("aria-hidden", "true");
+  expect(link.querySelector(".sr-only")).toHaveTextContent("(opens in a new tab)");
 }

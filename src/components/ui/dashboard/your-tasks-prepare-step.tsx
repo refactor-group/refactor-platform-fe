@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { type Draft, TopicSectionContent } from "@/components/ui/coaching-sessions/topic-section-content";
 import { PlaceholderBar } from "@/components/ui/dashboard/briefing-card";
 import { CardError } from "@/components/ui/errors/card-error";
+import { NEW_TAB_LINK_PROPS, NewTabMark } from "@/components/ui/new-tab-mark";
 import { useCoachingSessionTopicList } from "@/lib/api/coaching-session-topics";
 import type { TopicEdits } from "@/lib/hooks/use-your-tasks-dialog";
 import { otherParticipantInSession, participantName, participantOf } from "@/lib/participants";
@@ -58,12 +58,13 @@ function authorNameIn({ participants }: EnrichedCoachingSession) {
 interface TopicListProps {
   session: EnrichedCoachingSession;
   draft: Draft;
+  addDisabled: boolean;
   edits: TopicEdits;
   topics: CoachingSessionTopic[];
   viewerId: Id;
 }
 
-function TopicList({ session, draft, edits, topics, viewerId }: TopicListProps) {
+function TopicList({ session, draft, addDisabled, edits, topics, viewerId }: TopicListProps) {
   const other = otherParticipantInSession(session, viewerId);
   const info = getSessionParticipantInfo(session, viewerId);
   return (
@@ -73,6 +74,7 @@ function TopicList({ session, draft, edits, topics, viewerId }: TopicListProps) 
       lifecycle={false}
       emptyText={other.some ? emptyTopicsText(other.val.first_name) : undefined}
       draft={draft}
+      addDisabled={addDisabled}
       {...edits}
       canDeleteAny={info !== null && info.canSchedule}
       resolveAuthorName={authorNameIn(session)}
@@ -82,12 +84,12 @@ function TopicList({ session, draft, edits, topics, viewerId }: TopicListProps) 
   );
 }
 
-function OpenSessionLink({ sessionId, onClose }: { sessionId: Id; onClose: () => void }) {
+function OpenSessionLink({ sessionId }: { sessionId: Id }) {
   return (
     <Button asChild variant="tertiary" className="h-auto px-0 py-1">
-      <Link href={`/coaching-sessions/${sessionId}`} onClick={onClose}>
+      <Link href={`/coaching-sessions/${sessionId}`} {...NEW_TAB_LINK_PROPS}>
         {openSessionLabel}
-        <ArrowRight aria-hidden />
+        <NewTabMark />
       </Link>
     </Button>
   );
@@ -96,13 +98,13 @@ function OpenSessionLink({ sessionId, onClose }: { sessionId: Id; onClose: () =>
 interface YourTasksPrepareStepProps {
   session: EnrichedCoachingSession;
   draft: Draft;
+  addDisabled: boolean;
   edits: TopicEdits;
   viewerId: Id;
-  onClose: () => void;
 }
 
 /** A Prepare step's body: the session's topics, editable, then a link to the session. */
-export function YourTasksPrepareStep({ session, draft, edits, viewerId, onClose }: YourTasksPrepareStepProps) {
+export function YourTasksPrepareStep({ session, draft, addDisabled, edits, viewerId }: YourTasksPrepareStepProps) {
   const { topics, isLoading, isError, refresh } = useCoachingSessionTopicList(session.id);
   return (
     <div className="space-y-3">
@@ -111,9 +113,16 @@ export function YourTasksPrepareStep({ session, draft, edits, viewerId, onClose 
       ) : isLoading ? (
         <TopicsLoading />
       ) : (
-        <TopicList session={session} draft={draft} edits={edits} topics={topics} viewerId={viewerId} />
+        <TopicList
+          session={session}
+          draft={draft}
+          addDisabled={addDisabled}
+          edits={edits}
+          topics={topics}
+          viewerId={viewerId}
+        />
       )}
-      <OpenSessionLink sessionId={session.id} onClose={onClose} />
+      <OpenSessionLink sessionId={session.id} />
     </div>
   );
 }

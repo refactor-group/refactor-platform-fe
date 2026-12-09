@@ -2,11 +2,11 @@
 
 import type { ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight } from "lucide-react";
 import type { DateTime } from "ts-luxon";
 import { AssigneePickerPopover, DueDatePicker, resolveAssignees } from "@/components/ui/coaching-sessions/action-card-parts";
 import { NonMemberIdsProvider } from "@/components/ui/coaching-sessions/non-member-ids-context";
 import { PlaceholderBar } from "@/components/ui/dashboard/briefing-card";
+import { NEW_TAB_LINK_PROPS, NewTabMark } from "@/components/ui/new-tab-mark";
 import { Pill } from "@/components/ui/pill";
 import { ActionStatusControl } from "@/components/ui/status/action-status-control";
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
@@ -51,7 +51,6 @@ interface LinkRowProps {
   text: Option<string>;
   placeholderWidth: string;
   tooltip: Option<string>;
-  onClose: () => void;
 }
 
 function WithTooltip({ tooltip, children }: { tooltip: Option<string>; children: ReactNode }) {
@@ -66,7 +65,7 @@ function WithTooltip({ tooltip, children }: { tooltip: Option<string>; children:
   );
 }
 
-function LinkRow({ label, href, text, placeholderWidth, tooltip, onClose }: LinkRowProps) {
+function LinkRow({ label, href, text, placeholderWidth, tooltip }: LinkRowProps) {
   return (
     <FieldRow label={label}>
       {text.none ? (
@@ -75,11 +74,11 @@ function LinkRow({ label, href, text, placeholderWidth, tooltip, onClose }: Link
         <WithTooltip tooltip={tooltip}>
           <Link
             href={href}
-            onClick={onClose}
+            {...NEW_TAB_LINK_PROPS}
             className={`inline-flex min-w-0 items-center gap-1 rounded-sm text-sm text-foreground underline-offset-4 hover:underline ${FOCUS_RING}`}
           >
             <span className="truncate">{text.val}</span>
-            <ChevronRight className="h-3.5 w-3.5 shrink-0 text-faint" aria-hidden />
+            <NewTabMark />
           </Link>
         </WithTooltip>
       )}
@@ -176,7 +175,7 @@ function AssigneesRow({ action, session, viewerId, onAssigneesChange }: Assignee
   );
 }
 
-function GoalRow({ goalId, sessionId, onClose }: { goalId: Id; sessionId: Id; onClose: () => void }) {
+function GoalRow({ goalId, sessionId }: { goalId: Id; sessionId: Id }) {
   const { goal, isLoading, isError } = useGoal(goalId);
   if (isError) return null;
   return (
@@ -186,12 +185,11 @@ function GoalRow({ goalId, sessionId, onClose }: { goalId: Id; sessionId: Id; on
       text={isLoading ? None : Some(goal.title)}
       placeholderWidth="w-2/5"
       tooltip={None}
-      onClose={onClose}
     />
   );
 }
 
-function FromRow({ sourceId, timezone, onClose }: { sourceId: Id; timezone: string; onClose: () => void }) {
+function FromRow({ sourceId, timezone }: { sourceId: Id; timezone: string }) {
   const { coachingSession, isLoading, isError } = useCoachingSession(sourceId);
   if (isError) return null;
   return (
@@ -201,7 +199,6 @@ function FromRow({ sourceId, timezone, onClose }: { sourceId: Id; timezone: stri
       text={isLoading ? None : Some(fromSessionText(sessionStartIn(coachingSession.date, timezone)))}
       placeholderWidth="w-1/3"
       tooltip={Some(fromSessionTooltip)}
-      onClose={onClose}
     />
   );
 }
@@ -223,7 +220,6 @@ interface YourTasksActionStepProps {
   viewerId: Id;
   timezone: string;
   locale: string;
-  onClose: () => void;
 }
 
 /** An Action due step's body: one card of the action's fields. */
@@ -238,7 +234,6 @@ export function YourTasksActionStep({
   viewerId,
   timezone,
   locale,
-  onClose,
 }: YourTasksActionStepProps) {
   return (
     <div className="divide-y divide-hairline rounded-xl border bg-card">
@@ -254,8 +249,8 @@ export function YourTasksActionStep({
         />
       )}
       <AssigneesRow action={action} session={session} viewerId={viewerId} onAssigneesChange={onAssigneesChange} />
-      {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={session.id} onClose={onClose} />}
-      <FromRow sourceId={action.coaching_session_id} timezone={timezone} onClose={onClose} />
+      {action.goal_id.some && <GoalRow goalId={action.goal_id.val} sessionId={session.id} />}
+      <FromRow sourceId={action.coaching_session_id} timezone={timezone} />
     </div>
   );
 }
