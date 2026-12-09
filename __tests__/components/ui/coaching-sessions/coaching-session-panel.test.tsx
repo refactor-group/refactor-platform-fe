@@ -369,6 +369,20 @@ describe("CoachingSessionPanel", () => {
     expect(screen.getAllByRole("button", { name: /^add$/i }).length).toBeGreaterThanOrEqual(1)
   })
 
+  it("keeps the Actions add button when sections are locked after session", () => {
+    setupMocks()
+    render(
+      <CoachingSessionPanel
+        coachingSessionId="session-1"
+        coachingRelationshipId="rel-1"
+        defaultSection={PanelSection.Actions}
+        afterSessionLock={{ sections: LockExtent.Both, newTopic: LockExtent.None }}
+      />
+    )
+
+    expect(screen.getAllByRole("button", { name: /^add$/i }).length).toBeGreaterThanOrEqual(1)
+  })
+
   it("hides the Agreements add button when sections are locked after session", () => {
     setupMocks()
     render(

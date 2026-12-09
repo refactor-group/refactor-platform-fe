@@ -8,7 +8,7 @@ import { useCurrentCoachingSession } from '@/lib/hooks/use-current-coaching-sess
 import { useCurrentCoachingRelationship } from '@/lib/hooks/use-current-coaching-relationship'
 import { useCurrentRelationshipRole } from '@/lib/hooks/use-current-relationship-role'
 import { createMockCoachingSession } from '../../factories/coaching-session.factory'
-import { None, Some } from '@/types/option'
+import { None, Some, type Option } from '@/types/option'
 import { RelationshipRole } from '@/types/relationship-role'
 import { EntityApiError } from '@/types/entity-api-error'
 
@@ -500,12 +500,12 @@ describe('CoachingSessionsPage - after-session lock scopes', () => {
     })
   })
 
-  function renderForSessionDate(date: string, role = RelationshipRole.Coach) {
+  function renderForSessionDate(date: string, role: Option<RelationshipRole> = Some(RelationshipRole.Coach)) {
     // The panel's scopes are role-independent; the notes' locked sections aren't.
     mockRoleAsCoach()
     vi.mocked(useCurrentRelationshipRole).mockReturnValue({
       ...vi.mocked(useCurrentRelationshipRole)(),
-      relationship_role: Some(role),
+      relationship_role: role,
     })
     const mockSession = createMockCoachingSession({
       id: 'session-123',
@@ -535,10 +535,12 @@ describe('CoachingSessionsPage - after-session lock scopes', () => {
   })
 
   it.each([
-    { role: RelationshipRole.Coachee, date: pastDate, locked: 'agreements' },
-    { role: RelationshipRole.Coach, date: pastDate, locked: '' },
-    { role: RelationshipRole.Coachee, date: futureDate, locked: '' },
-  ])('notes lock "$locked" for a $role ($date)', ({ role, date, locked }) => {
+    { name: 'coachee', role: Some(RelationshipRole.Coachee), date: pastDate, locked: 'agreements' },
+    { name: 'coach', role: Some(RelationshipRole.Coach), date: pastDate, locked: '' },
+    { name: 'coachee', role: Some(RelationshipRole.Coachee), date: futureDate, locked: '' },
+    // Unknown role falls back to the coachee, matching the panel.
+    { name: 'unknown role', role: None, date: pastDate, locked: 'agreements' },
+  ])('notes lock "$locked" for a $name ($date)', ({ role, date, locked }) => {
     renderForSessionDate(date, role)
     expect(screen.getByTestId('coaching-tabs-container')).toHaveAttribute(
       'data-locked-note-sections',

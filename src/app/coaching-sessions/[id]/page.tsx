@@ -48,10 +48,11 @@ import { None, Some, type Option } from "@/types/option";
 import { isPastSession } from "@/types/coaching-session";
 import type { CoachingSession } from "@/types/coaching-session";
 import { RelationshipRole } from "@/types/relationship-role";
+import { RESTRICTED_VIEWER } from "@/types/coaching-relationship";
 import {
   LockExtent,
   NO_AFTER_SESSION_LOCK,
-  isLockedFor,
+  addLockedSections,
   type AfterSessionLock,
 } from "@/types/after-session-lock";
 import {
@@ -192,16 +193,15 @@ export default function CoachingSessionsPage() {
   const { currentCoachingRelationshipId, setCurrentCoachingRelationshipId, refresh } =
     useCurrentCoachingRelationship();
 
-  // Coaches can still add/remove goals on past sessions; coachees cannot
   const { controlsRecording, relationship_role } = useCurrentRelationshipRole();
   const afterSessionLock = currentCoachingSession
     ? afterSessionLockFor(currentCoachingSession, timezone)
     : NO_AFTER_SESSION_LOCK;
-  // Goals are always open; notes can't add to a section locked for this viewer.
-  const lockedNoteSections =
-    relationship_role.some && isLockedFor(afterSessionLock.sections, relationship_role.val)
-      ? [PanelSection.Agreements]
-      : [];
+  // Same role fallback as the panel, so the notes never offer a locked section.
+  const lockedNoteSections = addLockedSections(
+    afterSessionLock,
+    relationship_role.some ? relationship_role.val : RESTRICTED_VIEWER.role
+  );
 
   // Three-pane layout state (focus mode + transcript visibility). URL-backed.
   const layout = useCoachingSessionLayout();
