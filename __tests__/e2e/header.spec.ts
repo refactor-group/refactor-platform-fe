@@ -7,6 +7,7 @@ import {
   mockRelationship,
   sessionParticipants,
 } from './helpers'
+import { widthTags } from './browser-tags'
 
 const ORGANIZATIONS = [
   {
@@ -161,7 +162,7 @@ for (const viewport of [
       await page.setViewportSize(viewport)
     })
 
-    test('switches organization from the avatar menu', { tag: viewport.width <= 430 ? '@phone' : [] }, async ({ page }) => {
+    test('switches organization from the avatar menu', { tag: widthTags(viewport.width) }, async ({ page }) => {
       await page.goto('/dashboard')
       await expect(orgTile(page)).toHaveAccessibleName('Acme Corp')
 
@@ -181,7 +182,7 @@ test.describe('Header fits the viewport', () => {
   })
 
   for (const width of [360, 1440]) {
-    test(`no horizontal scroll on the dashboard at ${width}px`, { tag: width <= 430 ? ['@cross-browser', '@phone'] : '@cross-browser' }, async ({ page }) => {
+    test(`no horizontal scroll on the dashboard at ${width}px`, { tag: widthTags(width, '@cross-browser') }, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/dashboard')
       await expect(orgTile(page)).toHaveAccessibleName('Acme Corp')
@@ -199,7 +200,7 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 375, height: 812 },
 ]) {
-  test(`Actions pill shows the open action count at ${viewport.width}px`, { tag: viewport.width <= 430 ? '@phone' : [] }, async ({ page, context }) => {
+  test(`Actions pill shows the open action count at ${viewport.width}px`, { tag: widthTags(viewport.width) }, async ({ page, context }) => {
     await setup(page, context)
     await mockActions(page)
     await page.setViewportSize(viewport)
@@ -453,7 +454,7 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 375, height: 812 },
 ]) {
-  test(`Global search groups results at ${viewport.width}px`, { tag: viewport.width <= 430 ? ['@cross-browser', '@phone'] : '@cross-browser' }, async ({ page, context }) => {
+  test(`Global search groups results at ${viewport.width}px`, { tag: widthTags(viewport.width, '@cross-browser') }, async ({ page, context }) => {
     await setup(page, context)
     await mockSearch(page)
     await page.setViewportSize(viewport)

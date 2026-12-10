@@ -9,7 +9,7 @@ import {
   settle,
 } from './new-session-dialog-layout-helpers'
 
-// Runs on chromium, firefox and webkit: control widths differ by engine. It sets its own viewports, so the mobile projects add nothing.
+// @cross-browser only: control widths differ by engine, and it sets its own phone widths, so the mobile projects add nothing.
 test.use({ timezoneId: 'America/Chicago', locale: 'en-US' })
 
 interface Viewport {
