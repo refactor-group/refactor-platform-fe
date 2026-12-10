@@ -283,5 +283,4 @@ iOS Safari:
 
 - Per-person pastel avatar palette (light mode only; dark avatars are neutral).
 - Form field density and validation styling.
-- Mobile bottom sheet.
 - Data-viz guidance on `chart-1…5`.
