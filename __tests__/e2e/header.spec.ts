@@ -161,7 +161,7 @@ for (const viewport of [
       await page.setViewportSize(viewport)
     })
 
-    test('switches organization from the avatar menu', async ({ page }) => {
+    test('switches organization from the avatar menu', { tag: viewport.width <= 430 ? '@phone' : [] }, async ({ page }) => {
       await page.goto('/dashboard')
       await expect(orgTile(page)).toHaveAccessibleName('Acme Corp')
 
@@ -181,7 +181,7 @@ test.describe('Header fits the viewport', () => {
   })
 
   for (const width of [360, 1440]) {
-    test(`no horizontal scroll on the dashboard at ${width}px`, async ({ page }) => {
+    test(`no horizontal scroll on the dashboard at ${width}px`, { tag: width <= 430 ? ['@cross-browser', '@phone'] : '@cross-browser' }, async ({ page }) => {
       await page.setViewportSize({ width, height: 800 })
       await page.goto('/dashboard')
       await expect(orgTile(page)).toHaveAccessibleName('Acme Corp')
@@ -199,7 +199,7 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 375, height: 812 },
 ]) {
-  test(`Actions pill shows the open action count at ${viewport.width}px`, async ({ page, context }) => {
+  test(`Actions pill shows the open action count at ${viewport.width}px`, { tag: viewport.width <= 430 ? '@phone' : [] }, async ({ page, context }) => {
     await setup(page, context)
     await mockActions(page)
     await page.setViewportSize(viewport)
@@ -268,7 +268,7 @@ test.describe('Open action count stays cached', () => {
   })
 })
 
-test.describe('Header items never overlap', () => {
+test.describe('Header items never overlap', { tag: ['@cross-browser', '@phone'] }, () => {
   test.beforeEach(async ({ page, context }) => {
     await setup(page, context)
     await mockActions(page)
@@ -309,7 +309,7 @@ test.describe('Header items never overlap', () => {
   }
 })
 
-test('Appearance options fit inside the avatar menu', async ({ page, context }) => {
+test('Appearance options fit inside the avatar menu', { tag: '@cross-browser' }, async ({ page, context }) => {
   await setup(page, context)
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.goto('/dashboard')
@@ -328,7 +328,7 @@ test('Appearance options fit inside the avatar menu', async ({ page, context }) 
   expect(autoBox.x + autoBox.width).toBeLessThanOrEqual(contentRight + 0.5)
 })
 
-test('the avatar menu stays reachable on a short screen', async ({ page, context }) => {
+test('the avatar menu stays reachable on a short screen', { tag: ['@cross-browser', '@phone'] }, async ({ page, context }) => {
   await setup(page, context)
   await page.setViewportSize({ width: 812, height: 320 })
   await page.goto('/dashboard')
@@ -347,7 +347,7 @@ test('the avatar menu stays reachable on a short screen', async ({ page, context
 })
 
 for (const width of [640, 768, 1024]) {
-  test(`expanded search fits the header at ${width}px`, async ({ page, context }) => {
+  test(`expanded search fits the header at ${width}px`, { tag: '@cross-browser' }, async ({ page, context }) => {
     await setup(page, context)
     await page.setViewportSize({ width, height: 800 })
     await page.goto('/dashboard')
@@ -420,7 +420,7 @@ function recordWidthAfterEscape(root: Element) {
   })
 }
 
-test('tapping Clear on a phone empties the search and keeps it open', async ({ page, context }) => {
+test('tapping Clear on a phone empties the search and keeps it open', { tag: '@phone' }, async ({ page, context }) => {
   await setup(page, context)
   await mockSearch(page)
   await page.setViewportSize({ width: 375, height: 812 })
@@ -453,7 +453,7 @@ for (const viewport of [
   { width: 1280, height: 800 },
   { width: 375, height: 812 },
 ]) {
-  test(`Global search groups results at ${viewport.width}px`, async ({ page, context }) => {
+  test(`Global search groups results at ${viewport.width}px`, { tag: viewport.width <= 430 ? ['@cross-browser', '@phone'] : '@cross-browser' }, async ({ page, context }) => {
     await setup(page, context)
     await mockSearch(page)
     await page.setViewportSize(viewport)

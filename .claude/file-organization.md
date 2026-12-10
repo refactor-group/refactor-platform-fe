@@ -22,3 +22,4 @@ Where new code goes. Follow the newest neighbours; when unsure, count what the t
 - The root `__tests__/hooks/` is legacy. New hook tests go in `__tests__/lib/hooks/`.
 - Cross-hook checks that use real hooks together go in `__tests__/integration/`.
 - Mocked Playwright specs go in `__tests__/e2e/*.spec.ts`. `*-live.spec.ts` needs a running backend and runs only with `LIVE_E2E`.
+- Specs run on chromium only by default. Tag a test `@cross-browser` when it measures layout or input that differs by engine (firefox, webkit), and `@phone` when it exercises a phone viewport or touch (Mobile Chrome, Mobile Safari).

@@ -105,7 +105,7 @@ async function openActionsSheet(page: Page): Promise<Locator> {
   return sheet
 }
 
-test.describe('Suggested actions on mobile', () => {
+test.describe('Suggested actions on mobile', { tag: '@phone' }, () => {
   test.beforeEach(async ({ page, context }) => {
     await page.setViewportSize(VIEWPORT)
     await setupAuthentication(page, context)

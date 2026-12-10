@@ -44,7 +44,7 @@ test.describe('Coaching session page responsiveness', () => {
   })
 
   for (const viewport of VIEWPORTS) {
-    test(`no horizontal overflow at ${viewport.label}`, async ({ page }) => {
+    test(`no horizontal overflow at ${viewport.label}`, { tag: viewport.width <= 430 ? ['@cross-browser', '@phone'] : '@cross-browser' }, async ({ page }) => {
       await page.setViewportSize({
         width: viewport.width,
         height: viewport.height,

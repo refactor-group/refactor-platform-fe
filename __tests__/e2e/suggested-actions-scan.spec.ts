@@ -140,7 +140,7 @@ test.describe('Rescanning a transcript from the Actions panel', () => {
     await expect(panel.getByRole('button', { name: NAME })).toHaveCount(0)
   })
 
-  test('retries a failed scan once and then shows it running', async ({ page }) => {
+  test('retries a failed scan once and then shows it running', { tag: '@cross-browser' }, async ({ page }) => {
     const backend = await mockBackend(page, AS_COACH, UPCOMING, 'failed')
     const panel = await openActionsPanel(page)
     const button = panel.getByRole('button', { name: NAME })
@@ -204,7 +204,7 @@ test.describe('Rescanning a transcript from the Actions panel', () => {
   })
 })
 
-test.describe('Rescanning on a phone', () => {
+test.describe('Rescanning on a phone', { tag: '@phone' }, () => {
   test.use({ viewport: PHONE, hasTouch: true })
 
   test.beforeEach(async ({ page, context }) => {

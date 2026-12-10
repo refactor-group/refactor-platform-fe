@@ -97,7 +97,7 @@ async function start(
 // ─── Tests ───────────────────────────────────────────────────────────
 
 for (const viewport of VIEWPORTS) {
-  test.describe(`New session dialog layout at ${sizeOf(viewport)}`, { tag: '@desktop-engines' }, () => {
+  test.describe(`New session dialog layout at ${sizeOf(viewport)}`, { tag: '@cross-browser' }, () => {
     test('Who: loaded, everyone, no matches', async ({ page, context }) => {
       await start(page, context, viewport)
       await openSchedule(page)

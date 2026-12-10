@@ -181,7 +181,7 @@ test.describe('Open session menu', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
   })
 
-  test('shows the Today block and the soonest person by default', { tag: '@desktop' }, async ({ page }) => {
+  test('shows the Today block and the soonest person by default', async ({ page }) => {
     await page.goto('/dashboard')
     await expect(trigger(page)).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -203,7 +203,7 @@ test.describe('Open session menu', () => {
     expect(nearest.activity.every((r) => r.around === NOW)).toBe(true)
   })
 
-  test('orders people by their next session, with a when line', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+  test('orders people by their next session, with a when line', async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
 
@@ -218,7 +218,7 @@ test.describe('Open session menu', () => {
     await expect(menu(page).getByRole('button', { name: 'Next people' })).toBeDisabled()
   })
 
-  test('shows inactive people on demand, then hides them again on reopen', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+  test('shows inactive people on demand, then hides them again on reopen', async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
 
@@ -246,7 +246,7 @@ test.describe('Open session menu', () => {
     await expect(person(page, 'Sarah')).toHaveCount(0)
   })
 
-  test('lists the window newest first', { tag: '@desktop' }, async ({ page }) => {
+  test('lists the window newest first', async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
     await person(page, 'Alex').click()
@@ -255,7 +255,7 @@ test.describe('Open session menu', () => {
     await expect(titles).toHaveText(['Session 3', 'Saying no to new clients', 'Session 1'])
   })
 
-  test('picking a person re-requests their sessions', { tag: '@desktop' }, async ({ page }) => {
+  test('picking a person re-requests their sessions', async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
@@ -267,7 +267,7 @@ test.describe('Open session menu', () => {
     expect(requests.at(-1)).toEqual({ relationshipId: 'rel-d', around: NOW, before: '2', after: '2' })
   })
 
-  test("today's person anchors on the today session", { tag: '@desktop' }, async ({ page }) => {
+  test("today's person anchors on the today session", async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
 
@@ -275,7 +275,7 @@ test.describe('Open session menu', () => {
     expect(requests).toEqual([EHAB_TODAY_WINDOW])
   })
 
-  test('hovering a dot shows exactly one tooltip', { tag: '@desktop' }, async ({ page }) => {
+  test('hovering a dot shows exactly one tooltip', { tag: '@cross-browser' }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
 
@@ -285,7 +285,7 @@ test.describe('Open session menu', () => {
     await expect(tooltips).toHaveText('Aug 18 · Session 6')
   })
 
-  test('a row opens its session and confirms', { tag: '@desktop' }, async ({ page }) => {
+  test('a row opens its session and confirms', async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
 
@@ -296,7 +296,7 @@ test.describe('Open session menu', () => {
     await expect(page.getByText('Opened Ehab · Aug 18 · Session 6')).toBeVisible()
   })
 
-  test('on a session page the current row is marked', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+  test('on a session page the current row is marked', async ({ page }) => {
     await page.goto(`/coaching-sessions/${DANIEL_KICKOFF.id}`)
     await openMenu(page)
 
@@ -310,7 +310,7 @@ test.describe('Open session menu', () => {
     ])
   })
 
-  test('Esc and an outside click close the menu', { tag: '@desktop' }, async ({ page }) => {
+  test('Esc and an outside click close the menu', { tag: '@cross-browser' }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
     await page.keyboard.press('Escape')
@@ -368,7 +368,7 @@ test.describe('Open session menu', () => {
     })
   }
 
-  test('lines up with the trigger at 1280px', { tag: '@desktop' }, async ({ page }) => {
+  test('lines up with the trigger at 1280px', { tag: '@cross-browser' }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
@@ -380,7 +380,7 @@ test.describe('Open session menu', () => {
     }).toPass()
   })
 
-  test('a failed request or server error shows no rows and offers Try again', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+  test('a failed request or server error shows no rows and offers Try again', async ({ page }) => {
     const error = menu(page).getByText("Couldn't load sessions")
     const tryAgain = menu(page).getByRole('button', { name: 'Try again' })
     const expectErrorWithNoRows = async () => {
@@ -413,7 +413,7 @@ test.describe('Open session menu', () => {
     await expect(error).toBeHidden()
   })
 
-  test('a slow response shows placeholder rows first', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+  test('a slow response shows placeholder rows first', async ({ page }) => {
     const hold = holdNearest()
     nearest.handle = hold.handle
     await page.goto('/dashboard')
@@ -426,7 +426,7 @@ test.describe('Open session menu', () => {
     await expect(menu(page).getByLabel('Loading sessions')).toBeHidden()
   })
 
-  test('a session page that fails to load falls back to now', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+  test('a session page that fails to load falls back to now', async ({ page }) => {
     await page.route(
       (url) => url.pathname === '/coaching_sessions/missing',
       (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not_found' }) })
@@ -442,7 +442,7 @@ test.describe('Open session menu', () => {
     expect(requests).toEqual([EHAB_TODAY_WINDOW])
   })
 
-  test('switching people keeps the list on screen until the next one loads', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+  test('switching people keeps the list on screen until the next one loads', async ({ page }) => {
     const hold = holdNearest((relationshipId) => relationshipId === 'rel-d')
     nearest.handle = hold.handle
     await page.goto('/dashboard')
@@ -467,7 +467,7 @@ test.describe('Open session menu', () => {
     expect(await page.evaluate(() => (window as unknown as { sawPlaceholders: boolean }).sawPlaceholders)).toBe(false)
   })
 
-  test('switching people quickly ends on the last one', { tag: '@desktop' }, async ({ page }) => {
+  test('switching people quickly ends on the last one', async ({ page }) => {
     // Ehab's window is already cached, so only Daniel and Lena request.
     let holding = false
     const hold = holdNearest(() => holding)

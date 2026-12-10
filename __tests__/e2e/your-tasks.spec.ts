@@ -338,7 +338,7 @@ async function finishEveryStep(page: Page) {
   await expect(confirm(page, 'Close').filter({ hasText: 'Close' })).toBeVisible()
 }
 
-test.describe('Your tasks cards and dialog', () => {
+test.describe('Your tasks cards and dialog', { tag: '@phone' }, () => {
   test('card to dialog', async ({ page, context, isMobile }) => {
     await open(page, context)
     await expect(cardRow(page, 'Ehab')).toBeVisible()
@@ -481,7 +481,7 @@ test.describe('Your tasks cards and dialog', () => {
       ])
   })
 
-  test('close, then the rows settle', async ({ page, context }) => {
+  test('close, then the rows settle', { tag: '@cross-browser' }, async ({ page, context }) => {
     await open(page, context)
     await openFromEhab(page)
     await finishEveryStep(page)
@@ -516,7 +516,7 @@ test.describe('Your tasks cards and dialog', () => {
   })
 
   test('phone footer', async ({ page, context, isMobile }) => {
-    test.skip(!isMobile, 'Mobile Chrome only.')
+    test.skip(!isMobile, 'Phone only.')
     await open(page, context)
     await openFromEhab(page)
 
@@ -566,7 +566,7 @@ test.describe('Week grid Prepare pill', () => {
     await expect(prepareDialog(page).locator('[data-step-heading]')).toHaveText('Add topics for Priya')
   }
 
-  test("an upcoming session opens on its topics step, then lists that session's actions due", async ({ page, context, isMobile }) => {
+  test("an upcoming session opens on its topics step, then lists that session's actions due", { tag: '@phone' }, async ({ page, context, isMobile }) => {
     await openGrid(page, context)
     await sessionCard(page, PRIYA_TODAY).getByRole('button', { name: 'Prepare for Priya Shah' }).click()
     const dialog = prepareDialog(page)
@@ -585,8 +585,7 @@ test.describe('Week grid Prepare pill', () => {
     await expect(dialog.getByText(/^Action due before /)).toBeVisible()
   })
 
-  test('on desktop, a rail row opens its step', async ({ page, context, isMobile }) => {
-    test.skip(isMobile, 'The rail shows on desktop only')
+  test('on desktop, a rail row opens its step', async ({ page, context }) => {
     await openGrid(page, context)
     await sessionCard(page, PRIYA_TODAY).getByRole('button', { name: 'Prepare for Priya Shah' }).click()
     const dialog = prepareDialog(page)
@@ -596,7 +595,7 @@ test.describe('Week grid Prepare pill', () => {
     await expect(dialog.getByText('2 of 2', { exact: true })).toBeVisible()
   })
 
-  test('a Ready upcoming session opens the one-step dialog to add more topics', async ({ page, context, isMobile }) => {
+  test('a Ready upcoming session opens the one-step dialog to add more topics', { tag: '@phone' }, async ({ page, context, isMobile }) => {
     await openGrid(page, context)
     if (isMobile) await page.getByRole('button', { name: 'Thursday, August 20' }).click()
     await sessionCard(page, EHAB_READY).getByRole('button', { name: 'Ready for Ehab Haddad' }).click()
@@ -609,7 +608,7 @@ test.describe('Week grid Prepare pill', () => {
     await expect(dialog.getByRole('button', { name: 'Close', exact: true }).filter({ hasText: 'Close' })).toBeVisible()
   })
 
-  test('a session under way opens the session page', async ({ page, context }) => {
+  test('a session under way opens the session page', { tag: '@phone' }, async ({ page, context }) => {
     await openGrid(page, context)
     const prepare = sessionCard(page, PRIYA_NOW).getByRole('link', { name: 'Prepare for Priya Shah' })
     await expect(prepare).toHaveAttribute('href', `/coaching-sessions/${PRIYA_NOW.id}`)
@@ -617,7 +616,7 @@ test.describe('Week grid Prepare pill', () => {
     await page.waitForURL(`**/coaching-sessions/${PRIYA_NOW.id}`)
   })
 
-  test('next week, an upcoming session opens the one-step dialog', async ({ page, context }) => {
+  test('next week, an upcoming session opens the one-step dialog', { tag: '@phone' }, async ({ page, context }) => {
     await openGrid(page, context)
     await page.getByRole('button', { name: 'Next week' }).click()
     await sessionCard(page, PRIYA_NEXT_WEEK).getByRole('button', { name: 'Prepare for Priya Shah' }).click()

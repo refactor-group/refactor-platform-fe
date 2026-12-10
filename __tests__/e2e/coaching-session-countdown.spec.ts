@@ -154,7 +154,7 @@ test.describe('Coaching session countdown', () => {
     await expect(timer(page)).toHaveText('30 min left')
   })
 
-  test('lines the countdown up with the date', async ({ page }) => {
+  test('lines the countdown up with the date', { tag: '@cross-browser' }, async ({ page }) => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:30:00Z')
     await expect(timer(page)).toHaveText('30 min left')
@@ -176,7 +176,7 @@ test.describe('Coaching session countdown', () => {
   })
 })
 
-test.describe('Coaching session countdown on a phone', () => {
+test.describe('Coaching session countdown on a phone', { tag: '@phone' }, () => {
   test.use({ viewport: PHONE })
 
   test.beforeEach(async ({ page, context }) => {
