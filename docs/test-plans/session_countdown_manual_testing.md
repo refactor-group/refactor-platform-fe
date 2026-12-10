@@ -33,7 +33,7 @@ The countdown updates every 15 seconds, so allow up to 15 seconds after a minute
 Open S1's page as the coach about 20 minutes before it starts.
 
 **Pass:**
-- The line reads `Coach / Coachee · Scheduled for <date and time>`, with no countdown segment.
+- The line reads `Coach / Coachee · Today, <date> at <time> <zone chip>`, with no countdown segment: for example `Today, Aug 18 at 2:30 PM` followed by the **Chicago time** chip. No zone abbreviation. A session on another day reads `Scheduled for Aug 20 at 2:30 PM`; the year follows the date only when it isn't this year.
 - The divider under the header is plain gray.
 
 ### Case 2.2: within 15 minutes
@@ -41,7 +41,7 @@ Open S1's page as the coach about 20 minutes before it starts.
 Keep the page open until S1 is 15 minutes or less away.
 
 **Pass:**
-- Without a reload, `· Starts in N min` appears after the date. "Scheduled for" stays.
+- Without a reload, `· Starts in N min` appears after the zone chip. "Today," stays.
 - N counts down by one each minute, rounded up: at 4 minutes 30 seconds before, it reads "Starts in 5 min".
 - No live dot. The divider stays plain gray.
 
@@ -53,7 +53,7 @@ Keep the page open as S1 starts.
 
 **Pass:**
 - Within 15 seconds of the start time, the segment becomes a pulsing dot and `10 min left`.
-- "Scheduled for" disappears; the date stays, without a prefix.
+- "Today," stays while the session started today; a session that started on an earlier day shows the date alone.
 - The divider starts filling in the accent color from the left.
 
 ### Case 3.2: counting down
@@ -73,7 +73,7 @@ Keep S1's page open, without reloading, as the session's scheduled end passes.
 **Pass:**
 - Within 15 seconds of the end, the segment becomes `1 min over` in the warning color (the overdue orange). The pulsing dot stays.
 - The divider fills the full width in the warning color.
-- The date still has no prefix; it doesn't say "Held on".
+- The date reads as in Case 3.1; it doesn't say "Held".
 - The minutes count up: `2 min over`, `3 min over`.
 
 ### Case 4.2: other tabs don't count as leaving
@@ -94,13 +94,13 @@ Start each case from S1's page in overtime (Case 4.1).
 
 ### Case 5.1: reload
 
-**Pass:** after the reload, the line reads `Held on <date and time>` with no segment, and the divider is plain gray.
+**Pass:** after the reload, the line reads `Held <date> at <time>` with no segment, and the divider is plain gray.
 
 ### Case 5.2: going elsewhere in the app
 
 Go to the dashboard, then back to S1's page.
 
-**Pass:** `Held on <date and time>`, no segment, plain gray divider.
+**Pass:** `Held <date> at <time>`, no segment, plain gray divider.
 
 ### Case 5.3: switching sessions
 
@@ -108,13 +108,13 @@ Open S2 from the Join session menu, then come back to S1 the same way.
 
 **Pass:**
 - S2 shows its own state (Case 2.1 or 2.2), never S1's overtime.
-- Back on S1: `Held on`, no segment.
+- Back on S1: `Held`, no segment.
 
 ### Case 5.4: arriving after the end
 
 Close S1's page. Open it fresh after its end.
 
-**Pass:** `Held on`, no segment, plain gray divider.
+**Pass:** `Held`, no segment, plain gray divider.
 
 ## 6. Two participants
 
@@ -132,20 +132,20 @@ Both stay on the page past the end. Then the coachee reloads.
 
 **Pass:**
 - Both see overtime until the reload.
-- After the reload, the coachee sees `Held on`; the coach still sees overtime.
+- After the reload, the coachee sees `Held`; the coach still sees overtime.
 
 ## 7. Canceled session
 
 Open S3's page.
 
-**Pass:** no countdown segment and a plain gray divider, whatever the time.
+**Pass:** the date and time alone, with no "Today", "Scheduled for" or "Held"; no countdown segment and a plain gray divider, whatever the time.
 
 ## 8. Time zone
 
 With the profile zone differing from the machine's (Prerequisite 5), run Case 3.1 again.
 
 **Pass:**
-- The date shows the profile zone, as before.
+- The date and time show the profile zone, and the chip after them names it.
 - The countdown starts at the session's real start, not shifted by the zone difference.
 
 ## 9. Phone and Dark
@@ -155,7 +155,7 @@ With the profile zone differing from the machine's (Prerequisite 5), run Case 3.
 At 360×740, run Cases 2.2, 3.2 and 4.1.
 
 **Pass:**
-- The countdown sits on its own line under the date, with no `·` before it and none left at the end of the date's line.
+- The countdown sits on its own line under the date, the zone chip stays on the date's line, with no `·` before it and none left at the end of the date's line.
 - The date isn't cut off, and the divider fills as on desktop.
 - No horizontal scroll.
 
