@@ -155,9 +155,20 @@ Firefox with `privacy.resistFingerprinting` on (the browser reports UTC), or a P
 
 ## 11. Part 10: The OS zone changing with the app open (this PR, by hand)
 
-In Chrome, Firefox and Safari: open the dashboard, change the operating system's time zone from Chicago to Lisbon without reloading, then switch back to the browser window.
+Run each step in Chrome, Firefox and Safari, with the coach's profile in Chicago. Steps run in order.
 
-**Pass:** the chip appears within about a minute or on focus, without a reload. Record in the PR which browsers notice without a reload.
+1. **Window left focused:** open the dashboard with the OS zone in Chicago (no chip). Change the operating system's time zone to Lisbon and don't touch the browser.
+   **Pass:** the chip **Showing Chicago time** appears within about a minute, without a reload.
+2. **Focus:** change the OS zone back to Chicago, switch to another app, then return to the browser window.
+   **Pass:** the chip is gone when the window regains focus.
+3. **Visibility:** with the dashboard in a background tab, change the OS zone to Lisbon, then show the tab.
+   **Pass:** the chip appears when the tab becomes visible.
+4. **Baseline:** reload.
+   **Pass:** the chip is still there (the browser reports the new zone).
+
+Chromium's live zone change is covered by the "notices a zone change while the page is open" cases in `__tests__/e2e/time-zone.spec.ts`, so this pass by hand matters most for Firefox and Safari.
+
+Record in the PR, for each browser, which steps passed without a reload.
 
 ## 12. Part 11: added with the prompt
 
