@@ -355,8 +355,7 @@ refactor-platform-fe/
 │   │       └── coaching-sessions/
 │   │           ├── coaching-notes/
 │   │           │   ├── coaching-notes-markdown-extensions.test.tsx
-│   │           │   ├── connection-status.test.tsx
-│   │           │   └── toolbar-transitions.spec.ts        # E2E test
+│   │           │   └── connection-status.test.tsx
 │   │           ├── editor-cache-context.test.tsx
 │   │           ├── actions-list-responsive.test.tsx
 │   │           └── agreements-list-responsive.test.tsx

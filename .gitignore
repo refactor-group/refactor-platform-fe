@@ -43,6 +43,7 @@ test-results/
 
 # playwright test reports and MCP artifacts
 playwright-report/
+blob-report/
 .playwright-mcp/
 
 # Playwright MCP screenshots (root-level only)

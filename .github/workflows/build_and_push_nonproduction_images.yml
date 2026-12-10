@@ -175,7 +175,7 @@ jobs:
     name: Merge E2E Reports
     runs-on: ubuntu-24.04
     needs: [e2e]
-    if: always()
+    if: ${{ !cancelled() }}
 
     steps:
       - name: Checkout
@@ -183,7 +183,27 @@ jobs:
         with:
           fetch-depth: 1
 
+      - name: Download blob reports
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          path: all-blobs
+          pattern: blob-report-*
+          merge-multiple: true
+
+      # A run that failed before the tests uploaded nothing to merge.
+      - name: Check for blob reports
+        id: blobs
+        run: |
+          if ls all-blobs/*.zip >/dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "No blob reports to merge."
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Setup Node.js
+        if: steps.blobs.outputs.found == 'true'
         uses: actions/setup-node@v5
         with:
           node-version: 24.x
@@ -191,19 +211,15 @@ jobs:
           cache-dependency-path: package-lock.json
 
       - name: Install dependencies
+        if: steps.blobs.outputs.found == 'true'
         run: npm ci --prefer-offline
 
-      - name: Download blob reports
-        uses: actions/download-artifact@v4
-        with:
-          path: all-blobs
-          pattern: blob-report-*
-          merge-multiple: true
-
       - name: Merge into HTML report
+        if: steps.blobs.outputs.found == 'true'
         run: npx playwright merge-reports --reporter html ./all-blobs
 
       - name: Upload HTML report
+        if: steps.blobs.outputs.found == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: playwright-report

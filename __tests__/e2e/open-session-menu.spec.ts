@@ -85,18 +85,23 @@ const serveNearest: NearestHandler = (route, relationshipIds) =>
     )
   )
 
-/** Holds each person's request until `release`, which resolves once that response is fulfilled. */
+/** Holds each person's requests until `release`, which resolves once every held one is fulfilled. */
 function holdNearest(shouldHold: (relationshipId: string) => boolean = () => true) {
-  const held = new Map<string, () => Promise<void>>()
+  const held = new Map<string, (() => Promise<void>)[]>()
   const handle: NearestHandler = (route, relationshipId) =>
     shouldHold(relationshipId)
-      ? new Promise<void>((done) => held.set(relationshipId, () => serveNearest(route, relationshipId).then(done)))
+      ? new Promise<void>((done) =>
+          held.set(relationshipId, [
+            ...(held.get(relationshipId) ?? []),
+            () => serveNearest(route, relationshipId).then(done),
+          ])
+        )
       : serveNearest(route, relationshipId)
   const release = async (relationshipId: string) => {
     await expect.poll(() => held.has(relationshipId)).toBe(true)
-    const serve = held.get(relationshipId)!
+    const serves = held.get(relationshipId)!
     held.delete(relationshipId)
-    await serve()
+    await Promise.all(serves.map((serve) => serve()))
   }
   return { handle, release }
 }
@@ -390,16 +395,21 @@ test.describe('Open session menu', () => {
     await openMenu(page)
     await expectErrorWithNoRows()
 
-    nearest.handle = (route) =>
-      route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'internal' }) })
-    const failed = page.waitForResponse((res) => res.url().includes('/coaching_sessions/nearest') && res.status() === 500)
-    await tryAgain.click()
-    await failed
-    await expectErrorWithNoRows()
-
     nearest.handle = serveNearest
     await tryAgain.click()
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
+    await expect(error).toBeHidden()
+
+    // A retry keeps the old error on screen, so the 500 gets a fresh person whose rows are cleared first.
+    nearest.handle = (route) =>
+      route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'internal' }) })
+    await person(page, 'Daniel').click()
+    await expectErrorWithNoRows()
+    await expect(menu(page).getByText('Kickoff')).toBeHidden()
+
+    nearest.handle = serveNearest
+    await tryAgain.click()
+    await expect(menu(page).getByText('Kickoff')).toBeVisible()
     await expect(error).toBeHidden()
   })
 
@@ -482,13 +492,26 @@ test.describe('Open session menu', () => {
         if (dialog?.textContent?.includes('Kickoff')) w.sawSlowRows = true
       }).observe(document.body, { childList: true, subtree: true, characterData: true })
     })
+    const sawSlowRows = () => page.evaluate(() => (window as unknown as { sawSlowRows: boolean }).sawSlowRows)
+    const danielFinished = page.waitForEvent(
+      'requestfinished',
+      (req) => new URL(req.url()).searchParams.get('coaching_relationship_ids') === 'rel-d'
+    )
     await hold.release('rel-d')
-    // Give the page a frame to render Daniel's late response, if it would.
-    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-
-    expect(await page.evaluate(() => (window as unknown as { sawSlowRows: boolean }).sawSlowRows)).toBe(false)
+    await danielFinished
+    // Passes only once the flag has stayed false for the whole window after the page got Daniel's reply.
+    const settleBy = Date.now() + 500
+    await expect
+      .poll(async () => ((await sawSlowRows()) ? 'saw Daniel' : Date.now() < settleBy ? 'settling' : 'held'), {
+        intervals: [50],
+      })
+      .toBe('held')
     await expect(person(page, 'Lena')).toHaveAttribute('aria-pressed', 'true')
     await expect(menu(page).getByText('Pricing the retainer')).toBeVisible()
     await expect(menu(page).getByText('Kickoff')).toBeHidden()
+
+    // Any refetch stays held, so Daniel's rows can only come from the late reply the page cached.
+    await person(page, 'Daniel').click()
+    await expect(menu(page).getByText('Kickoff')).toBeVisible()
   })
 })
