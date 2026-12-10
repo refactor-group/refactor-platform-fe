@@ -46,10 +46,11 @@ export function TimezoneDisplayProvider({ children }: { children: ReactNode }) {
   const detectedZone = useBrowserTimezone();
   const now = useNow(CLOCK_MS);
 
-  const signedIn = Boolean(userId);
+  // Until the session is this user's, the profile is unknown and the override must not be judged.
+  const sessionLoaded = Boolean(userId) && userSession?.id === userId;
   const profile = (userSession?.id && userSession.timezone) || getBrowserTimezone();
-  const browser = signedIn ? detectedZone : None;
-  const override = signedIn ? overrideIn(byUser, userId) : None;
+  const browser = sessionLoaded ? detectedZone : None;
+  const override = sessionLoaded ? overrideIn(byUser, userId) : None;
   const answered = answeredIn(byUser, userId);
 
   const inputs = { profile, browser, override, now };
@@ -70,21 +71,21 @@ export function TimezoneDisplayProvider({ children }: { children: ReactNode }) {
   }, [store]);
 
   const markAnswered = useCallback(() => {
-    if (!signedIn || browserZone.none) return;
+    if (!sessionLoaded || browserZone.none) return;
     store.getState().markAnswered(userId, pairKey(profileZone, browserZone.val));
-  }, [store, signedIn, userId, profileZone, browserZone]);
+  }, [store, sessionLoaded, userId, profileZone, browserZone]);
 
   const showBrowserZone = useCallback(() => {
-    if (!signedIn || browserZone.none) return;
+    if (!sessionLoaded || browserZone.none) return;
     store.getState().setOverride(userId, browserZone.val);
     markAnswered();
-  }, [store, signedIn, userId, browserZone, markAnswered]);
+  }, [store, sessionLoaded, userId, browserZone, markAnswered]);
 
   const showProfileZone = useCallback(() => {
-    if (!signedIn) return;
+    if (!sessionLoaded) return;
     store.getState().clearOverride(userId);
     markAnswered();
-  }, [store, signedIn, userId, markAnswered]);
+  }, [store, sessionLoaded, userId, markAnswered]);
 
   // Built from the fields, not the clock, so a minute tick alone re-renders no consumer.
   const value = useMemo(

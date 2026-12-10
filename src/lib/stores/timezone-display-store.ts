@@ -41,9 +41,36 @@ export function answeredIn(byUser: ByUser, userId: Id): readonly string[] {
   return recordIn(byUser, userId).answered;
 }
 
-const withRecord = (byUser: ByUser, userId: Id, change: Partial<UserRecord>): TimezoneDisplayStoreState => ({
-  byUser: { ...byUser, [userId]: { ...recordIn(byUser, userId), ...change } },
+const withOverride = (byUser: ByUser, userId: Id, override: string | null): TimezoneDisplayStoreState => ({
+  byUser: { ...byUser, [userId]: { override, answered: recordIn(byUser, userId).answered } },
 });
+
+const withAnswered = (byUser: ByUser, userId: Id, answered: string[]): TimezoneDisplayStoreState => ({
+  byUser: { ...byUser, [userId]: { override: recordIn(byUser, userId).override, answered } },
+});
+
+const isPlainObject = (raw: unknown): raw is Record<string, unknown> =>
+  typeof raw === "object" && raw !== null && !Array.isArray(raw);
+
+function sanitizeRecord(raw: unknown): Option<UserRecord> {
+  if (!isPlainObject(raw) || !Array.isArray(raw.answered)) return None;
+  const { override, answered } = raw;
+  return Some({
+    override: typeof override === "string" && override !== "" ? override : null,
+    answered: answered.filter((pair) => typeof pair === "string"),
+  });
+}
+
+/** Whatever storage held, as records that are safe to read; anything malformed is dropped. */
+export function sanitizeByUser(raw: unknown): ByUser {
+  if (!isPlainObject(raw)) return {};
+  const byUser: ByUser = {};
+  for (const [userId, value] of Object.entries(raw)) {
+    const record = sanitizeRecord(value);
+    if (record.some) byUser[userId] = record.val;
+  }
+  return byUser;
+}
 
 export const createTimezoneDisplayStore = () => {
   return create<TimezoneDisplayStore>()(
@@ -56,18 +83,18 @@ export const createTimezoneDisplayStore = () => {
           answeredFor: (userId) => answeredIn(get().byUser, userId),
 
           setOverride: (userId, zone) => {
-            set((prev) => withRecord(prev.byUser, userId, { override: zone }));
+            set((prev) => withOverride(prev.byUser, userId, zone));
           },
 
           clearOverride: (userId) => {
             if (overrideIn(get().byUser, userId).none) return;
-            set((prev) => withRecord(prev.byUser, userId, { override: null }));
+            set((prev) => withOverride(prev.byUser, userId, null));
           },
 
           markAnswered: (userId, pair) => {
             const answered = answeredIn(get().byUser, userId);
             if (answered.includes(pair)) return;
-            set((prev) => withRecord(prev.byUser, userId, { answered: [...answered, pair] }));
+            set((prev) => withAnswered(prev.byUser, userId, [...answered, pair]));
           },
         }),
         {
@@ -75,6 +102,9 @@ export const createTimezoneDisplayStore = () => {
           name: TIMEZONE_DISPLAY_STORAGE_KEY,
           storage: createJSONStorage(() => localStorage),
           partialize: ({ byUser }) => ({ byUser }),
+          // Storage is outside our control; never let it crash the app root.
+          merge: (persisted, current) =>
+            isPlainObject(persisted) ? { ...current, byUser: sanitizeByUser(persisted.byUser) } : current,
           version: 1,
         }
       )

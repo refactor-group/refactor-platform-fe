@@ -249,4 +249,31 @@ describe("time zone display", () => {
     });
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
   });
+
+  it("shows the profile zone over a malformed stored record", () => {
+    localStorage.setItem(STORAGE_KEY, '{"state":{"byUser":{"user-a":{"override":7}}},"version":1}');
+
+    expect(() => renderProbe()).not.toThrow();
+    expect(shownZone()).toBe(CHICAGO);
+  });
+
+  it("keeps the override until the session is this user's", () => {
+    localStorage.setItem(
+      "auth-store",
+      JSON.stringify({
+        state: { userId: "user-a", userSession: createMockUser({ id: "", timezone: "UTC" }), isLoggedIn: true },
+        version: 2,
+      })
+    );
+    storeRecords({ "user-a": lisbonOverride() });
+
+    expect(() => renderProbe()).not.toThrow();
+    expect(storedRecords()["user-a"].override).toBe(LISBON);
+
+    act(() => auth().syncUserSession("user-a", createMockUser({ id: "user-a", timezone: CHICAGO })));
+
+    expect(shownZone()).toBe(LISBON);
+    expect(display().overrideActive).toBe(true);
+    expect(storedRecords()["user-a"].override).toBe(LISBON);
+  });
 });

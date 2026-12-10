@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { createTimezoneDisplayStore } from "@/lib/stores/timezone-display-store";
+import { createTimezoneDisplayStore, sanitizeByUser } from "@/lib/stores/timezone-display-store";
 import { None, Some } from "@/types/option";
 
 const LISBON = "Europe/Lisbon";
@@ -63,5 +63,63 @@ describe("timezone display store", () => {
   it("reads back what an earlier store persisted", () => {
     createTimezoneDisplayStore().getState().setOverride("user-a", LISBON);
     expect(createTimezoneDisplayStore().getState().overrideFor("user-a")).toEqual(Some(LISBON));
+  });
+
+  it("reads garbage in storage as nothing stored", () => {
+    localStorage.setItem("timezone-display", '{"state":{"byUser":"garbage"},"version":1}');
+    const store = createTimezoneDisplayStore().getState();
+    expect(store.overrideFor("user-a")).toEqual(None);
+    expect(store.answeredFor("user-a")).toEqual([]);
+  });
+
+  it.each([
+    ['{"state":{"byUser":null},"version":1}'],
+    ['{"state":{"byUser":{"user-a":{"override":"Europe/Lisbon"}}},"version":1}'],
+    ['{"state":{"byUser":{"user-a":{"override":7,"answered":[7]}}},"version":1}'],
+  ])("reads malformed storage %s as nothing stored", (stored) => {
+    localStorage.setItem("timezone-display", stored);
+    const store = createTimezoneDisplayStore().getState();
+    expect(store.overrideFor("user-a")).toEqual(None);
+    expect(store.answeredFor("user-a")).toEqual([]);
+  });
+
+  it("survives storage that is not JSON", () => {
+    localStorage.setItem("timezone-display", "not json");
+    const store = createTimezoneDisplayStore().getState();
+    expect(store.overrideFor("user-a")).toEqual(None);
+    expect(store.answeredFor("user-a")).toEqual([]);
+  });
+});
+
+describe("sanitizeByUser", () => {
+  it.each([[null], ["x"], [[]], [42]])("reads %j as no records", (raw) => {
+    expect(sanitizeByUser(raw)).toEqual({});
+  });
+
+  it("keeps a well-formed record", () => {
+    const byUser = { a: { override: LISBON, answered: ["p|q"] } };
+    expect(sanitizeByUser(byUser)).toEqual(byUser);
+  });
+
+  it("nulls a non-string override and drops non-string answers", () => {
+    expect(sanitizeByUser({ a: { override: 5, answered: ["p|q", 7] } })).toEqual({
+      a: { override: null, answered: ["p|q"] },
+    });
+  });
+
+  it.each([[{ a: { override: LISBON } }], [{ a: null }], [{ a: "x" }]])("drops the record in %j", (raw) => {
+    expect(sanitizeByUser(raw)).toEqual({});
+  });
+
+  it("nulls an empty override", () => {
+    expect(sanitizeByUser({ a: { override: "", answered: [] } })).toEqual({
+      a: { override: null, answered: [] },
+    });
+  });
+
+  it("keeps the good records beside a bad one", () => {
+    expect(sanitizeByUser({ a: "x", b: { override: null, answered: [] } })).toEqual({
+      b: { override: null, answered: [] },
+    });
   });
 });
