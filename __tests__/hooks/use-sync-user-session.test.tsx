@@ -45,11 +45,13 @@ function setStore(state: {
   isLoggedIn: boolean;
   userId: string;
   roles: UserRole[];
+  timezone?: string;
 }) {
+  const { isLoggedIn, userId, ...profile } = state;
   mockAuthStore.mockReturnValue({
-    isLoggedIn: state.isLoggedIn,
-    userId: state.userId,
-    userSession: createMockUser({ id: state.userId, roles: state.roles }),
+    isLoggedIn,
+    userId,
+    userSession: createMockUser({ id: userId, ...profile }),
     syncUserSession,
   });
 }
@@ -126,6 +128,29 @@ describe("useSyncUserSession", () => {
     const calls = serveUser(
       createMockUser({ id: "user-1", roles: [stored[1], stored[0]] })
     );
+
+    renderHook(() => useSyncUserSession(), { wrapper });
+
+    await waitFor(() => expect(calls).toHaveLength(1));
+    await waitFor(() => expect(syncUserSession).not.toHaveBeenCalled());
+  });
+
+  it("syncs when the roles match but the time zone differs", async () => {
+    const roles = [roleIn("org-1", Role.Admin)];
+    setStore({ isLoggedIn: true, userId: "user-1", roles, timezone: "America/Chicago" });
+    const fetched = createMockUser({ id: "user-1", roles, timezone: "Europe/Lisbon" });
+    serveUser(fetched);
+
+    renderHook(() => useSyncUserSession(), { wrapper });
+
+    await waitFor(() => expect(syncUserSession).toHaveBeenCalledTimes(1));
+    expect(syncUserSession).toHaveBeenCalledWith("user-1", fetched);
+  });
+
+  it("does not sync when the roles and the time zone both match", async () => {
+    const roles = [roleIn("org-1", Role.Admin)];
+    setStore({ isLoggedIn: true, userId: "user-1", roles, timezone: "Europe/Lisbon" });
+    const calls = serveUser(createMockUser({ id: "user-1", roles, timezone: "Europe/Lisbon" }));
 
     renderHook(() => useSyncUserSession(), { wrapper });
 

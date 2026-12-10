@@ -2,6 +2,7 @@
 
 import { ReactNode } from 'react';
 import { AuthStoreProvider } from '@/lib/providers/auth-store-provider';
+import { TimezoneDisplayProvider } from '@/lib/providers/timezone-display-provider';
 import { OrganizationStateStoreProvider } from '@/lib/providers/organization-state-store-provider';
 import { CoachingRelationshipStateStoreProvider } from '@/lib/providers/coaching-relationship-state-store-provider';
 import { UiPreferencesStoreProvider } from '@/lib/providers/ui-preferences-state-store-provider';
@@ -27,35 +28,37 @@ function UserSessionSync({ children }: { children: ReactNode }) {
 export function Providers({ children }: ProvidersProps) {
   return (
     <AuthStoreProvider>
-      <OrganizationStateStoreProvider>
-        <CoachingRelationshipStateStoreProvider>
-          <UiPreferencesStoreProvider>
-            <NewSessionDialogStoreProvider>
-              <YourTasksDialogStoreProvider>
-                <WeekGridStoreProvider>
-                  <SessionCleanupProvider>
-                    <SWRConfig
-                      value={{
-                        revalidateIfStale: true,
-                        focusThrottleInterval: 10000,
-                        provider: () => new Map(),
-                      }}
-                    >
-                      <UserSessionSync>
-                        <SSEProvider>
-                          {children}
-                          <NewSessionDialogHost />
-                          <YourTasksDialogHost />
-                        </SSEProvider>
-                      </UserSessionSync>
-                    </SWRConfig>
-                  </SessionCleanupProvider>
-                </WeekGridStoreProvider>
-              </YourTasksDialogStoreProvider>
-            </NewSessionDialogStoreProvider>
-          </UiPreferencesStoreProvider>
-        </CoachingRelationshipStateStoreProvider>
-      </OrganizationStateStoreProvider>
+      <TimezoneDisplayProvider>
+        <OrganizationStateStoreProvider>
+          <CoachingRelationshipStateStoreProvider>
+            <UiPreferencesStoreProvider>
+              <NewSessionDialogStoreProvider>
+                <YourTasksDialogStoreProvider>
+                  <WeekGridStoreProvider>
+                    <SessionCleanupProvider>
+                      <SWRConfig
+                        value={{
+                          revalidateIfStale: true,
+                          focusThrottleInterval: 10000,
+                          provider: () => new Map(),
+                        }}
+                      >
+                        <UserSessionSync>
+                          <SSEProvider>
+                            {children}
+                            <NewSessionDialogHost />
+                            <YourTasksDialogHost />
+                          </SSEProvider>
+                        </UserSessionSync>
+                      </SWRConfig>
+                    </SessionCleanupProvider>
+                  </WeekGridStoreProvider>
+                </YourTasksDialogStoreProvider>
+              </NewSessionDialogStoreProvider>
+            </UiPreferencesStoreProvider>
+          </CoachingRelationshipStateStoreProvider>
+        </OrganizationStateStoreProvider>
+      </TimezoneDisplayProvider>
     </AuthStoreProvider>
   );
 }

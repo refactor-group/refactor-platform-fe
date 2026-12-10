@@ -14,8 +14,8 @@ const rolesFingerprint = (roles: readonly UserRole[] | undefined): string =>
     .join(",");
 
 /**
- * Keeps the persisted auth session's roles in step with the backend, so a
- * promotion or demotion takes effect without a logout. `GET /users/{id}` for
+ * Keeps the persisted auth session's roles and time zone in step with the backend, so a
+ * promotion, demotion or zone change takes effect without a logout. `GET /users/{id}` for
  * the signed-in user returns the complete cross-organization role set; never
  * repoint this at an org-scoped endpoint, which filters `roles` to one org.
  */
@@ -39,9 +39,8 @@ export const useSyncUserSession = () => {
     // Ignore anything that isn't the signed-in user: seeding the session from a
     // placeholder or another user's payload would wipe every membership.
     if (!user.id || user.id !== userId) return;
-    if (rolesFingerprint(user.roles) === rolesFingerprint(userSession?.roles)) {
-      return;
-    }
+    const rolesMatch = rolesFingerprint(user.roles) === rolesFingerprint(userSession?.roles);
+    if (rolesMatch && user.timezone === userSession?.timezone) return;
     syncUserSession(userId, user);
   }, [isLoggedIn, userId, user, userSession, syncUserSession]);
 };
