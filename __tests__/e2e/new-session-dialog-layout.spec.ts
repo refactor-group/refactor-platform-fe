@@ -121,7 +121,9 @@ for (const viewport of VIEWPORTS) {
       const relationships = serveAll()
       await start(page, context, viewport, relationships)
       await expect(page.getByRole('button', { name: 'Schedule session' })).toBeVisible()
-      await page.waitForTimeout(2500)
+      // Once the dashboard's fetches land, fast-forward past the dedupe their timers start.
+      await page.waitForLoadState('networkidle')
+      await page.clock.fastForward(2500)
       relationships.mode = { kind: 'serve', relationships: [] }
       await openSchedule(page)
       await inState(page, viewport, 'Who › empty', async () => {
@@ -305,7 +307,6 @@ for (const viewport of VIEWPORTS) {
           await test.step(`Tooltip › ${state}`, async () => {
             await page.mouse.move(0, 0)
             await day(page, label).hover()
-            await page.waitForTimeout(500)
             await expectTooltipInside(page, viewport, `Tooltip › ${state}`)
           })
         }

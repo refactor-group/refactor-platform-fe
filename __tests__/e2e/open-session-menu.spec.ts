@@ -85,7 +85,21 @@ const serveNearest: NearestHandler = (route, relationshipIds) =>
     )
   )
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+/** Holds each person's request until `release`, which resolves once that response is fulfilled. */
+function holdNearest(shouldHold: (relationshipId: string) => boolean = () => true) {
+  const held = new Map<string, () => Promise<void>>()
+  const handle: NearestHandler = (route, relationshipId) =>
+    shouldHold(relationshipId)
+      ? new Promise<void>((done) => held.set(relationshipId, () => serveNearest(route, relationshipId).then(done)))
+      : serveNearest(route, relationshipId)
+  const release = async (relationshipId: string) => {
+    await expect.poll(() => held.has(relationshipId)).toBe(true)
+    const serve = held.get(relationshipId)!
+    held.delete(relationshipId)
+    await serve()
+  }
+  return { handle, release }
+}
 
 /**
  * Swap `handle` to change how the selected person's `/nearest` window answers
@@ -387,16 +401,15 @@ test.describe('Open session menu', () => {
   })
 
   test('a slow response shows placeholder rows first', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
-    nearest.handle = async (route, relationshipId) => {
-      await sleep(1500)
-      await serveNearest(route, relationshipId)
-    }
+    const hold = holdNearest()
+    nearest.handle = hold.handle
     await page.goto('/dashboard')
     await openMenu(page)
 
     await expect(menu(page).getByLabel('Loading sessions')).toBeVisible()
     await expect(menu(page).getByText(EHAB_ROW)).toBeHidden()
-    await expect(menu(page).getByText(EHAB_ROW)).toBeVisible({ timeout: 5000 })
+    await hold.release('rel-e')
+    await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
     await expect(menu(page).getByLabel('Loading sessions')).toBeHidden()
   })
 
@@ -417,10 +430,8 @@ test.describe('Open session menu', () => {
   })
 
   test('switching people keeps the list on screen until the next one loads', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
-    nearest.handle = async (route, relationshipId) => {
-      if (relationshipId === 'rel-d') await sleep(800)
-      await serveNearest(route, relationshipId)
-    }
+    const hold = holdNearest((relationshipId) => relationshipId === 'rel-d')
+    nearest.handle = hold.handle
     await page.goto('/dashboard')
     await openMenu(page)
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
@@ -437,24 +448,26 @@ test.describe('Open session menu', () => {
 
     await expect(menu(page).getByLabel('Loading sessions')).toHaveAttribute('inert', '')
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
+    await hold.release('rel-d')
     await expect(menu(page).getByText('Kickoff')).toBeVisible()
     await expect(menu(page).getByText(EHAB_ROW)).toBeHidden()
     expect(await page.evaluate(() => (window as unknown as { sawPlaceholders: boolean }).sawPlaceholders)).toBe(false)
   })
 
   test('switching people quickly ends on the last one', { tag: '@desktop' }, async ({ page }) => {
-    const delays: Record<string, number> = { 'rel-d': 2000, 'rel-e': 300, 'rel-l': 0 }
-    nearest.handle = async (route, relationshipId) => {
-      await sleep(delays[relationshipId] ?? 0)
-      await serveNearest(route, relationshipId)
-    }
+    // Ehab's window is already cached, so only Daniel and Lena request.
+    let holding = false
+    const hold = holdNearest(() => holding)
+    nearest.handle = hold.handle
     await page.goto('/dashboard')
     await openMenu(page)
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
 
+    holding = true
     await person(page, 'Daniel').click()
     await person(page, 'Ehab').click()
     await person(page, 'Lena').click()
+    await hold.release('rel-l')
     await expect(menu(page).getByText('Pricing the retainer')).toBeVisible()
 
     // Flags any later render of the slow person's rows.
@@ -466,8 +479,9 @@ test.describe('Open session menu', () => {
         if (dialog?.textContent?.includes('Kickoff')) w.sawSlowRows = true
       }).observe(document.body, { childList: true, subtree: true, characterData: true })
     })
-    await expect.poll(() => requests.filter((r) => r.relationshipId === 'rel-d').length).toBe(1)
-    await page.waitForTimeout(2500)
+    await hold.release('rel-d')
+    // Give the page a frame to render Daniel's late response, if it would.
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
 
     expect(await page.evaluate(() => (window as unknown as { sawSlowRows: boolean }).sawSlowRows)).toBe(false)
     await expect(person(page, 'Lena')).toHaveAttribute('aria-pressed', 'true')

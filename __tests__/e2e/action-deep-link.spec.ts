@@ -373,6 +373,8 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
   }) => {
     const targetAction = SESSION_ACTIONS[0] // "Draft quarterly report"
 
+    // Not paused: the scroll to the card waits on animation frames.
+    await page.clock.install()
     await page.goto(
       `/coaching-sessions/${SESSION_ID}?panel=actions&highlight=${targetAction.id}`
     )
@@ -390,7 +392,8 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
     await expect(targetCard).toBeVisible({ timeout: 3_000 })
 
     // After 2s the component clears activeHighlight — the ring should disappear
-    await expect(targetCard).toBeHidden({ timeout: 5_000 })
+    await page.clock.fastForward(2000)
+    await expect(targetCard).toBeHidden()
   })
 
   test('deep-link to review action auto-switches to Due tab', async ({

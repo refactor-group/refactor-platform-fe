@@ -91,6 +91,13 @@ const JANE_ACTIONS = [
   action('a-today', 'InProgress', '2026-11-19T18:00:00Z'),
 ]
 
+/** A promise the test opens when it's ready for held responses to land. */
+function gate() {
+  let open!: () => void
+  const closed = new Promise<void>((resolve) => (open = resolve))
+  return { closed, open }
+}
+
 enum ClockMode {
   Fixed = 'fixed',
   Running = 'running',
@@ -99,12 +106,14 @@ enum ClockMode {
 interface Scenario {
   sessions: Session[]
   clock?: { mode: ClockMode; at: string }
-  delayMs?: number
+  /** Holds the user's sessions until it resolves. */
+  hold?: Promise<void>
   /** While true, the user's sessions answer 500. */
   failing?: { value: boolean }
   /** Jane's relationship session list; defaults to her previous and today's sessions. */
   janeSessions?: Session[]
-  janeDelayMs?: number
+  /** Holds Jane's relationship session list until it resolves. */
+  janeHold?: Promise<void>
 }
 
 async function open(page: Page, context: BrowserContext, scenario: Scenario) {
@@ -121,7 +130,7 @@ async function open(page: Page, context: BrowserContext, scenario: Scenario) {
     async (route) => {
       const url = new URL(route.request().url())
       requests.push(url)
-      if (scenario.delayMs) await new Promise((r) => setTimeout(r, scenario.delayMs))
+      await scenario.hold
       if (scenario.failing?.value) {
         return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
       }
@@ -138,7 +147,7 @@ async function open(page: Page, context: BrowserContext, scenario: Scenario) {
     (url) => url.pathname === '/coaching_sessions' && url.searchParams.has('coaching_relationship_id'),
     async (route) => {
       const rel = new URL(route.request().url()).searchParams.get('coaching_relationship_id')
-      if (scenario.janeDelayMs) await new Promise((r) => setTimeout(r, scenario.janeDelayMs))
+      await scenario.janeHold
       const jane = scenario.janeSessions ?? [JANE_PREV, JANE_TODAY]
       return route.fulfill(json(rel === COACHING_JANE.id ? jane : []))
     }
@@ -362,10 +371,12 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
 
   test('(7.3) loading keeps the height and never pulses', async ({ page, context }) => {
     const loading = nextCard(page).getByText('Loading your next session')
-    const opened = open(page, context, { sessions: ALL, delayMs: 1500 })
+    const sessions = gate()
+    const opened = open(page, context, { sessions: ALL, hold: sessions.closed })
     await expect(loading).toBeAttached({ timeout: 15_000 })
     const before = (await nextCard(page).boundingBox())!.height
     await expect(nextCard(page).locator('.animate-pulse')).toHaveCount(0)
+    sessions.open()
     await opened
     await expect(headline(page)).toHaveText('Today with Jane at 2:30 PM')
     const after = (await nextCard(page).boundingBox())!.height
@@ -376,9 +387,11 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     const listed = page.waitForResponse(
       (res) => new URL(res.url()).pathname === '/coaching_sessions' && res.url().includes('coaching_relationship_id')
     )
-    await open(page, context, { sessions: ALL, janeSessions: [JANE_TODAY], janeDelayMs: 1500 })
+    const janeList = gate()
+    await open(page, context, { sessions: ALL, janeSessions: [JANE_TODAY], janeHold: janeList.closed })
     await expect(headline(page)).toHaveText('Today with Jane at 2:30 PM')
     const before = (await nextCard(page).boundingBox())!.height
+    janeList.open()
     await listed
     await expect(rowValue(page, 'Actions due')).toHaveText(/\S/)
     const after = (await nextCard(page).boundingBox())!.height
