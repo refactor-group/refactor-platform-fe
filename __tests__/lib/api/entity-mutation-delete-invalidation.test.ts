@@ -34,6 +34,18 @@ describe("useEntityMutation delete", () => {
     expect(revalidated([BASE, { coaching_relationship_id: "r-1" }])).toBe(true);
   });
 
+  it("drops a tuple key for the deleted entity too", async () => {
+    const { result } = renderHook(() =>
+      EntityApi.useEntityMutation(BASE, { delete: () => Promise.resolve({}) })
+    );
+    await result.current.delete("s-1");
+
+    const [drop, revalidate] = h.mutate.mock.calls;
+    expect(matcherFrom(drop)([`${BASE}/s-1`, "America/Chicago"])).toBe(true);
+    expect(matcherFrom(revalidate)([`${BASE}/s-1`, "America/Chicago"])).toBe(false);
+    expect(matcherFrom(revalidate)([`${BASE}/s-2`, "America/Chicago"])).toBe(true);
+  });
+
   it("revalidates every base-url key after a non-delete mutation", async () => {
     const { result } = renderHook(() =>
       EntityApi.useEntityMutation(BASE, { update: () => Promise.resolve({}) })

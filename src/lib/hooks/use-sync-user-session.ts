@@ -37,6 +37,11 @@ export const useSyncUserSession = () => {
   // A local zone save lands before the next payload; re-reading this one would undo it.
   const examined = useRef<Option<User>>(None);
 
+  // A later login must examine even a cached payload, since its session came from the login.
+  useEffect(() => {
+    examined.current = None;
+  }, [isLoggedIn, userId]);
+
   useEffect(() => {
     if (!isLoggedIn || !userId || !user) return;
     // Ignore anything that isn't the signed-in user: seeding the session from a

@@ -191,6 +191,24 @@ describe("useSyncUserSession", () => {
     expect(syncUserSession.mock.calls[0][1]).toMatchObject({ timezone: "Asia/Tokyo" });
   });
 
+  it("examines the cached payload again after a logout and login", async () => {
+    const admin = [roleIn("org-1", Role.Admin)];
+    setStore({ isLoggedIn: true, userId: "user-1", roles: admin });
+    const calls = serveUser(createMockUser({ id: "user-1", roles: admin }));
+
+    const { rerender } = renderHook(() => useSyncUserSession(), { wrapper });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(syncUserSession).not.toHaveBeenCalled();
+
+    setStore({ isLoggedIn: false, userId: "user-1", roles: admin });
+    rerender();
+    // The login's session carries other roles than the cached payload.
+    setStore({ isLoggedIn: true, userId: "user-1", roles: [roleIn("org-1", Role.User)] });
+    rerender();
+
+    await waitFor(() => expect(syncUserSession).toHaveBeenCalledTimes(1));
+  });
+
   it("never syncs the placeholder user returned before the fetch resolves", async () => {
     setStore({
       isLoggedIn: true,

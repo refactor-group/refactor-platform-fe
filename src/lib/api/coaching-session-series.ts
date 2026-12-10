@@ -12,6 +12,8 @@ import {
   parseCoachingSessionSeries,
   parseCoachingSessionSeriesWithSessions,
 } from "@/types/coaching-session-series";
+import { useState } from "react";
+import { useApiSWR } from "@/lib/hooks/use-api-swr";
 import { EntityApi } from "./entity-api";
 import type { Result } from "neverthrow";
 import { sessionGuard } from "@/lib/auth/session-guard";
@@ -133,16 +135,15 @@ export const useCoachingSessionSeriesList = (
  * @returns { series, isLoading, isError, refresh }
  */
 export const useCoachingSessionSeries = (id: Id, timezone: string) => {
-  const url = `${COACHING_SESSION_SERIES_BASEURL}/${id}`;
+  const [fallback] = useState(defaultCoachingSessionSeriesWithSessions);
+  // The end date is parsed in `timezone`, so each zone keeps its own entry.
+  const { data, error, isLoading, mutate } = useApiSWR<CoachingSessionSeriesWithSessions>(
+    [`${COACHING_SESSION_SERIES_BASEURL}/${id}`, timezone],
+    () => CoachingSessionSeriesApi.get(id, timezone),
+    { revalidateIfStale: false, revalidateOnFocus: false, revalidateOnReconnect: false }
+  );
 
-  const { entity, isLoading, isError, refresh } =
-    EntityApi.useEntity<CoachingSessionSeriesWithSessions>(
-      url,
-      () => CoachingSessionSeriesApi.get(id, timezone),
-      defaultCoachingSessionSeriesWithSessions()
-    );
-
-  return { series: entity, isLoading, isError, refresh };
+  return { series: data ?? fallback, isLoading, isError: error, refresh: mutate };
 };
 
 /**
