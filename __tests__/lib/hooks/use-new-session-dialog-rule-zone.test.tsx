@@ -9,12 +9,14 @@ import { useOAuthConnections } from "@/lib/api/oauth-connection";
 import { useOrganizationList } from "@/lib/api/organizations";
 import { useNewSessionDialog } from "@/lib/hooks/use-new-session-dialog";
 import { useLoadedSeries } from "@/lib/hooks/use-schedule-data";
+import type { NewSessionDialogModel } from "@/lib/new-session-dialog-model";
 import { useProfileTimezone, useUserTimezone } from "@/lib/hooks/use-user-timezone";
-import type { Cadence } from "@/lib/scheduling";
+import { type Cadence, MoveScope } from "@/lib/scheduling";
 import { None, Some } from "@/types/option";
-import { Frequency, Weekday } from "@/types/recurrence";
+import { parseCoachingSessionSeriesWithSessions } from "@/types/coaching-session-series";
+import { Frequency, Weekday, untilDateToUtcDateTime } from "@/types/recurrence";
 import { createMockSession } from "../../test-utils";
-import { ALL, NEAREST, NOW, RELATIONSHIPS } from "../scheduling/roster";
+import { ALL, E_04, E_11, E_18, NEAREST, NOW, RELATIONSHIPS } from "../scheduling/roster";
 
 vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: vi.fn(), useProfileTimezone: vi.fn() }));
 vi.mock("@/lib/providers/auth-store-provider", () => ({
@@ -44,13 +46,14 @@ vi.mock("@/lib/api/coaching-session-series", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api/coaching-session-series")>();
   return {
     ...actual,
-    CoachingSessionSeriesApi: { ...actual.CoachingSessionSeriesApi, create: vi.fn() },
+    CoachingSessionSeriesApi: { ...actual.CoachingSessionSeriesApi, create: vi.fn(), reschedule: vi.fn() },
     useCoachingSessionSeries: vi.fn(),
   };
 });
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const TOKYO = "Asia/Tokyo";
+const LISBON = "Europe/Lisbon";
 const CHICAGO = "America/Chicago";
 const createSeries = vi.mocked(CoachingSessionSeriesApi.create);
 const originalNow = Settings.now;
@@ -127,7 +130,7 @@ function schedule(displayZone: string, { day, cadence, weekdays }: Picks) {
   return result;
 }
 
-function confirm(result: ReturnType<typeof schedule>) {
+function confirm(result: { current: NewSessionDialogModel }) {
   const { lead } = result.current;
   if (lead.kind !== "confirm") throw new Error(`Expected a confirm lead, got ${lead.kind}`);
   act(() => lead.onConfirm());
@@ -232,5 +235,62 @@ describe("useNewSessionDialog with the profile zone as the display zone", () => 
     const result = schedule(CHICAGO, { day: "2026-12-14", cadence: BIWEEKLY, weekdays: [Weekday.Mon, Weekday.Wed] });
 
     expect(result.current.repeat.error).toEqual(None);
+  });
+});
+
+describe("this and following under an override", () => {
+  // Published from Chicago, ending January 15 there: January 16 in Lisbon.
+  const STORED_UNTIL = untilDateToUtcDateTime("2027-01-15", CHICAGO);
+  const SERIES = parseCoachingSessionSeriesWithSessions(
+    {
+      series: {
+        id: "series-e",
+        coaching_relationship_id: "rel-e",
+        created_by_user_id: "me",
+        created_at: "2026-07-01T00:00:00Z",
+        updated_at: "2026-07-01T00:00:00Z",
+        rule: {
+          start_at: E_04.date,
+          duration_minutes: 50,
+          timezone: CHICAGO,
+          recurrence: { frequency: Frequency.Weekly, interval: 1, by_weekdays: [Weekday.Tue], until: STORED_UNTIL },
+        },
+      },
+      sessions: [],
+    },
+    LISBON
+  );
+  const reschedule = vi.mocked(CoachingSessionSeriesApi.reschedule);
+
+  /** Moves Ehab's August 18 session to 9:00 PM Lisbon for it and the ones after, then confirms. */
+  async function moveFollowing(until: { change: false } | { change: true; to: string }) {
+    zones(LISBON, CHICAGO);
+    reschedule.mockResolvedValue(SERIES as unknown as Awaited<ReturnType<typeof CoachingSessionSeriesApi.reschedule>>);
+    const series = { ...SERIES, coaching_sessions: [E_04, E_11, E_18] };
+    const { result } = renderHook(() =>
+      useNewSessionDialog(
+        { kind: "move", session: E_18, scope: MoveScope.Following, target: None },
+        { kind: "loaded", series },
+        vi.fn()
+      )
+    );
+    act(() => result.current.when.onTimeChange("21:00"));
+    for (let step = 0; step < 3 && result.current.onNext.some; step += 1) {
+      const { onNext } = result.current;
+      act(() => onNext.some && onNext.val());
+    }
+    expect(result.current.repeat.repeat).toMatchObject({ end: { kind: "until", until: "2027-01-16" } });
+    if (until.change) act(() => result.current.repeat.onEndChange({ kind: "until", until: until.to }));
+    confirm(result);
+    await waitFor(() => expect(reschedule).toHaveBeenCalledTimes(1));
+    return reschedule.mock.calls[0][1].recurrence.until;
+  }
+
+  it("resends the stored end when it is left alone", async () => {
+    expect(await moveFollowing({ change: false })).toBe(STORED_UNTIL);
+  });
+
+  it("writes a changed end as the day on screen", async () => {
+    expect(await moveFollowing({ change: true, to: "2027-01-20" })).toBe(untilDateToUtcDateTime("2027-01-20", LISBON));
   });
 });
