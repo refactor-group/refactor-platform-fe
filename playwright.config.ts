@@ -13,8 +13,8 @@ export default defineConfig({
   forbidOnly: isCI,
   /* Retry on CI only */
   retries: isCI ? 2 : 0,
-  /* 2 workers per CI shard; drop to 1 if tests turn flaky. */
-  workers: isCI ? 2 : undefined,
+  /* 4 workers per CI shard, one per runner core; drop to 2 if tests turn flaky. */
+  workers: isCI ? 4 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: 'html',
   /* Prevent indefinite hangs in CI. The clean suite runs ~4.5m, so a 5m cap
