@@ -1,5 +1,6 @@
 import { DateTime } from "ts-luxon";
 import type { CoachingSession } from "@/types/coaching-session";
+import { shortDate, timeOfDay } from "@/lib/session-window";
 import { type Option, None, Some } from "@/types/option";
 
 export type CountdownState =
@@ -66,21 +67,68 @@ export function countdownLabel(state: CountdownState): Option<string> {
   }
 }
 
-function startOnlyPrefix(session: SessionTiming, now: DateTime): string {
-  const start = DateTime.fromISO(session.date, { zone: "utc" });
-  return start.isValid && now >= start ? "Held on" : "Scheduled for";
+enum SessionPhase {
+  Upcoming,
+  Underway,
+  Held,
 }
 
-export function datePrefix(
+function startOnlyPhase(start: DateTime, now: DateTime): SessionPhase {
+  return now >= start ? SessionPhase.Held : SessionPhase.Upcoming;
+}
+
+function sessionPhase(
   session: SessionTiming,
   state: CountdownState,
+  start: DateTime,
   now: DateTime
-): Option<string> {
-  if (state.kind === "running" || state.kind === "over") return None;
+): SessionPhase {
+  if (state.kind === "running" || state.kind === "over") return SessionPhase.Underway;
   const sessionSpan = sessionWindow(session);
-  if (sessionSpan.none) return Some(startOnlyPrefix(session, now));
-  const { start, end } = sessionSpan.val;
-  if (now < start) return Some("Scheduled for");
-  if (now < end) return None;
-  return Some("Held on");
+  if (sessionSpan.none) return startOnlyPhase(start, now);
+  if (now < sessionSpan.val.start) return SessionPhase.Upcoming;
+  return now < sessionSpan.val.end ? SessionPhase.Underway : SessionPhase.Held;
+}
+
+function startIn(session: SessionTiming, zone: string): Option<DateTime> {
+  const start = DateTime.fromISO(session.date, { zone: "utc" });
+  return start.isValid ? Some(start.setZone(zone)) : None;
+}
+
+function dateAndTime(start: DateTime, now: DateTime): string {
+  const date = start.hasSame(now, "year") ? shortDate(start) : start.toFormat("LLL d, yyyy");
+  return `${date} at ${timeOfDay(start)}`;
+}
+
+/** The session's date and time, as read in `zone`, with no prefix and no zone name. */
+export function sessionDateText(session: SessionTiming, now: DateTime, zone: string): string {
+  const start = startIn(session, zone);
+  return start.some ? dateAndTime(start.val, now.setZone(zone)) : "";
+}
+
+/** The session page's date and time, as read in `zone`, without any zone name. */
+export function sessionWhenText(
+  session: SessionTiming,
+  state: CountdownState,
+  now: DateTime,
+  zone: string
+): string {
+  const start = startIn(session, zone);
+  if (start.none) return "";
+  const localNow = now.setZone(zone);
+  const when = dateAndTime(start.val, localNow);
+  const today = start.val.hasSame(localNow, "day");
+  const phase = sessionPhase(session, state, start.val, now);
+  switch (phase) {
+    case SessionPhase.Upcoming:
+      return today ? `Today, ${when}` : `Scheduled for ${when}`;
+    case SessionPhase.Underway:
+      return today ? `Today, ${when}` : when;
+    case SessionPhase.Held:
+      return `Held ${when}`;
+    default: {
+      const unhandled: never = phase;
+      throw new Error(`Unhandled session phase: ${unhandled}`);
+    }
+  }
 }

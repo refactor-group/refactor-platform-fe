@@ -191,3 +191,72 @@ test.describe('Time zone chip on a phone, browser in Lisbon', { tag: '@phone' },
     await expect(page.getByRole('dialog', { name: 'Show times in' })).toBeVisible()
   })
 })
+
+const CHICAGO_WHEN = 'Today, Aug 18 at 8:30 PM'
+const LISBON_WHEN = 'Scheduled for Aug 19 at 2:30 AM'
+
+/** Opens the Tuesday session's page with the clock fixed at NOW. */
+async function openSessionPage(page: Page, context: Parameters<typeof setupAuthentication>[1]) {
+  await page.clock.setFixedTime(NOW)
+  await setupAuthentication(page, context)
+  await page.addInitScript((relId) => {
+    sessionStorage.setItem(
+      'coaching-relationship-state-store',
+      JSON.stringify({ state: { currentCoachingRelationshipId: relId }, version: 1 })
+    )
+  }, RELATIONSHIP.id)
+  await mockCommonApiRoutes(page, { relationships: [RELATIONSHIP], coachingSessions: [TUESDAY] })
+  await page.route('**/coaching_relationships/*', (route) => route.fulfill(json(RELATIONSHIP)))
+  await page.route(
+    (url) => url.pathname.endsWith(`/coaching_sessions/${TUESDAY.id}`),
+    (route) => (route.request().method() === 'GET' ? route.fulfill(json(TUESDAY)) : route.fallback())
+  )
+  await page.goto(`/coaching-sessions/${TUESDAY.id}`)
+}
+
+/** The vertical extent and right edge of the time's text, without the chip. */
+async function timeTextBox(page: Page, when: string) {
+  return page.getByText(when).evaluate((el) => {
+    const range = document.createRange()
+    range.selectNodeContents(el.firstChild as Node)
+    const { top, bottom, right } = range.getBoundingClientRect()
+    return { top, bottom, right }
+  })
+}
+
+const face = (page: Page, city: string) => chip(page, city).locator('[data-chip-face]')
+
+test.describe('Time zone chip on the session page, browser in Lisbon', () => {
+  test.use({ ...DESKTOP, timezoneId: LISBON })
+
+  test('follows the time and switches it to Lisbon', async ({ page, context }) => {
+    await openSessionPage(page, context)
+    const time = page.getByText(CHICAGO_WHEN)
+    await expect(time).toBeVisible()
+    await expect(time.getByRole('button', { name: 'Time zone: showing Chicago time' })).toHaveText('Chicago time')
+    await expect(face(page, 'Chicago')).toHaveClass(/\bbg-fill\b/)
+    const text = await timeTextBox(page, CHICAGO_WHEN)
+    expect((await face(page, 'Chicago').boundingBox())!.x).toBeGreaterThan(text.right)
+
+    await choose(page, 'Chicago', 'Lisbon')
+    await expect(page.getByText(LISBON_WHEN)).toBeVisible()
+    await expect(page.getByText(CHICAGO_WHEN)).toHaveCount(0)
+    await expect(page.getByText(LISBON_WHEN).getByRole('button', { name: 'Time zone: showing Lisbon time' })).toBeVisible()
+    await expect(face(page, 'Lisbon')).toHaveClass(/\bbg-brand-tint\b/)
+  })
+})
+
+test.describe('Time zone chip on the session page on a phone, browser in Lisbon', { tag: '@phone' }, () => {
+  test.use({ timezoneId: LISBON, locale: 'en-US', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+
+  test('stays on the line with the time', async ({ page, context }) => {
+    await openSessionPage(page, context)
+    await expect(chip(page, 'Chicago')).toBeVisible()
+    const text = await timeTextBox(page, CHICAGO_WHEN)
+    const box = (await face(page, 'Chicago').boundingBox())!
+    const middle = box.y + box.height / 2
+    expect(middle).toBeGreaterThanOrEqual(text.top)
+    expect(middle).toBeLessThanOrEqual(text.bottom)
+    expect(box.x).toBeGreaterThan(text.right)
+  })
+})

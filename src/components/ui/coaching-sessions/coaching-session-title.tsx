@@ -10,7 +10,8 @@ import { useCoachingSessionTopicList } from "@/lib/api/coaching-session-topics";
 import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
 import {
   countdownLabel,
-  datePrefix,
+  sessionDateText,
+  sessionWhenText,
   type CountdownState,
 } from "@/lib/coaching-session-countdown";
 import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
@@ -19,9 +20,6 @@ import {
   COACHING_SESSION_TITLE_PLACEHOLDER,
 } from "@/types/coaching-session-title";
 import { Some, None, type Option } from "@/types/option";
-import {
-  formatDateInUserTimezoneWithTZ,
-} from "@/lib/timezone-utils";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { getCoachName, getCoacheeName } from "@/lib/utils/relationship";
 import { toast as sonnerToast } from "@/lib/toast";
@@ -30,6 +28,8 @@ import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-c
 import { EditableSessionTitle } from "./editable-session-title";
 import { CoachingSessionCountdown } from "./coaching-session-countdown";
 import { PresenceIndicator } from "@/components/ui/presence-indicator";
+import { TimezoneChip } from "@/components/ui/timezone/timezone-chip";
+import { TimezoneChipSize } from "@/lib/timezone-menu";
 import { UserPresence } from "@/types/presence";
 import type { CoachingSession } from "@/types/coaching-session";
 import { type Id, isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general";
@@ -47,13 +47,15 @@ const SessionTiming: FC<{
   timezone: string;
   isCancelled: boolean;
 }> = ({ session, state, now, timezone, isCancelled }) => {
-  const prefix = isCancelled ? None : datePrefix(session, state, now);
+  const when = isCancelled
+    ? sessionDateText(session, now, timezone)
+    : sessionWhenText(session, state, now, timezone);
   return (
     <>
       <MetaSeparator />
-      <span className="basis-full tabular-nums sm:basis-auto">
-        {prefix.some && `${prefix.val} `}
-        {formatDateInUserTimezoneWithTZ(session.date, timezone)}
+      <span className="flex basis-full items-center gap-1.5 tabular-nums sm:basis-auto">
+        {when}
+        <TimezoneChip size={TimezoneChipSize.Inline} />
       </span>
       {countdownLabel(state).some && (
         <>

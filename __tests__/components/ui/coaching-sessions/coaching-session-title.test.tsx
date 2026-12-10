@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { DateTime, Settings } from "ts-luxon";
 import { Some, None, type Option } from "@/types/option";
 import { CoachingSessionTitle } from "@/components/ui/coaching-sessions/coaching-session-title";
 import { RelationshipKind } from "@/types/coaching-relationship";
@@ -17,6 +18,16 @@ let sessionTitle: Option<string> = None;
 let goalTitle = "";
 let topicBodies: string[] = [];
 let presenceUsers = new Map<string, unknown>();
+let displayZone = "America/Chicago";
+
+vi.mock("@/lib/hooks/use-user-timezone", () => ({
+  useUserTimezone: () => displayZone,
+  useProfileTimezone: () => displayZone,
+}));
+
+vi.mock("@/lib/hooks/use-media-query", () => ({
+  useMediaQuery: () => Some(true),
+}));
 
 vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
   useCurrentCoachingSession: vi.fn(() => ({
@@ -258,5 +269,46 @@ describe("CoachingSessionTitle — presence", () => {
     render(<CoachingSessionTitle locale="en-US" />);
     expect(dot("Jordan Smith")).toHaveAccessibleName("Offline");
     expect(dot("Alex Chen")).toHaveAccessibleName("Offline");
+  });
+});
+
+describe("CoachingSessionTitle — date, time and zone", () => {
+  const originalNow = Settings.now;
+  // A week before the session: noon, Monday Jun 1 2026, in Chicago.
+  const NOW = DateTime.fromISO("2026-06-01T17:00:00Z").toMillis();
+  const metaLine = () => screen.getByText("Jordan Smith").closest("p") as HTMLElement;
+
+  beforeEach(() => {
+    Settings.now = () => NOW;
+    sessionTitle = None;
+    displayZone = "America/Chicago";
+  });
+
+  afterEach(() => {
+    Settings.now = originalNow;
+    displayZone = "America/Chicago";
+  });
+
+  const expectChipAfterTime = (when: string, city: string) => {
+    const time = screen.getByText(when);
+    const chip = screen.getByRole("button", { name: `Time zone: showing ${city} time` });
+    expect(time).toContainElement(chip);
+    const text = time.firstChild as Node;
+    expect(text.textContent).toBe(when);
+    expect(text.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chip).toHaveTextContent(`${city} time`);
+  };
+
+  it("shows the time in the new wording with the chip after it, and no abbreviation", () => {
+    render(<CoachingSessionTitle />);
+    expectChipAfterTime("Scheduled for Jun 8 at 5:00 AM", "Chicago");
+    expect(metaLine()).not.toHaveTextContent(/CDT|CST/);
+  });
+
+  it("reads the time and the chip in Lisbon when that is the display zone", () => {
+    displayZone = "Europe/Lisbon";
+    render(<CoachingSessionTitle />);
+    expectChipAfterTime("Scheduled for Jun 8 at 11:00 AM", "Lisbon");
+    expect(metaLine()).not.toHaveTextContent(/5:00 AM|Chicago/);
   });
 });
