@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
@@ -20,12 +21,31 @@ const MODEL: TimezoneMenuModel = {
   },
 };
 
-function renderMenu(desktop: boolean) {
+const BROWSER_SELECTED: TimezoneMenuModel = {
+  ...MODEL,
+  choices: MODEL.choices.map((row) => ({ ...row, selected: row.choice === TimezoneChoice.Browser })),
+};
+
+function ClosedMenu({ desktop }: { desktop: boolean }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <TimezoneMenu
+      model={MODEL}
+      open={open}
+      onOpenChange={setOpen}
+      onChoose={() => {}}
+      desktop={desktop}
+      trigger={<button type="button">Zone</button>}
+    />
+  );
+}
+
+function renderMenu(desktop: boolean, model: TimezoneMenuModel = MODEL) {
   const onChoose = vi.fn();
   const onOpenChange = vi.fn();
   render(
     <TimezoneMenu
-      model={MODEL}
+      model={model}
       open
       onOpenChange={onOpenChange}
       onChoose={onChoose}
@@ -74,6 +94,11 @@ describe.each([
 });
 
 describe("TimezoneMenu on desktop", () => {
+  it("marks its trigger as opening a menu", () => {
+    render(<ClosedMenu desktop />);
+    expect(screen.getByRole("button", { name: "Zone" })).toHaveAttribute("aria-haspopup", "menu");
+  });
+
   it("moves between the rows with the arrow keys and chooses with Enter", async () => {
     const { onChoose, onOpenChange, user } = renderMenu(true);
     const rows = screen.getAllByRole("menuitemradio");
@@ -89,6 +114,45 @@ describe("TimezoneMenu on desktop", () => {
 });
 
 describe("TimezoneMenu on phone", () => {
+  it("marks its trigger as opening a dialog and tracks the sheet", async () => {
+    const user = userEvent.setup();
+    render(<ClosedMenu desktop={false} />);
+    const trigger = screen.getByRole("button", { name: "Zone" });
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog");
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    await user.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("gives the radiogroup one tab stop, on the selected row", async () => {
+    const { user } = renderMenu(false, BROWSER_SELECTED);
+    const visited = new Set<Element | null>();
+    for (let i = 0; i < 4; i++) {
+      await user.tab();
+      visited.add(document.activeElement);
+    }
+    expect(visited).toContain(screen.getByRole("radio", { name: /^Lisbon time/ }));
+    expect(visited).not.toContain(screen.getByRole("radio", { name: /^Chicago time/ }));
+  });
+
+  it("moves focus with the arrow keys without choosing, then chooses with Enter", async () => {
+    const { onChoose, onOpenChange, user } = renderMenu(false);
+    const chicago = screen.getByRole("radio", { name: /^Chicago time/ });
+    const lisbon = screen.getByRole("radio", { name: /^Lisbon time/ });
+    chicago.focus();
+    await user.keyboard("{ArrowDown}");
+    expect(lisbon).toHaveFocus();
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(onOpenChange).not.toHaveBeenCalled();
+    await user.keyboard("{ArrowDown}");
+    expect(chicago).toHaveFocus();
+    await user.keyboard("{ArrowUp}");
+    expect(lisbon).toHaveFocus();
+    await user.keyboard("{Enter}");
+    expect(onChoose).toHaveBeenCalledTimes(1);
+    expect(onChoose).toHaveBeenCalledWith(TimezoneChoice.Browser);
+  });
+
   it("groups the rows in a radiogroup named for the heading", () => {
     renderMenu(false);
     const group = screen.getByRole("radiogroup", { name: "Show times in" });

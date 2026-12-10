@@ -49,8 +49,11 @@ export function TimezoneChip({ size, className }: TimezoneChipProps) {
   const now = useNow(CLOCK_MS);
   const desktop = unwrapOr(useMediaQuery(MODAL_DESKTOP_QUERY), false);
   const [open, setOpen] = useState(false);
+  const shown = size === TimezoneChipSize.Inline || display.differ;
+  // A hidden chip forgets its menu, so it comes back closed.
+  if (!shown && open) setOpen(false);
 
-  if (size === TimezoneChipSize.Week && !display.differ) return null;
+  if (!shown) return null;
 
   const { displayZone, overrideActive, showBrowserZone, showProfileZone } = display;
   const sizes = SIZE_CLASSES[size];
@@ -61,7 +64,7 @@ export function TimezoneChip({ size, className }: TimezoneChipProps) {
   return (
     <TimezoneMenu
       model={timezoneMenuModel(display, now, userId)}
-      open={open}
+      open={open && shown}
       onOpenChange={setOpen}
       onChoose={choose}
       desktop={desktop}
@@ -69,8 +72,6 @@ export function TimezoneChip({ size, className }: TimezoneChipProps) {
         <button
           type="button"
           aria-label={chipAccessibleName(displayZone)}
-          aria-haspopup="menu"
-          aria-expanded={open}
           className={cn(
             CHIP,
             sizes.chip,

@@ -104,6 +104,22 @@ describe("TimezoneChip", () => {
     expect(h.showBrowserZone).not.toHaveBeenCalled();
   });
 
+  it("comes back closed after hiding with its menu open", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderChip(TimezoneChipSize.Week);
+    await user.click(chip("Chicago"));
+    expect(await screen.findByRole("menu")).toBeInTheDocument();
+
+    h.display = display({ differ: false, browserZone: Some(CHICAGO) });
+    rerender(<TimezoneChip size={TimezoneChipSize.Week} />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+
+    h.display = display({});
+    rerender(<TimezoneChip size={TimezoneChipSize.Week} />);
+    expect(chip("Chicago")).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+  });
+
   it("opens a sheet with the choices on a phone", async () => {
     h.desktop = false;
     const user = userEvent.setup();

@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, useId } from "react";
+import { type KeyboardEvent, type ReactNode, useId } from "react";
 import Link from "next/link";
 import { Slot } from "@radix-ui/react-slot";
 import { Check, ChevronRight } from "lucide-react";
@@ -35,6 +35,24 @@ const SHEET_ROW = cn(ROW, "min-h-11 hover:bg-well focus-visible:bg-well");
 // The tint holds under hover and focus.
 const MENU_SELECTED = "data-[state=checked]:bg-brand-tint data-[state=checked]:focus:bg-brand-tint";
 const SHEET_SELECTED = "bg-brand-tint hover:bg-brand-tint focus-visible:bg-brand-tint";
+
+const RADIO_STEPS = new Map([
+  ["ArrowDown", 1],
+  ["ArrowRight", 1],
+  ["ArrowUp", -1],
+  ["ArrowLeft", -1],
+]);
+
+/** Moves focus to the next or previous radio in the group, wrapping, without choosing it. */
+function moveRadioFocus(event: KeyboardEvent<HTMLElement>) {
+  const step = RADIO_STEPS.get(event.key);
+  if (step === undefined) return;
+  const radios = Array.from(event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]'));
+  const at = radios.findIndex((radio) => radio === document.activeElement);
+  if (at < 0) return;
+  event.preventDefault();
+  radios[(at + step + radios.length) % radios.length].focus();
+}
 
 export function TimezoneMenu(props: TimezoneMenuProps) {
   return props.desktop ? <TimezoneDropdown {...props} /> : <TimezoneSheet {...props} />;
@@ -81,19 +99,22 @@ function TimezoneSheet({ model, open, onOpenChange, onChoose, trigger }: Timezon
   };
   return (
     <>
-      <Slot onClick={() => onOpenChange(true)}>{trigger}</Slot>
+      <Slot aria-haspopup="dialog" aria-expanded={open} onClick={() => onOpenChange(true)}>
+        {trigger}
+      </Slot>
       <BottomSheet open={open} onClose={close}>
         <SheetTitle className="shrink-0 px-5 pb-1 pt-3 text-base">
           <span id={headingId}>{model.heading}</span>
         </SheetTitle>
         <div className="overflow-y-auto px-2.5 pb-4 pt-1">
-          <div role="radiogroup" aria-labelledby={headingId}>
+          <div role="radiogroup" aria-labelledby={headingId} onKeyDown={moveRadioFocus}>
             {model.choices.map((row) => (
               <button
                 key={row.choice}
                 type="button"
                 role="radio"
                 aria-checked={row.selected}
+                tabIndex={row.selected ? 0 : -1}
                 onClick={() => choose(row.choice)}
                 className={cn(SHEET_ROW, row.selected && SHEET_SELECTED)}
               >
