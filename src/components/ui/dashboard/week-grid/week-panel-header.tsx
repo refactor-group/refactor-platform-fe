@@ -29,7 +29,7 @@ export interface WeekPanelHeaderProps {
 }
 
 /** Its own line under the title below lg; after the range, centered on it, at lg and up. */
-export const ZONE_CHIP_PLACEMENT = "mt-2 self-start lg:mt-0 lg:self-center";
+export const ZONE_CHIP_PLACEMENT = "self-start lg:self-center";
 
 export function WeekPanelHeader({
   titleId,

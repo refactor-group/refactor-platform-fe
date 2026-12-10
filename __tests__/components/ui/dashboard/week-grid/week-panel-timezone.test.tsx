@@ -20,7 +20,7 @@ const THURSDAY = session("thursday", "2026-08-20T15:00:00");
 const h = vi.hoisted(() => ({
   zone: "America/Chicago",
   display: {} as TimezoneDisplayContextValue,
-  result: { sessions: [] as EnrichedCoachingSession[], isLoading: false, isError: false, refresh: () => {} },
+  result: { sessions: [] as EnrichedCoachingSession[], isLoading: false, refetching: false, isError: false, refresh: () => {} },
 }));
 
 vi.mock("@/lib/hooks/use-week-sessions", () => ({
@@ -87,7 +87,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW);
   h.zone = CHICAGO;
   h.display = display({});
-  h.result = { sessions: [TUESDAY_EVENING, THURSDAY], isLoading: false, isError: false, refresh: vi.fn() };
+  h.result = { sessions: [TUESDAY_EVENING, THURSDAY], isLoading: false, refetching: false, isError: false, refresh: vi.fn() };
 });
 
 afterEach(() => {
@@ -117,12 +117,33 @@ describe("WeekPanel switching zones", () => {
     expect(screen.getByTestId("session-card-tuesday-evening")).toBeInTheDocument();
     h.zone = LISBON;
     h.display = display({ displayZone: LISBON, overrideActive: true });
-    h.result = { ...h.result, isLoading: true };
+    h.result = { ...h.result, isLoading: true, refetching: true };
     rerender(panelTree());
     expect(screen.getByTestId("session-card-tuesday-evening")).toBeInTheDocument();
     expect(screen.getByTestId("session-card-thursday")).toBeInTheDocument();
     expect(region()).toHaveAttribute("aria-busy", "false");
     expect(screen.getByTestId("week-days").className).not.toMatch(/animate-week-enter/);
+  });
+});
+
+describe("WeekPanel switching zones on an empty week", () => {
+  it("keeps the empty week up, without a loading state", () => {
+    h.result = { ...h.result, sessions: [] };
+    const { rerender } = render(panelTree());
+    expect(region()).toHaveTextContent("0 sessions");
+    h.zone = LISBON;
+    h.display = display({ displayZone: LISBON, overrideActive: true });
+    h.result = { ...h.result, isLoading: true, refetching: true };
+    rerender(panelTree());
+    expect(region()).toHaveAttribute("aria-busy", "false");
+    expect(region()).toHaveTextContent("0 sessions");
+    expect(screen.getByText("No sessions today")).toBeInTheDocument();
+  });
+
+  it("shows the loading state while a week loads for the first time", () => {
+    h.result = { ...h.result, sessions: [], isLoading: true };
+    render(panelTree());
+    expect(region()).toHaveAttribute("aria-busy", "true");
   });
 });
 

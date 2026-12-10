@@ -48,6 +48,7 @@ function renderChip(size: TimezoneChipSize, overrides: Partial<TimezoneDisplayCo
 }
 
 const chip = (zone: string) => screen.getByRole("button", { name: `Time zone: showing ${zone} time` });
+const face = (zone: string) => chip(zone).querySelector("[data-chip-face]");
 
 describe("TimezoneChip", () => {
   const originalNow = Settings.now;
@@ -71,14 +72,14 @@ describe("TimezoneChip", () => {
   it("rests on the fill while the week grid shows the profile's zone", () => {
     renderChip(TimezoneChipSize.Week);
     expect(chip("Chicago")).toHaveTextContent("Showing Chicago time");
-    expect(chip("Chicago")).toHaveClass("bg-fill", "text-foreground", "hover:bg-fill-hover");
-    expect(chip("Chicago")).not.toHaveClass("bg-brand-tint");
+    expect(face("Chicago")).toHaveClass("bg-fill", "text-foreground", "group-hover:bg-fill-hover");
+    expect(face("Chicago")).not.toHaveClass("bg-brand-tint");
   });
 
   it("takes the brand tint while the override is active", () => {
     renderChip(TimezoneChipSize.Week, { overrideActive: true, displayZone: LISBON });
     expect(chip("Lisbon")).toHaveTextContent("Showing Lisbon time");
-    expect(chip("Lisbon")).toHaveClass("bg-brand-tint", "text-brand-strong");
+    expect(face("Lisbon")).toHaveClass("bg-brand-tint", "text-brand-strong");
   });
 
   it("always renders inline, naming the zone alone", () => {

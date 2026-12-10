@@ -29,6 +29,7 @@ export interface TimezoneLinkRow {
 
 export interface TimezoneMenuModel {
   heading: string;
+  selected: TimezoneChoice;
   choices: TimezoneChoiceRow[];
   link: TimezoneLinkRow;
 }
@@ -62,12 +63,14 @@ export function timezoneMenuModel(state: TimezoneDisplayState, now: DateTime, us
   if (!differ || browserZone.none) {
     return {
       heading: HEADING,
+      selected: TimezoneChoice.Profile,
       choices: [profileRow(profileZone, now, true)],
       link: { title: "Change my time zone", detail: "Also changes the times in your emails and reminders", href },
     };
   }
   return {
     heading: HEADING,
+    selected: overrideActive ? TimezoneChoice.Browser : TimezoneChoice.Profile,
     choices: [profileRow(profileZone, now, !overrideActive), browserRow(browserZone.val, now, overrideActive)],
     link: {
       title: `Change my time zone to ${zoneCity(browserZone.val)}`,

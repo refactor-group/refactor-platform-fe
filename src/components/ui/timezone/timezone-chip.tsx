@@ -39,9 +39,10 @@ const SIZE_CLASSES: Record<TimezoneChipSize, { chip: string; globe: string; chev
   },
 };
 
-// The pseudo-element gives phones a 44px target around the drawn chip.
-const CHIP =
-  "relative inline-flex shrink-0 items-center whitespace-nowrap rounded-full text-xs font-medium transition-colors duration-150 before:absolute before:inset-x-0 before:top-1/2 before:h-11 before:-translate-y-1/2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring motion-reduce:transition-none modal:before:hidden";
+// Below lg the transparent button gives phones a 44px target without reaching over its neighbors.
+const BUTTON = "group inline-flex min-h-11 shrink-0 items-center focus-visible:outline-none lg:min-h-0";
+const FACE =
+  "inline-flex items-center whitespace-nowrap rounded-full text-xs font-medium transition-colors duration-150 group-focus-visible:ring-2 group-focus-visible:ring-ring motion-reduce:transition-none";
 
 export function TimezoneChip({ size, className }: TimezoneChipProps) {
   const display = useTimezoneDisplay();
@@ -69,19 +70,19 @@ export function TimezoneChip({ size, className }: TimezoneChipProps) {
       onChoose={choose}
       desktop={desktop}
       trigger={
-        <button
-          type="button"
-          aria-label={chipAccessibleName(displayZone)}
-          className={cn(
-            CHIP,
-            sizes.chip,
-            active ? "bg-brand-tint text-brand-strong" : "bg-fill text-foreground hover:bg-fill-hover",
-            className
-          )}
-        >
-          <Globe aria-hidden className={sizes.globe} />
-          {chipLabel(displayZone, size)}
-          <ChevronDown aria-hidden className={sizes.chevron} />
+        <button type="button" aria-label={chipAccessibleName(displayZone)} className={cn(BUTTON, className)}>
+          <span
+            data-chip-face
+            className={cn(
+              FACE,
+              sizes.chip,
+              active ? "bg-brand-tint text-brand-strong" : "bg-fill text-foreground group-hover:bg-fill-hover"
+            )}
+          >
+            <Globe aria-hidden className={sizes.globe} />
+            {chipLabel(displayZone, size)}
+            <ChevronDown aria-hidden className={sizes.chevron} />
+          </span>
         </button>
       }
     />

@@ -45,6 +45,7 @@ describe("timezoneMenuModel", () => {
   it("offers both zones while they differ, with the profile's selected", () => {
     expect(timezoneMenuModel(state(Some(LISBON)), NOW, "u1")).toEqual({
       heading: "Show times in",
+      selected: TimezoneChoice.Profile,
       choices: [
         { ...PROFILE_ROW, selected: true },
         { ...BROWSER_ROW, selected: false },
@@ -56,6 +57,7 @@ describe("timezoneMenuModel", () => {
   it("selects the browser's zone while the override is active", () => {
     expect(timezoneMenuModel(state(Some(LISBON), true), NOW, "u1")).toEqual({
       heading: "Show times in",
+      selected: TimezoneChoice.Browser,
       choices: [
         { ...PROFILE_ROW, selected: false },
         { ...BROWSER_ROW, selected: true },
@@ -70,6 +72,7 @@ describe("timezoneMenuModel", () => {
   ])("offers the profile's zone alone when %s", (_case, browserZone) => {
     expect(timezoneMenuModel(state(browserZone), NOW, "u1")).toEqual({
       heading: "Show times in",
+      selected: TimezoneChoice.Profile,
       choices: [{ ...PROFILE_ROW, selected: true }],
       link: {
         title: "Change my time zone",

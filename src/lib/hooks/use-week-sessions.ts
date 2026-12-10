@@ -13,6 +13,8 @@ import type { EnrichedCoachingSession } from "@/types/coaching-session";
 export interface WeekSessions {
   sessions: EnrichedCoachingSession[];
   isLoading: boolean;
+  /** Loading the same week, organization and user in another zone, with the last zone's sessions kept up. */
+  refetching: boolean;
   isError: boolean;
   refresh: () => void;
 }
@@ -31,9 +33,10 @@ const WEEK_INCLUDES = [
 export function useWeekSessions(week: Week, enabled = true): WeekSessions {
   const userId = useAuthStore((s) => s.userId);
   const { currentOrganizationId } = useCurrentOrganization();
-  const monday = week.days[0].toISODate();
-  const [loadedMonday, setLoadedMonday] = useState(monday);
-  const sameWeek = loadedMonday === monday;
+  // Everything in the query key but the zone: only a zone switch may keep the last answer up.
+  const scope = `${week.days[0].toISODate()}|${currentOrganizationId}|${userId}`;
+  const [loadedScope, setLoadedScope] = useState(scope);
+  const sameScope = loadedScope === scope;
 
   // Fetching before the organization is known would briefly show every organization's sessions.
   const { enrichedSessions, isLoading, isError, refresh } = useEnrichedCoachingSessionsForUser(
@@ -46,11 +49,14 @@ export function useWeekSessions(week: Week, enabled = true): WeekSessions {
     undefined,
     week.start.zoneName,
     currentOrganizationId ?? undefined,
-    sameWeek ? KEEP_WHILE_LOADING : undefined
+    sameScope ? KEEP_WHILE_LOADING : undefined
   );
-  if (!isLoading && !sameWeek) setLoadedMonday(monday);
+  const loaded = !isLoading && !isError;
+  const [everLoaded, setEverLoaded] = useState(loaded);
+  if (loaded && !everLoaded) setEverLoaded(true);
+  if (loaded && !sameScope) setLoadedScope(scope);
 
-  return { sessions: enrichedSessions, isLoading, isError, refresh };
+  return { sessions: enrichedSessions, isLoading, refetching: isLoading && sameScope && everLoaded, isError, refresh };
 }
 
 function shiftWeek(week: Week, weeks: number): Week {

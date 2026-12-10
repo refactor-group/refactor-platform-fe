@@ -208,4 +208,26 @@ test.describe('Time zone chip on a phone, browser in Lisbon', { tag: '@phone' },
     await page.getByRole('button', { name: 'Wednesday, August 19' }).tap()
     await expect(card(page, 'tuesday')).toContainText('2:30 AM')
   })
+
+  test('keeps its tap area off the row below, and takes a tap just above the drawn chip', async ({ page, context }) => {
+    await openDashboard(page, context)
+    await page.getByRole('button', { name: 'All sessions' }).tap()
+    await page.getByRole('group', { name: 'Filter by person' }).getByRole('button', { name: /^Jane Smith/ }).tap()
+    const clear = page.getByRole('button', { name: 'Clear Jane Smith' })
+    const target = (await clear.boundingBox())!
+    const labelAt = (x: number, y: number) =>
+      page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.closest('button')?.getAttribute('aria-label'), { x, y })
+    expect(await labelAt(target.x + target.width / 2, target.y + target.height / 2)).toBe('Clear Jane Smith')
+    // Nothing on the filter's row, across the chip's width, lands on the chip.
+    const row = (await clear.locator('xpath=ancestor::div[1]').boundingBox())!
+    const zoneChip = (await chip(page, 'Chicago').boundingBox())!
+    for (let x = zoneChip.x + 1; x < zoneChip.x + zoneChip.width; x += 10) {
+      expect(await labelAt(x, row.y + 1)).not.toBe('Time zone: showing Chicago time')
+    }
+
+    const face = (await chip(page, 'Chicago').locator('[data-chip-face]').boundingBox())!
+    // A mouse click, since a touch tap would be snapped to the nearest target.
+    await page.mouse.click(face.x + face.width / 2, face.y - 8)
+    await expect(page.getByRole('dialog', { name: 'Show times in' })).toBeVisible()
+  })
 })

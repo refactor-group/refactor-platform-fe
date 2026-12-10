@@ -103,7 +103,7 @@ describe("useWeekSessions", () => {
     const sessions = [{ id: "s-1" }];
     listForUser.mockReturnValue({ enrichedSessions: sessions, isLoading: true, isError: true, refresh });
     const { result } = renderHook(() => useWeekSessions(week));
-    expect(result.current).toEqual({ sessions, isLoading: true, isError: true, refresh });
+    expect(result.current).toEqual({ sessions, isLoading: true, refetching: false, isError: true, refresh });
   });
 
   describe("keeping sessions up while the next key loads", () => {
@@ -129,6 +129,33 @@ describe("useWeekSessions", () => {
       rerender({ shown: at(1, LISBON) });
       rerender({ shown: at(1, TZ) });
       expect(keeps()).toBe(KEEP_WHILE_LOADING);
+    });
+
+    it("reports a refetch only while the kept sessions are up", () => {
+      const { result, rerender } = renderHook(({ shown }) => useWeekSessions(shown), { initialProps: { shown: at(0, TZ) } });
+      expect(result.current.refetching).toBe(false);
+      listForUser.mockReturnValue({ enrichedSessions: [], isLoading: true, isError: false, refresh });
+      rerender({ shown: at(0, LISBON) });
+      expect(result.current.refetching).toBe(true);
+      rerender({ shown: at(1, LISBON) });
+      expect(result.current.refetching).toBe(false);
+    });
+
+    it("drops them when the organization changes on the same week", () => {
+      const { rerender } = renderHook(({ shown }) => useWeekSessions(shown), { initialProps: { shown: at(0, TZ) } });
+      listForUser.mockReturnValue({ enrichedSessions: [{ id: "s-1" }], isLoading: true, isError: false, refresh });
+      organizationId = "org-2";
+      rerender({ shown: at(0, TZ) });
+      expect(keeps()).toBeUndefined();
+      expect(listForUser.mock.calls.at(-1)![8]).toBe("org-2");
+    });
+
+    it("doesn't count a failed week as loaded", () => {
+      const { rerender } = renderHook(({ shown }) => useWeekSessions(shown), { initialProps: { shown: at(0, TZ) } });
+      listForUser.mockReturnValue({ enrichedSessions: [], isLoading: false, isError: true, refresh });
+      rerender({ shown: at(1, TZ) });
+      rerender({ shown: at(1, TZ) });
+      expect(keeps()).toBeUndefined();
     });
   });
 });

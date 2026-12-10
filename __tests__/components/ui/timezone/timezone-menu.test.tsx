@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { TimezoneMenu } from "@/components/ui/timezone/timezone-menu";
@@ -10,6 +10,7 @@ const BROWSER_DETAIL = "Where you are now · 4:36 PM. This device only, until yo
 
 const MODEL: TimezoneMenuModel = {
   heading: "Show times in",
+  selected: TimezoneChoice.Profile,
   choices: [
     { choice: TimezoneChoice.Profile, title: "Chicago time", detail: PROFILE_DETAIL, selected: true },
     { choice: TimezoneChoice.Browser, title: "Lisbon time", detail: BROWSER_DETAIL, selected: false },
@@ -23,6 +24,7 @@ const MODEL: TimezoneMenuModel = {
 
 const BROWSER_SELECTED: TimezoneMenuModel = {
   ...MODEL,
+  selected: TimezoneChoice.Browser,
   choices: MODEL.choices.map((row) => ({ ...row, selected: row.choice === TimezoneChoice.Browser })),
 };
 
@@ -99,6 +101,12 @@ describe("TimezoneMenu on desktop", () => {
     expect(screen.getByRole("button", { name: "Zone" })).toHaveAttribute("aria-haspopup", "menu");
   });
 
+  it("names its radio group for the heading", () => {
+    renderMenu(true);
+    const group = screen.getByRole("group", { name: "Show times in" });
+    expect(within(group).getAllByRole("menuitemradio")).toHaveLength(2);
+  });
+
   it("moves between the rows with the arrow keys and chooses with Enter", async () => {
     const { onChoose, onOpenChange, user } = renderMenu(true);
     const rows = screen.getAllByRole("menuitemradio");
@@ -122,6 +130,21 @@ describe("TimezoneMenu on phone", () => {
     expect(trigger).toHaveAttribute("aria-expanded", "false");
     await user.click(trigger);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("gives focus back to its trigger on Escape and on a choice", async () => {
+    const user = userEvent.setup();
+    render(<ClosedMenu desktop={false} />);
+    const trigger = screen.getByRole("button", { name: "Zone" });
+    await user.click(trigger);
+    await screen.findByRole("dialog");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
+    await user.click(trigger);
+    await user.click(await screen.findByRole("radio", { name: /^Lisbon time/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
   });
 
   it("gives the radiogroup one tab stop, on the selected row", async () => {

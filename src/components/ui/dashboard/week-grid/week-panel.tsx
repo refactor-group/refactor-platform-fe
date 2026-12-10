@@ -99,9 +99,9 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
   const isCurrentWeek = weekOffset === CURRENT_WEEK;
   const isScheduler = useAuthStore((s) => s.canScheduleSessions);
   const navigation = useWeekNavigation(isCurrentWeek, week);
-  const { sessions, isLoading: fetching, isError, refresh } = useWeekSessions(week);
-  // A zone switch keeps the week's sessions up while it refetches, so only an empty wait counts.
-  const isLoading = fetching && sessions.length === 0;
+  const weekSessions = useWeekSessions(week);
+  const { sessions, isError, refresh } = weekSessions;
+  const isLoading = weekSessions.isLoading && !weekSessions.refetching;
   const adjacent = useAdjacentWeekSessions(week);
   // SWR keeps the last sessions when a read fails, so they stay visible but can't be changed.
   const readOnly = isError;
