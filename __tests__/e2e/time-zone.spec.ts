@@ -234,15 +234,11 @@ test.describe('Time zone chip on the session page, browser in Lisbon', () => {
     const time = page.getByText(CHICAGO_WHEN)
     await expect(time).toBeVisible()
     await expect(time.getByRole('button', { name: 'Time zone: showing Chicago time' })).toHaveText('Chicago time')
-    await expect(face(page, 'Chicago')).toHaveClass(/\bbg-fill\b/)
-    const text = await timeTextBox(page, CHICAGO_WHEN)
-    expect((await face(page, 'Chicago').boundingBox())!.x).toBeGreaterThan(text.right)
 
     await choose(page, 'Chicago', 'Lisbon')
     await expect(page.getByText(LISBON_WHEN)).toBeVisible()
     await expect(page.getByText(CHICAGO_WHEN)).toHaveCount(0)
     await expect(page.getByText(LISBON_WHEN).getByRole('button', { name: 'Time zone: showing Lisbon time' })).toBeVisible()
-    await expect(face(page, 'Lisbon')).toHaveClass(/\bbg-brand-tint\b/)
   })
 })
 

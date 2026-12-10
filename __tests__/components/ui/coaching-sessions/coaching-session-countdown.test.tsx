@@ -198,16 +198,16 @@ describe("CoachingSessionTitle meta line", () => {
     expect(screen.getByRole("timer")).toHaveTextContent("Starts in 10 min");
   });
 
-  it("drops the prefix but keeps the date while running", () => {
+  it("keeps Today and the date while running", () => {
     show(RUNNING, "2026-12-03T15:30:00");
-    expect(metaLine()).toHaveTextContent(/Dec 3 at 9:00 AM/);
+    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toBeInTheDocument();
     expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.getByRole("timer")).toHaveTextContent("30 min left");
   });
 
-  it("drops the prefix in overtime", () => {
+  it("keeps Today and the date in overtime", () => {
     show(OVER, "2026-12-03T16:05:00");
-    expect(metaLine()).toHaveTextContent(/Dec 3 at 9:00 AM/);
+    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toBeInTheDocument();
     expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.getByRole("timer")).toHaveTextContent("5 min over");
   });
@@ -218,9 +218,9 @@ describe("CoachingSessionTitle meta line", () => {
     expect(screen.queryByRole("timer")).toBeNull();
   });
 
-  it("has no prefix and no countdown inside the window when idle (a canceled session)", () => {
+  it("reads Today, with no countdown, when idle inside the window", () => {
     show(IDLE, "2026-12-03T15:30:00");
-    expect(metaLine()).toHaveTextContent(/Dec 3 at 9:00 AM/);
+    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toBeInTheDocument();
     expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.queryByRole("timer")).toBeNull();
   });

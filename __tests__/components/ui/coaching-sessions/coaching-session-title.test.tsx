@@ -289,7 +289,12 @@ describe("CoachingSessionTitle — date, time and zone", () => {
     displayZone = "America/Chicago";
   });
 
-  const expectChipAfterTime = (when: string, city: string) => {
+  it.each([
+    ["America/Chicago", "Scheduled for Jun 8 at 5:00 AM", "Chicago", /CDT|CST/],
+    ["Europe/Lisbon", "Scheduled for Jun 8 at 11:00 AM", "Lisbon", /5:00 AM|Chicago/],
+  ])("reads the time in %s with the chip after it and no abbreviation", (zone, when, city, absent) => {
+    displayZone = zone;
+    render(<CoachingSessionTitle />);
     const time = screen.getByText(when);
     const chip = screen.getByRole("button", { name: `Time zone: showing ${city} time` });
     expect(time).toContainElement(chip);
@@ -297,18 +302,6 @@ describe("CoachingSessionTitle — date, time and zone", () => {
     expect(text.textContent).toBe(when);
     expect(text.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(chip).toHaveTextContent(`${city} time`);
-  };
-
-  it("shows the time in the new wording with the chip after it, and no abbreviation", () => {
-    render(<CoachingSessionTitle />);
-    expectChipAfterTime("Scheduled for Jun 8 at 5:00 AM", "Chicago");
-    expect(metaLine()).not.toHaveTextContent(/CDT|CST/);
-  });
-
-  it("reads the time and the chip in Lisbon when that is the display zone", () => {
-    displayZone = "Europe/Lisbon";
-    render(<CoachingSessionTitle />);
-    expectChipAfterTime("Scheduled for Jun 8 at 11:00 AM", "Lisbon");
-    expect(metaLine()).not.toHaveTextContent(/5:00 AM|Chicago/);
+    expect(metaLine()).not.toHaveTextContent(absent);
   });
 });
