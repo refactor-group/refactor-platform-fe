@@ -375,29 +375,32 @@ test.describe('Open session menu', () => {
     }).toPass()
   })
 
-  test('a failed request offers Try again', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+  test('a failed request or server error shows no rows and offers Try again', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+    const error = menu(page).getByText("Couldn't load sessions")
+    const tryAgain = menu(page).getByRole('button', { name: 'Try again' })
+    const expectErrorWithNoRows = async () => {
+      await expect(error).toBeVisible()
+      await expect(tryAgain).toBeVisible()
+      await expect(menu(page).getByText(/^(Upcoming|Previous)$/)).toHaveCount(0)
+      await expect(menu(page).getByText(EHAB_ROW)).toBeHidden()
+    }
+
     nearest.handle = (route) => route.abort('failed')
     await page.goto('/dashboard')
     await openMenu(page)
+    await expectErrorWithNoRows()
 
-    await expect(menu(page).getByText("Couldn't load sessions")).toBeVisible()
-    nearest.handle = serveNearest
-    await menu(page).getByRole('button', { name: 'Try again' }).click()
-
-    await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
-    await expect(menu(page).getByText("Couldn't load sessions")).toBeHidden()
-  })
-
-  test('a server error shows the error state and no rows', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
     nearest.handle = (route) =>
       route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'internal' }) })
-    await page.goto('/dashboard')
-    await openMenu(page)
+    const failed = page.waitForResponse((res) => res.url().includes('/coaching_sessions/nearest') && res.status() === 500)
+    await tryAgain.click()
+    await failed
+    await expectErrorWithNoRows()
 
-    await expect(menu(page).getByText("Couldn't load sessions")).toBeVisible()
-    await expect(menu(page).getByRole('button', { name: 'Try again' })).toBeVisible()
-    await expect(menu(page).getByText(/^(Upcoming|Previous)$/)).toHaveCount(0)
-    await expect(menu(page).getByText(EHAB_ROW)).toBeHidden()
+    nearest.handle = serveNearest
+    await tryAgain.click()
+    await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
+    await expect(error).toBeHidden()
   })
 
   test('a slow response shows placeholder rows first', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {

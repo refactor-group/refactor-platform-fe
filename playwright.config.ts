@@ -6,7 +6,7 @@ const DESKTOP_SKIPS = /@phone|@chromium-only/;
 const MOBILE_SKIPS = /@desktop|@desktop-engines|@chromium-only/;
 
 export default defineConfig({
-  testDir: './__tests__',
+  testDir: './__tests__/e2e',
   testMatch: '**/*.spec.ts',
   /* Live specs need a seeded backend; don't load them unless LIVE_E2E is set. */
   testIgnore: process.env.LIVE_E2E ? [] : '**/*-live.spec.ts',

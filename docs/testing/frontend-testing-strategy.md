@@ -349,17 +349,17 @@ Tests are organized to **mirror the source code structure** for easier navigatio
 ```
 refactor-platform-fe/
 ├── __tests__/                                    # All tests (unit, integration, E2E)
+│   ├── e2e/                                      # Playwright specs (*.spec.ts)
 │   ├── components/                               # Component tests (mirrors src/components/)
 │   │   └── ui/
-│   │       ├── coaching-sessions/
-│   │       │   ├── coaching-notes/
-│   │       │   │   ├── coaching-notes-markdown-extensions.test.tsx
-│   │       │   │   ├── connection-status.test.tsx
-│   │       │   │   └── toolbar-transitions.spec.ts        # E2E test
-│   │       │   ├── editor-cache-context.test.tsx
-│   │       │   ├── actions-list-responsive.test.tsx
-│   │       │   └── agreements-list-responsive.test.tsx
-│   │       └── coaching-relationship-selector-visibility.spec.ts  # E2E test
+│   │       └── coaching-sessions/
+│   │           ├── coaching-notes/
+│   │           │   ├── coaching-notes-markdown-extensions.test.tsx
+│   │           │   ├── connection-status.test.tsx
+│   │           │   └── toolbar-transitions.spec.ts        # E2E test
+│   │           ├── editor-cache-context.test.tsx
+│   │           ├── actions-list-responsive.test.tsx
+│   │           └── agreements-list-responsive.test.tsx
 │   └── lib/                                      # Library tests (mirrors src/lib/)
 │       ├── hooks/                                # Hook integration tests
 │       │   ├── use-current-organization.test.tsx
@@ -367,8 +367,7 @@ refactor-platform-fe/
 │       └── stores/                               # Store unit tests
 │           ├── auth-store.test.ts
 │           ├── organization-state-store.test.ts
-│           ├── coaching-relationship-state-store.test.ts
-│           └── state-management-flows.spec.ts    # E2E test
+│           └── coaching-relationship-state-store.test.ts
 ├── src/
 │   ├── components/                               # Source components
 │   │   └── ui/

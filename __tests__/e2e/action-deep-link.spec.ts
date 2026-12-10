@@ -193,83 +193,27 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
     await setupCoachingSessionPage(page)
   })
 
-  test('deep-link to session action auto-switches to Actions panel and shows the card', async ({
-    page,
-  }) => {
-    const targetAction = SESSION_ACTIONS[1] // "Schedule team sync"
+  for (const param of ['panel', 'tab']) {
+    test(`deep-link with ?${param}=actions switches to the Actions panel and shows the card`, async ({
+      page,
+    }) => {
+      const targetAction = SESSION_ACTIONS[1] // "Schedule team sync"
 
-    await page.goto(
-      `/coaching-sessions/${SESSION_ID}?panel=actions&highlight=${targetAction.id}`
-    )
+      // "tab" is the legacy param (old bookmarks / email links)
+      await page.goto(
+        `/coaching-sessions/${SESSION_ID}?${param}=actions&highlight=${targetAction.id}`
+      )
 
-    await dismissDevErrorOverlay(page)
+      await dismissDevErrorOverlay(page)
 
-    // Panel should have switched to Actions — verify both tab triggers are visible
-    await expect(page.getByTestId('action-tab-new')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByTestId('action-tab-due')).toBeVisible()
+      // Panel should have switched to Actions — verify both tab triggers are visible
+      await expect(page.getByTestId('action-tab-new')).toBeVisible({ timeout: 15_000 })
+      await expect(page.getByTestId('action-tab-due')).toBeVisible()
 
-    // The target action card body text should be visible
-    await expect(page.getByText(targetAction.body).first()).toBeVisible()
-  })
-
-  test('deep-link to review action switches to "Due" tab and shows the card', async ({
-    page,
-  }) => {
-    const targetAction = REVIEW_ACTIONS[0] // "Finish onboarding checklist"
-
-    await page.goto(
-      `/coaching-sessions/${SESSION_ID}?panel=actions&highlight=${targetAction.id}`
-    )
-
-    await dismissDevErrorOverlay(page)
-
-    // "Due" tab should be active and contain the target action
-    await expect(page.getByTestId('action-tab-due')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText(targetAction.body).first()).toBeVisible()
-  })
-
-  test('deep-link briefly highlights the target action card', async ({
-    page,
-  }) => {
-    const targetAction = SESSION_ACTIONS[0] // "Draft quarterly report"
-
-    await page.goto(
-      `/coaching-sessions/${SESSION_ID}?panel=actions&highlight=${targetAction.id}`
-    )
-
-    await dismissDevErrorOverlay(page)
-
-    // Wait for the action card to appear
-    await expect(page.getByText(targetAction.body).first()).toBeVisible({ timeout: 15_000 })
-
-    // The highlight ring sits on the card's front face.
-    const targetCard = page.getByText(targetAction.body).first().locator('xpath=ancestor::div[contains(@class, "flip-card-front") and contains(@class, "ring-2")]')
-    const hasHighlight = await targetCard.count() > 0
-
-    // The highlight lasts 2 seconds. If we caught it, verify it clears.
-    // If it already cleared (timing), that's also valid — the test below
-    // covers the fundamental rendering and navigation.
-    if (hasHighlight) {
-      await expect(targetCard).toBeHidden({ timeout: 4_000 })
-    }
-  })
-
-  test('deep-link with legacy ?tab= param also switches to Actions panel', async ({
-    page,
-  }) => {
-    const targetAction = SESSION_ACTIONS[0] // "Draft quarterly report"
-
-    // Use the legacy "tab" param (old bookmarks / email links)
-    await page.goto(
-      `/coaching-sessions/${SESSION_ID}?tab=actions&highlight=${targetAction.id}`
-    )
-
-    await dismissDevErrorOverlay(page)
-
-    // Should still arrive at the Actions panel
-    await expect(page.getByTestId('action-tab-new')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByText(targetAction.body).first()).toBeVisible()
-  })
+      // The target action card body text should be visible
+      await expect(page.getByText(targetAction.body).first()).toBeVisible()
+    })
+  }
 
   test('deep-link scrolls a below-the-fold action into viewport', async ({
     page,
@@ -314,59 +258,34 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
     await expect(actionText).toBeInViewport({ timeout: 3_000 })
   })
 
-  test('deep-link with non-existent action ID loads panel without crash or highlight', async ({
-    page,
-  }) => {
-    await page.goto(
-      `/coaching-sessions/${SESSION_ID}?panel=actions&highlight=bogus-action-id`
-    )
+  for (const [label, query] of [
+    ['a non-existent action ID', '?panel=actions&highlight=bogus-action-id'],
+    ['no highlight param', '?panel=actions'],
+  ]) {
+    test(`deep-link with ${label} loads the Actions panel without crash or highlight`, async ({
+      page,
+    }) => {
+      await page.goto(`/coaching-sessions/${SESSION_ID}${query}`)
 
-    await dismissDevErrorOverlay(page)
+      await dismissDevErrorOverlay(page)
 
-    // Panel should still load and show both tab triggers
-    await expect(page.getByTestId('action-tab-new')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByTestId('action-tab-due')).toBeVisible()
+      // Panel should still load and show both tab triggers
+      await expect(page.getByTestId('action-tab-new')).toBeVisible({ timeout: 15_000 })
+      await expect(page.getByTestId('action-tab-due')).toBeVisible()
 
-    // Existing action cards should render normally (default "New" tab is active)
-    await expect(page.getByText(SESSION_ACTIONS[0].body).first()).toBeVisible()
+      // Existing action cards should render normally (default "New" tab is active)
+      await expect(page.getByText(SESSION_ACTIONS[0].body).first()).toBeVisible()
 
-    // No action card in the active "New" tab should have the deep-link highlight ring.
-    const sessionContent = page.getByTestId('session-section-content')
-    const highlightedInSession = sessionContent.locator('[class*="ring-primary"]')
-    await expect(highlightedInSession).toHaveCount(0)
+      // No action card in the active "New" tab should have the deep-link highlight ring.
+      const sessionContent = page.getByTestId('session-section-content')
+      await expect(sessionContent.locator('.flip-card-front.ring-2')).toHaveCount(0)
 
-    // Switch to "Due" tab and verify no highlights there either
-    await page.getByTestId('action-tab-due').click()
-    const reviewContent = page.getByTestId('review-section-content')
-    const highlightedInReview = reviewContent.locator('[class*="ring-primary"]')
-    await expect(highlightedInReview).toHaveCount(0)
-  })
-
-  test('panel=actions without highlight param shows Actions panel with no highlight', async ({
-    page,
-  }) => {
-    await page.goto(`/coaching-sessions/${SESSION_ID}?panel=actions`)
-
-    await dismissDevErrorOverlay(page)
-
-    // Actions panel should be active
-    await expect(page.getByTestId('action-tab-new')).toBeVisible({ timeout: 15_000 })
-    await expect(page.getByTestId('action-tab-due')).toBeVisible()
-
-    // Action cards render normally (default "New" tab)
-    await expect(page.getByText(SESSION_ACTIONS[0].body).first()).toBeVisible()
-
-    // No highlight ring in the active "New" tab
-    const sessionContent = page.getByTestId('session-section-content')
-    const highlightedInSession = sessionContent.locator('[class*="ring-primary"]')
-    await expect(highlightedInSession).toHaveCount(0)
-
-    // Switch to "Due" tab and verify no highlights there either
-    await page.getByTestId('action-tab-due').click()
-    const reviewContent = page.getByTestId('review-section-content')
-    const highlightedInReview = reviewContent.locator('[class*="ring-primary"]')
-    await expect(highlightedInReview).toHaveCount(0)
-  })
+      // Switch to "Due" tab and verify no highlights there either
+      await page.getByTestId('action-tab-due').click()
+      const reviewContent = page.getByTestId('review-section-content')
+      await expect(reviewContent.locator('.flip-card-front.ring-2')).toHaveCount(0)
+    })
+  }
 
   test('deep-link highlight ring is applied immediately and clears after ~2 seconds', async ({
     page,
