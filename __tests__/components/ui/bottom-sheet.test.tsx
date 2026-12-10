@@ -2,11 +2,12 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { SheetTitle } from "@/components/ui/sheet";
+import { None } from "@/types/option";
 
 function renderSheet(open: boolean) {
   const onClose = vi.fn();
   render(
-    <BottomSheet open={open} onClose={onClose}>
+    <BottomSheet open={open} onClose={onClose} trigger={None}>
       <SheetTitle>Pick one</SheetTitle>
       <p>Sheet body</p>
     </BottomSheet>

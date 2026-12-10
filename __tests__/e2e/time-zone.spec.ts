@@ -82,7 +82,7 @@ test.describe('Time zone chip, browser in Lisbon', () => {
     await expect(column(page, 'Tuesday, August 18').getByTestId('session-card-tuesday')).toContainText('8:30 PM')
   })
 
-  test('keeps the week on screen, without a slide, while Lisbon loads', async ({ page }) => {
+  test('keeps the week and the Next session card on screen, without a slide, while Lisbon loads', async ({ page }) => {
     const hold = { held: 0, released: false }
     await page.route(isWeekSessions, async (route: Route) => {
       const params = new URL(route.request().url()).searchParams
@@ -93,6 +93,9 @@ test.describe('Time zone chip, browser in Lisbon', () => {
       }
       await route.fulfill(json([TUESDAY, THURSDAY]))
     })
+    const nextSession = page.getByTestId('next-session-card')
+    await expect(nextSession).toBeVisible()
+    await expect(nextSession.locator('[aria-busy="true"]')).toHaveCount(0)
     await page.evaluate(() => {
       const seen: string[] = []
       ;(window as unknown as { flashes: string[] }).flashes = seen
@@ -100,6 +103,8 @@ test.describe('Time zone chip, browser in Lisbon', () => {
         if (!document.querySelector('[data-testid="session-card-tuesday"]')) seen.push('card gone')
         const days = document.querySelector('[data-testid="week-days"]')
         if (!days || /animate-week-enter/.test(days.className)) seen.push('days slid or gone')
+        const next = document.querySelector('[data-testid="next-session-card"]')
+        if (!next || next.querySelector('[aria-busy="true"]')) seen.push('next session card loading or gone')
       }
       new MutationObserver(check).observe(document.body, { subtree: true, childList: true, attributes: true })
     })

@@ -141,6 +141,15 @@ describe("useWeekSessions", () => {
       expect(result.current.refetching).toBe(false);
     });
 
+    it("doesn't call a first load a refetch when the fetch was skipped before", () => {
+      const { result, rerender } = renderHook(({ enabled }) => useWeekSessions(at(0, TZ), enabled), {
+        initialProps: { enabled: false },
+      });
+      listForUser.mockReturnValue({ enrichedSessions: [], isLoading: true, isError: false, refresh });
+      rerender({ enabled: true });
+      expect(result.current.refetching).toBe(false);
+    });
+
     it("drops them when the organization changes on the same week", () => {
       const { rerender } = renderHook(({ shown }) => useWeekSessions(shown), { initialProps: { shown: at(0, TZ) } });
       listForUser.mockReturnValue({ enrichedSessions: [{ id: "s-1" }], isLoading: true, isError: false, refresh });

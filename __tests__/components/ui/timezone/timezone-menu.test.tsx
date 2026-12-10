@@ -18,7 +18,7 @@ const MODEL: TimezoneMenuModel = {
   link: {
     title: "Change my time zone to Lisbon",
     detail: "For a more permanent move. Also changes the times in your emails and reminders",
-    href: "/members/u1/profile?focus=timezone",
+    href: "/members/u1/profile",
   },
 };
 

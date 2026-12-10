@@ -46,6 +46,7 @@ import {
   groupByDay,
   lastSessionLinkText,
   nowLineOn,
+  waiting,
   weekOffsetOf,
   weekRange,
   weekSubline,
@@ -99,8 +100,9 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
   const isCurrentWeek = weekOffset === CURRENT_WEEK;
   const isScheduler = useAuthStore((s) => s.canScheduleSessions);
   const navigation = useWeekNavigation(isCurrentWeek, week);
-  const { sessions, isLoading: fetching, refetching, isError, refresh } = useWeekSessions(week);
-  const isLoading = fetching && !refetching;
+  const weekSessions = useWeekSessions(week);
+  const { sessions, isError, refresh } = weekSessions;
+  const isLoading = waiting(weekSessions);
   const adjacent = useAdjacentWeekSessions(week);
   // SWR keeps the last sessions when a read fails, so they stay visible but can't be changed.
   const readOnly = isError;

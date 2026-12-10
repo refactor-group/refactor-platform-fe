@@ -58,7 +58,7 @@ export function timezoneMenuModel(state: TimezoneDisplayState, now: DateTime, us
     link: {
       title: away.some ? `Change my time zone to ${zoneCity(away.val)}` : "Change my time zone",
       detail: away.some ? `For a more permanent move. ${EMAILS}` : EMAILS,
-      href: `/members/${userId}/profile?focus=timezone`,
+      href: `/members/${userId}/profile`,
     },
   };
 }

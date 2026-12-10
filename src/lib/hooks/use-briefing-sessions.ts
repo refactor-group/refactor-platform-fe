@@ -6,7 +6,7 @@ import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWeekAt } from "@/lib/hooks/use-week-at";
 import { useWeekSessions } from "@/lib/hooks/use-week-sessions";
 import { sessionStartIn } from "@/lib/session-window";
-import { CURRENT_WEEK } from "@/lib/week-grid/week";
+import { CURRENT_WEEK, waiting } from "@/lib/week-grid/week";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 
 export interface BriefingSessions {
@@ -51,7 +51,7 @@ export function useBriefingSessions(): BriefingSessions {
 
   return {
     sessions,
-    isLoading: current.isLoading || (reachesNextWeek && following.isLoading),
+    isLoading: waiting(current) || (reachesNextWeek && waiting(following)),
     isError: current.isError || (reachesNextWeek && following.isError),
     refresh,
     now: zonedNow,

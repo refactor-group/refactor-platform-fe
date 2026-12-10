@@ -96,8 +96,9 @@ function TimezoneSheet({ model, open, onOpenChange, onChoose, trigger }: Timezon
     onChoose(choice);
     close();
   };
+  const sheetTrigger = Some({ element: trigger, onOpen: () => onOpenChange(true) });
   return (
-    <BottomSheet open={open} onClose={close} trigger={{ element: trigger, onOpen: () => onOpenChange(true) }}>
+    <BottomSheet open={open} onClose={close} trigger={sheetTrigger}>
       <SheetTitle className="shrink-0 px-5 pb-1 pt-3 text-base">
         <span id={headingId}>{model.heading}</span>
       </SheetTitle>

@@ -39,8 +39,8 @@ const SIZE_CLASSES: Record<TimezoneChipSize, { chip: string; globe: string; chev
   },
 };
 
-// Below lg the transparent button gives phones a 44px target without reaching over its neighbors.
-const BUTTON = "group inline-flex min-h-11 shrink-0 items-center focus-visible:outline-none lg:min-h-0";
+// Below modal the transparent button gives phones a 44px target without reaching over its neighbors.
+const BUTTON = "group inline-flex min-h-11 shrink-0 items-center focus-visible:outline-none modal:min-h-0";
 const FACE =
   "inline-flex items-center whitespace-nowrap rounded-full text-xs font-medium transition-colors duration-150 group-focus-visible:ring-2 group-focus-visible:ring-ring motion-reduce:transition-none";
 

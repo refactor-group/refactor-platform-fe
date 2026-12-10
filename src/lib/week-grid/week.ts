@@ -140,3 +140,8 @@ export function lastSessionLinkText(start: DateTime, now: DateTime): string {
   const format = start.hasSame(now.setZone(start.zone), "year") ? "LLL d" : "LLL d, yyyy";
   return `Go to last session on ${start.toFormat(format)}`;
 }
+
+/** Nothing to show yet: loading, and not a zone switch refetching with the last zone's sessions kept up. */
+export function waiting({ isLoading, refetching }: { isLoading: boolean; refetching: boolean }): boolean {
+  return isLoading && !refetching;
+}

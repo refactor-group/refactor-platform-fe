@@ -9,6 +9,7 @@ import {
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import type { Week } from "@/lib/week-grid/week";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
+import { type Option, None, Some } from "@/types/option";
 
 export interface WeekSessions {
   sessions: EnrichedCoachingSession[];
@@ -39,8 +40,9 @@ export function useWeekSessions(week: Week, enabled = true): WeekSessions {
   const sameScope = loadedScope === scope;
 
   // Fetching before the organization is known would briefly show every organization's sessions.
+  const fetchFor = currentOrganizationId && enabled ? userId : null;
   const { enrichedSessions, isLoading, isError, refresh } = useEnrichedCoachingSessionsForUser(
-    currentOrganizationId && enabled ? userId : null,
+    fetchFor,
     week.days[0],
     week.days[6],
     WEEK_INCLUDES,
@@ -51,12 +53,16 @@ export function useWeekSessions(week: Week, enabled = true): WeekSessions {
     currentOrganizationId ?? undefined,
     sameScope ? KEEP_WHILE_LOADING : undefined
   );
-  const loaded = !isLoading && !isError;
-  const [everLoaded, setEverLoaded] = useState(loaded);
-  if (loaded && !everLoaded) setEverLoaded(true);
-  if (loaded && !sameScope) setLoadedScope(scope);
+  // Only a fetch that ran and succeeded counts as loaded; a skipped one kept nothing.
+  const loaded = Boolean(fetchFor) && !isLoading && !isError;
+  const [loadedFor, setLoadedFor] = useState<Option<string>>(loaded ? Some(scope) : None);
+  const scopeLoaded = loadedFor.some && loadedFor.val === scope;
+  if (loaded && !scopeLoaded) {
+    setLoadedFor(Some(scope));
+    setLoadedScope(scope);
+  }
 
-  return { sessions: enrichedSessions, isLoading, refetching: isLoading && sameScope && everLoaded, isError, refresh };
+  return { sessions: enrichedSessions, isLoading, refetching: isLoading && scopeLoaded, isError, refresh };
 }
 
 function shiftWeek(week: Week, weeks: number): Week {

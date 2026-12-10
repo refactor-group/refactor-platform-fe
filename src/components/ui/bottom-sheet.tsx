@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/components/lib/utils";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
+import type { Option } from "@/types/option";
 
 /** The control that opens the sheet, which gets focus back when it closes. */
 interface BottomSheetTrigger {
@@ -14,15 +15,19 @@ interface BottomSheetProps {
   open: boolean;
   onClose: () => void;
   children: ReactNode;
-  trigger?: BottomSheetTrigger;
+  trigger: Option<BottomSheetTrigger>;
   className?: string;
 }
 
 /** The phone sheet's shell; the caller renders its own `SheetTitle` and body. */
 export function BottomSheet({ open, onClose, children, trigger, className }: BottomSheetProps) {
+  const onOpenChange = (next: boolean) => {
+    if (!next) onClose();
+    else if (trigger.some) trigger.val.onOpen();
+  };
   return (
-    <Sheet open={open} onOpenChange={(next) => (next ? trigger?.onOpen() : onClose())}>
-      {trigger && <SheetTrigger asChild>{trigger.element}</SheetTrigger>}
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      {trigger.some && <SheetTrigger asChild>{trigger.val.element}</SheetTrigger>}
       <SheetContent
         side="bottom"
         aria-describedby={undefined}

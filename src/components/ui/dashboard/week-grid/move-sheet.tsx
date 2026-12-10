@@ -28,7 +28,7 @@ export interface MoveSheetProps {
 export function MoveSheet({ model, onConfirm, onResolve, onClose }: MoveSheetProps) {
   const { shown, openCount } = useShownModel(model);
   return (
-    <BottomSheet open={model.some} onClose={onClose}>
+    <BottomSheet open={model.some} onClose={onClose} trigger={None}>
       {shown.some && <MoveSheetBody key={openCount} model={shown.val} onConfirm={onConfirm} onResolve={onResolve} />}
     </BottomSheet>
   );
