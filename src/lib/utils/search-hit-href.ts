@@ -4,6 +4,7 @@ import {
   TRANSCRIPT_PARAM,
   TRANSCRIPT_SEGMENT_PARAM,
 } from "@/types/coaching-session-layout";
+import type { Id } from "@/types/general";
 import { type Option, Some, None } from "@/types/option";
 import { SearchHitType, type SearchHit } from "@/types/search";
 
@@ -13,11 +14,18 @@ const sessionHref = (sessionId: string, params: Record<string, string> = {}): st
   return query ? `${path}?${query}` : path;
 };
 
+const membersHref = (organizationId: Id): string => `/organizations/${organizationId}/members`;
+
 /**
  * Resolves the page a search hit should open. `None` when the hit has no
  * reachable location in this app, so the caller can render it inert.
+ * `currentOrganizationId` only picks which of a person's organizations opens;
+ * whether a hit has a location never depends on it.
  */
-export function searchHitHref(hit: SearchHit): Option<string> {
+export function searchHitHref(
+  hit: SearchHit,
+  currentOrganizationId: Option<Id> = None
+): Option<string> {
   switch (hit.type) {
     case SearchHitType.CoachingSession:
       return Some(sessionHref(hit.id));
@@ -63,6 +71,16 @@ export function searchHitHref(hit: SearchHit): Option<string> {
           [TRANSCRIPT_SEGMENT_PARAM]: hit.id,
         })
       );
+    case SearchHitType.User: {
+      // People have no page of their own; the nearest is a member list they are on.
+      const organizationId =
+        hit.organization_ids.find(
+          (id) => currentOrganizationId.some && id === currentOrganizationId.val
+        ) ?? hit.organization_ids[0];
+      return organizationId !== undefined ? Some(membersHref(organizationId)) : None;
+    }
+    case SearchHitType.Organization:
+      return Some(membersHref(hit.id));
     default: {
       const _exhaustive: never = hit;
       throw new Error(`Unhandled search hit type: ${_exhaustive}`);

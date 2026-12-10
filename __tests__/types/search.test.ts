@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
-  PARSEABLE_TYPES,
+  CONTENT_TYPES,
+  DIRECTORY_TYPES,
   SearchHitType,
   TranscriptSuggestionTarget,
   isSearchableQuery,
@@ -100,7 +101,7 @@ describe("parseSearchHit", () => {
 
   it("parses a hit for every type it asks for", () => {
     // The fields each type needs beyond the base; a new hit type must add its own here.
-    const required: Record<SearchHitType, Record<string, string | number>> = {
+    const required: Record<SearchHitType, Record<string, string | number | string[]>> = {
       [SearchHitType.CoachingSession]: { date: "2026-09-01T09:00:00" },
       [SearchHitType.Goal]: {},
       [SearchHitType.Action]: {},
@@ -115,12 +116,85 @@ describe("parseSearchHit", () => {
         session_date: "2026-09-01T09:00:00",
         start_ms: 84200,
       },
+      [SearchHitType.User]: { email: "jane@example.com", organization_ids: ["org-1"] },
+      [SearchHitType.Organization]: { slug: "acme" },
     };
     const types = Object.values(SearchHitType);
     for (const type of types) {
       expect(parseSearchHit({ ...base, ...required[type], type }).some, type).toBe(true);
     }
-    expect(PARSEABLE_TYPES).toHaveLength(types.length);
+    expect([...CONTENT_TYPES, ...DIRECTORY_TYPES]).toHaveLength(types.length);
+  });
+
+  it("keeps people and organizations out of the content types", () => {
+    expect(DIRECTORY_TYPES).toEqual(["users", "organizations"]);
+    expect(CONTENT_TYPES).not.toContain("users");
+    expect(CONTENT_TYPES).not.toContain("organizations");
+  });
+
+  describe("people and organizations", () => {
+    // Neither carries organization_id or coaching_relationship_id, and snippet is always null.
+    const directoryBase = {
+      id: "dir-1",
+      score: 0.95,
+      title: "Jane Doe",
+      snippet: null,
+      created_at: "2026-08-14T09:12:00Z",
+      updated_at: "2026-09-02T16:40:00Z",
+    };
+    const user = {
+      ...directoryBase,
+      type: "user",
+      email: "jane@example.com",
+      first_name: "Jane",
+      last_name: "Doe",
+      display_name: null,
+      organization_ids: ["org-1", "org-2"],
+    };
+
+    it("parses a user hit", () => {
+      const hit = parseSearchHit(user);
+      if (!hit.some || hit.val.type !== SearchHitType.User) throw new Error("expected user");
+      expect(hit.val.email).toBe("jane@example.com");
+      expect(hit.val.organization_ids).toEqual(["org-1", "org-2"]);
+      expect(hit.val.snippet.none).toBe(true);
+    });
+
+    it("parses a user in no organization, as a super admin can receive", () => {
+      const hit = parseSearchHit({ ...user, organization_ids: [] });
+      if (!hit.some || hit.val.type !== SearchHitType.User) throw new Error("expected user");
+      expect(hit.val.organization_ids).toEqual([]);
+    });
+
+    it("doesn't depend on the name fields, which nothing reads", () => {
+      const nameless = { ...user, first_name: null, last_name: null, display_name: null };
+      expect(parseSearchHit(nameless).some).toBe(true);
+    });
+
+    it("throws on a user hit with no email or a malformed organization list", () => {
+      expect(() => parseSearchHit({ ...user, email: undefined })).toThrow();
+      expect(() => parseSearchHit({ ...user, organization_ids: undefined })).toThrow();
+      expect(() => parseSearchHit({ ...user, organization_ids: ["org-1", 2] })).toThrow();
+    });
+
+    it("parses an organization hit", () => {
+      const hit = parseSearchHit({
+        ...directoryBase,
+        type: "organization",
+        title: "Acme",
+        name: "Acme",
+        slug: "acme",
+      });
+      if (!hit.some || hit.val.type !== SearchHitType.Organization) {
+        throw new Error("expected organization");
+      }
+      expect(hit.val.title).toBe("Acme");
+      expect(hit.val.slug).toBe("acme");
+    });
+
+    it("throws on an organization hit with no slug", () => {
+      expect(() => parseSearchHit({ ...directoryBase, type: "organization" })).toThrow();
+    });
   });
 
   it("parses a transcript hit, whose updated_at is always null", () => {
@@ -158,7 +232,7 @@ describe("parseSearchHit", () => {
 
   it("returns None for hit types this client does not know", () => {
     expect(parseSearchHit({ ...base, type: "note" }).none).toBe(true);
-    expect(parseSearchHit({ ...base, type: "user" }).none).toBe(true);
+    expect(parseSearchHit({ ...base, type: "webhook" }).none).toBe(true);
   });
 
   it("throws on a hit missing required fields", () => {
@@ -174,7 +248,7 @@ describe("parseSearchResponse", () => {
       limit: 25,
       hits: [
         { ...base, type: "goal", status: "InProgress", created_in_session_id: null },
-        { ...base, id: "u-1", type: "user" },
+        { ...base, id: "u-1", type: "webhook" },
         { ...base, id: "ag-1", type: "agreement", coaching_session_id: "sess-1" },
       ],
       next_cursor: "AT2c",
