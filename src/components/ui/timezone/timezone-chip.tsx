@@ -65,7 +65,7 @@ export function TimezoneChip({ size, className }: TimezoneChipProps) {
   return (
     <TimezoneMenu
       model={timezoneMenuModel(display, now, userId)}
-      open={open && shown}
+      open={open}
       onOpenChange={setOpen}
       onChoose={choose}
       desktop={desktop}

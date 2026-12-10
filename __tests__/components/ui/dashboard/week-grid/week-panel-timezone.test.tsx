@@ -6,6 +6,7 @@ import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-displ
 import { WeekGridStoreProvider } from "@/lib/providers/week-grid-store-provider";
 import { None, Some } from "@/types/option";
 import { createMockEnrichedSession } from "../../../../test-utils";
+import { mockTimezoneDisplay } from "../../../../test-utils/timezone-display";
 
 const CHICAGO = "America/Chicago";
 const LISBON = "Europe/Lisbon";
@@ -53,21 +54,6 @@ vi.mock("@/lib/providers/your-tasks-dialog-store-provider", () => ({
   useYourTasksDialogStore: (select: (s: unknown) => unknown) => select({ openSession: vi.fn() }),
 }));
 
-function display(overrides: Partial<TimezoneDisplayContextValue>): TimezoneDisplayContextValue {
-  return {
-    displayZone: CHICAGO,
-    profileZone: CHICAGO,
-    browserZone: Some(LISBON),
-    differ: true,
-    overrideActive: false,
-    answered: [],
-    showBrowserZone: vi.fn(),
-    showProfileZone: vi.fn(),
-    markAnswered: vi.fn(),
-    ...overrides,
-  };
-}
-
 const panelTree = () => (
   <WeekGridStoreProvider>
     <WeekPanel onReschedule={vi.fn()} onSeriesMutated={vi.fn()} onSchedule={vi.fn()} />
@@ -86,7 +72,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   h.zone = CHICAGO;
-  h.display = display({});
+  h.display = mockTimezoneDisplay({});
   h.result = { sessions: [TUESDAY_EVENING, THURSDAY], isLoading: false, refetching: false, isError: false, refresh: vi.fn() };
 });
 
@@ -96,7 +82,7 @@ afterEach(() => {
 
 describe("WeekPanel time zone chip", () => {
   it("leaves the header exactly as it was while the zones match", () => {
-    h.display = display({ differ: false, browserZone: Some(CHICAGO) });
+    h.display = mockTimezoneDisplay({ differ: false, browserZone: Some(CHICAGO) });
     render(panelTree());
     expect(screen.queryByRole("button", { name: /Time zone: showing/ })).not.toBeInTheDocument();
     expect(headerMarkup()).toBe(HEADER_BEFORE_THE_CHIP);
@@ -111,14 +97,19 @@ describe("WeekPanel time zone chip", () => {
   });
 });
 
+/** The display zone moves to Lisbon, and the week refetches with Chicago's sessions kept up. */
+function switchToLisbonWhileLoading(rerender: (ui: ReturnType<typeof panelTree>) => void) {
+  h.zone = LISBON;
+  h.display = mockTimezoneDisplay({ displayZone: LISBON, overrideActive: true });
+  h.result = { ...h.result, isLoading: true, refetching: true };
+  rerender(panelTree());
+}
+
 describe("WeekPanel switching zones", () => {
   it("keeps the cards up, and the panel not busy, while the new zone's week loads", () => {
     const { rerender } = render(panelTree());
     expect(screen.getByTestId("session-card-tuesday-evening")).toBeInTheDocument();
-    h.zone = LISBON;
-    h.display = display({ displayZone: LISBON, overrideActive: true });
-    h.result = { ...h.result, isLoading: true, refetching: true };
-    rerender(panelTree());
+    switchToLisbonWhileLoading(rerender);
     expect(screen.getByTestId("session-card-tuesday-evening")).toBeInTheDocument();
     expect(screen.getByTestId("session-card-thursday")).toBeInTheDocument();
     expect(region()).toHaveAttribute("aria-busy", "false");
@@ -131,10 +122,7 @@ describe("WeekPanel switching zones on an empty week", () => {
     h.result = { ...h.result, sessions: [] };
     const { rerender } = render(panelTree());
     expect(region()).toHaveTextContent("0 sessions");
-    h.zone = LISBON;
-    h.display = display({ displayZone: LISBON, overrideActive: true });
-    h.result = { ...h.result, isLoading: true, refetching: true };
-    rerender(panelTree());
+    switchToLisbonWhileLoading(rerender);
     expect(region()).toHaveAttribute("aria-busy", "false");
     expect(region()).toHaveTextContent("0 sessions");
     expect(screen.getByText("No sessions today")).toBeInTheDocument();

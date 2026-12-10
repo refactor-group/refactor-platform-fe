@@ -5,7 +5,7 @@ import { cn } from "@/components/lib/utils";
 import { Sheet, SheetContent, SheetTrigger } from "@/components/ui/sheet";
 
 /** The control that opens the sheet, which gets focus back when it closes. */
-export interface BottomSheetTrigger {
+interface BottomSheetTrigger {
   element: ReactNode;
   onOpen: () => void;
 }

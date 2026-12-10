@@ -32,6 +32,8 @@ const NOW = '2026-08-18T19:00:00Z'
 const TUESDAY = session('tuesday', '2026-08-19T01:30:00')
 const THURSDAY = session('thursday', '2026-08-20T15:00:00')
 
+const DESKTOP = { locale: 'en-US', viewport: { width: 1280, height: 900 } }
+
 const SESSIONS_PATH = `/users/${MOCK_USER_ID}/coaching_sessions`
 const isWeekSessions = (url: URL) => url.pathname === SESSIONS_PATH
 
@@ -40,8 +42,9 @@ const anyChip = (page: Page) => page.getByRole('button', { name: /Time zone: sho
 const column = (page: Page, day: string) => page.getByRole('group', { name: day })
 const card = (page: Page, id: string) => page.getByTestId(`session-card-${id}`)
 
-async function openDashboard(page: Page, context: Parameters<typeof setupAuthentication>[1]) {
-  await page.clock.setFixedTime(NOW)
+/** Opens the dashboard on the mocked week; the clock stays fixed at NOW unless it was installed to run. */
+async function openDashboard(page: Page, context: Parameters<typeof setupAuthentication>[1], fixClock = true) {
+  if (fixClock) await page.clock.setFixedTime(NOW)
   await setupAuthentication(page, context)
   await mockCommonApiRoutes(page, { relationships: [RELATIONSHIP] })
   await page.route(isWeekSessions, (route) => route.fulfill(json([TUESDAY, THURSDAY])))
@@ -55,7 +58,7 @@ async function choose(page: Page, from: string, to: string) {
 }
 
 test.describe('Time zone chip, browser in Lisbon', () => {
-  test.use({ timezoneId: LISBON, locale: 'en-US', viewport: { width: 1280, height: 900 } })
+  test.use({ ...DESKTOP, timezoneId: LISBON })
 
   test.beforeEach(async ({ page, context }) => {
     await openDashboard(page, context)
@@ -112,7 +115,7 @@ test.describe('Time zone chip, browser in Lisbon', () => {
 })
 
 test.describe('Time zone chip, browser in Chicago', () => {
-  test.use({ timezoneId: 'America/Chicago', locale: 'en-US', viewport: { width: 1280, height: 900 } })
+  test.use({ ...DESKTOP, timezoneId: 'America/Chicago' })
 
   test('shows no chip while the zones match', async ({ page, context }) => {
     await openDashboard(page, context)
@@ -121,7 +124,7 @@ test.describe('Time zone chip, browser in Chicago', () => {
 })
 
 test.describe('Time zone chip, browser reporting UTC', () => {
-  test.use({ timezoneId: 'UTC', locale: 'en-US', viewport: { width: 1280, height: 900 } })
+  test.use({ ...DESKTOP, timezoneId: 'UTC' })
 
   test('shows no chip for a zone it cannot trust', async ({ page, context }) => {
     await openDashboard(page, context)
@@ -130,7 +133,7 @@ test.describe('Time zone chip, browser reporting UTC', () => {
 })
 
 test.describe('notices a zone change while the page is open', () => {
-  test.use({ locale: 'en-US', viewport: { width: 1280, height: 900 } })
+  test.use(DESKTOP)
   test.skip(({ browserName }) => browserName !== 'chromium', 'Drives the zone through the Chrome DevTools Protocol')
 
   let setZone: (zone: string) => Promise<void>
@@ -145,11 +148,7 @@ test.describe('notices a zone change while the page is open', () => {
     }
     await setZone('America/Chicago')
     await page.clock.install({ time: NOW })
-    await setupAuthentication(page, context)
-    await mockCommonApiRoutes(page, { relationships: [RELATIONSHIP] })
-    await page.route(isWeekSessions, (route) => route.fulfill(json([TUESDAY, THURSDAY])))
-    await page.goto('/dashboard')
-    await expect(card(page, 'tuesday')).toBeVisible()
+    await openDashboard(page, context, false)
     await expect(anyChip(page)).toHaveCount(0)
   })
 

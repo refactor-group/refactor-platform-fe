@@ -6,6 +6,7 @@ import { TimezoneChip } from "@/components/ui/timezone/timezone-chip";
 import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
 import { TimezoneChipSize } from "@/lib/timezone-menu";
 import { Some } from "@/types/option";
+import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
 
 const CHICAGO = "America/Chicago";
 const LISBON = "Europe/Lisbon";
@@ -13,8 +14,6 @@ const LISBON = "Europe/Lisbon";
 const h = vi.hoisted(() => ({
   desktop: true,
   display: {} as TimezoneDisplayContextValue,
-  showBrowserZone: vi.fn(),
-  showProfileZone: vi.fn(),
 }));
 
 vi.mock("@/lib/hooks/use-timezone-display", () => ({
@@ -27,23 +26,8 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (selector: (state: unknown) => unknown) => selector({ userId: "u1" }),
 }));
 
-function display(overrides: Partial<TimezoneDisplayContextValue>): TimezoneDisplayContextValue {
-  return {
-    displayZone: CHICAGO,
-    profileZone: CHICAGO,
-    browserZone: Some(LISBON),
-    differ: true,
-    overrideActive: false,
-    answered: [],
-    showBrowserZone: h.showBrowserZone,
-    showProfileZone: h.showProfileZone,
-    markAnswered: vi.fn(),
-    ...overrides,
-  };
-}
-
 function renderChip(size: TimezoneChipSize, overrides: Partial<TimezoneDisplayContextValue> = {}) {
-  h.display = display(overrides);
+  h.display = mockTimezoneDisplay(overrides);
   return render(<TimezoneChip size={size} />);
 }
 
@@ -92,8 +76,8 @@ describe("TimezoneChip", () => {
     renderChip(TimezoneChipSize.Week);
     await user.click(chip("Chicago"));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitemradio", { name: /^Lisbon time/ }));
-    expect(h.showBrowserZone).toHaveBeenCalledTimes(1);
-    expect(h.showProfileZone).not.toHaveBeenCalled();
+    expect(h.display.showBrowserZone).toHaveBeenCalledTimes(1);
+    expect(h.display.showProfileZone).not.toHaveBeenCalled();
   });
 
   it("shows the profile's zone when Chicago time is chosen", async () => {
@@ -101,8 +85,8 @@ describe("TimezoneChip", () => {
     renderChip(TimezoneChipSize.Week, { overrideActive: true, displayZone: LISBON });
     await user.click(chip("Lisbon"));
     await user.click(within(await screen.findByRole("menu")).getByRole("menuitemradio", { name: /^Chicago time/ }));
-    expect(h.showProfileZone).toHaveBeenCalledTimes(1);
-    expect(h.showBrowserZone).not.toHaveBeenCalled();
+    expect(h.display.showProfileZone).toHaveBeenCalledTimes(1);
+    expect(h.display.showBrowserZone).not.toHaveBeenCalled();
   });
 
   it("comes back closed after hiding with its menu open", async () => {
@@ -111,11 +95,11 @@ describe("TimezoneChip", () => {
     await user.click(chip("Chicago"));
     expect(await screen.findByRole("menu")).toBeInTheDocument();
 
-    h.display = display({ differ: false, browserZone: Some(CHICAGO) });
+    h.display = mockTimezoneDisplay({ differ: false, browserZone: Some(CHICAGO) });
     rerender(<TimezoneChip size={TimezoneChipSize.Week} />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
 
-    h.display = display({});
+    h.display = mockTimezoneDisplay({});
     rerender(<TimezoneChip size={TimezoneChipSize.Week} />);
     expect(chip("Chicago")).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("menu")).not.toBeInTheDocument();
