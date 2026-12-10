@@ -7,7 +7,7 @@ import { TaskWindow } from "@/lib/briefing-window";
 import { useBriefingSessions } from "@/lib/hooks/use-briefing-sessions";
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { useHasLoadedOnce } from "@/lib/hooks/use-has-loaded-once";
-import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { useProfileTimezone, useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { utcInstant } from "@/lib/session-window";
 import { type Task, type TaskInput, tasksByWindow, windowSessions } from "@/lib/your-tasks";
@@ -43,7 +43,7 @@ function windowRelationshipIds(
   now: DateTime,
   timezone: string
 ): Id[] {
-  const clock: TaskInput = { sessions, actionsByRelationship: new Map(), history: [], viewerId, now, timezone };
+  const clock: TaskInput = { sessions, actionsByRelationship: new Map(), history: [], viewerId, now, timezone, dueZone: timezone };
   const inWindows = [TaskWindow.Today, TaskWindow.ThisWeek].flatMap((w) => windowSessions(w, clock));
   return [...new Set(inWindows.map((s) => s.coaching_relationship_id))].sort();
 }
@@ -79,6 +79,7 @@ export function useYourTasks(): YourTasks {
   const viewerId = useAuthStore((s) => s.userId);
   const { currentOrganizationId } = useCurrentOrganization();
   const timezone = useUserTimezone();
+  const dueZone = useProfileTimezone();
   const briefing = useBriefingSessions();
   const { now, sessions } = briefing;
 
@@ -105,8 +106,8 @@ export function useYourTasks(): YourTasks {
   const actionsComplete = !actions.isLoading || relationshipIds.every((id) => actionsByRelationship.has(id));
   const complete = historyComplete && actionsComplete;
   const input = useMemo<TaskInput>(
-    () => ({ sessions, actionsByRelationship, history, viewerId, now, timezone }),
-    [sessions, actionsByRelationship, history, viewerId, now, timezone]
+    () => ({ sessions, actionsByRelationship, history, viewerId, now, timezone, dueZone }),
+    [sessions, actionsByRelationship, history, viewerId, now, timezone, dueZone]
   );
 
   const isError = briefing.isError || actions.isError || !!nearest.isError;

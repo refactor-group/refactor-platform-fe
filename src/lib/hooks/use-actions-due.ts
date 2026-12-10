@@ -4,7 +4,7 @@ import { useMemo } from "react";
 import { DateTime } from "ts-luxon";
 import { useUserActionsList } from "@/lib/api/user-actions";
 import { useCoachingSessionList } from "@/lib/api/coaching-sessions";
-import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { useProfileTimezone } from "@/lib/hooks/use-user-timezone";
 import {
   SESSION_LIST_LOOKAHEAD,
   SESSION_LIST_LOOKBACK,
@@ -33,7 +33,7 @@ export function useActionsDue(
   viewerId: Id,
   now: DateTime
 ): ActionsDue {
-  const timezone = useUserTimezone();
+  const profileZone = useProfileTimezone();
 
   const {
     actions,
@@ -61,8 +61,8 @@ export function useActionsDue(
   );
 
   const due = useMemo(
-    () => actionsDueAt(actions, coachingSessions, session.id, timezone),
-    [actions, coachingSessions, session.id, timezone]
+    () => actionsDueAt(actions, coachingSessions, session.id, profileZone),
+    [actions, coachingSessions, session.id, profileZone]
   );
 
   const previous = useMemo(
@@ -71,8 +71,8 @@ export function useActionsDue(
   );
 
   const summary = useMemo(
-    () => summarizeActionsDue(due, now.setZone(timezone)),
-    [due, now, timezone]
+    () => summarizeActionsDue(due, now.setZone(profileZone)),
+    [due, now, profileZone]
   );
 
   return {

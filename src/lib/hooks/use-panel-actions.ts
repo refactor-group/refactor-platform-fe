@@ -25,7 +25,7 @@ import {
   actionsDueAt,
   previousSessionOf,
 } from "@/lib/actions-due";
-import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { useProfileTimezone, useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { sessionStartIn } from "@/lib/session-window";
 
 // ── Pure helpers ───────────────────────────────────────────────────
@@ -96,6 +96,7 @@ function useReviewWindow(
   allRelationshipActions: Action[]
 ) {
   const timezone = useUserTimezone();
+  const profileZone = useProfileTimezone();
 
   // Intentionally frozen at mount time — the 5-year window is wide enough
   // that recalculating on every render would add no value.
@@ -128,10 +129,10 @@ function useReviewWindow(
 
   const reviewActions = useMemo(
     () =>
-      actionsDueAt(allRelationshipActions, coachingSessions, coachingSessionId, timezone, {
+      actionsDueAt(allRelationshipActions, coachingSessions, coachingSessionId, profileZone, {
         stickyIds: stickyIds.size > 0 ? stickyIds : undefined,
       }),
-    [allRelationshipActions, coachingSessions, coachingSessionId, timezone, stickyIds]
+    [allRelationshipActions, coachingSessions, coachingSessionId, profileZone, stickyIds]
   );
 
   // Accumulate sticky IDs after render so that previously-visible review

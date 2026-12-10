@@ -29,7 +29,10 @@ function weekOfSessions(start: DateTime) {
 }
 
 vi.mock("@/lib/hooks/use-now", () => ({ useNow: () => NOW }));
-vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO }));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({
+  useUserTimezone: () => CHICAGO,
+  useProfileTimezone: () => CHICAGO,
+}));
 vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (select: (s: { userId: string }) => unknown) => select({ userId: VIEWER }),
 }));

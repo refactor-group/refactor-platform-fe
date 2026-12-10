@@ -3,6 +3,8 @@ import { DateTime } from "ts-luxon";
 import {
   ActionsDueKind,
   actionsDueAt,
+  dueDayIn,
+  dueInstantFor,
   isChanged,
   isOpenAction,
   isOverdue,
@@ -316,5 +318,47 @@ describe("isReviewed / isChanged", () => {
     const after = marked(at("2026-12-01T12:05:00Z"));
     expect(isReviewed(after)).toBe(true);
     expect(isChanged(after)).toBe(false);
+  });
+});
+
+describe("due days in the profile zone", () => {
+  // Midnight Aug 20 in Chicago, 10:00 PM Aug 19 in Los Angeles.
+  const D = DateTime.fromISO("2026-08-20T05:00:00Z");
+  const ZONES = ["America/Chicago", "America/Los_Angeles", "Europe/Lisbon", "Asia/Tokyo", "UTC"];
+
+  function daysBetween(first: string, last: string): DateTime[] {
+    const start = DateTime.fromISO(first, { zone: "utc" });
+    const count = DateTime.fromISO(last, { zone: "utc" }).diff(start, "days").days + 1;
+    return Array.from({ length: count }, (_, i) => start.plus({ days: i }));
+  }
+
+  // Both the US and EU daylight-saving changes fall inside these ranges.
+  const DAYS = [...daysBetween("2026-03-01", "2026-03-31"), ...daysBetween("2026-10-20", "2026-11-10")];
+
+  it("reads the due day in the profile zone, where another zone would read the day before", () => {
+    expect(dueDayIn(D, "America/Chicago").toISODate()).toBe("2026-08-20");
+    expect(dueDayIn(D, "America/Los_Angeles").toISODate()).toBe("2026-08-19");
+  });
+
+  it("stores a picked day as midnight in the profile zone", () => {
+    expect(dueInstantFor({ year: 2026, month: 8, day: 25 }, "America/Chicago").toUTC().toISO()).toBe(
+      "2026-08-25T05:00:00.000Z"
+    );
+  });
+
+  it.each(ZONES)("round-trips every day across the daylight-saving changes in %s", (zone) => {
+    expect(DAYS).toHaveLength(53);
+    for (const { year, month, day } of DAYS) {
+      const back = dueDayIn(dueInstantFor({ year, month, day }, zone), zone);
+      expect({ year: back.year, month: back.month, day: back.day }).toEqual({ year, month, day });
+    }
+  });
+
+  it("is overdue only once the profile zone's day has passed", () => {
+    const action = { status: ItemStatus.NotStarted, due_by: Some(D) };
+    const stillTheDueDay = DateTime.fromISO("2026-08-21T04:30:00Z").setZone("America/Chicago");
+    const theDayAfter = DateTime.fromISO("2026-08-21T05:30:00Z").setZone("America/Chicago");
+    expect(isOverdue(action, stillTheDueDay)).toBe(false);
+    expect(isOverdue(action, theDayAfter)).toBe(true);
   });
 });

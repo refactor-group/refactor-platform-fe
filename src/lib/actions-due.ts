@@ -3,7 +3,7 @@
  * session, and the overdue rule.
  */
 
-import type { DateTime } from "ts-luxon";
+import { DateTime } from "ts-luxon";
 import type { Action } from "@/types/action";
 import { sortActionArray } from "@/types/action";
 import type { CoachingSession } from "@/types/coaching-session";
@@ -139,14 +139,27 @@ export function isChanged(action: ReviewMarked): boolean {
   return action.viewer_last_reviewed_at.some && !isReviewed(action);
 }
 
-/** Open and due on a day before today in `now`'s zone. Pass `now` in the user's zone. */
+/** The calendar day `dueBy` falls on, as midnight in `profileZone`. */
+export function dueDayIn(dueBy: DateTime, profileZone: string): DateTime {
+  return dueBy.setZone(profileZone).startOf("day");
+}
+
+/** The instant stored for a due day picked as year, month, day: midnight in `profileZone`. */
+export function dueInstantFor(
+  day: { year: number; month: number; day: number },
+  profileZone: string
+): DateTime {
+  return DateTime.fromObject(day, { zone: profileZone });
+}
+
+/** Open and due on a day before today in `now`'s zone. Pass `now` in the profile zone, never the display zone. */
 export function isOverdue(
   action: Pick<Action, "status" | "due_by">,
   now: DateTime
 ): boolean {
   if (!isOpenAction(action)) return false;
   if (action.due_by.none) return false;
-  return action.due_by.val.setZone(now.zone).startOf("day") < now.startOf("day");
+  return dueDayIn(action.due_by.val, now.zoneName) < now.startOf("day");
 }
 
 export enum ActionsDueKind {

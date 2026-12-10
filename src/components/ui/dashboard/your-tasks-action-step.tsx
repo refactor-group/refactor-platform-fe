@@ -11,7 +11,7 @@ import { Pill } from "@/components/ui/pill";
 import { ActionStatusControl } from "@/components/ui/status/action-status-control";
 import { OVERDUE_META_CLASS } from "@/components/ui/status/status-meta";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
-import { isOverdue } from "@/lib/actions-due";
+import { dueDayIn, isOverdue } from "@/lib/actions-due";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
 import { useGoal } from "@/lib/api/goals";
 import { Seat, nonMemberIds, participantName, seatParticipant } from "@/lib/participants";
@@ -108,7 +108,7 @@ function StatusRow({ action, now, onStatusChange }: StatusRowProps) {
 function dueNoteOf(action: Action, dueBy: DateTime, now: DateTime, done: boolean): Option<string> {
   if (done) return None;
   if (isOverdue(action, now)) return Some(overdueText(dueBy, now));
-  if (dueBy.setZone(now.zone).hasSame(now, "day")) return Some(dueTodayText);
+  if (dueDayIn(dueBy, now.zoneName).hasSame(now, "day")) return Some(dueTodayText);
   return None;
 }
 
@@ -212,7 +212,7 @@ interface YourTasksActionStepProps {
   action: Action;
   session: EnrichedCoachingSession;
   done: boolean;
-  /** In the user's zone. */
+  /** In the profile zone. */
   now: DateTime;
   onStatusChange: (status: ItemStatus) => void;
   onDueDateChange: (date: DateTime) => void;

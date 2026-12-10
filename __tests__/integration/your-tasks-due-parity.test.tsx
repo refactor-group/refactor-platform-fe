@@ -116,7 +116,10 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
 vi.mock("@/lib/hooks/use-current-organization", () => ({
   useCurrentOrganization: () => ({ currentOrganizationId: "org-1" }),
 }));
-vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => TZ }));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({
+  useUserTimezone: () => TZ,
+  useProfileTimezone: () => TZ,
+}));
 
 vi.mock("@/lib/api/actions", () => ({
   useActionMutation: () => ({
