@@ -2,6 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
 import { CoachingSessionInclude } from "@/types/coaching-session";
+import { KEEP_WHILE_LOADING } from "@/lib/api/swr-options";
 import { weekOf } from "@/lib/week-grid/week";
 import { useAdjacentWeekSessions, useWeekSessions } from "@/lib/hooks/use-week-sessions";
 
@@ -103,5 +104,31 @@ describe("useWeekSessions", () => {
     listForUser.mockReturnValue({ enrichedSessions: sessions, isLoading: true, isError: true, refresh });
     const { result } = renderHook(() => useWeekSessions(week));
     expect(result.current).toEqual({ sessions, isLoading: true, isError: true, refresh });
+  });
+
+  describe("keeping sessions up while the next key loads", () => {
+    const LISBON = "Europe/Lisbon";
+    const at = (offset: number, zone: string) => weekOf(offset, DateTime.fromISO("2026-08-19T15:00:00Z"), zone);
+    const keeps = () => listForUser.mock.calls.at(-1)![9];
+
+    it("keeps them across a zone switch of the same week", () => {
+      const { rerender } = renderHook(({ shown }) => useWeekSessions(shown), { initialProps: { shown: at(0, TZ) } });
+      listForUser.mockReturnValue({ enrichedSessions: [{ id: "s-1" }], isLoading: true, isError: false, refresh });
+      rerender({ shown: at(0, LISBON) });
+      expect(keeps()).toBe(KEEP_WHILE_LOADING);
+    });
+
+    it("lets a different week wait empty, as paging always has", () => {
+      const { rerender } = renderHook(({ shown }) => useWeekSessions(shown), { initialProps: { shown: at(0, TZ) } });
+      listForUser.mockReturnValue({ enrichedSessions: [], isLoading: true, isError: false, refresh });
+      rerender({ shown: at(1, TZ) });
+      expect(keeps()).toBeUndefined();
+      rerender({ shown: at(1, LISBON) });
+      expect(keeps()).toBeUndefined();
+      listForUser.mockReturnValue({ enrichedSessions: [], isLoading: false, isError: false, refresh });
+      rerender({ shown: at(1, LISBON) });
+      rerender({ shown: at(1, TZ) });
+      expect(keeps()).toBe(KEEP_WHILE_LOADING);
+    });
   });
 });

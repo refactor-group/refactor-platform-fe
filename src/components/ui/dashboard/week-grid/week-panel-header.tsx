@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, House, Plus } from "lucide-react";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -23,7 +24,12 @@ export interface WeekPanelHeaderProps {
   onSchedule: Option<() => void>;
   /** The server can't be reached, so Schedule session stays visible but disabled. */
   readOnly: boolean;
+  /** Renders nothing while the zones match; it places itself with {@link ZONE_CHIP_PLACEMENT}. */
+  zoneChip: ReactNode;
 }
+
+/** Its own line under the title below lg; after the range, centered on it, at lg and up. */
+export const ZONE_CHIP_PLACEMENT = "mt-2 self-start lg:mt-0 lg:self-center";
 
 export function WeekPanelHeader({
   titleId,
@@ -34,6 +40,7 @@ export function WeekPanelHeader({
   filter,
   onSchedule,
   readOnly,
+  zoneChip,
 }: WeekPanelHeaderProps) {
   const chip = filter.some && filter.val.selected.some ? filter.val.selected : None;
   return (
@@ -44,6 +51,7 @@ export function WeekPanelHeader({
             {title}
           </h2>
           <span className="text-card-title tabular-nums text-ink-2">{range}</span>
+          {zoneChip}
         </div>
         {/* Below lg the row keeps its height while loading, so the arrows hold still. */}
         <div className={cn("mt-1 flex flex-wrap items-center gap-2", subline.none && chip.none && "lg:hidden")}>

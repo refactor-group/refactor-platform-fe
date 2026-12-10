@@ -1,6 +1,7 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import type { DateTime } from "ts-luxon";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
+import { KEEP_WHILE_LOADING } from "@/lib/api/swr-options";
 import {
   useEnrichedCoachingSessionsForUser,
   CoachingSessionInclude,
@@ -23,10 +24,16 @@ const WEEK_INCLUDES = [
   CoachingSessionInclude.Goal,
 ];
 
-/** The viewer's sessions for one week, Monday through Sunday in the week's zone; `enabled: false` skips the fetch. */
+/**
+ * The viewer's sessions for one week, Monday through Sunday in the week's zone; `enabled: false` skips the fetch.
+ * A zone switch keeps the same week's sessions up while it refetches; a different week waits empty.
+ */
 export function useWeekSessions(week: Week, enabled = true): WeekSessions {
   const userId = useAuthStore((s) => s.userId);
   const { currentOrganizationId } = useCurrentOrganization();
+  const monday = week.days[0].toISODate();
+  const [loadedMonday, setLoadedMonday] = useState(monday);
+  const sameWeek = loadedMonday === monday;
 
   // Fetching before the organization is known would briefly show every organization's sessions.
   const { enrichedSessions, isLoading, isError, refresh } = useEnrichedCoachingSessionsForUser(
@@ -38,8 +45,10 @@ export function useWeekSessions(week: Week, enabled = true): WeekSessions {
     "asc",
     undefined,
     week.start.zoneName,
-    currentOrganizationId ?? undefined
+    currentOrganizationId ?? undefined,
+    sameWeek ? KEEP_WHILE_LOADING : undefined
   );
+  if (!isLoading && !sameWeek) setLoadedMonday(monday);
 
   return { sessions: enrichedSessions, isLoading, isError, refresh };
 }
