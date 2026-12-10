@@ -273,7 +273,8 @@ test.describe('Next session card on a desktop', () => {
     await open(page, context, { sessions: ALL, clock: { mode: ClockMode.Running, at: NOW } })
     await expect(headline(page)).toHaveText('Today with Jane at 2:30 PM')
     // A session is past a minute after it ends, then the next 30s tick picks it up.
-    await page.clock.runFor((30 + 50 + 1) * 60_000 + 31_000)
+    await page.clock.setSystemTime(new Date(Date.parse(NOW) + (30 + 50 + 1) * 60_000))
+    await page.clock.runFor(31_000)
     await expect(headline(page)).toHaveText('Tomorrow with Sam at 10:00 AM')
   })
 
