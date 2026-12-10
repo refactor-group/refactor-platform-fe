@@ -21,12 +21,14 @@ import {
 } from "@/lib/scheduling";
 import { firstNameOf, moveScopeTitle, repeatLabel, shortDay, whoSubline } from "@/lib/scheduling-copy";
 import { seriesSlotStart, sessionEndIn, sessionStartIn, timeOfDay, toSessionDate, weekdayDate } from "@/lib/session-window";
+import { zoneLabel } from "@/lib/timezone-names";
 import { formatWeekdayDate } from "@/lib/utils/date";
 import {
   type CoachingSession,
   type EnrichedCoachingSession,
   defaultCoachingSession,
 } from "@/types/coaching-session";
+import { weekdaysIn } from "@/types/coaching-session-series";
 import { coachingSessionTitle, enrichedTitleSource } from "@/types/coaching-session-title";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
@@ -298,6 +300,8 @@ interface OccurrenceInput {
   interval: number;
   byWeekdays: Weekday[];
   end: RecurrenceEnd;
+  /** The zone an `until` date is read in. */
+  untilZone: string;
 }
 
 function weeksBetween(a: DateTime, b: DateTime): number {
@@ -344,14 +348,19 @@ function* occurrenceDays(input: OccurrenceInput): Generator<DateTime> {
   }
 }
 
+function atStartTime(day: DateTime, start: DateTime): DateTime {
+  return day.set({ hour: start.hour, minute: start.minute, second: start.second, millisecond: start.millisecond });
+}
+
 export function occurrenceCount(input: OccurrenceInput): number {
   const { start, end } = input;
   if (end.kind === "count") return end.count;
-  const until = DateTime.fromISO(end.until, { zone: start.zone }).startOf("day");
+  // The backend compares each slot's instant with the end of the `until` day.
+  const until = DateTime.fromISO(end.until, { zone: input.untilZone }).endOf("day");
   if (!until.isValid) return 0;
   let count = 0;
   for (const day of occurrenceDays(input)) {
-    if (day > until) break;
+    if (atStartTime(day, start) > until) break;
     count += 1;
   }
   return count;
@@ -363,11 +372,53 @@ export function lastOccurrence(input: OccurrenceInput): Option<DateTime> {
   let seen = 0;
   for (const day of occurrenceDays(input)) {
     seen += 1;
-    if (seen === end.count) {
-      return Some(day.set({ hour: start.hour, minute: start.minute, second: start.second, millisecond: start.millisecond }));
-    }
+    if (seen === end.count) return Some(atStartTime(day, start));
   }
   return None;
+}
+
+function weekStepOf(frequency: Frequency, interval: number): number {
+  if (frequency === Frequency.Weekly) return interval;
+  return frequency === Frequency.Biweekly ? 2 * interval : 1;
+}
+
+function dayNumber(at: DateTime, zone: string): number {
+  const local = at.setZone(zone);
+  return Date.UTC(local.year, local.month - 1, local.day) / 86_400_000;
+}
+
+interface RuleZoneInput {
+  frequency: Frequency;
+  interval: number;
+  byWeekdays: Weekday[];
+  start: DateTime;
+  displayZone: string;
+  ruleZone: string;
+}
+
+/** False when no single rule in `ruleZone` produces the days picked in `displayZone`. */
+export function repeatConvertible(input: RuleZoneInput): boolean {
+  const { frequency, interval, byWeekdays, start, displayZone, ruleZone } = input;
+  if (weekStepOf(frequency, interval) === 1) return true;
+  const shift = dayNumber(start, ruleZone) - dayNumber(start, displayZone);
+  // A day that crosses the week's end lands in another week of the rule's zone.
+  const wraps = byWeekdays.map((day) => {
+    const index = WEEKDAYS_ORDERED.indexOf(day) + shift;
+    return index < 0 || index > 6;
+  });
+  return wraps.every((wrap) => wrap === wraps[0]);
+}
+
+/** What stops this repeat being written from `displayZone`, if anything. */
+export function ruleZoneError(input: RuleZoneInput): Option<string> {
+  const { frequency, start, displayZone, ruleZone } = input;
+  if (displayZone === ruleZone) return None;
+  if (frequency === Frequency.Monthly && start.setZone(ruleZone).day > 28) {
+    return Some(
+      `Monthly sessions can't start on the 29th, 30th or 31st in ${zoneLabel(ruleZone)}. Pick an earlier day.`
+    );
+  }
+  return repeatConvertible(input) ? None : Some(`Switch to ${zoneLabel(ruleZone)} to set this repeat.`);
 }
 
 export function lastSessionText(last: DateTime, start: DateTime): string {
@@ -392,23 +443,29 @@ export function sessionPayload(input: {
   };
 }
 
-/** A series rule as the wire wants it, with `until` as the naive-UTC end of that day. */
+/**
+ * A series rule as the wire wants it: `byWeekdays` are picked in `timezone` and sent as they
+ * fall in `ruleZone`, with `until` as the naive-UTC end of that day.
+ */
 export interface RuleInput {
   frequency: Frequency;
   interval: number;
   byWeekdays: Weekday[];
   end: RecurrenceEnd;
+  start: DateTime;
   timezone: string;
+  /** The zone the backend reads the weekdays in. */
+  ruleZone: string;
 }
 
-export function rulePayload({ frequency, interval, byWeekdays, end, timezone }: RuleInput): Recurrence {
+export function rulePayload({ frequency, interval, byWeekdays, end, start, timezone, ruleZone }: RuleInput): Recurrence {
   const wireEnd: RecurrenceEnd =
     end.kind === "until" ? { kind: "until", until: untilDateToUtcDateTime(end.until, timezone) } : end;
-  return recurrenceToPayload(frequency, interval, byWeekdays, wireEnd);
+  return recurrenceToPayload(frequency, interval, weekdaysIn(byWeekdays, start, timezone, ruleZone), wireEnd);
 }
 
 export function seriesPayload(
-  input: RuleInput & { relationshipId: Id; start: DateTime; minutes: number }
+  input: RuleInput & { relationshipId: Id; minutes: number }
 ): CreateRecurringSessionRequest {
   return {
     coaching_relationship_id: input.relationshipId,

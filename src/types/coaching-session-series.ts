@@ -81,6 +81,19 @@ export interface CoachingSessionSeriesWithSessions extends CoachingSessionSeries
   coaching_sessions: CoachingSession[];
 }
 
+/** `days`, named in `from`, as they are named in `to` for a slot at the instant `at`. */
+export function weekdaysIn(days: Weekday[], at: DateTime, from: string, to: string): Weekday[] {
+  const here = at.setZone(to);
+  const there = at.setZone(from);
+  // An unknown zone name can't be converted, so keep the days.
+  if (!here.isValid || !there.isValid) return days;
+  // A day or two either way, so a 6 is a -1 across the week's end.
+  const shift = (((here.weekday - there.weekday) % 7) + 7) % 7;
+  if (shift === 0) return days;
+  const shifted = new Set(days.map((day) => WEEKDAYS_ORDERED[(WEEKDAYS_ORDERED.indexOf(day) + shift) % 7]));
+  return WEEKDAYS_ORDERED.filter((day) => shifted.has(day));
+}
+
 /**
  * The rule with its weekdays as they fall in `timezone` at the slot `at`. The rule keeps them in
  * its own zone, so a series made in Tokyo on Wednesdays at 9:00 AM repeats on Tuesdays in New
@@ -88,18 +101,9 @@ export interface CoachingSessionSeriesWithSessions extends CoachingSessionSeries
  */
 export function ruleIn(rule: SeriesRule, at: DateTime, timezone: string): SeriesRule {
   const weekdays = rule.recurrence.by_weekdays;
-  const here = at.setZone(timezone);
-  const there = at.setZone(rule.timezone);
-  // An unknown zone name can't be converted, so keep the rule's days.
-  if (!weekdays || !here.isValid || !there.isValid) return rule;
-  // Within a day either way, so a 6 is a -1 across the week's end.
-  const days = (((here.weekday - there.weekday) % 7) + 7) % 7;
-  if (days === 0) return rule;
-  const shifted = new Set(weekdays.map((day) => WEEKDAYS_ORDERED[(WEEKDAYS_ORDERED.indexOf(day) + days) % 7]));
-  return {
-    ...rule,
-    recurrence: { ...rule.recurrence, by_weekdays: WEEKDAYS_ORDERED.filter((day) => shifted.has(day)) },
-  };
+  if (!weekdays) return rule;
+  const by_weekdays = weekdaysIn(weekdays, at, rule.timezone, timezone);
+  return by_weekdays === weekdays ? rule : { ...rule, recurrence: { ...rule.recurrence, by_weekdays } };
 }
 
 function parseSeriesRule(raw: SeriesRuleRaw, timezone: string): SeriesRule {

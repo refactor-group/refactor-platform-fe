@@ -148,7 +148,7 @@ export function seriesRepeatFrom(
 }
 
 export function followingPayload(
-  input: RuleInput & { sessionId: Id; start: DateTime; minutes: number }
+  input: RuleInput & { sessionId: Id; minutes: number }
 ): RescheduleSeriesRequest {
   return {
     coaching_session_id: input.sessionId,

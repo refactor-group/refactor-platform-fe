@@ -59,7 +59,10 @@ export type SessionPlan =
       provider: Option<Provider>;
       repeat: RepeatChoice;
       byWeekdays: Weekday[];
+      /** The display zone, where `byWeekdays` were picked. */
       timezone: string;
+      /** The profile zone, where the backend reads a rule's weekdays. */
+      ruleZone: string;
       moveOther: Option<OtherSessionMove>;
     }
   | ({ kind: "move" } & MovePlan)
@@ -71,6 +74,7 @@ export type SessionPlan =
       byWeekdays: Weekday[];
       end: RecurrenceEnd;
       timezone: string;
+      ruleZone: string;
     } & MovePlan);
 
 type MoveOutcome =
