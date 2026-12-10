@@ -28,10 +28,10 @@ function openMeta(status: ItemStatus, dueBy: Option<DateTime>, now: DateTime): S
     : { kind: "due", dueBy: dueBy.val };
 }
 
-/** Dates come back in `now`'s zone, so pass now in the user's profile zone. */
-export function statusMeta(input: StatusMetaInput, now: DateTime): StatusMeta {
+/** Due days come back in `now`'s zone, so pass now in the user's profile zone; `changedAt` is a moment, shown in `displayZone`. */
+export function statusMeta(input: StatusMetaInput, now: DateTime, displayZone: string): StatusMeta {
   const dueBy = input.dueBy.some ? Some(dueDayIn(input.dueBy.val, now.zoneName)) : None;
-  const changedAt = input.statusChangedAt.setZone(now.zone);
+  const changedAt = input.statusChangedAt.setZone(displayZone);
   switch (input.status) {
     case ItemStatus.NotStarted:
     case ItemStatus.InProgress:

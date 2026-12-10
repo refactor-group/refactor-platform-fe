@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { UserApi, USERS_BASEURL } from "@/lib/api/users";
 import { useApiSWR } from "@/lib/hooks/use-api-swr";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
+import { type Option, None, Some } from "@/types/option";
 import type { User, UserRole } from "@/types/user";
 
 const rolesFingerprint = (roles: readonly UserRole[] | undefined): string =>
@@ -33,12 +34,17 @@ export const useSyncUserSession = () => {
     () => UserApi.get(userId),
     { revalidateOnFocus: true }
   );
+  // A local save (the profile's zone) changes the session before a new payload arrives;
+  // re-reading the old payload then would write the old zone back.
+  const examined = useRef<Option<User>>(None);
 
   useEffect(() => {
     if (!isLoggedIn || !userId || !user) return;
     // Ignore anything that isn't the signed-in user: seeding the session from a
     // placeholder or another user's payload would wipe every membership.
     if (!user.id || user.id !== userId) return;
+    if (examined.current.some && examined.current.val === user) return;
+    examined.current = Some(user);
     const rolesMatch = rolesFingerprint(user.roles) === rolesFingerprint(userSession?.roles);
     if (rolesMatch && user.timezone === userSession?.timezone) return;
     syncUserSession(userId, user);

@@ -64,12 +64,13 @@ function sanitizeRecord(raw: unknown): Option<UserRecord> {
 /** Whatever storage held, as records that are safe to read; anything malformed is dropped. */
 export function sanitizeByUser(raw: unknown): ByUser {
   if (!isPlainObject(raw)) return {};
-  const byUser: ByUser = {};
-  for (const [userId, value] of Object.entries(raw)) {
-    const record = sanitizeRecord(value);
-    if (record.some) byUser[userId] = record.val;
-  }
-  return byUser;
+  // Assigning a stored "__proto__" key would replace the result's prototype; no user has that id.
+  return Object.fromEntries(
+    Object.entries(raw).flatMap(([userId, value]): [string, UserRecord][] => {
+      const record = sanitizeRecord(value);
+      return record.some && userId !== "__proto__" ? [[userId, record.val]] : [];
+    })
+  );
 }
 
 export const createTimezoneDisplayStore = () => {

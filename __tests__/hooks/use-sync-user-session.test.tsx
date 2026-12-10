@@ -1,8 +1,8 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { http, HttpResponse } from "msw";
-import { SWRConfig } from "swr";
+import { SWRConfig, useSWRConfig } from "swr";
 import { server } from "@/test-utils/msw-server";
 import { useSyncUserSession } from "@/lib/hooks/use-sync-user-session";
 import { useUser } from "@/lib/api/users";
@@ -156,6 +156,39 @@ describe("useSyncUserSession", () => {
 
     await waitFor(() => expect(calls).toHaveLength(1));
     await waitFor(() => expect(syncUserSession).not.toHaveBeenCalled());
+  });
+
+  it("leaves a zone saved locally alone until a new payload arrives", async () => {
+    const roles = [roleIn("org-1", Role.Admin)];
+    const store = (timezone: string) => setStore({ isLoggedIn: true, userId: "user-1", roles, timezone });
+    const payload = (timezone: string) => serveUser(createMockUser({ id: "user-1", roles, timezone }));
+    store("America/Chicago");
+    const first = payload("America/Chicago");
+
+    const { result, rerender } = renderHook(
+      () => {
+        useSyncUserSession();
+        return useSWRConfig().mutate;
+      },
+      { wrapper }
+    );
+    await waitFor(() => expect(first).toHaveLength(1));
+
+    // The profile page's setTimezone, before the cached payload catches up.
+    store("Europe/Lisbon");
+    rerender();
+    expect(syncUserSession).not.toHaveBeenCalled();
+
+    const lisbon = payload("Europe/Lisbon");
+    await act(() => result.current(() => true));
+    expect(lisbon).toHaveLength(1);
+    expect(syncUserSession).not.toHaveBeenCalled();
+
+    const tokyo = payload("Asia/Tokyo");
+    await act(() => result.current(() => true));
+    expect(tokyo).toHaveLength(1);
+    await waitFor(() => expect(syncUserSession).toHaveBeenCalledTimes(1));
+    expect(syncUserSession.mock.calls[0][1]).toMatchObject({ timezone: "Asia/Tokyo" });
   });
 
   it("never syncs the placeholder user returned before the fetch resolves", async () => {

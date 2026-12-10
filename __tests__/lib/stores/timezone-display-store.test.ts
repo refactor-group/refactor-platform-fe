@@ -111,6 +111,14 @@ describe("sanitizeByUser", () => {
     expect(sanitizeByUser(raw)).toEqual({});
   });
 
+  it("never lets a stored __proto__ key replace the prototype", () => {
+    const result = sanitizeByUser(
+      JSON.parse('{"__proto__":{"override":"Europe/Lisbon","answered":[]},"u1":{"override":null,"answered":[]}}')
+    );
+    expect(Object.keys(result)).toEqual(["u1"]);
+    expect(Object.getPrototypeOf(result)).toBe(Object.prototype);
+  });
+
   it("nulls an empty override", () => {
     expect(sanitizeByUser({ a: { override: "", answered: [] } })).toEqual({
       a: { override: null, answered: [] },

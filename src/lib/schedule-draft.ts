@@ -294,14 +294,13 @@ export function resolveSlots(input: ResolveSlotsInput): DateTime[] {
 
 // ─── Repeat ──────────────────────────────────────────────────────────
 
+/** `start` and `byWeekdays` as the rule's zone has them; an `until` date is a day of that zone too. */
 interface OccurrenceInput {
   start: DateTime;
   frequency: Frequency;
   interval: number;
   byWeekdays: Weekday[];
   end: RecurrenceEnd;
-  /** The zone an `until` date is read in. */
-  untilZone: string;
 }
 
 function weeksBetween(a: DateTime, b: DateTime): number {
@@ -356,7 +355,7 @@ export function occurrenceCount(input: OccurrenceInput): number {
   const { start, end } = input;
   if (end.kind === "count") return end.count;
   // The backend compares each slot's instant with the end of the `until` day.
-  const until = DateTime.fromISO(end.until, { zone: input.untilZone }).endOf("day");
+  const until = DateTime.fromISO(end.until, { zone: start.zone }).endOf("day");
   if (!until.isValid) return 0;
   let count = 0;
   for (const day of occurrenceDays(input)) {
@@ -414,9 +413,7 @@ export function ruleZoneError(input: RuleZoneInput): Option<string> {
   const { frequency, start, displayZone, ruleZone } = input;
   if (displayZone === ruleZone) return None;
   if (frequency === Frequency.Monthly && start.setZone(ruleZone).day > 28) {
-    return Some(
-      `Monthly sessions can't start on the 29th, 30th or 31st in ${zoneLabel(ruleZone)}. Pick an earlier day.`
-    );
+    return Some(`Monthly sessions must start on or before the 28th in ${zoneLabel(ruleZone)}.`);
   }
   return repeatConvertible(input) ? None : Some(`Switch to ${zoneLabel(ruleZone)} to set this repeat.`);
 }
@@ -445,7 +442,7 @@ export function sessionPayload(input: {
 
 /**
  * A series rule as the wire wants it: `byWeekdays` are picked in `timezone` and sent as they
- * fall in `ruleZone`, with `until` as the naive-UTC end of that day.
+ * fall in `ruleZone`, with `until`, a day of `ruleZone`, as the naive-UTC end of that day.
  */
 export interface RuleInput {
   frequency: Frequency;
@@ -460,7 +457,7 @@ export interface RuleInput {
 
 export function rulePayload({ frequency, interval, byWeekdays, end, start, timezone, ruleZone }: RuleInput): Recurrence {
   const wireEnd: RecurrenceEnd =
-    end.kind === "until" ? { kind: "until", until: untilDateToUtcDateTime(end.until, timezone) } : end;
+    end.kind === "until" ? { kind: "until", until: untilDateToUtcDateTime(end.until, ruleZone) } : end;
   return recurrenceToPayload(frequency, interval, weekdaysIn(byWeekdays, start, timezone, ruleZone), wireEnd);
 }
 

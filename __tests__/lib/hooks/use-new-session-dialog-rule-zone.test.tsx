@@ -4,10 +4,11 @@ import { DateTime, Settings } from "ts-luxon";
 import { useRouter } from "next/navigation";
 import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
 import { useEnrichedCoachingSessionsForUser, useNearestEachCoachingSessions } from "@/lib/api/coaching-sessions";
-import { CoachingSessionSeriesApi } from "@/lib/api/coaching-session-series";
+import { CoachingSessionSeriesApi, useCoachingSessionSeries } from "@/lib/api/coaching-session-series";
 import { useOAuthConnections } from "@/lib/api/oauth-connection";
 import { useOrganizationList } from "@/lib/api/organizations";
 import { useNewSessionDialog } from "@/lib/hooks/use-new-session-dialog";
+import { useLoadedSeries } from "@/lib/hooks/use-schedule-data";
 import { useProfileTimezone, useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import type { Cadence } from "@/lib/scheduling";
 import { None, Some } from "@/types/option";
@@ -41,7 +42,11 @@ vi.mock("@/lib/api/coaching-sessions", async (importOriginal) => {
 });
 vi.mock("@/lib/api/coaching-session-series", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api/coaching-session-series")>();
-  return { ...actual, CoachingSessionSeriesApi: { ...actual.CoachingSessionSeriesApi, create: vi.fn() } };
+  return {
+    ...actual,
+    CoachingSessionSeriesApi: { ...actual.CoachingSessionSeriesApi, create: vi.fn() },
+    useCoachingSessionSeries: vi.fn(),
+  };
 });
 vi.mock("@/lib/toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
@@ -131,6 +136,7 @@ function confirm(result: ReturnType<typeof schedule>) {
 
 const WEEKLY: Cadence = { frequency: Frequency.Weekly, interval: 1 };
 const BIWEEKLY: Cadence = { frequency: Frequency.Biweekly, interval: 1 };
+const MONTHLY: Cadence = { frequency: Frequency.Monthly, interval: 1 };
 
 describe("useNewSessionDialog with a profile zone other than the display zone", () => {
   it("sends a Tokyo Wednesday as the Tuesday it is in Chicago", async () => {
@@ -167,6 +173,36 @@ describe("useNewSessionDialog with a profile zone other than the display zone", 
     expect(result.current.repeat.error).toEqual(Some("Switch to Chicago time to set this repeat."));
     expect(confirm(result).disabled).toBe(true);
     expect(createSeries).not.toHaveBeenCalled();
+  });
+});
+
+describe("a monthly repeat with a profile zone other than the display zone", () => {
+  it("refuses a start past the 28th in the profile zone", () => {
+    zones(TOKYO, CHICAGO);
+    // 9:00 AM September 1 in Tokyo is 7:00 PM August 31 in Chicago.
+    const result = schedule(TOKYO, { day: "2026-09-01", cadence: MONTHLY });
+
+    expect(result.current.repeat.error).toEqual(Some("Monthly sessions must start on or before the 28th in Chicago time."));
+  });
+
+  it("accepts the 29th in the display zone when it is the 28th in the profile zone", () => {
+    zones(TOKYO, CHICAGO);
+    // 9:00 AM August 29 in Tokyo is 7:00 PM August 28 in Chicago.
+    const result = schedule(TOKYO, { day: "2026-08-29", cadence: MONTHLY });
+
+    expect(result.current.repeat.error).toEqual(None);
+  });
+});
+
+describe("useLoadedSeries", () => {
+  it("reads the series in the profile zone, where its end date is a day", () => {
+    zones(TOKYO, CHICAGO);
+    const loadSeries = vi.mocked(useCoachingSessionSeries);
+    loadSeries.mockReturnValue({ isLoading: true, isError: false } as unknown as ReturnType<typeof useCoachingSessionSeries>);
+
+    renderHook(() => useLoadedSeries("series-1"));
+
+    expect(loadSeries).toHaveBeenCalledWith("series-1", CHICAGO);
   });
 });
 

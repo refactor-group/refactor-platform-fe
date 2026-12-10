@@ -213,3 +213,25 @@ describe.each(CASES)("due days with the display zone in %s", (_label, override) 
     expect(result.current.panel.reviewActions.map((a) => a.id).sort()).toEqual(DUE_IN_CHICAGO);
   });
 });
+
+describe("a status change under an override", () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(BEFORE_THE_DUE_DAY));
+    localStorage.clear();
+    signIn(Some("Asia/Tokyo"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("dates it in the display zone", () => {
+    // 9:30 AM Aug 16 in Tokyo, 7:30 PM Aug 15 in Chicago.
+    const completed = DateTime.fromISO("2026-08-16T00:30:00Z");
+    renderWithZone(
+      <StatusMetaLine status={ItemStatus.Completed} dueBy={None} statusChangedAt={completed} locale="en-US" />
+    );
+    expect(screen.getByText("Done Aug 16")).toHaveAttribute("data-meta", "done");
+  });
+});

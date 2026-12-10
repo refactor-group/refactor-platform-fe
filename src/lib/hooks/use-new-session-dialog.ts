@@ -141,24 +141,24 @@ export function useNewSessionDialog(
   });
   const cadence = { frequency: recurrence.frequency, interval: recurrence.interval };
   const repeat = repeatChoice(repeatOn, cadence, recurrence.end);
+  // The backend expands a rule in the profile zone, so the dialog walks and checks it there too.
+  const ruleStart = start.some ? Some(start.val.setZone(ruleZone)) : None;
+  const zoneError =
+    repeatOn && start.some
+      ? ruleZoneError({ ...cadence, byWeekdays: recurrence.byWeekdays, start: start.val, displayZone: timezone, ruleZone })
+      : None;
   const recurrenceError = repeatOn
     ? validateRecurrence({
         frequency: recurrence.frequency,
         interval: recurrence.interval,
         byWeekdays: recurrence.byWeekdays,
         end: recurrence.end,
-        start: start.some ? start.val : null,
+        start: ruleStart.some ? ruleStart.val : null,
         startWeekday,
-        timezone,
+        timezone: ruleZone,
       })
     : null;
-  const zoneError =
-    repeatOn && start.some
-      ? ruleZoneError({ ...cadence, byWeekdays: recurrence.byWeekdays, start: start.val, displayZone: timezone, ruleZone })
-      : None;
-  const error: Option<string> = recurrenceError ? Some(recurrenceError) : zoneError;
-  // The backend expands a rule in the profile zone, so the dialog walks it there too.
-  const ruleStart = start.some ? Some(start.val.setZone(ruleZone)) : None;
+  const error: Option<string> = zoneError.some ? zoneError : recurrenceError ? Some(recurrenceError) : None;
   const ruleWeekdays = start.some
     ? weekdaysIn(recurrence.byWeekdays, start.val, timezone, ruleZone)
     : recurrence.byWeekdays;
@@ -300,7 +300,7 @@ export function useNewSessionDialog(
     }),
     summary:
       entry.some && moving.none
-        ? Some(summaryOf(entry.val, createsCount(repeat, ruleStart, ruleWeekdays, timezone), data.meeting))
+        ? Some(summaryOf(entry.val, createsCount(repeat, ruleStart, ruleWeekdays), data.meeting))
         : None,
     moves,
     who: {
@@ -362,7 +362,7 @@ export function useNewSessionDialog(
       locked: following && seriesLoad.kind === "loading",
       byWeekdays: recurrence.byWeekdays,
       lockedWeekday: startWeekday ?? weekdayFromLuxon(now.weekday),
-      defaultEnd: { count: DEFAULT_REPEAT_COUNT, until: untilAfter(start.some ? start.val : now) },
+      defaultEnd: { count: DEFAULT_REPEAT_COUNT, until: untilAfter(ruleStart.some ? ruleStart.val : now.setZone(ruleZone)) },
       seriesCadence: seriesCadenceOf(prefill.some ? Some(prefill.val.repeat) : None),
       error,
       lastSession: lastSessionOf(repeat, ruleStart, ruleWeekdays, timezone),
