@@ -2,8 +2,11 @@ import { defineConfig, devices } from '@playwright/test';
 
 const isCI = !!process.env.CI;
 
+const DESKTOP_SKIPS = /@phone|@chromium-only/;
+const MOBILE_SKIPS = /@desktop|@desktop-engines|@chromium-only/;
+
 export default defineConfig({
-  testDir: './__tests__',
+  testDir: './__tests__/e2e',
   testMatch: '**/*.spec.ts',
   /* Live specs need a seeded backend; don't load them unless LIVE_E2E is set. */
   testIgnore: process.env.LIVE_E2E ? [] : '**/*-live.spec.ts',
@@ -37,7 +40,12 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
 
-  /* Configure projects for major browsers */
+  /* Configure projects for major browsers. Tags scope a test to the projects it exercises:
+   *   @desktop          pins a desktop viewport; the mobile projects skip it.
+   *   @phone            pins a phone viewport; desktop firefox and webkit skip it.
+   *   @desktop-engines  measures engine differences at set widths; the mobile projects skip it.
+   *   @chromium-only    unit-covered behavior; runs on chromium alone.
+   * Chromium runs everything. */
   projects: [
     {
       name: 'chromium',
@@ -47,21 +55,25 @@ export default defineConfig({
     {
       name: 'firefox',
       use: { ...devices['Desktop Firefox'] },
+      grepInvert: DESKTOP_SKIPS,
     },
 
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
+      grepInvert: DESKTOP_SKIPS,
     },
 
     /* Test against mobile viewports. */
     {
       name: 'Mobile Chrome',
       use: { ...devices['Pixel 5'] },
+      grepInvert: MOBILE_SKIPS,
     },
     {
       name: 'Mobile Safari',
       use: { ...devices['iPhone 12'] },
+      grepInvert: MOBILE_SKIPS,
     },
   ],
 

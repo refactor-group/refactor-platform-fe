@@ -8,7 +8,6 @@ import {
   json,
 } from './helpers'
 
-// Chromium only: run with --project=chromium.
 test.use({ timezoneId: 'America/Chicago', locale: 'en-US' })
 
 const NOW = '2026-08-25T19:00:00Z' // 2:00 PM in Chicago
@@ -86,7 +85,26 @@ const serveNearest: NearestHandler = (route, relationshipIds) =>
     )
   )
 
-const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
+/** Holds each person's requests until `release`, which resolves once every held one is fulfilled. */
+function holdNearest(shouldHold: (relationshipId: string) => boolean = () => true) {
+  const held = new Map<string, (() => Promise<void>)[]>()
+  const handle: NearestHandler = (route, relationshipId) =>
+    shouldHold(relationshipId)
+      ? new Promise<void>((done) =>
+          held.set(relationshipId, [
+            ...(held.get(relationshipId) ?? []),
+            () => serveNearest(route, relationshipId).then(done),
+          ])
+        )
+      : serveNearest(route, relationshipId)
+  const release = async (relationshipId: string) => {
+    await expect.poll(() => held.has(relationshipId)).toBe(true)
+    const serves = held.get(relationshipId)!
+    held.delete(relationshipId)
+    await Promise.all(serves.map((serve) => serve()))
+  }
+  return { handle, release }
+}
 
 /**
  * Swap `handle` to change how the selected person's `/nearest` window answers
@@ -163,7 +181,7 @@ test.describe('Open session menu', () => {
     await page.setViewportSize({ width: 1280, height: 800 })
   })
 
-  test('shows the Today block and the soonest person by default', async ({ page }) => {
+  test('shows the Today block and the soonest person by default', { tag: '@desktop' }, async ({ page }) => {
     await page.goto('/dashboard')
     await expect(trigger(page)).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -185,7 +203,7 @@ test.describe('Open session menu', () => {
     expect(nearest.activity.every((r) => r.around === NOW)).toBe(true)
   })
 
-  test('orders people by their next session, with a when line', async ({ page }) => {
+  test('orders people by their next session, with a when line', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
 
@@ -200,7 +218,7 @@ test.describe('Open session menu', () => {
     await expect(menu(page).getByRole('button', { name: 'Next people' })).toBeDisabled()
   })
 
-  test('shows inactive people on demand, then hides them again on reopen', async ({ page }) => {
+  test('shows inactive people on demand, then hides them again on reopen', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
 
@@ -228,7 +246,7 @@ test.describe('Open session menu', () => {
     await expect(person(page, 'Sarah')).toHaveCount(0)
   })
 
-  test('lists the window newest first', async ({ page }) => {
+  test('lists the window newest first', { tag: '@desktop' }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
     await person(page, 'Alex').click()
@@ -237,7 +255,7 @@ test.describe('Open session menu', () => {
     await expect(titles).toHaveText(['Session 3', 'Saying no to new clients', 'Session 1'])
   })
 
-  test('picking a person re-requests their sessions', async ({ page }) => {
+  test('picking a person re-requests their sessions', { tag: '@desktop' }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
@@ -249,7 +267,7 @@ test.describe('Open session menu', () => {
     expect(requests.at(-1)).toEqual({ relationshipId: 'rel-d', around: NOW, before: '2', after: '2' })
   })
 
-  test("today's person anchors on the today session", async ({ page }) => {
+  test("today's person anchors on the today session", { tag: '@desktop' }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
 
@@ -257,7 +275,7 @@ test.describe('Open session menu', () => {
     expect(requests).toEqual([EHAB_TODAY_WINDOW])
   })
 
-  test('hovering a dot shows exactly one tooltip', async ({ page }) => {
+  test('hovering a dot shows exactly one tooltip', { tag: '@desktop' }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
 
@@ -267,7 +285,7 @@ test.describe('Open session menu', () => {
     await expect(tooltips).toHaveText('Aug 18 · Session 6')
   })
 
-  test('a row opens its session and confirms', async ({ page }) => {
+  test('a row opens its session and confirms', { tag: '@desktop' }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
 
@@ -278,7 +296,7 @@ test.describe('Open session menu', () => {
     await expect(page.getByText('Opened Ehab · Aug 18 · Session 6')).toBeVisible()
   })
 
-  test('on a session page the current row is marked', async ({ page }) => {
+  test('on a session page the current row is marked', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
     await page.goto(`/coaching-sessions/${DANIEL_KICKOFF.id}`)
     await openMenu(page)
 
@@ -292,7 +310,7 @@ test.describe('Open session menu', () => {
     ])
   })
 
-  test('Esc and an outside click close the menu', async ({ page }) => {
+  test('Esc and an outside click close the menu', { tag: '@desktop' }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
     await page.keyboard.press('Escape')
@@ -304,7 +322,7 @@ test.describe('Open session menu', () => {
   })
 
   for (const width of [320, 375]) {
-    test(`stays inset at ${width}px without horizontal scroll`, async ({ page }) => {
+    test(`stays inset at ${width}px without horizontal scroll`, { tag: '@phone' }, async ({ page }) => {
       await page.setViewportSize({ width, height: 812 })
       await page.goto('/dashboard')
       await openMenu(page)
@@ -323,7 +341,7 @@ test.describe('Open session menu', () => {
       expect(scrollWidth).toBeLessThanOrEqual(clientWidth)
     })
 
-    test(`fits a full page of people between the arrows at ${width}px`, async ({ page }) => {
+    test(`fits a full page of people between the arrows at ${width}px`, { tag: '@phone' }, async ({ page }) => {
       await page.setViewportSize({ width, height: 812 })
       await page.goto('/dashboard')
       await openMenu(page)
@@ -350,7 +368,7 @@ test.describe('Open session menu', () => {
     })
   }
 
-  test('lines up with the trigger at 1280px', async ({ page }) => {
+  test('lines up with the trigger at 1280px', { tag: '@desktop' }, async ({ page }) => {
     await page.goto('/dashboard')
     await openMenu(page)
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
@@ -362,46 +380,53 @@ test.describe('Open session menu', () => {
     }).toPass()
   })
 
-  test('a failed request offers Try again', async ({ page }) => {
+  test('a failed request or server error shows no rows and offers Try again', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+    const error = menu(page).getByText("Couldn't load sessions")
+    const tryAgain = menu(page).getByRole('button', { name: 'Try again' })
+    const expectErrorWithNoRows = async () => {
+      await expect(error).toBeVisible()
+      await expect(tryAgain).toBeVisible()
+      await expect(menu(page).getByText(/^(Upcoming|Previous)$/)).toHaveCount(0)
+      await expect(menu(page).getByText(EHAB_ROW)).toBeHidden()
+    }
+
     nearest.handle = (route) => route.abort('failed')
     await page.goto('/dashboard')
     await openMenu(page)
+    await expectErrorWithNoRows()
 
-    await expect(menu(page).getByText("Couldn't load sessions")).toBeVisible()
     nearest.handle = serveNearest
-    await menu(page).getByRole('button', { name: 'Try again' }).click()
-
+    await tryAgain.click()
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
-    await expect(menu(page).getByText("Couldn't load sessions")).toBeHidden()
-  })
+    await expect(error).toBeHidden()
 
-  test('a server error shows the error state and no rows', async ({ page }) => {
+    // A retry keeps the old error on screen, so the 500 gets a fresh person whose rows are cleared first.
     nearest.handle = (route) =>
       route.fulfill({ status: 500, contentType: 'application/json', body: JSON.stringify({ error: 'internal' }) })
-    await page.goto('/dashboard')
-    await openMenu(page)
+    await person(page, 'Daniel').click()
+    await expectErrorWithNoRows()
+    await expect(menu(page).getByText('Kickoff')).toBeHidden()
 
-    await expect(menu(page).getByText("Couldn't load sessions")).toBeVisible()
-    await expect(menu(page).getByRole('button', { name: 'Try again' })).toBeVisible()
-    await expect(menu(page).getByText(/^(Upcoming|Previous)$/)).toHaveCount(0)
-    await expect(menu(page).getByText(EHAB_ROW)).toBeHidden()
+    nearest.handle = serveNearest
+    await tryAgain.click()
+    await expect(menu(page).getByText('Kickoff')).toBeVisible()
+    await expect(error).toBeHidden()
   })
 
-  test('a slow response shows placeholder rows first', async ({ page }) => {
-    nearest.handle = async (route, relationshipId) => {
-      await sleep(1500)
-      await serveNearest(route, relationshipId)
-    }
+  test('a slow response shows placeholder rows first', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+    const hold = holdNearest()
+    nearest.handle = hold.handle
     await page.goto('/dashboard')
     await openMenu(page)
 
     await expect(menu(page).getByLabel('Loading sessions')).toBeVisible()
     await expect(menu(page).getByText(EHAB_ROW)).toBeHidden()
-    await expect(menu(page).getByText(EHAB_ROW)).toBeVisible({ timeout: 5000 })
+    await hold.release('rel-e')
+    await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
     await expect(menu(page).getByLabel('Loading sessions')).toBeHidden()
   })
 
-  test('a session page that fails to load falls back to now', async ({ page }) => {
+  test('a session page that fails to load falls back to now', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
     await page.route(
       (url) => url.pathname === '/coaching_sessions/missing',
       (route) => route.fulfill({ status: 404, contentType: 'application/json', body: JSON.stringify({ error: 'not_found' }) })
@@ -417,11 +442,9 @@ test.describe('Open session menu', () => {
     expect(requests).toEqual([EHAB_TODAY_WINDOW])
   })
 
-  test('switching people keeps the list on screen until the next one loads', async ({ page }) => {
-    nearest.handle = async (route, relationshipId) => {
-      if (relationshipId === 'rel-d') await sleep(800)
-      await serveNearest(route, relationshipId)
-    }
+  test('switching people keeps the list on screen until the next one loads', { tag: ['@desktop', '@chromium-only'] }, async ({ page }) => {
+    const hold = holdNearest((relationshipId) => relationshipId === 'rel-d')
+    nearest.handle = hold.handle
     await page.goto('/dashboard')
     await openMenu(page)
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
@@ -438,24 +461,26 @@ test.describe('Open session menu', () => {
 
     await expect(menu(page).getByLabel('Loading sessions')).toHaveAttribute('inert', '')
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
+    await hold.release('rel-d')
     await expect(menu(page).getByText('Kickoff')).toBeVisible()
     await expect(menu(page).getByText(EHAB_ROW)).toBeHidden()
     expect(await page.evaluate(() => (window as unknown as { sawPlaceholders: boolean }).sawPlaceholders)).toBe(false)
   })
 
-  test('switching people quickly ends on the last one', async ({ page }) => {
-    const delays: Record<string, number> = { 'rel-d': 2000, 'rel-e': 300, 'rel-l': 0 }
-    nearest.handle = async (route, relationshipId) => {
-      await sleep(delays[relationshipId] ?? 0)
-      await serveNearest(route, relationshipId)
-    }
+  test('switching people quickly ends on the last one', { tag: '@desktop' }, async ({ page }) => {
+    // Ehab's window is already cached, so only Daniel and Lena request.
+    let holding = false
+    const hold = holdNearest(() => holding)
+    nearest.handle = hold.handle
     await page.goto('/dashboard')
     await openMenu(page)
     await expect(menu(page).getByText(EHAB_ROW)).toBeVisible()
 
+    holding = true
     await person(page, 'Daniel').click()
     await person(page, 'Ehab').click()
     await person(page, 'Lena').click()
+    await hold.release('rel-l')
     await expect(menu(page).getByText('Pricing the retainer')).toBeVisible()
 
     // Flags any later render of the slow person's rows.
@@ -467,12 +492,26 @@ test.describe('Open session menu', () => {
         if (dialog?.textContent?.includes('Kickoff')) w.sawSlowRows = true
       }).observe(document.body, { childList: true, subtree: true, characterData: true })
     })
-    await expect.poll(() => requests.filter((r) => r.relationshipId === 'rel-d').length).toBe(1)
-    await page.waitForTimeout(2500)
-
-    expect(await page.evaluate(() => (window as unknown as { sawSlowRows: boolean }).sawSlowRows)).toBe(false)
+    const sawSlowRows = () => page.evaluate(() => (window as unknown as { sawSlowRows: boolean }).sawSlowRows)
+    const danielFinished = page.waitForEvent(
+      'requestfinished',
+      (req) => new URL(req.url()).searchParams.get('coaching_relationship_ids') === 'rel-d'
+    )
+    await hold.release('rel-d')
+    await danielFinished
+    // Passes only once the flag has stayed false for the whole window after the page got Daniel's reply.
+    const settleBy = Date.now() + 500
+    await expect
+      .poll(async () => ((await sawSlowRows()) ? 'saw Daniel' : Date.now() < settleBy ? 'settling' : 'held'), {
+        intervals: [50],
+      })
+      .toBe('held')
     await expect(person(page, 'Lena')).toHaveAttribute('aria-pressed', 'true')
     await expect(menu(page).getByText('Pricing the retainer')).toBeVisible()
     await expect(menu(page).getByText('Kickoff')).toBeHidden()
+
+    // Any refetch stays held, so Daniel's rows can only come from the late reply the page cached.
+    await person(page, 'Daniel').click()
+    await expect(menu(page).getByText('Kickoff')).toBeVisible()
   })
 })

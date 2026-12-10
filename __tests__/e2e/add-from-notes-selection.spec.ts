@@ -105,7 +105,7 @@ async function dismissDevErrorOverlay(page: Page) {
   }
 }
 
-test.describe('Add from notes selection: panel add-flows', () => {
+test.describe('Add from notes selection: panel add-flows', { tag: '@desktop' }, () => {
   test.beforeEach(async ({ page, context }) => {
     await setupAuthentication(page, context)
     await setupCoachingSessionPage(page)
@@ -113,10 +113,7 @@ test.describe('Add from notes selection: panel add-flows', () => {
 
   test('Actions section opens an add-form with a body editor', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     await page.route('**/agreements**', async (route) => {
       await route.fulfill({
         status: 200,
@@ -139,10 +136,7 @@ test.describe('Add from notes selection: panel add-flows', () => {
 
   test('Goals section reaches the create-goal form with a title field', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     await page.route('**/agreements**', async (route) => {
       await route.fulfill({
         status: 200,
@@ -165,10 +159,7 @@ test.describe('Add from notes selection: panel add-flows', () => {
 
   test('Agreements section opens an add-form and Save persists via the create POST', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     let createdBody: string | null = null
     await page.route('**/agreements**', async (route) => {
       const req = route.request()

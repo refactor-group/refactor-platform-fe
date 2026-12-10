@@ -222,7 +222,7 @@ async function dismissDevErrorOverlay(page: Page) {
 // Tests
 // ---------------------------------------------------------------------------
 
-test.describe('Action goal linking: goal pill display and goal picker', () => {
+test.describe('Action goal linking: goal pill display and goal picker', { tag: '@desktop' }, () => {
   test.beforeEach(async ({ page, context }) => {
     await setupAuthentication(page, context)
     await setupCoachingSessionPage(page)
@@ -230,10 +230,7 @@ test.describe('Action goal linking: goal pill display and goal picker', () => {
 
   test('session action with goal_id shows goal pill when body is expanded', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     await page.goto(`/coaching-sessions/${SESSION_ID}?panel=actions`)
     await dismissDevErrorOverlay(page)
 
@@ -257,10 +254,7 @@ test.describe('Action goal linking: goal pill display and goal picker', () => {
 
   test('session action without goal_id does not show goal pill when expanded', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     await page.goto(`/coaching-sessions/${SESSION_ID}?panel=actions`)
     await dismissDevErrorOverlay(page)
 
@@ -277,10 +271,7 @@ test.describe('Action goal linking: goal pill display and goal picker', () => {
 
   test('review action with goal_id shows goal pill in back view', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     await page.goto(`/coaching-sessions/${SESSION_ID}?panel=actions`)
     await dismissDevErrorOverlay(page)
 
@@ -303,10 +294,7 @@ test.describe('Action goal linking: goal pill display and goal picker', () => {
 
   test('goal picker appears in action edit form', async ({
     page,
-    isMobile,
   }) => {
-    test.skip(!!isMobile, 'Desktop panel layout test only')
-
     await page.goto(`/coaching-sessions/${SESSION_ID}?panel=actions`)
     await dismissDevErrorOverlay(page)
 

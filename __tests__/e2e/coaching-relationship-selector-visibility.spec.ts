@@ -3,14 +3,14 @@ import {
   setupAuthentication,
   mockCommonApiRoutes,
   SINGLE_RELATIONSHIP,
-} from '../../e2e/helpers'
+} from './helpers'
 
 // As of the dashboard sessions-card refactor, the dashboard no longer renders
 // the visible CoachingRelationshipSelector. The remaining behavior worth
 // asserting is that single-relationship auto-selection STILL happens on
 // dashboard mount; NextSessionCard and GoalsOverviewCard depend on a
 // selected `currentCoachingRelationshipId` to render their populated state.
-test.describe('Dashboard relationship state', () => {
+test.describe('Dashboard relationship state', { tag: '@chromium-only' }, () => {
   test('the visible relationship selector is no longer present on the dashboard', async ({
     page,
     context,

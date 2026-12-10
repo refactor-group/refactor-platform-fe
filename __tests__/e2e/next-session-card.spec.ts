@@ -91,6 +91,13 @@ const JANE_ACTIONS = [
   action('a-today', 'InProgress', '2026-11-19T18:00:00Z'),
 ]
 
+/** A promise the test opens when it's ready for held responses to land. */
+function gate() {
+  let open!: () => void
+  const closed = new Promise<void>((resolve) => (open = resolve))
+  return { closed, open }
+}
+
 enum ClockMode {
   Fixed = 'fixed',
   Running = 'running',
@@ -99,12 +106,14 @@ enum ClockMode {
 interface Scenario {
   sessions: Session[]
   clock?: { mode: ClockMode; at: string }
-  delayMs?: number
+  /** Holds the user's sessions until it resolves. */
+  hold?: Promise<void>
   /** While true, the user's sessions answer 500. */
   failing?: { value: boolean }
   /** Jane's relationship session list; defaults to her previous and today's sessions. */
   janeSessions?: Session[]
-  janeDelayMs?: number
+  /** Holds Jane's relationship session list until it resolves. */
+  janeHold?: Promise<void>
 }
 
 async function open(page: Page, context: BrowserContext, scenario: Scenario) {
@@ -121,7 +130,7 @@ async function open(page: Page, context: BrowserContext, scenario: Scenario) {
     async (route) => {
       const url = new URL(route.request().url())
       requests.push(url)
-      if (scenario.delayMs) await new Promise((r) => setTimeout(r, scenario.delayMs))
+      await scenario.hold
       if (scenario.failing?.value) {
         return route.fulfill({ status: 500, contentType: 'application/json', body: '{}' })
       }
@@ -138,7 +147,7 @@ async function open(page: Page, context: BrowserContext, scenario: Scenario) {
     (url) => url.pathname === '/coaching_sessions' && url.searchParams.has('coaching_relationship_id'),
     async (route) => {
       const rel = new URL(route.request().url()).searchParams.get('coaching_relationship_id')
-      if (scenario.janeDelayMs) await new Promise((r) => setTimeout(r, scenario.janeDelayMs))
+      await scenario.janeHold
       const jane = scenario.janeSessions ?? [JANE_PREV, JANE_TODAY]
       return route.fulfill(json(rel === COACHING_JANE.id ? jane : []))
     }
@@ -206,9 +215,7 @@ async function contrast(page: Page, fg: Locator, bg: Locator): Promise<number> {
   }, handles)
 }
 
-test.describe('Next session card on a desktop', () => {
-  test.skip(({ isMobile }) => isMobile, 'Desktop widths; the phone describe covers Mobile Chrome.')
-
+test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
   test('(2.1) the briefing shows its title and date, with no Welcome or Add New', async ({ page, context }) => {
     await open(page, context, { sessions: ALL })
     await expect(page.getByRole('heading', { name: "Today's Briefing" })).toBeVisible()
@@ -270,13 +277,13 @@ test.describe('Next session card on a desktop', () => {
     await expect(headline(page)).toHaveText('Tomorrow with Sam at 10:00 AM')
   })
 
-  test('(3.3) later this week: tomorrow, then a weekday', async ({ page, context }) => {
+  test('(3.3) later this week: tomorrow, then a weekday', { tag: '@chromium-only' }, async ({ page, context }) => {
     await open(page, context, { sessions: [SAM_TOMORROW, SAM_SATURDAY, SAM_NEXT_MONDAY] })
     await expect(headline(page)).toHaveText('Tomorrow with Sam at 10:00 AM')
     await expect(nextCard(page).getByText('Fri, Nov 20')).toBeVisible()
   })
 
-  test('(3.3) with tomorrow gone too, the weekday reads by name', async ({ page, context }) => {
+  test('(3.3) with tomorrow gone too, the weekday reads by name', { tag: '@chromium-only' }, async ({ page, context }) => {
     await open(page, context, { sessions: [SAM_SATURDAY, SAM_NEXT_MONDAY] })
     await expect(headline(page)).toHaveText('Saturday with Sam at 11:00 AM')
   })
@@ -287,13 +294,13 @@ test.describe('Next session card on a desktop', () => {
     await expect(nextCard(page).getByText('Check back on Monday.')).toBeVisible()
   })
 
-  test("(3.4b) on Sunday, Monday's session shows as tomorrow", async ({ page, context }) => {
+  test("(3.4b) on Sunday, Monday's session shows as tomorrow", { tag: '@chromium-only' }, async ({ page, context }) => {
     await open(page, context, { sessions: [SAM_NEXT_MONDAY], clock: { mode: ClockMode.Fixed, at: SUNDAY_EVENING } })
     await expect(headline(page)).toHaveText('Tomorrow with Sam at 10:00 AM')
     await expect(nextCard(page).getByText('Mon, Nov 23')).toBeVisible()
   })
 
-  test("(3.4c) on Sunday, Tuesday's session isn't shown", async ({ page, context }) => {
+  test("(3.4c) on Sunday, Tuesday's session isn't shown", { tag: '@chromium-only' }, async ({ page, context }) => {
     await open(page, context, { sessions: [SAM_NEXT_TUESDAY], clock: { mode: ClockMode.Fixed, at: SUNDAY_EVENING } })
     await expect(nextCard(page).getByText('No more sessions this week.')).toBeVisible()
   })
@@ -338,7 +345,7 @@ test.describe('Next session card on a desktop', () => {
     await expect(glanceButton(page)).toHaveAttribute('aria-expanded', 'true')
   })
 
-  test('(5.2 / 5.5) row values and links', async ({ page, context }) => {
+  test('(5.2 / 5.5) row values and links', { tag: '@chromium-only' }, async ({ page, context }) => {
     await open(page, context, { sessions: ALL })
     await expect(rowValue(page, 'Topics')).toHaveText('2')
     await expect(rowValue(page, 'Actions due')).toHaveText('1 overdue')
@@ -354,7 +361,7 @@ test.describe('Next session card on a desktop', () => {
     )
   })
 
-  test('(7.1) empty as a coach offers Schedule a session', async ({ page, context }) => {
+  test('(7.1) empty as a coach offers Schedule a session', { tag: '@chromium-only' }, async ({ page, context }) => {
     await open(page, context, { sessions: [] })
     const schedule = nextCard(page).getByRole('button', { name: 'Schedule a session' })
     await expect(schedule).toBeVisible()
@@ -364,10 +371,12 @@ test.describe('Next session card on a desktop', () => {
 
   test('(7.3) loading keeps the height and never pulses', async ({ page, context }) => {
     const loading = nextCard(page).getByText('Loading your next session')
-    const opened = open(page, context, { sessions: ALL, delayMs: 1500 })
+    const sessions = gate()
+    const opened = open(page, context, { sessions: ALL, hold: sessions.closed })
     await expect(loading).toBeAttached({ timeout: 15_000 })
     const before = (await nextCard(page).boundingBox())!.height
     await expect(nextCard(page).locator('.animate-pulse')).toHaveCount(0)
+    sessions.open()
     await opened
     await expect(headline(page)).toHaveText('Today with Jane at 2:30 PM')
     const after = (await nextCard(page).boundingBox())!.height
@@ -378,16 +387,18 @@ test.describe('Next session card on a desktop', () => {
     const listed = page.waitForResponse(
       (res) => new URL(res.url()).pathname === '/coaching_sessions' && res.url().includes('coaching_relationship_id')
     )
-    await open(page, context, { sessions: ALL, janeSessions: [JANE_TODAY], janeDelayMs: 1500 })
+    const janeList = gate()
+    await open(page, context, { sessions: ALL, janeSessions: [JANE_TODAY], janeHold: janeList.closed })
     await expect(headline(page)).toHaveText('Today with Jane at 2:30 PM')
     const before = (await nextCard(page).boundingBox())!.height
+    janeList.open()
     await listed
     await expect(rowValue(page, 'Actions due')).toHaveText(/\S/)
     const after = (await nextCard(page).boundingBox())!.height
     expect(Math.abs(after - before)).toBeLessThanOrEqual(1)
   })
 
-  test('(7.4) an error offers Try again, which loads the card', async ({ page, context }) => {
+  test('(7.4) an error offers Try again, which loads the card', { tag: '@chromium-only' }, async ({ page, context }) => {
     const failing = { value: true }
     await open(page, context, { sessions: ALL, failing })
     await expect(nextCard(page).getByText("Couldn't load your next session")).toBeVisible({ timeout: 15_000 })
@@ -443,7 +454,7 @@ test.describe('Next session card on a desktop', () => {
   })
 })
 
-test.describe('Next session card on a phone', () => {
+test.describe('Next session card on a phone', { tag: '@phone' }, () => {
   test.use({ viewport: { width: 360, height: 740 } })
 
   test('(8.2) no horizontal scroll, and 44px targets', async ({ page, context }) => {
