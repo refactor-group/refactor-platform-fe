@@ -19,10 +19,11 @@ const timings: Timings = { a: 900, b: 800, c1: 100, c2: 100, c3: 100, d: 400, e:
 
 const sorted = (keys: string[]) => [...keys].sort()
 
+const SHARD_COUNTS = [4, 6]
+
 describe('assignShards', () => {
-  it('partitions the tests exactly', () => {
-    const shards = assignShards(realTests, realTimings, 4)
-    const all = shards.flatMap((shard) => shard.keys)
+  it.each(SHARD_COUNTS)('partitions the tests exactly across %i shards', (total) => {
+    const all = assignShards(realTests, realTimings, total).flatMap((shard) => shard.keys)
     expect(all).toHaveLength(realTests.length)
     expect(sorted(all)).toEqual(sorted(realTests.map((test) => test.key)))
   })
@@ -41,8 +42,8 @@ describe('assignShards', () => {
     expect(holding[0].keys).toEqual(expect.arrayContaining(['c1', 'c2', 'c3']))
   })
 
-  it('balances the measured suite to within 15% of the mean', () => {
-    const loads = assignShards(realTests, realTimings, 4).map((shard) => shard.ms)
+  it.each(SHARD_COUNTS)('balances the measured suite across %i shards to within 15% of the mean', (total) => {
+    const loads = assignShards(realTests, realTimings, total).map((shard) => shard.ms)
     const mean = loads.reduce((sum, ms) => sum + ms, 0) / loads.length
     expect(Math.max(...loads)).toBeLessThanOrEqual(mean * 1.15)
   })
