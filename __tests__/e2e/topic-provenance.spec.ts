@@ -79,14 +79,9 @@ test.describe('CoachingSessionTopics — moved-topic provenance (e2e)', () => {
     })
   })
 
-  test('moved-over topic shows its provenance line on avatar hover', async ({
+  test('moved-over topic shows its provenance line on avatar hover', { tag: '@cross-browser' }, async ({
     page,
   }) => {
-    test.skip(
-      test.info().project.name.includes('Mobile'),
-      'HoverCard opens on hover; touch projects have no hover'
-    )
-
     await mockTopicRoutes(page, [
       makeTopic({
         id: 'topic-moved',

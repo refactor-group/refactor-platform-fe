@@ -5,7 +5,7 @@ import {
   MOCK_USER_ID,
 } from './helpers'
 
-test.describe('State Management Flows', { tag: '@chromium-only' }, () => {
+test.describe('State Management Flows', () => {
   test.beforeEach(async ({ page, context }) => {
     await setupAuthentication(page, context)
     await mockCommonApiRoutes(page)

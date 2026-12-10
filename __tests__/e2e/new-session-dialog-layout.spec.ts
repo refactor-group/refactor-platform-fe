@@ -9,7 +9,7 @@ import {
   settle,
 } from './new-session-dialog-layout-helpers'
 
-// Runs on chromium, firefox and webkit: control widths differ by engine. It sets its own viewports, so the mobile projects add nothing.
+// @cross-browser only: control widths differ by engine, and it sets its own phone widths, so the mobile projects add nothing.
 test.use({ timezoneId: 'America/Chicago', locale: 'en-US' })
 
 interface Viewport {
@@ -97,7 +97,7 @@ async function start(
 // ─── Tests ───────────────────────────────────────────────────────────
 
 for (const viewport of VIEWPORTS) {
-  test.describe(`New session dialog layout at ${sizeOf(viewport)}`, { tag: '@desktop-engines' }, () => {
+  test.describe(`New session dialog layout at ${sizeOf(viewport)}`, { tag: '@cross-browser' }, () => {
     test('Who: loaded, everyone, no matches', async ({ page, context }) => {
       await start(page, context, viewport)
       await openSchedule(page)

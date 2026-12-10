@@ -148,7 +148,7 @@ async function openStatusMenu(card: Locator) {
 // Tests
 // ---------------------------------------------------------------------------
 
-test('a kanban card fits on a 375px phone', async ({ page, context }) => {
+test('a kanban card fits on a 375px phone', { tag: '@phone' }, async ({ page, context }) => {
   await setupAuthentication(page, context)
   await setupActionsPage(page)
   await page.setViewportSize({ width: 375, height: 812 })

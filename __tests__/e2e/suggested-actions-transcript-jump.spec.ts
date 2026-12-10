@@ -115,7 +115,7 @@ test.describe('Jump from a suggestion to the transcript', () => {
     )
   })
 
-  test('desktop: opens the transcript beside the expanded panel', async ({ page }) => {
+  test('desktop: opens the transcript beside the expanded panel', { tag: '@cross-browser' }, async ({ page }) => {
     await page.setViewportSize(DESKTOP)
     await page.goto(`/coaching-sessions/${SESSION_ID}`)
 
@@ -133,7 +133,7 @@ test.describe('Jump from a suggestion to the transcript', () => {
     await expect(card).toBeVisible()
   })
 
-  test('desktop: the jump scrolls only the transcript, never the page', async ({ page }) => {
+  test('desktop: the jump scrolls only the transcript, never the page', { tag: '@cross-browser' }, async ({ page }) => {
     await page.setViewportSize(DESKTOP)
     await page.goto(`/coaching-sessions/${SESSION_ID}`)
 
@@ -186,7 +186,7 @@ test.describe('Jump from a suggestion to the transcript', () => {
     await expect(page.getByTestId('transcript-jump-mark')).toHaveCount(0)
   })
 
-  test('desktop: accepting beside the open transcript scrolls only the Actions panel', async ({
+  test('desktop: accepting beside the open transcript scrolls only the Actions panel', { tag: '@cross-browser' }, async ({
     page,
   }) => {
     const action = (id: string, body: string, created_at: string) => ({
@@ -246,7 +246,7 @@ test.describe('Jump from a suggestion to the transcript', () => {
     await expect.poll(movedBoxes).toEqual([])
   })
 
-  test('phone: closes the sheet and shows the marked segment', async ({ page }) => {
+  test('phone: closes the sheet and shows the marked segment', { tag: '@phone' }, async ({ page }) => {
     await page.setViewportSize(PHONE)
     await page.goto(`/coaching-sessions/${SESSION_ID}`)
 

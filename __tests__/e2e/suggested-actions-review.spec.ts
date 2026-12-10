@@ -344,7 +344,7 @@ async function expectNoHorizontalScroll(page: Page): Promise<void> {
   expect(width).toBeLessThanOrEqual(PHONE.width)
 }
 
-test.describe('Coach reviews suggested actions', { tag: '@desktop' }, () => {
+test.describe('Coach reviews suggested actions', () => {
   test.use({ viewport: DESKTOP })
 
   let backend: Backend
@@ -391,7 +391,7 @@ test.describe('Coach reviews suggested actions', { tag: '@desktop' }, () => {
     expect(sent(backend, 'POST', '/accept')).toHaveLength(0)
   })
 
-  test('edit then accept adds the edited action in one step', { tag: '@chromium-only' }, async ({ page }) => {
+  test('edit then accept adds the edited action in one step', async ({ page }) => {
     const panel = await openActionsPanel(page)
 
     await cardWith(panel, SHARED).getByRole('button', { name: 'Edit', exact: true }).click()
@@ -414,7 +414,7 @@ test.describe('Coach reviews suggested actions', { tag: '@desktop' }, () => {
     expect(sent(backend, 'PUT', '/sug-shared')).toHaveLength(0)
   })
 
-  test('accept as an agreement removes the card and adds no action', { tag: '@chromium-only' }, async ({ page }) => {
+  test('accept as an agreement removes the card and adds no action', async ({ page }) => {
     const panel = await openActionsPanel(page)
 
     await cardWith(panel, PLAIN).getByRole('button', { name: 'More ways to accept' }).click()
@@ -431,7 +431,7 @@ test.describe('Coach reviews suggested actions', { tag: '@desktop' }, () => {
     expect(JSON.parse(accepts[0].body ?? '{}')).toEqual({ as: 'agreement' })
   })
 
-  test('edit, link a goal, accept', { tag: '@chromium-only' }, async ({ page }) => {
+  test('edit, link a goal, accept', async ({ page }) => {
     await mockSessionGoal(page)
     const panel = await openActionsPanel(page)
 
@@ -448,7 +448,7 @@ test.describe('Coach reviews suggested actions', { tag: '@desktop' }, () => {
     expect(sent(backend, 'POST', '/accept')).toHaveLength(1)
   })
 
-  test('dismiss offers an undo that restores the card', { tag: '@chromium-only' }, async ({ page }) => {
+  test('dismiss offers an undo that restores the card', async ({ page }) => {
     const panel = await openActionsPanel(page)
 
     await cardWith(panel, PLAIN).getByRole('button', { name: 'Dismiss', exact: true }).click()
@@ -461,7 +461,7 @@ test.describe('Coach reviews suggested actions', { tag: '@desktop' }, () => {
     expect(sent(backend, 'POST', '/sug-plain/restore')).toHaveLength(1)
   })
 
-  test('a possible duplicate asks before adding or keeping the existing action', { tag: '@chromium-only' }, async ({ page }) => {
+  test('a possible duplicate asks before adding or keeping the existing action', async ({ page }) => {
     let panel = await openActionsPanel(page)
 
     await cardWith(panel, DUPLICATE).getByRole('button', { name: 'Accept', exact: true }).click()
@@ -502,7 +502,7 @@ test.describe('Coach reviews suggested actions', { tag: '@desktop' }, () => {
     expect(sent(backend, 'POST', '/sug-plain/restore')).toHaveLength(1)
   })
 
-  test('every suggestion control has an accessible name', async ({ page }) => {
+  test('every suggestion control has an accessible name', { tag: '@cross-browser' }, async ({ page }) => {
     backend.dismissed = [resolve(suggestion('sug-dismissed', 4, DISMISSED, [COACHEE]))]
     const panel = await openActionsPanel(page)
 
@@ -523,7 +523,7 @@ test.describe('Coach reviews suggested actions', { tag: '@desktop' }, () => {
   })
 })
 
-test.describe('Coachee reviews suggested actions', { tag: '@desktop' }, () => {
+test.describe('Coachee reviews suggested actions', () => {
   test.use({ viewport: DESKTOP })
 
   let backend: Backend
@@ -551,7 +551,7 @@ test.describe('Coachee reviews suggested actions', { tag: '@desktop' }, () => {
     await expect(own.getByTestId('suggested-action-lock-note')).toHaveCount(0)
   })
 
-  test('the coachee cannot assign the coach', { tag: '@chromium-only' }, async ({ page }) => {
+  test('the coachee cannot assign the coach', async ({ page }) => {
     const panel = await openActionsPanel(page)
 
     await cardWith(panel, OWN).getByRole('button', { name: 'Edit', exact: true }).click()
@@ -610,7 +610,7 @@ test.describe('Coach reviews suggested actions on a phone', { tag: '@phone' }, (
   })
 })
 
-test.describe('Suggested actions in dark mode', { tag: '@desktop' }, () => {
+test.describe('Suggested actions in dark mode', () => {
   test.use({ viewport: DESKTOP, colorScheme: 'dark' })
 
   test('the lock note pairs its icon with text', async ({ page, context }) => {
@@ -634,7 +634,7 @@ test.describe('Opening the session from the suggestions email', () => {
     await setupAuthentication(page, context)
   })
 
-  test('lands on the suggestions and drops the review param', { tag: '@desktop' }, async ({ page }) => {
+  test('lands on the suggestions and drops the review param', async ({ page }) => {
     await page.setViewportSize(DESKTOP)
     await mockBackend(page, AS_COACH, COACH_SEED)
     await page.goto(REVIEW_LINK)
@@ -655,7 +655,7 @@ test.describe('Opening the session from the suggestions email', () => {
     await expectNoHorizontalScroll(page)
   })
 
-  test('says so calmly when nothing is left to review', { tag: '@desktop' }, async ({ page }) => {
+  test('says so calmly when nothing is left to review', async ({ page }) => {
     await page.setViewportSize(DESKTOP)
     await mockBackend(page, AS_COACH, { pending: [], dismissed: [] })
     await page.goto(REVIEW_LINK)
