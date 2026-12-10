@@ -86,12 +86,12 @@ jobs:
   # === E2E JOB ===
   # Sharded across runners; each shard builds its own standalone server.
   e2e:
-    name: Build & E2E (${{ matrix.shard }}/4)
+    name: Build & E2E (${{ matrix.shard }}/6)
     runs-on: ubuntu-24.04
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4]
+        shard: [1, 2, 3, 4, 5, 6]
     # Playwright container includes browsers + system deps, eliminating the
     # 5+ minute `npx playwright install --with-deps` step. Keep the image
     # tag in sync with the @playwright/test version in package.json.
@@ -155,7 +155,7 @@ jobs:
 
       - name: Run E2E tests
         # shard-reporter picks each shard's tests by measured duration (shard-timings.json).
-        run: npm run test:e2e -- --shard=${{ matrix.shard }}/4 --reporter=blob,./__tests__/e2e/shard-reporter.ts
+        run: npm run test:e2e -- --shard=${{ matrix.shard }}/6 --reporter=blob,./__tests__/e2e/shard-reporter.ts
         env:
           # The standalone server uses HOSTNAME (defaults to container ID
           # inside Docker). Override to 0.0.0.0 so Playwright can reach
