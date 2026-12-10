@@ -13,7 +13,7 @@ import { useCoachingSessionSeries } from "@/lib/api/coaching-session-series";
 import { useOAuthConnections } from "@/lib/api/oauth-connection";
 import { useUser } from "@/lib/api/users";
 import { type PersonEntry, schedulablePeople } from "@/lib/people";
-import { useProfileTimezone, useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { type Availability, busySessions, busyWindow, knownSessions, pickerPeople } from "@/lib/schedule-draft";
 import type { BusySession, MeetingLink } from "@/lib/scheduling";
@@ -178,8 +178,7 @@ export type SeriesLoad =
 export const NO_SERIES: SeriesLoad = { kind: "none" };
 
 export function useLoadedSeries(seriesId: Id): SeriesLoad {
-  // An end date is a day of the rule, so it reads in the profile zone.
-  const timezone = useProfileTimezone();
+  const timezone = useUserTimezone();
   const { series, isLoading, isError } = useCoachingSessionSeries(seriesId, timezone);
   if (isError) return { kind: "error" };
   // The hook's placeholder has another id until the series arrives.

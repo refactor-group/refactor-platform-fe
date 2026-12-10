@@ -19,6 +19,7 @@ import {
   moveRail,
   seriesRepeatFrom,
   startMoved,
+  storedEndOf,
 } from "@/lib/move-draft";
 import type { PersonEntry } from "@/lib/people";
 import {
@@ -141,7 +142,7 @@ export function useNewSessionDialog(
   });
   const cadence = { frequency: recurrence.frequency, interval: recurrence.interval };
   const repeat = repeatChoice(repeatOn, cadence, recurrence.end);
-  // The backend expands a rule in the profile zone, so the dialog walks and checks it there too.
+  // The backend expands a rule in the profile zone, so the dialog walks it there.
   const ruleStart = start.some ? Some(start.val.setZone(ruleZone)) : None;
   const zoneError =
     repeatOn && start.some
@@ -153,9 +154,10 @@ export function useNewSessionDialog(
         interval: recurrence.interval,
         byWeekdays: recurrence.byWeekdays,
         end: recurrence.end,
-        start: ruleStart.some ? ruleStart.val : null,
+        start: start.some ? start.val : null,
         startWeekday,
-        timezone: ruleZone,
+        timezone,
+        monthDay: ruleStart.some ? ruleStart.val.day : undefined,
       })
     : null;
   const error: Option<string> = zoneError.some ? zoneError : recurrenceError ? Some(recurrenceError) : None;
@@ -213,6 +215,7 @@ export function useNewSessionDialog(
         byWeekdays: recurrence.byWeekdays,
         timezone,
         ruleZone,
+        storedEnd: series.some ? storedEndOf(series.val.rule.recurrence) : None,
       };
     }
     return {
@@ -300,7 +303,7 @@ export function useNewSessionDialog(
     }),
     summary:
       entry.some && moving.none
-        ? Some(summaryOf(entry.val, createsCount(repeat, ruleStart, ruleWeekdays), data.meeting))
+        ? Some(summaryOf(entry.val, createsCount(repeat, ruleStart, ruleWeekdays, timezone), data.meeting))
         : None,
     moves,
     who: {
@@ -362,7 +365,7 @@ export function useNewSessionDialog(
       locked: following && seriesLoad.kind === "loading",
       byWeekdays: recurrence.byWeekdays,
       lockedWeekday: startWeekday ?? weekdayFromLuxon(now.weekday),
-      defaultEnd: { count: DEFAULT_REPEAT_COUNT, until: untilAfter(ruleStart.some ? ruleStart.val : now.setZone(ruleZone)) },
+      defaultEnd: { count: DEFAULT_REPEAT_COUNT, until: untilAfter(start.some ? start.val : now) },
       seriesCadence: seriesCadenceOf(prefill.some ? Some(prefill.val.repeat) : None),
       error,
       lastSession: lastSessionOf(repeat, ruleStart, ruleWeekdays, timezone),

@@ -3,19 +3,16 @@ import { usableBrowserZone } from "@/lib/timezone-display";
 import { getBrowserTimezone } from "@/lib/timezone-utils";
 import type { Option } from "@/types/option";
 
-const RECHECK_MS = 60_000;
-
-// Browsers fire no event when the OS zone changes, so re-read at these moments.
+// Browsers fire no event when the OS zone changes, so re-read at these moments; the provider's
+// minute clock re-renders between them, and each render re-reads the zone.
 function subscribe(onChange: () => void): () => void {
   document.addEventListener("visibilitychange", onChange);
   window.addEventListener("focus", onChange);
   window.addEventListener("pageshow", onChange);
-  const interval = window.setInterval(onChange, RECHECK_MS);
   return () => {
     document.removeEventListener("visibilitychange", onChange);
     window.removeEventListener("focus", onChange);
     window.removeEventListener("pageshow", onChange);
-    window.clearInterval(interval);
   };
 }
 

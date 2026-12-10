@@ -195,14 +195,14 @@ describe("a monthly repeat with a profile zone other than the display zone", () 
 });
 
 describe("useLoadedSeries", () => {
-  it("reads the series in the profile zone, where its end date is a day", () => {
+  it("reads the series in the display zone, where its end date is a day on screen", () => {
     zones(TOKYO, CHICAGO);
     const loadSeries = vi.mocked(useCoachingSessionSeries);
     loadSeries.mockReturnValue({ isLoading: true, isError: false } as unknown as ReturnType<typeof useCoachingSessionSeries>);
 
     renderHook(() => useLoadedSeries("series-1"));
 
-    expect(loadSeries).toHaveBeenCalledWith("series-1", CHICAGO);
+    expect(loadSeries).toHaveBeenCalledWith("series-1", TOKYO);
   });
 });
 

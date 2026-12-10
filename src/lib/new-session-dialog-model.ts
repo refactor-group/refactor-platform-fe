@@ -229,16 +229,22 @@ export function seriesCadenceOf(repeat: Option<Cadence>): Option<Cadence> {
 function occurrenceInput(
   { frequency, interval, end }: Extract<RepeatChoice, { kind: "repeat" }>,
   start: DateTime,
-  byWeekdays: Weekday[]
+  byWeekdays: Weekday[],
+  displayZone: string
 ): OccurrenceInput {
-  return { start, frequency, interval, byWeekdays, end };
+  return { start, frequency, interval, byWeekdays, end, untilZone: displayZone };
 }
 
-/** `start` and `byWeekdays` as the rule's zone has them. */
-export function createsCount(repeat: RepeatChoice, start: Option<DateTime>, byWeekdays: Weekday[]): number {
+/** `start` and `byWeekdays` as the rule's zone has them; an end date is a day of `displayZone`. */
+export function createsCount(
+  repeat: RepeatChoice,
+  start: Option<DateTime>,
+  byWeekdays: Weekday[],
+  displayZone: string
+): number {
   if (repeat.kind === "none") return 1;
   if (repeat.end.kind === "count") return repeat.end.count;
-  return start.some ? occurrenceCount(occurrenceInput(repeat, start.val, byWeekdays)) : 1;
+  return start.some ? occurrenceCount(occurrenceInput(repeat, start.val, byWeekdays, displayZone)) : 1;
 }
 
 /** `start` and `byWeekdays` as the rule's zone has them; the date is shown in `displayZone`. */
@@ -249,7 +255,7 @@ export function lastSessionOf(
   displayZone: string
 ): Option<string> {
   if (repeat.kind === "none" || start.none) return None;
-  const last = lastOccurrence(occurrenceInput(repeat, start.val, byWeekdays));
+  const last = lastOccurrence(occurrenceInput(repeat, start.val, byWeekdays, displayZone));
   return last.some ? Some(lastSessionText(last.val.setZone(displayZone), start.val.setZone(displayZone))) : None;
 }
 

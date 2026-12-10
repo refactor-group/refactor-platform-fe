@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
-import { followingPayload, seriesRepeatFrom } from "@/lib/move-draft";
+import { followingPayload, seriesRepeatFrom, storedEndOf } from "@/lib/move-draft";
 import { createsCount, lastSessionOf } from "@/lib/new-session-dialog-model";
-import { occurrenceCount, repeatConvertible, ruleZoneError, seriesPayload } from "@/lib/schedule-draft";
+import { repeatConvertible, ruleZoneError, seriesPayload } from "@/lib/schedule-draft";
 import type { RepeatChoice } from "@/lib/scheduling";
 import { parseCoachingSessionSeriesWithSessions, weekdaysIn } from "@/types/coaching-session-series";
 import { None, Some } from "@/types/option";
@@ -21,6 +21,8 @@ const { Mon, Tue, Wed, Thu, Fri, Sat, Sun } = Weekday;
 const TOKYO_WED = inZone("2026-12-16T09:00", TOKYO);
 const TOKYO_MON = inZone("2026-12-14T09:00", TOKYO);
 const TOKYO_TUE = inZone("2026-12-15T09:00", TOKYO);
+// Tuesday 1:00 AM in Lisbon is Monday 7:00 PM in Chicago.
+const LISBON_TUE = inZone("2026-12-15T01:00", LISBON);
 // Tuesday 8:30 PM in Chicago is Wednesday 2:30 AM in Lisbon.
 const CHICAGO_TUE = inZone("2026-08-18T20:30", CHICAGO);
 
@@ -68,19 +70,19 @@ describe("seriesPayload under an override", () => {
     expect(payload.recurrence.by_weekdays).toEqual([Weekday.Tue]);
   });
 
-  it("writes the end date as the end of that day in the rule's zone", () => {
+  it("writes the end date as the end of that day on screen", () => {
     const payload = seriesPayload({
       relationshipId: "rel-s",
-      start: TOKYO_WED,
+      start: LISBON_TUE,
       minutes: 50,
       frequency: Frequency.Weekly,
       interval: 1,
-      byWeekdays: [Wed],
-      end: { kind: "until", until: "2026-12-30" },
-      timezone: TOKYO,
+      byWeekdays: [Tue],
+      end: { kind: "until", until: "2026-12-21" },
+      timezone: LISBON,
       ruleZone: CHICAGO,
     });
-    expect(payload.recurrence.until).toBe(untilDateToUtcDateTime("2026-12-30", CHICAGO));
+    expect(payload.recurrence.until).toBe(untilDateToUtcDateTime("2026-12-21", LISBON));
   });
 });
 
@@ -104,25 +106,32 @@ describe("a series end date under an override", () => {
       },
       sessions: [],
     },
-    CHICAGO
+    LISBON
   );
   const anchor = createMockSession({ id: "e-10", date: "2027-01-10T15:00:00" });
   const repeat = seriesRepeatFrom(series, anchor);
-
-  it("reads as the rule's day", () => {
-    expect(repeat.end).toEqual({ kind: "until", until: "2027-01-15" });
-  });
-
-  it("is written back exactly as stored", () => {
-    const payload = followingPayload({
+  const reschedule = (until: string) =>
+    followingPayload({
       ...repeat,
+      end: { kind: "until", until },
       sessionId: anchor.id,
       minutes: 50,
       start: inZone("2027-01-10T15:00", LISBON),
       timezone: LISBON,
       ruleZone: CHICAGO,
+      storedEnd: storedEndOf(series.rule.recurrence),
     });
-    expect(payload.recurrence.until).toBe(stored);
+
+  it("reads as the day on screen", () => {
+    expect(repeat.end).toEqual({ kind: "until", until: "2027-01-16" });
+  });
+
+  it("is resent exactly as stored when kept", () => {
+    expect(reschedule("2027-01-16").recurrence.until).toBe(stored);
+  });
+
+  it("is written as the day on screen when changed", () => {
+    expect(reschedule("2027-01-20").recurrence.until).toBe(untilDateToUtcDateTime("2027-01-20", LISBON));
   });
 });
 
@@ -211,7 +220,7 @@ describe("followingPayload", () => {
   };
 
   it("sends the days as they fall in the rule's zone", () => {
-    const payload = followingPayload({ ...rule, start: TOKYO_MON, timezone: TOKYO, ruleZone: CHICAGO });
+    const payload = followingPayload({ ...rule, start: TOKYO_MON, timezone: TOKYO, ruleZone: CHICAGO, storedEnd: None });
     expect(payload.start_at).toBe("2026-12-14T00:00:00");
     expect(payload.recurrence.by_weekdays).toEqual([Tue, Thu, Sun]);
   });
@@ -219,7 +228,7 @@ describe("followingPayload", () => {
   it("is unchanged without an override", () => {
     const start = inZone("2026-12-14T20:30", CHICAGO);
     // What the function returned for this input before it took a rule zone.
-    expect(followingPayload({ ...rule, start, timezone: CHICAGO, ruleZone: CHICAGO })).toEqual({
+    expect(followingPayload({ ...rule, start, timezone: CHICAGO, ruleZone: CHICAGO, storedEnd: None })).toEqual({
       coaching_session_id: "e-18",
       start_at: "2026-12-15T02:30:00",
       duration_minutes: 50,
@@ -299,27 +308,29 @@ describe("ruleZoneError", () => {
   });
 });
 
-describe("the occurrence walk in the rule's zone", () => {
-  // Chicago profile, Tokyo display: Wednesdays 9:00 AM in Tokyo are Tuesdays 6:00 PM in Chicago.
+describe("the occurrence walk with an end date on screen", () => {
+  // Chicago profile, Lisbon display: Tuesdays 1:00 AM in Lisbon are Mondays 7:00 PM in Chicago.
+  const ruleStart = LISBON_TUE.setZone(CHICAGO);
+  const ruleDays = weekdaysIn([Tue], LISBON_TUE, LISBON, CHICAGO);
+  const repeat = (date: string): RepeatChoice => ({
+    kind: "repeat",
+    frequency: Frequency.Weekly,
+    interval: 1,
+    end: { kind: "until", until: date },
+  });
+  const creates = (date: string) => createsCount(repeat(date), Some(ruleStart), ruleDays, LISBON);
+
+  it("stops at the end date as the person sees it", () => {
+    // December 15 and 22 in Lisbon; the second is still December 21 in Chicago.
+    expect(creates("2026-12-21")).toBe(1);
+    expect(creates("2026-12-22")).toBe(2);
+    expect(creates("2026-12-28")).toBe(2);
+  });
+});
+
+describe("the last session", () => {
   const ruleStart = TOKYO_WED.setZone(CHICAGO);
   const ruleDays = weekdaysIn([Wed], TOKYO_WED, TOKYO, CHICAGO);
-  const weekly = { start: ruleStart, frequency: Frequency.Weekly, interval: 1, byWeekdays: ruleDays };
-  const until = (date: string): RecurrenceEnd => ({ kind: "until", until: date });
-
-  it("counts a session on the end date as the rule's zone has it", () => {
-    // December 15, 22 and 29 in Chicago; the 29th is already December 30 in Tokyo.
-    expect(occurrenceCount({ ...weekly, end: until("2026-12-29") })).toBe(3);
-  });
-
-  it("stops before a session past the end date in the rule's zone", () => {
-    expect(occurrenceCount({ ...weekly, end: until("2026-12-28") })).toBe(2);
-  });
-
-  it("gives the dialog the same counts", () => {
-    const repeat = (date: string): RepeatChoice => ({ kind: "repeat", frequency: Frequency.Weekly, interval: 1, end: until(date) });
-    expect(createsCount(repeat("2026-12-29"), Some(ruleStart), ruleDays)).toBe(3);
-    expect(createsCount(repeat("2026-12-28"), Some(ruleStart), ruleDays)).toBe(2);
-  });
 
   it("shows the last session's date in the display zone", () => {
     const repeat: RepeatChoice = { kind: "repeat", frequency: Frequency.Weekly, interval: 1, end: { kind: "count", count: 3 } };

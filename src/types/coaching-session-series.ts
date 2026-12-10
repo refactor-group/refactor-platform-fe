@@ -55,6 +55,8 @@ export interface SeriesRecurrence {
   by_weekdays?: Weekday[];
   count: Option<number>;
   until: Option<string>;
+  /** `until` as stored, naive UTC; resent as is when the end date is kept. */
+  until_at: Option<string>;
 }
 
 export interface SeriesRule {
@@ -135,6 +137,7 @@ function parseSeriesRule(raw: SeriesRuleRaw, timezone: string): SeriesRule {
       // stores it as a naive-UTC end-of-day datetime, so convert it back to the
       // user's local date — inverting `untilDateToUtcDateTime`.
       until: until !== null ? Some(utcDateTimeToUntilDate(until, timezone)) : None,
+      until_at: until !== null ? Some(until) : None,
     },
   };
 }
@@ -181,6 +184,7 @@ export function defaultCoachingSessionSeries(): CoachingSessionSeries {
         interval: 1,
         count: None,
         until: None,
+        until_at: None,
       },
     },
     created_at: now,

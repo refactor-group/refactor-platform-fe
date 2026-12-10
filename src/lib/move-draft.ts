@@ -14,7 +14,7 @@ import {
 import type { MoveScope, RepeatChoice, StepKind } from "@/lib/scheduling";
 import { seriesSlotStart, sessionStartIn, toSessionDate } from "@/lib/session-window";
 import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
-import type { CoachingSessionSeriesWithSessions } from "@/types/coaching-session-series";
+import type { CoachingSessionSeriesWithSessions, SeriesRecurrence } from "@/types/coaching-session-series";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 import { Frequency, type RecurrenceEnd, type RescheduleSeriesRequest, type Weekday } from "@/types/recurrence";
@@ -147,14 +147,27 @@ export function seriesRepeatFrom(
   };
 }
 
+/** A series' end date as read here, with the value stored for it. */
+export interface StoredEnd {
+  until: string;
+  untilAt: string;
+}
+
+export function storedEndOf({ until, until_at }: SeriesRecurrence): Option<StoredEnd> {
+  return until.some && until_at.some ? Some({ until: until.val, untilAt: until_at.val }) : None;
+}
+
+/** A kept end date is resent as stored, so saving from another zone never moves it. */
 export function followingPayload(
-  input: RuleInput & { sessionId: Id; minutes: number }
+  input: RuleInput & { sessionId: Id; minutes: number; storedEnd: Option<StoredEnd> }
 ): RescheduleSeriesRequest {
+  const { end, storedEnd } = input;
+  const kept = end.kind === "until" && storedEnd.some && storedEnd.val.until === end.until;
   return {
     coaching_session_id: input.sessionId,
     start_at: toSessionDate(input.start),
     duration_minutes: input.minutes,
-    recurrence: rulePayload(input),
+    recurrence: { ...rulePayload(input), ...(kept ? { until: storedEnd.val.untilAt } : {}) },
   };
 }
 

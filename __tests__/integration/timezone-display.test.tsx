@@ -8,7 +8,7 @@ import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-displ
 import type { AuthStore } from "@/lib/stores/auth-store";
 import { TIMEZONE_DISPLAY_STORAGE_KEY as STORAGE_KEY } from "@/lib/stores/timezone-display-store";
 import { pairKey } from "@/lib/timezone-display";
-import { None } from "@/types/option";
+import { None, Some } from "@/types/option";
 import { createMockUser } from "../test-utils";
 import { type BrowserZone, type StoredRecord, TimezoneProviders, signIn, storeRecords } from "../test-utils/timezone-display";
 
@@ -152,6 +152,18 @@ describe("time zone display", () => {
     expect(display().differ).toBe(false);
     expect(shownZone()).toBe(LISBON);
     expect(storedRecords()["user-a"].override).toBeNull();
+  });
+
+  it("notices the browser changing zone within a minute without any event", () => {
+    renderProbe();
+    expect(display().browserZone).toEqual(Some(LISBON));
+
+    browser.zone = TOKYO;
+    act(() => {
+      vi.advanceTimersByTime(61_000);
+    });
+
+    expect(display().browserZone).toEqual(Some(TOKYO));
   });
 
   it("follows a choice made in another tab", () => {
