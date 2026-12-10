@@ -3,19 +3,18 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import type { StoreApi } from "zustand";
 import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
-import { AuthStoreProvider, useAuthStoreApi } from "@/lib/providers/auth-store-provider";
-import {
-  type TimezoneDisplayContextValue,
-  TimezoneDisplayProvider,
-} from "@/lib/providers/timezone-display-provider";
+import { useAuthStoreApi } from "@/lib/providers/auth-store-provider";
+import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
 import type { AuthStore } from "@/lib/stores/auth-store";
+import { TIMEZONE_DISPLAY_STORAGE_KEY as STORAGE_KEY } from "@/lib/stores/timezone-display-store";
 import { pairKey } from "@/lib/timezone-display";
 import { None } from "@/types/option";
 import { createMockUser } from "../test-utils";
+import { type BrowserZone, type StoredRecord, TimezoneProviders, signIn, storeRecords } from "../test-utils/timezone-display";
 
 vi.unmock("@/lib/hooks/use-user-timezone");
 
-const browser = vi.hoisted(() => ({ zone: "Europe/Lisbon" }));
+const browser = vi.hoisted((): BrowserZone => ({ zone: "Europe/Lisbon" }));
 vi.mock("@/lib/timezone-utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/timezone-utils")>()),
   getBrowserTimezone: () => browser.zone,
@@ -25,12 +24,6 @@ const CHICAGO = "America/Chicago";
 const LISBON = "Europe/Lisbon";
 const TOKYO = "Asia/Tokyo";
 const WINTER = "2026-12-10T12:00:00Z";
-const STORAGE_KEY = "timezone-display";
-
-interface StoredRecord {
-  override: string | null;
-  answered: string[];
-}
 
 const seen: { zones: string[]; display: TimezoneDisplayContextValue[]; auth: StoreApi<AuthStore>[] } = {
   zones: [],
@@ -53,18 +46,6 @@ const display = () => seen.display[seen.display.length - 1];
 const auth = () => seen.auth[seen.auth.length - 1].getState();
 const shownZone = () => screen.getByTestId("zone").textContent;
 
-function signIn(userId: string, timezone: string) {
-  const userSession = createMockUser({ id: userId, timezone });
-  localStorage.setItem(
-    "auth-store",
-    JSON.stringify({ state: { userId, userSession, isLoggedIn: true }, version: 2 })
-  );
-}
-
-function storeRecords(byUser: Record<string, StoredRecord>) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify({ state: { byUser }, version: 1 }));
-}
-
 const lisbonOverride = (): StoredRecord => ({ override: LISBON, answered: [] });
 
 function storedRecords(): Record<string, StoredRecord> {
@@ -73,11 +54,9 @@ function storedRecords(): Record<string, StoredRecord> {
 
 function renderProbe() {
   return render(
-    <AuthStoreProvider>
-      <TimezoneDisplayProvider>
-        <Probe />
-      </TimezoneDisplayProvider>
-    </AuthStoreProvider>
+    <TimezoneProviders>
+      <Probe />
+    </TimezoneProviders>
   );
 }
 

@@ -16,6 +16,7 @@ import {
   type TimezoneDisplayState,
   overrideIsStale,
   pairKey,
+  profileZoneOf,
   resolveTimezoneDisplay,
 } from "@/lib/timezone-display";
 import { getBrowserTimezone } from "@/lib/timezone-utils";
@@ -48,7 +49,7 @@ export function TimezoneDisplayProvider({ children }: { children: ReactNode }) {
 
   // Until the session is this user's, the profile is unknown and the override must not be judged.
   const sessionLoaded = Boolean(userId) && userSession?.id === userId;
-  const profile = (userSession?.id && userSession.timezone) || getBrowserTimezone();
+  const profile = profileZoneOf(userSession?.id, userSession?.timezone, getBrowserTimezone());
   const browser = sessionLoaded ? detectedZone : None;
   const override = sessionLoaded ? overrideIn(byUser, userId) : None;
   const answered = answeredIn(byUser, userId);

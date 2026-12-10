@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { createTimezoneDisplayStore, sanitizeByUser } from "@/lib/stores/timezone-display-store";
+import { answeredIn, createTimezoneDisplayStore, overrideIn, sanitizeByUser } from "@/lib/stores/timezone-display-store";
 import { None, Some } from "@/types/option";
 
 const LISBON = "Europe/Lisbon";
@@ -14,24 +14,24 @@ describe("timezone display store", () => {
 
   it("reads an unknown user as no override and nothing answered", () => {
     const store = createTimezoneDisplayStore().getState();
-    expect(store.overrideFor("nobody")).toEqual(None);
-    expect(store.answeredFor("nobody")).toEqual([]);
+    expect(overrideIn(store.byUser, "nobody")).toEqual(None);
+    expect(answeredIn(store.byUser, "nobody")).toEqual([]);
   });
 
   it("sets, reads and clears an override", () => {
     const store = createTimezoneDisplayStore();
     store.getState().setOverride("user-a", LISBON);
-    expect(store.getState().overrideFor("user-a")).toEqual(Some(LISBON));
+    expect(overrideIn(store.getState().byUser, "user-a")).toEqual(Some(LISBON));
 
     store.getState().clearOverride("user-a");
-    expect(store.getState().overrideFor("user-a")).toEqual(None);
+    expect(overrideIn(store.getState().byUser, "user-a")).toEqual(None);
   });
 
   it("stores an answered pair once", () => {
     const store = createTimezoneDisplayStore();
     store.getState().markAnswered("user-a", PAIR);
     store.getState().markAnswered("user-a", PAIR);
-    expect(store.getState().answeredFor("user-a")).toEqual([PAIR]);
+    expect(answeredIn(store.getState().byUser, "user-a")).toEqual([PAIR]);
   });
 
   it("keeps two people apart", () => {
@@ -39,9 +39,9 @@ describe("timezone display store", () => {
     store.getState().setOverride("user-a", LISBON);
     store.getState().markAnswered("user-a", PAIR);
 
-    expect(store.getState().overrideFor("user-b")).toEqual(None);
-    expect(store.getState().answeredFor("user-b")).toEqual([]);
-    expect(store.getState().overrideFor("user-a")).toEqual(Some(LISBON));
+    expect(overrideIn(store.getState().byUser, "user-b")).toEqual(None);
+    expect(answeredIn(store.getState().byUser, "user-b")).toEqual([]);
+    expect(overrideIn(store.getState().byUser, "user-a")).toEqual(Some(LISBON));
   });
 
   it("persists by user, with a null override after a clear", () => {
@@ -62,14 +62,14 @@ describe("timezone display store", () => {
 
   it("reads back what an earlier store persisted", () => {
     createTimezoneDisplayStore().getState().setOverride("user-a", LISBON);
-    expect(createTimezoneDisplayStore().getState().overrideFor("user-a")).toEqual(Some(LISBON));
+    expect(overrideIn(createTimezoneDisplayStore().getState().byUser, "user-a")).toEqual(Some(LISBON));
   });
 
   it("reads garbage in storage as nothing stored", () => {
     localStorage.setItem("timezone-display", '{"state":{"byUser":"garbage"},"version":1}');
     const store = createTimezoneDisplayStore().getState();
-    expect(store.overrideFor("user-a")).toEqual(None);
-    expect(store.answeredFor("user-a")).toEqual([]);
+    expect(overrideIn(store.byUser, "user-a")).toEqual(None);
+    expect(answeredIn(store.byUser, "user-a")).toEqual([]);
   });
 
   it.each([
@@ -79,15 +79,15 @@ describe("timezone display store", () => {
   ])("reads malformed storage %s as nothing stored", (stored) => {
     localStorage.setItem("timezone-display", stored);
     const store = createTimezoneDisplayStore().getState();
-    expect(store.overrideFor("user-a")).toEqual(None);
-    expect(store.answeredFor("user-a")).toEqual([]);
+    expect(overrideIn(store.byUser, "user-a")).toEqual(None);
+    expect(answeredIn(store.byUser, "user-a")).toEqual([]);
   });
 
   it("survives storage that is not JSON", () => {
     localStorage.setItem("timezone-display", "not json");
     const store = createTimezoneDisplayStore().getState();
-    expect(store.overrideFor("user-a")).toEqual(None);
-    expect(store.answeredFor("user-a")).toEqual([]);
+    expect(overrideIn(store.byUser, "user-a")).toEqual(None);
+    expect(answeredIn(store.byUser, "user-a")).toEqual([]);
   });
 });
 

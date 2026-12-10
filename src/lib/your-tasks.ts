@@ -1,5 +1,5 @@
 import type { DateTime } from "ts-luxon";
-import { actionsDueAt, dueDayIn, isOpenAction, isOverdue, isReviewed } from "@/lib/actions-due";
+import { actionsDueAt, isDueToday, isOpenAction, isOverdue, isReviewed } from "@/lib/actions-due";
 import { TaskWindow, windowRange } from "@/lib/briefing-window";
 import { type Preparation, PreparationKind, preparationOf } from "@/lib/session-readiness";
 import { sessionStartIn } from "@/lib/session-window";
@@ -187,9 +187,7 @@ function topicsOf(tasks: Task[]): TopicsSummary {
 
 /** Open and overdue or due today. A completed action awaiting review is never urgent. */
 function isUrgent(action: Action, now: DateTime): boolean {
-  if (!isOpenAction(action)) return false;
-  const dueToday = action.due_by.some && dueDayIn(action.due_by.val, now.zoneName).hasSame(now, "day");
-  return dueToday || isOverdue(action, now);
+  return isOpenAction(action) && (isDueToday(action, now) || isOverdue(action, now));
 }
 
 function rowOf(tasks: Task[], clock: Clock): TaskSessionRow {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import { repeatConvertible, rulePayload } from "@/lib/schedule-draft";
-import { weekdaysIn } from "@/types/coaching-session-series";
+import { dayShift, weekdaysIn } from "@/types/coaching-session-series";
 import { Frequency, WEEKDAYS_ORDERED, Weekday, weekdayFromLuxon } from "@/types/recurrence";
 
 const COUNT = 12;
@@ -23,10 +23,6 @@ function backendWeekly(start: DateTime, weekStep: number, days: Weekday[], count
     }
   }
   return slots.slice(0, count);
-}
-
-function dayNumber(at: DateTime): number {
-  return Date.UTC(at.year, at.month - 1, at.day) / 86_400_000;
 }
 
 // Fixed offsets, so daylight saving can't move a day. Each start is a Monday in its display zone.
@@ -91,7 +87,7 @@ describe("a rule written in the profile zone, against the backend's expansion", 
   it.each(PAIRS)("realizes a day shift of $shift", ({ shift, displayZone, ruleZone, monday }) => {
     const start = DateTime.fromISO(monday, { zone: displayZone });
     expect(start.weekday).toBe(1);
-    expect(dayNumber(start.setZone(ruleZone)) - dayNumber(start)).toBe(shift);
+    expect(dayShift(start, displayZone, ruleZone)).toBe(shift);
   });
 
   describe.each(PAIRS)("with a day shift of $shift", (pair) => {

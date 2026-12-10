@@ -5,13 +5,12 @@ import { DateTime, Settings } from "ts-luxon";
 import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
 import { useProfileTimezone, useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { AuthStoreProvider } from "@/lib/providers/auth-store-provider";
-import { TimezoneDisplayProvider } from "@/lib/providers/timezone-display-provider";
 import { None, Some } from "@/types/option";
-import { createMockUser } from "../../test-utils";
+import { type BrowserZone, TimezoneProviders, signIn, storeRecords } from "../../test-utils/timezone-display";
 
 vi.unmock("@/lib/hooks/use-user-timezone");
 
-const browser = vi.hoisted(() => ({ zone: "Europe/Lisbon" }));
+const browser = vi.hoisted((): BrowserZone => ({ zone: "Europe/Lisbon" }));
 vi.mock("@/lib/timezone-utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/timezone-utils")>()),
   getBrowserTimezone: () => browser.zone,
@@ -21,27 +20,9 @@ const CHICAGO = "America/Chicago";
 const LISBON = "Europe/Lisbon";
 const winter = DateTime.fromISO("2026-12-10T12:00:00Z", { zone: "utc" });
 
-function signInFromChicago() {
-  const userSession = createMockUser({ id: "user-a", timezone: CHICAGO });
-  localStorage.setItem(
-    "auth-store",
-    JSON.stringify({ state: { userId: "user-a", userSession, isLoggedIn: true }, version: 2 })
-  );
-}
-
-function storeLisbonOverride() {
-  localStorage.setItem(
-    "timezone-display",
-    JSON.stringify({ state: { byUser: { "user-a": { override: LISBON, answered: [] } } }, version: 1 })
-  );
-}
+const storeLisbonOverride = () => storeRecords({ "user-a": { override: LISBON, answered: [] } });
 
 const authOnly = ({ children }: { children: ReactNode }) => <AuthStoreProvider>{children}</AuthStoreProvider>;
-const withDisplay = ({ children }: { children: ReactNode }) => (
-  <AuthStoreProvider>
-    <TimezoneDisplayProvider>{children}</TimezoneDisplayProvider>
-  </AuthStoreProvider>
-);
 
 const readZones = (wrapper: typeof authOnly) =>
   renderHook(
@@ -56,7 +37,7 @@ describe("time zone hooks", () => {
     Settings.now = () => winter.toMillis();
     localStorage.clear();
     browser.zone = LISBON;
-    signInFromChicago();
+    signIn("user-a", CHICAGO);
   });
 
   afterEach(() => {
@@ -81,7 +62,7 @@ describe("time zone hooks", () => {
 
   it("returns the browser zone inside the provider while the override is active", () => {
     storeLisbonOverride();
-    const zones = readZones(withDisplay);
+    const zones = readZones(TimezoneProviders);
 
     expect(zones.user).toBe(LISBON);
     expect(zones.profile).toBe(CHICAGO);

@@ -34,8 +34,7 @@ export const useSyncUserSession = () => {
     () => UserApi.get(userId),
     { revalidateOnFocus: true }
   );
-  // A local save (the profile's zone) changes the session before a new payload arrives;
-  // re-reading the old payload then would write the old zone back.
+  // A local zone save lands before the next payload; re-reading this one would undo it.
   const examined = useRef<Option<User>>(None);
 
   useEffect(() => {

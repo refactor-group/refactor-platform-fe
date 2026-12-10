@@ -7,19 +7,17 @@ import { StatusMetaLine } from "@/components/ui/status/status-meta-line";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { usePanelActions } from "@/lib/hooks/use-panel-actions";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
-import { AuthStoreProvider } from "@/lib/providers/auth-store-provider";
-import { TimezoneDisplayProvider } from "@/lib/providers/timezone-display-provider";
 import type { Action } from "@/types/action";
 import type { CoachingSession } from "@/types/coaching-session";
 import { ItemStatus } from "@/types/general";
 import { noName } from "@/types/membership";
 import { type Option, None, Some } from "@/types/option";
 import { wireInstantOf } from "@/types/wire-instant";
-import { createMockUser } from "../test-utils";
+import { type BrowserZone, TimezoneProviders, signIn as signInAs, storeRecords } from "../test-utils/timezone-display";
 
 vi.unmock("@/lib/hooks/use-user-timezone");
 
-const browser = vi.hoisted(() => ({ zone: "America/Chicago" }));
+const browser = vi.hoisted((): BrowserZone => ({ zone: "America/Chicago" }));
 vi.mock("@/lib/timezone-utils", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/timezone-utils")>()),
   getBrowserTimezone: () => browser.zone,
@@ -102,25 +100,15 @@ const DUE_IN_CHICAGO = ["a-in-window", "a-on-session-day"];
 
 function signIn(override: Override) {
   browser.zone = override.some ? override.val : CHICAGO;
-  const userSession = createMockUser({ id: USER, timezone: CHICAGO });
-  localStorage.setItem(
-    "auth-store",
-    JSON.stringify({ state: { userId: USER, userSession, isLoggedIn: true }, version: 2 })
-  );
-  if (override.none) return;
-  localStorage.setItem(
-    "timezone-display",
-    JSON.stringify({ state: { byUser: { [USER]: { override: override.val, answered: [] } } }, version: 1 })
-  );
+  signInAs(USER, CHICAGO);
+  if (override.some) storeRecords({ [USER]: { override: override.val, answered: [] } });
 }
 
 function Providers({ children }: { children: ReactNode }) {
   return (
-    <AuthStoreProvider>
-      <TimezoneDisplayProvider>
-        <TooltipProvider>{children}</TooltipProvider>
-      </TimezoneDisplayProvider>
-    </AuthStoreProvider>
+    <TimezoneProviders>
+      <TooltipProvider>{children}</TooltipProvider>
+    </TimezoneProviders>
   );
 }
 

@@ -152,6 +152,11 @@ export function dueInstantFor(
   return DateTime.fromObject(day, { zone: profileZone });
 }
 
+/** Due today in `now`'s zone, whatever its status. Pass `now` in the profile zone. */
+export function isDueToday(action: Pick<Action, "due_by">, now: DateTime): boolean {
+  return action.due_by.some && dueDayIn(action.due_by.val, now.zoneName).hasSame(now, "day");
+}
+
 /** Open and due on a day before today in `now`'s zone. Pass `now` in the profile zone, never the display zone. */
 export function isOverdue(
   action: Pick<Action, "status" | "due_by">,

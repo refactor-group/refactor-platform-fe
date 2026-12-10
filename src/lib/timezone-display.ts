@@ -19,6 +19,11 @@ export interface TimezoneDisplayState {
   overrideActive: boolean;
 }
 
+/** The profile's zone once signed in, else the browser's. The signed-out default user (no id) carries "UTC", which isn't anyone's choice. */
+export function profileZoneOf(sessionId: string | undefined, sessionZone: string | undefined, browserZone: string): string {
+  return (sessionId && sessionZone) || browserZone;
+}
+
 /** The browser's zone, or None when it reports UTC, a fixed offset or an id luxon cannot resolve. */
 export function usableBrowserZone(raw: string): Option<string> {
   if (raw === "" || raw === "UTC" || raw === "GMT" || raw.startsWith("Etc/")) return None;

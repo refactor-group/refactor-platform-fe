@@ -28,7 +28,7 @@ import {
   type EnrichedCoachingSession,
   defaultCoachingSession,
 } from "@/types/coaching-session";
-import { weekdaysIn } from "@/types/coaching-session-series";
+import { dayShift, weekdaysIn } from "@/types/coaching-session-series";
 import { coachingSessionTitle, enrichedTitleSource } from "@/types/coaching-session-title";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
@@ -295,7 +295,7 @@ export function resolveSlots(input: ResolveSlotsInput): DateTime[] {
 // ─── Repeat ──────────────────────────────────────────────────────────
 
 /** `start` and `byWeekdays` as the rule's zone has them; an `until` date is a day of that zone too. */
-interface OccurrenceInput {
+export interface OccurrenceInput {
   start: DateTime;
   frequency: Frequency;
   interval: number;
@@ -381,11 +381,6 @@ function weekStepOf(frequency: Frequency, interval: number): number {
   return frequency === Frequency.Biweekly ? 2 * interval : 1;
 }
 
-function dayNumber(at: DateTime, zone: string): number {
-  const local = at.setZone(zone);
-  return Date.UTC(local.year, local.month - 1, local.day) / 86_400_000;
-}
-
 interface RuleZoneInput {
   frequency: Frequency;
   interval: number;
@@ -399,7 +394,7 @@ interface RuleZoneInput {
 export function repeatConvertible(input: RuleZoneInput): boolean {
   const { frequency, interval, byWeekdays, start, displayZone, ruleZone } = input;
   if (weekStepOf(frequency, interval) === 1) return true;
-  const shift = dayNumber(start, ruleZone) - dayNumber(start, displayZone);
+  const shift = dayShift(start, displayZone, ruleZone);
   // A day that crosses the week's end lands in another week of the rule's zone.
   const wraps = byWeekdays.map((day) => {
     const index = WEEKDAYS_ORDERED.indexOf(day) + shift;

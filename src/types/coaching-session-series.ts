@@ -81,16 +81,22 @@ export interface CoachingSessionSeriesWithSessions extends CoachingSessionSeries
   coaching_sessions: CoachingSession[];
 }
 
+const calendarDay = (at: DateTime, zone: string): number => {
+  const local = at.setZone(zone);
+  return Date.UTC(local.year, local.month - 1, local.day) / 86_400_000;
+};
+
+/** How many calendar days `to`'s date is ahead of `from`'s at the instant `at` (-2 to +2); 0 for an unknown zone. */
+export function dayShift(at: DateTime, from: string, to: string): number {
+  if (!at.setZone(from).isValid || !at.setZone(to).isValid) return 0;
+  return calendarDay(at, to) - calendarDay(at, from);
+}
+
 /** `days`, named in `from`, as they are named in `to` for a slot at the instant `at`. */
 export function weekdaysIn(days: Weekday[], at: DateTime, from: string, to: string): Weekday[] {
-  const here = at.setZone(to);
-  const there = at.setZone(from);
-  // An unknown zone name can't be converted, so keep the days.
-  if (!here.isValid || !there.isValid) return days;
-  // A day or two either way, so a 6 is a -1 across the week's end.
-  const shift = (((here.weekday - there.weekday) % 7) + 7) % 7;
+  const shift = dayShift(at, from, to);
   if (shift === 0) return days;
-  const shifted = new Set(days.map((day) => WEEKDAYS_ORDERED[(WEEKDAYS_ORDERED.indexOf(day) + shift) % 7]));
+  const shifted = new Set(days.map((day) => WEEKDAYS_ORDERED[(WEEKDAYS_ORDERED.indexOf(day) + shift + 7) % 7]));
   return WEEKDAYS_ORDERED.filter((day) => shifted.has(day));
 }
 

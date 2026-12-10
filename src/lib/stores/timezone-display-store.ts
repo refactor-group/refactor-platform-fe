@@ -18,8 +18,6 @@ interface TimezoneDisplayStoreState {
 }
 
 interface TimezoneDisplayStoreActions {
-  overrideFor: (userId: Id) => Option<string>;
-  answeredFor: (userId: Id) => readonly string[];
   setOverride: (userId: Id, zone: string) => void;
   clearOverride: (userId: Id) => void;
   markAnswered: (userId: Id, pair: string) => void;
@@ -79,9 +77,6 @@ export const createTimezoneDisplayStore = () => {
       persist(
         (set, get) => ({
           byUser: {},
-
-          overrideFor: (userId) => overrideIn(get().byUser, userId),
-          answeredFor: (userId) => answeredIn(get().byUser, userId),
 
           setOverride: (userId, zone) => {
             set((prev) => withOverride(prev.byUser, userId, zone));
