@@ -3,14 +3,12 @@ import { usableBrowserZone } from "@/lib/timezone-display";
 import { getBrowserTimezone } from "@/lib/timezone-utils";
 import type { Option } from "@/types/option";
 
-// Browsers fire no event when the OS zone changes, so re-read at these moments; the provider's
-// minute clock re-renders between them, and each render re-reads the zone.
+// Browsers fire no event when the OS zone changes. Focus and pageshow re-read it here; the provider's
+// clock re-renders on the minute and on visibility, and each render re-reads it too.
 function subscribe(onChange: () => void): () => void {
-  document.addEventListener("visibilitychange", onChange);
   window.addEventListener("focus", onChange);
   window.addEventListener("pageshow", onChange);
   return () => {
-    document.removeEventListener("visibilitychange", onChange);
     window.removeEventListener("focus", onChange);
     window.removeEventListener("pageshow", onChange);
   };

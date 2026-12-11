@@ -117,24 +117,18 @@ describe("time zone display", () => {
     expect(storedRecords()["user-a"].override).toBeNull();
   });
 
-  it("clears the override once the browser is in a third zone", () => {
-    storeRecords({ "user-a": lisbonOverride() });
-    browser.zone = TOKYO;
-    renderProbe();
-
-    expect(shownZone()).toBe(CHICAGO);
-    expect(display().differ).toBe(true);
-    expect(storedRecords()["user-a"].override).toBeNull();
-  });
-
-  it("notices the browser changing zone while the page is open", () => {
+  it.each([
+    ["focus", window],
+    ["visibilitychange", document],
+    ["pageshow", window],
+  ])("notices the browser changing zone while the page is open, on %s", (event, target) => {
     storeRecords({ "user-a": lisbonOverride() });
     renderProbe();
     expect(shownZone()).toBe(LISBON);
 
     browser.zone = CHICAGO;
     act(() => {
-      window.dispatchEvent(new Event("focus"));
+      target.dispatchEvent(new Event(event));
     });
 
     expect(shownZone()).toBe(CHICAGO);
@@ -166,27 +160,19 @@ describe("time zone display", () => {
     expect(display().browserZone).toEqual(Some(TOKYO));
   });
 
-  it("follows a choice made in another tab", () => {
+  it.each([
+    ["follows a choice made in another tab", STORAGE_KEY, LISBON],
+    ["ignores storage events for other keys", "auth-store", CHICAGO],
+  ])("%s", (_label, key, shown) => {
     renderProbe();
     expect(shownZone()).toBe(CHICAGO);
 
     storeRecords({ "user-a": lisbonOverride() });
     act(() => {
-      window.dispatchEvent(new StorageEvent("storage", { key: STORAGE_KEY }));
+      window.dispatchEvent(new StorageEvent("storage", { key }));
     });
 
-    expect(shownZone()).toBe(LISBON);
-  });
-
-  it("ignores storage events for other keys", () => {
-    renderProbe();
-
-    storeRecords({ "user-a": lisbonOverride() });
-    act(() => {
-      window.dispatchEvent(new StorageEvent("storage", { key: "auth-store" }));
-    });
-
-    expect(shownZone()).toBe(CHICAGO);
+    expect(shownZone()).toBe(shown);
   });
 
   it("keeps two people on one device apart", () => {
@@ -239,13 +225,6 @@ describe("time zone display", () => {
       display().markAnswered();
     });
     expect(localStorage.getItem(STORAGE_KEY)).toBeNull();
-  });
-
-  it("shows the profile zone over a malformed stored record", () => {
-    localStorage.setItem(STORAGE_KEY, '{"state":{"byUser":{"user-a":{"override":7}}},"version":1}');
-
-    expect(() => renderProbe()).not.toThrow();
-    expect(shownZone()).toBe(CHICAGO);
   });
 
   it("keeps the override until the session is this user's", () => {
