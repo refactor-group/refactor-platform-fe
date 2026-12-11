@@ -19,9 +19,13 @@ export interface TimezoneDisplayState {
   overrideActive: boolean;
 }
 
-/** The profile's zone once signed in, else the browser's. The signed-out default user (no id) carries "UTC", which isn't anyone's choice. */
+/**
+ * The profile's zone once signed in, else the browser's. The signed-out default user (no id) carries "UTC",
+ * which isn't anyone's choice, and a zone luxon can't resolve would render "Invalid DateTime".
+ */
 export function profileZoneOf(sessionId: string | undefined, sessionZone: string | undefined, browserZone: string): string {
-  return (sessionId && sessionZone) || browserZone;
+  if (!sessionId || !sessionZone) return browserZone;
+  return DateTime.now().setZone(sessionZone).isValid ? sessionZone : browserZone;
 }
 
 /** The browser's zone, or None when it reports UTC, a fixed offset or an id luxon cannot resolve. */

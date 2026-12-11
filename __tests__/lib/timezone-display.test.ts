@@ -5,6 +5,7 @@ import {
   overrideActive,
   overrideIsStale,
   pairKey,
+  profileZoneOf,
   resolveTimezoneDisplay,
   shouldPrompt,
   usableBrowserZone,
@@ -34,6 +35,13 @@ beforeEach(() => {
 });
 afterEach(() => {
   Settings.now = originalNow;
+});
+
+describe("profileZoneOf", () => {
+  it("falls back to the browser zone when the profile's zone can't be resolved", () => {
+    expect(profileZoneOf("user-a", CHICAGO, LISBON)).toBe(CHICAGO);
+    expect(profileZoneOf("user-a", "Not/AZone", LISBON)).toBe(LISBON);
+  });
 });
 
 describe("zonesDiffer", () => {
