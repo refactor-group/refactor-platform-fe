@@ -3,7 +3,10 @@ import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { usePathname, useRouter } from 'next/navigation';
 import { UserMenu } from '@/components/ui/user-menu';
+import type { TimezoneDisplayContextValue } from '@/lib/providers/timezone-display-provider';
+import { Some } from '@/types/option';
 import { Role, type UserRoleState } from '@/types/user';
+import { mockTimezoneDisplay } from '../../test-utils/timezone-display';
 
 const h = vi.hoisted(() => ({
   isACoach: false,
@@ -16,6 +19,7 @@ const h = vi.hoisted(() => ({
   logout: vi.fn(),
   setCurrentOrganizationId: vi.fn(),
   rememberOrganizationForUser: vi.fn(),
+  display: {} as TimezoneDisplayContextValue,
 }));
 
 vi.mock('@/lib/providers/auth-store-provider', () => ({
@@ -61,6 +65,9 @@ vi.mock('@/lib/hooks/use-is-super-admin', () => ({
 vi.mock('@/lib/hooks/use-logout-user', () => ({
   useLogoutUser: () => h.logout,
 }));
+vi.mock('@/lib/hooks/use-timezone-display', () => ({
+  useTimezoneDisplay: () => h.display,
+}));
 vi.mock('next-themes', () => ({
   useTheme: () => ({ theme: h.theme, setTheme: h.setTheme }),
 }));
@@ -88,6 +95,7 @@ describe('UserMenu', () => {
     h.currentOrganizationId = 'org-1';
     h.roleState = roleState(Role.Admin);
     h.theme = 'light';
+    h.display = mockTimezoneDisplay({ browserZone: Some('America/Chicago'), differ: false });
     vi.mocked(usePathname).mockReturnValue('/');
   });
 
@@ -178,6 +186,48 @@ describe('UserMenu', () => {
 
       expect(h.setTheme).toHaveBeenCalledWith('dark');
       expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+  });
+
+  describe('Time zone', () => {
+    const ZONE_HREF = '/members/user-1/profile?focus=timezone';
+
+    it('links to the profile zone field with the profile city when the zones match', async () => {
+      const { menu } = await openMenu();
+
+      const row = within(menu).getByRole('menuitem', { name: 'Time zone Chicago' });
+      expect(row).toHaveAttribute('href', ZONE_HREF);
+      expect(within(menu).queryByText(/You are in/)).not.toBeInTheDocument();
+      expect(within(menu).queryByRole('menuitem', { name: 'Change in profile' })).not.toBeInTheDocument();
+    });
+
+    it('adds where you are and a second link while the zones differ', async () => {
+      h.display = mockTimezoneDisplay();
+      const { menu } = await openMenu();
+
+      expect(within(menu).getByRole('menuitem', { name: 'Time zone Chicago' })).toHaveAttribute('href', ZONE_HREF);
+      expect(within(menu).getByText('You are in Lisbon')).toBeInTheDocument();
+      expect(within(menu).getByRole('menuitem', { name: 'Change in profile' })).toHaveAttribute('href', ZONE_HREF);
+    });
+
+    it('leaves focus to the profile page when a zone link is chosen, not the menu button', async () => {
+      h.display = mockTimezoneDisplay();
+      const { user, menu } = await openMenu();
+      // jsdom can't navigate; the link's own click is not under test.
+      window.addEventListener('click', (event) => event.preventDefault(), { once: true });
+
+      await user.click(within(menu).getByRole('menuitem', { name: 'Change in profile' }));
+
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Account menu' })).not.toHaveFocus();
+    });
+
+    it('still returns focus to the menu button on Escape', async () => {
+      const { user } = await openMenu();
+
+      await user.keyboard('{Escape}');
+
+      expect(screen.getByRole('button', { name: 'Account menu' })).toHaveFocus();
     });
   });
 

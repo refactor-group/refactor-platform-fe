@@ -17,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { SheetTitle } from "@/components/ui/sheet";
+import { useCloseWithoutRefocus } from "@/lib/hooks/use-close-without-refocus";
 import type { TimezoneChoice, TimezoneChoiceRow, TimezoneLinkRow, TimezoneMenuModel } from "@/lib/timezone-menu";
 import { type Option, None, Some } from "@/types/option";
 
@@ -59,10 +60,11 @@ export function TimezoneMenu(props: TimezoneMenuProps) {
 
 function TimezoneDropdown({ model, open, onOpenChange, onChoose, trigger }: TimezoneMenuProps) {
   const headingId = useId();
+  const { leave, onCloseAutoFocus } = useCloseWithoutRefocus();
   return (
     <DropdownMenu open={open} onOpenChange={onOpenChange}>
       <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-[310px] p-1.5">
+      <DropdownMenuContent align="start" onCloseAutoFocus={onCloseAutoFocus} className="w-[310px] p-1.5">
         <DropdownMenuLabel id={headingId} className="px-2.5 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">
           {model.heading}
         </DropdownMenuLabel>
@@ -79,7 +81,7 @@ function TimezoneDropdown({ model, open, onOpenChange, onChoose, trigger }: Time
           ))}
         </DropdownMenuRadioGroup>
         <DropdownMenuSeparator className="-mx-0.5 bg-hairline" />
-        <DropdownMenuItem asChild className={MENU_ROW}>
+        <DropdownMenuItem asChild className={MENU_ROW} onSelect={leave}>
           <Link href={model.link.href}>
             <LinkRowContent link={model.link} />
           </Link>

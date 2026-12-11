@@ -5,6 +5,7 @@ import {
   mockRelationship,
   sessionParticipants,
   MOCK_USER_ID,
+  AUTH_STORE_STATE,
   json,
 } from './helpers'
 
@@ -131,6 +132,26 @@ test.describe('Time zone chip, browser in Lisbon', () => {
     await expect.poll(() => hold.released, { timeout: 5000 }).toBe(true)
     await expect(column(page, 'Wednesday, August 19').getByTestId('session-card-tuesday')).toContainText('2:30 AM')
     expect(await page.evaluate(() => (window as unknown as { flashes: string[] }).flashes)).toEqual([])
+  })
+})
+
+test.describe('User menu time zone row, browser in Lisbon', () => {
+  test.use({ ...DESKTOP, timezoneId: LISBON })
+
+  test('opens the profile with the zone field focused', async ({ page, context }) => {
+    await answerLisbonPair(page)
+    await openDashboard(page, context)
+    await page.route(
+      (url) => url.pathname.endsWith(`/users/${MOCK_USER_ID}`),
+      (route) => route.fulfill(json(AUTH_STORE_STATE.state.userSession))
+    )
+
+    await page.getByRole('button', { name: 'Account menu' }).click()
+    await expect(page.getByRole('menu').getByText('You are in Lisbon')).toBeVisible()
+    await page.getByRole('menuitem', { name: 'Change in profile' }).click()
+
+    await expect(page).toHaveURL(new RegExp(`/members/${MOCK_USER_ID}/profile$`))
+    await expect(page.getByLabel('Time Zone')).toBeFocused()
   })
 })
 

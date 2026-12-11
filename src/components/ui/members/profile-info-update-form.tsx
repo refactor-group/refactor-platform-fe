@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent, type ChangeEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import type { User, UserProfileUpdate } from "@/types/user";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,6 +13,8 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useReplaceSearchParams } from "@/lib/hooks/use-replace-search-params";
+import { PROFILE_ZONE_FIELD as ZONE_FIELD } from "@/lib/timezone-menu";
 import { getBrowserTimezone } from "@/lib/timezone-utils";
 
 interface ProfileInfoFormProps {
@@ -33,6 +36,7 @@ export function ProfileInfoUpdateForm({
     timezone: user.timezone || getBrowserTimezone(),
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const zoneField = useFocusFromSearchParams(ZONE_FIELD);
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -166,7 +170,7 @@ export function ProfileInfoUpdateForm({
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Label htmlFor="timezone" className="cursor-help">
+              <Label htmlFor={ZONE_FIELD} className="cursor-help">
                 Time Zone
               </Label>
             </TooltipTrigger>
@@ -179,6 +183,8 @@ export function ProfileInfoUpdateForm({
           </Tooltip>
         </TooltipProvider>
         <TimezoneSelector
+          id={ZONE_FIELD}
+          ref={zoneField}
           value={formData.timezone}
           onValueChange={handleTimezoneChange}
           placeholder="Select your timezone"
@@ -203,4 +209,18 @@ export function ProfileInfoUpdateForm({
       </div>
     </form>
   );
+}
+
+/** Focuses the returned field when the URL asks for it with `?focus={field}`, then drops the ask. */
+function useFocusFromSearchParams(field: string) {
+  const focused = useSearchParams().get("focus") === field;
+  const replaceSearchParams = useReplaceSearchParams();
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!focused) return;
+    ref.current?.focus();
+    ref.current?.scrollIntoView({ block: "center" });
+    replaceSearchParams((params) => params.delete("focus"));
+  }, [focused, replaceSearchParams]);
+  return ref;
 }
