@@ -37,6 +37,13 @@ export interface TimezoneMenuModel {
 
 const EMAILS = "Also changes the times in your emails and reminders";
 
+export const PROFILE_ZONE_FIELD = "timezone";
+
+/** The profile page, with focus on its time zone field. */
+export function profileZoneHref(userId: Id): string {
+  return `/members/${userId}/profile?focus=${PROFILE_ZONE_FIELD}`;
+}
+
 /** The rows of the "Show times in" menu: both zones while they differ, else the profile's alone. */
 export function timezoneMenuModel(state: TimezoneDisplayState, now: DateTime, userId: Id): TimezoneMenuModel {
   const { profileZone, browserZone, differ, overrideActive } = state;
@@ -58,7 +65,7 @@ export function timezoneMenuModel(state: TimezoneDisplayState, now: DateTime, us
     link: {
       title: away.some ? `Change my time zone to ${zoneCity(away.val)}` : "Change my time zone",
       detail: away.some ? `For a more permanent move. ${EMAILS}` : EMAILS,
-      href: `/members/${userId}/profile`,
+      href: profileZoneHref(userId),
     },
   };
 }

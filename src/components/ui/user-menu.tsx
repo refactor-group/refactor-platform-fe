@@ -7,6 +7,7 @@ import {
   Building2,
   Check,
   ChevronRight,
+  Globe,
   LogOut,
   Settings,
   SunMoon,
@@ -32,7 +33,10 @@ import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { useCurrentUserRole } from "@/lib/hooks/use-current-user-role";
 import { useIsSuperAdmin } from "@/lib/hooks/use-is-super-admin";
 import { useLogoutUser } from "@/lib/hooks/use-logout-user";
+import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
+import { profileZoneHref } from "@/lib/timezone-menu";
+import { zoneCity } from "@/lib/timezone-names";
 import type { Id } from "@/types/general";
 import { isAdminOrSuperAdmin } from "@/types/user";
 import {
@@ -44,6 +48,8 @@ const ROW = "min-h-9 gap-2.5 rounded-lg px-2.5 py-1.5 text-item";
 const ICON = "h-[15px] w-[15px] shrink-0 text-ink-2";
 // Lines labels up with the org names: row padding + 22px tile + gap.
 const INDENTED = "pl-[42px]";
+// Lines text up with the row labels: row padding + icon + gap.
+const UNDER_LABEL = "pl-[35px]";
 
 const THEMES = [
   { value: "light", label: "Light" },
@@ -107,6 +113,7 @@ export function UserMenu() {
         <LinkRow href={`/members/${userSession.id}/profile`} icon={User} label="Profile" />
         {canScheduleSessions && <LinkRow href="/settings" icon={Settings} label="Settings" />}
         <AppearanceRow />
+        <TimezoneRow userId={userSession.id} />
         <MenuSeparator />
         <DropdownMenuItem className={ROW} onSelect={logoutUser}>
           <LogOut className={ICON} />
@@ -227,6 +234,33 @@ function AppearanceRow() {
           </DropdownMenuRadioItem>
         ))}
       </DropdownMenuRadioGroup>
+    </div>
+  );
+}
+
+function TimezoneRow({ userId }: { userId: Id }) {
+  const { profileZone, browserZone, differ } = useTimezoneDisplay();
+  const href = profileZoneHref(userId);
+  const row = (
+    <DropdownMenuItem asChild className={ROW}>
+      <Link href={href}>
+        <Globe className={ICON} />
+        Time zone{" "}
+        <span className="ml-auto text-ink-2">{zoneCity(profileZone)}</span>
+        <ChevronRight className="h-[13px] w-[13px] shrink-0 text-faint" />
+      </Link>
+    </DropdownMenuItem>
+  );
+  if (!differ || browserZone.none) return row;
+  return (
+    <div className="rounded-lg bg-well">
+      {row}
+      <div className={cn("flex items-center gap-2 pb-1.5 pr-1 text-xs", UNDER_LABEL)}>
+        <span className="text-muted-foreground">You are in {zoneCity(browserZone.val)}</span>
+        <DropdownMenuItem asChild className="ml-auto px-1.5 py-1 text-xs underline underline-offset-2">
+          <Link href={href}>Change in profile</Link>
+        </DropdownMenuItem>
+      </div>
     </div>
   );
 }

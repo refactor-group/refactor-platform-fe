@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useSearchParams } from "next/navigation";
 import { ProfileInfoUpdateForm } from "@/components/ui/members/profile-info-update-form";
 import { MemberProfileContainer } from "@/components/ui/members/member-profile-container";
 import { createMockUser } from "../../../test-utils";
@@ -22,8 +23,6 @@ const PROFILE = {
   display_name: "Jim",
   timezone: "America/Chicago",
 };
-
-vi.mock("@/components/ui/timezone-selector", () => ({ TimezoneSelector: () => null }));
 
 const updateProfile = vi.fn();
 vi.mock("@/lib/api/users", () => ({
@@ -59,5 +58,22 @@ describe("profile saves", () => {
     rename();
     await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
     expect(updateProfile).toHaveBeenCalledWith("user-1", PROFILE);
+  });
+});
+
+describe("the time zone field", () => {
+  const renderWith = (search: string) => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams(search) as ReturnType<typeof useSearchParams>);
+    render(<ProfileInfoUpdateForm user={USER} onSubmit={vi.fn()} isSubmitting={false} />);
+  };
+
+  it("has focus when the URL asks for it", () => {
+    renderWith("focus=timezone");
+    expect(screen.getByLabelText("Time Zone")).toHaveFocus();
+  });
+
+  it("does not take focus otherwise", () => {
+    renderWith("");
+    expect(screen.getByLabelText("Time Zone")).not.toHaveFocus();
   });
 });

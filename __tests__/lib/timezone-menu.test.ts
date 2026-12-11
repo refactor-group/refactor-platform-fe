@@ -38,7 +38,7 @@ const BROWSER_ROW = {
 const MOVE_LINK = {
   title: "Change my time zone to Lisbon",
   detail: "For a more permanent move. Also changes the times in your emails and reminders",
-  href: "/members/u1/profile",
+  href: "/members/u1/profile?focus=timezone",
 };
 
 describe("timezoneMenuModel", () => {
@@ -65,7 +65,7 @@ describe("timezoneMenuModel", () => {
       link: {
         title: "Change my time zone",
         detail: "Also changes the times in your emails and reminders",
-        href: "/members/u1/profile",
+        href: "/members/u1/profile?focus=timezone",
       },
     });
   });

@@ -267,4 +267,47 @@ Phone at 390×844, Lisbon browser zone. Open the Morning session, then one under
 
 ## 14. Part 13: added with the user menu
 
+The account menu (the avatar at the top right) has a **Time zone** row directly under **Appearance**.
+
+### Case 13.1: zones match
+
+Browser zone **America/Chicago**. Open the account menu.
+
+**Pass:**
+- One row: a globe, **Time zone**, then **Chicago** at the right and a small chevron. No gray block, no second line.
+- Choosing it opens the profile page with the **Time Zone** field focused and scrolled into view. Nothing is changed or saved.
+
+### Case 13.2: zones differ
+
+Browser zone **Europe/Lisbon**. Open the account menu.
+
+**Pass:**
+- The row and a second line share one gray block. The second line reads **You are in Lisbon**, starting under the "Time zone" text, not under the globe, with no globe of its own.
+- At the right of the second line, an underlined **Change in profile** opens the same page with the **Time Zone** field focused.
+- Choosing the **Time zone** row itself does the same.
+
+### Case 13.3: unknown browser zone
+
+Browser reporting UTC, as in Part 8.
+
+**Pass:** the single row, as in Case 13.1, with no block and no second line.
+
+### Case 13.4: keyboard
+
+Browser zone **Europe/Lisbon**. Open the account menu with the keyboard and arrow down.
+
+**Pass:** the **Time zone** row and **Change in profile** are separate stops, in that order; Enter on either opens the profile page with the **Time Zone** field focused. A screen reader names the row "Time zone Chicago" and the second link "Change in profile".
+
+### Case 13.5: the chip's link
+
+Browser zone **Europe/Lisbon**. On the dashboard, open the chip and choose **Change my time zone to Lisbon**.
+
+**Pass:** the profile page opens with the **Time Zone** field focused.
+
+### Case 13.6: the profile's zone list
+
+Browser zone **Europe/Lisbon**. Set the coach's saved time zone to **America/Indiana/Knox** (through the API or another browser), then open the profile page.
+
+**Pass:** the **Time Zone** field shows **Knox** with its offset, not a blank field. Its list holds **Knox** and **Lisbon** once each, in order with the other zones.
+
 ## 15. Part 14: added with the labels

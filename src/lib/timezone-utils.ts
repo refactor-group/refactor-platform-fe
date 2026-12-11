@@ -1,7 +1,13 @@
 import { DateTime } from "ts-luxon";
+import { zoneCity } from "@/lib/timezone-names";
+
+export interface TimezoneOption {
+  value: string;
+  label: string;
+}
 
 // Memoized timezone list to avoid recomputing on every call
-let cachedTimezones: Array<{ value: string; label: string }> | null = null;
+let cachedTimezones: TimezoneOption[] | null = null;
 
 /**
  * Get region prefix from a timezone (e.g., "America" from "America/New_York")
@@ -10,10 +16,21 @@ function getTimezoneRegion(timezone: string): string {
   return timezone.split('/')[0];
 }
 
+const byValue = (a: TimezoneOption, b: TimezoneOption) => (a.value < b.value ? -1 : a.value > b.value ? 1 : 0);
+
 /**
- * Get intelligently filtered timezones based on user's browser region
+ * The browser region's zones and a few major ones, plus the browser zone and `including`, each once.
  */
-export function getTimezones(): Array<{ value: string; label: string }> {
+export function getTimezones(including: readonly string[] = []): TimezoneOption[] {
+  const base = getBaseTimezones();
+  const listed = new Set(base.map((tz) => tz.value));
+  const extras = [...new Set([getBrowserTimezone(), ...including])].filter((tz) => !listed.has(tz));
+  if (extras.length === 0) return base;
+  const now = DateTime.now();
+  return [...base, ...extras.map((tz) => ({ value: tz, label: formatTimezoneLabel(tz, now) }))].sort(byValue);
+}
+
+function getBaseTimezones(): TimezoneOption[] {
   // Return cached result if already computed
   if (cachedTimezones) {
     return cachedTimezones;
@@ -77,8 +94,7 @@ function formatTimezoneLabel(timezone: string, baseTime?: DateTime): string {
   try {
     const now = baseTime ? baseTime.setZone(timezone) : DateTime.now().setZone(timezone);
     const offset = now.toFormat('ZZ');
-    const city = timezone.split('/').pop()?.replace(/_/g, ' ') || timezone;
-    return `${city} (${offset})`;
+    return `${zoneCity(timezone)} (${offset})`;
   } catch {
     return timezone;
   }

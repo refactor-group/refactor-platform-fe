@@ -434,6 +434,12 @@ target `border-dashed border-brand bg-brand-tint text-brand-strong`, hovered
 `bg-fill text-foreground`, else `text-ink-2 hover:bg-fill-hover`). The Actions count is a
 20px `bg-primary` badge. The avatar menu (`user-menu.tsx`) is 268px wide.
 
+The avatar menu's **Time zone** row sits under Appearance: a 15px `Globe`, "Time zone", the
+profile city in `text-ink-2` and a 13px `text-faint` chevron, linking to the profile with its
+zone field focused. While the browser's zone differs, the row and a second line share a
+`rounded-lg bg-well` block: "You are in {city}" in `text-xs text-muted-foreground`, aligned
+under the label, and an underlined `text-xs` "Change in profile" link to the same page.
+
 ---
 
 ## Surfaces
