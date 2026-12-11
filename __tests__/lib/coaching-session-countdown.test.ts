@@ -148,59 +148,59 @@ describe("sessionWhenText", () => {
   const YESTERDAY_11_30 = "2026-08-18T04:30:00";
 
   it("says Today for an upcoming session later today", () => {
-    expect(when(TODAY_2_30)).toBe("Today, Aug 18 at 2:30 PM");
-    expect(when(TODAY_2_30, { kind: "upcoming", minutes: 10 })).toBe("Today, Aug 18 at 2:30 PM");
+    expect(when(TODAY_2_30)).toEqual(Some("Today, Aug 18 at 2:30 PM"));
+    expect(when(TODAY_2_30, { kind: "upcoming", minutes: 10 })).toEqual(Some("Today, Aug 18 at 2:30 PM"));
   });
 
   it.each([
     ["running", RUNNING],
     ["over", OVER],
   ])("says Today while %s when the start is today", (_, state) => {
-    expect(when(TODAY_2_30, state)).toBe("Today, Aug 18 at 2:30 PM");
+    expect(when(TODAY_2_30, state)).toEqual(Some("Today, Aug 18 at 2:30 PM"));
   });
 
   it.each([
     ["running", RUNNING],
     ["over", OVER],
   ])("shows the bare date while %s when the start was an earlier day", (_, state) => {
-    expect(when(YESTERDAY_11_30, state)).toBe("Aug 17 at 11:30 PM");
+    expect(when(YESTERDAY_11_30, state)).toEqual(Some("Aug 17 at 11:30 PM"));
   });
 
   it("reads like a running session when idle inside the window", () => {
-    expect(when("2026-08-18T16:30:00")).toBe("Today, Aug 18 at 11:30 AM");
+    expect(when("2026-08-18T16:30:00")).toEqual(Some("Today, Aug 18 at 11:30 AM"));
   });
 
   it.each([
     ["1 ms before the end", "2026-12-03T15:59:59.999", "Today, Dec 3 at 9:00 AM"],
     ["from exactly the end", "2026-12-03T16:00:00", "Held Dec 3 at 9:00 AM"],
   ])("reads the window's end when idle %s", (_, iso, text) => {
-    expect(sessionWhenText(session, IDLE, at(iso), CHICAGO)).toBe(text);
+    expect(sessionWhenText(session, IDLE, at(iso), CHICAGO)).toEqual(Some(text));
   });
 
   it("says Scheduled for an upcoming session on another day", () => {
-    expect(when(THURSDAY_2_30)).toBe("Scheduled for Aug 20 at 2:30 PM");
+    expect(when(THURSDAY_2_30)).toEqual(Some("Scheduled for Aug 20 at 2:30 PM"));
   });
 
   it("says Held once the session has ended, on any day", () => {
-    expect(when(LAST_TUESDAY_2_30)).toBe("Held Aug 11 at 2:30 PM");
-    expect(when("2026-08-18T14:00:00")).toBe("Held Aug 18 at 9:00 AM");
+    expect(when(LAST_TUESDAY_2_30)).toEqual(Some("Held Aug 11 at 2:30 PM"));
+    expect(when("2026-08-18T14:00:00")).toEqual(Some("Held Aug 18 at 9:00 AM"));
   });
 
   it("puts the year after the date in another year", () => {
-    expect(when("2025-08-11T19:30:00")).toBe("Held Aug 11, 2025 at 2:30 PM");
-    expect(when("2027-01-04T15:00:00")).toBe("Scheduled for Jan 4, 2027 at 9:00 AM");
+    expect(when("2025-08-11T19:30:00")).toEqual(Some("Held Aug 11, 2025 at 2:30 PM"));
+    expect(when("2027-01-04T15:00:00")).toEqual(Some("Scheduled for Jan 4, 2027 at 9:00 AM"));
   });
 
   describe("without a usable duration", () => {
     it.each([0, Number.NaN])("decides from the start alone (duration %s)", (duration) => {
-      expect(when(TODAY_2_30, IDLE, CHICAGO, duration)).toBe("Today, Aug 18 at 2:30 PM");
-      expect(when(THURSDAY_2_30, IDLE, CHICAGO, duration)).toBe("Scheduled for Aug 20 at 2:30 PM");
-      expect(when("2026-08-18T16:30:00", IDLE, CHICAGO, duration)).toBe("Held Aug 18 at 11:30 AM");
+      expect(when(TODAY_2_30, IDLE, CHICAGO, duration)).toEqual(Some("Today, Aug 18 at 2:30 PM"));
+      expect(when(THURSDAY_2_30, IDLE, CHICAGO, duration)).toEqual(Some("Scheduled for Aug 20 at 2:30 PM"));
+      expect(when("2026-08-18T16:30:00", IDLE, CHICAGO, duration)).toEqual(Some("Held Aug 18 at 11:30 AM"));
     });
   });
 
-  it("is empty when the date is missing", () => {
-    expect(when("")).toBe("");
+  it("is None when the date is missing", () => {
+    expect(when("")).toEqual(None);
   });
 
   // 8:30 PM Tuesday in Chicago, 2:30 AM Wednesday in Lisbon.
@@ -208,21 +208,21 @@ describe("sessionWhenText", () => {
     [CHICAGO, "Today, Aug 18 at 8:30 PM"],
     [LISBON, "Scheduled for Aug 19 at 2:30 AM"],
   ])("judges today in the zone it reads in (%s)", (zone, text) => {
-    expect(when("2026-08-19T01:30:00", IDLE, zone)).toBe(text);
+    expect(when("2026-08-19T01:30:00", IDLE, zone)).toEqual(Some(text));
   });
 
   describe("sessionDateText, for a canceled session", () => {
     const dateText = (date: string) => sessionDateText(startingAt(date), NOW, CHICAGO);
 
-    it("has no prefix on any day, and is empty without a date", () => {
-      expect(dateText(THURSDAY_2_30)).toBe("Aug 20 at 2:30 PM");
-      expect(dateText(TODAY_2_30)).toBe("Aug 18 at 2:30 PM");
-      expect(dateText(LAST_TUESDAY_2_30)).toBe("Aug 11 at 2:30 PM");
-      expect(dateText("")).toBe("");
+    it("has no prefix on any day, and is None without a date", () => {
+      expect(dateText(THURSDAY_2_30)).toEqual(Some("Aug 20 at 2:30 PM"));
+      expect(dateText(TODAY_2_30)).toEqual(Some("Aug 18 at 2:30 PM"));
+      expect(dateText(LAST_TUESDAY_2_30)).toEqual(Some("Aug 11 at 2:30 PM"));
+      expect(dateText("")).toEqual(None);
     });
 
     it("has no Today inside the window", () => {
-      expect(sessionDateText(session, at("2026-12-03T15:30:00"), CHICAGO)).toBe("Dec 3 at 9:00 AM");
+      expect(sessionDateText(session, at("2026-12-03T15:30:00"), CHICAGO)).toEqual(Some("Dec 3 at 9:00 AM"));
     });
   });
 });

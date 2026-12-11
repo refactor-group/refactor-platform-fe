@@ -49,13 +49,8 @@ Based on comprehensive analysis of the refactor-platform application, we have a 
 ### **Phase 3: Date Display Updates** ✅ **COMPLETED**
 
 #### **3.1 Core Components** ✅ **COMPLETED**
-- **Update coaching-session.tsx** (`refactor-platform-fe/src/components/ui/coaching-session.tsx`)
-  - Updated to show dates in the user's timezone (the abbreviation has since given way to the zone chip)
-  - Integrated with auth store to get user timezone
-
-- **Update coaching-session-selector.tsx** (`refactor-platform-fe/src/components/ui/coaching-session-selector.tsx`)
-  - Updated to show dates in the user timezone from auth store
-  - Applied to both dropdown items and selected value display
+- **Session page title** (`refactor-platform-fe/src/components/ui/coaching-sessions/coaching-session-title.tsx`)
+  - Shows the session's date and time in the user's timezone, followed by the zone chip (no abbreviation)
 
 #### **3.2 Dashboard Components** ✅ **COMPLETED**
 - **Dashboard components updated** to use timezone-aware date handling

@@ -100,25 +100,17 @@ function dateAndTime(start: DateTime, now: DateTime): string {
   return `${date} at ${timeOfDay(start)}`;
 }
 
-/** The session's date and time, as read in `zone`, with no prefix and no zone name. */
-export function sessionDateText(session: SessionTiming, now: DateTime, zone: string): string {
+/** The session's date and time, as read in `zone`, with no prefix and no zone name; None without a usable date. */
+export function sessionDateText(session: SessionTiming, now: DateTime, zone: string): Option<string> {
   const start = startIn(session, zone);
-  return start.some ? dateAndTime(start.val, now.setZone(zone)) : "";
+  return start.some ? Some(dateAndTime(start.val, now.setZone(zone))) : None;
 }
 
-/** The session page's date and time, as read in `zone`, without any zone name. */
-export function sessionWhenText(
-  session: SessionTiming,
-  state: CountdownState,
-  now: DateTime,
-  zone: string
-): string {
-  const start = startIn(session, zone);
-  if (start.none) return "";
-  const localNow = now.setZone(zone);
-  const when = dateAndTime(start.val, localNow);
-  const today = start.val.hasSame(localNow, "day");
-  const phase = sessionPhase(session, state, start.val, now);
+function whenText(session: SessionTiming, state: CountdownState, start: DateTime, now: DateTime): string {
+  const localNow = now.setZone(start.zone);
+  const when = dateAndTime(start, localNow);
+  const today = start.hasSame(localNow, "day");
+  const phase = sessionPhase(session, state, start, now);
   switch (phase) {
     case SessionPhase.Upcoming:
       return today ? `Today, ${when}` : `Scheduled for ${when}`;
@@ -131,4 +123,15 @@ export function sessionWhenText(
       throw new Error(`Unhandled session phase: ${unhandled}`);
     }
   }
+}
+
+/** The session page's date and time, as read in `zone`, without any zone name; None without a usable date. */
+export function sessionWhenText(
+  session: SessionTiming,
+  state: CountdownState,
+  now: DateTime,
+  zone: string
+): Option<string> {
+  const start = startIn(session, zone);
+  return start.some ? Some(whenText(session, state, start.val, now)) : None;
 }

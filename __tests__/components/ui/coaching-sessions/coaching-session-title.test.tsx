@@ -19,6 +19,7 @@ let goalTitle = "";
 let topicBodies: string[] = [];
 let presenceUsers = new Map<string, unknown>();
 let displayZone = "America/Chicago";
+let sessionDate = "2026-06-08T10:00:00.000Z";
 
 vi.mock("@/lib/hooks/use-user-timezone", () => ({
   useUserTimezone: () => displayZone,
@@ -35,7 +36,7 @@ vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
     currentCoachingSession: {
       id: "session-1",
       coaching_relationship_id: "rel-1",
-      date: "2026-06-08T10:00:00.000Z",
+      date: sessionDate,
       duration_minutes: 60,
       title: sessionTitle,
     },
@@ -287,6 +288,19 @@ describe("CoachingSessionTitle — date, time and zone", () => {
   afterEach(() => {
     Settings.now = originalNow;
     displayZone = "America/Chicago";
+    sessionDate = "2026-06-08T10:00:00.000Z";
+  });
+
+  it("shows no separator and no chip without a usable date", () => {
+    sessionDate = "";
+    render(<CoachingSessionTitle />);
+    expect(metaLine()).not.toHaveTextContent("·");
+    expect(screen.queryByRole("button", { name: /Time zone/ })).toBeNull();
+  });
+
+  it("reserves the chip's height on the meta line below the modal breakpoint", () => {
+    render(<CoachingSessionTitle />);
+    expect(metaLine()).toHaveClass("min-h-11", "modal:min-h-0");
   });
 
   it.each([

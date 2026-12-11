@@ -50,11 +50,12 @@ const SessionTiming: FC<{
   const when = isCancelled
     ? sessionDateText(session, now, timezone)
     : sessionWhenText(session, state, now, timezone);
+  if (when.none) return null;
   return (
     <>
       <MetaSeparator />
       <span className="flex basis-full items-center gap-1.5 tabular-nums sm:basis-auto">
-        {when}
+        {when.val}
         <TimezoneChip size={TimezoneChipSize.Inline} />
       </span>
       {countdownLabel(state).some && (
@@ -139,7 +140,7 @@ const CoachingSessionTitle: FC = () => {
         onSave={handleSave}
         readOnly={isCancelled}
       />
-      <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground">
+      <p className="mt-1.5 flex min-h-11 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground modal:min-h-0">
         <span className="inline-flex items-center gap-1.5">
           <PresenceIndicator presence={presenceOf(relationship.coach_id)} />
           {coachName}
