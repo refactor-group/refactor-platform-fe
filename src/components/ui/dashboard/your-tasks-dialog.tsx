@@ -4,6 +4,7 @@ import { PlaceholderBar } from "@/components/ui/dashboard/briefing-card";
 import { ChangedPill, YourTasksActionStep } from "@/components/ui/dashboard/your-tasks-action-step";
 import { YourTasksPrepareStep } from "@/components/ui/dashboard/your-tasks-prepare-step";
 import { PersonHeader } from "@/components/ui/person-header";
+import { JoinedTimezoneLabel, useOverrideZoneLabel } from "@/components/ui/timezone/timezone-label";
 import { MobileFooterLayout, StepDialog, StepDialogHeight, StepDialogVariant, flatRail } from "@/components/ui/step-dialog";
 import { type YourTasksDialogModel, useYourTasksDialog } from "@/lib/hooks/use-your-tasks-dialog";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
@@ -23,16 +24,21 @@ interface YourTasksDialogProps {
 }
 
 function YourTasksRailHeader({ header }: { header: RailHeader }) {
+  const zone = useOverrideZoneLabel();
+  const label = zone.some ? Some(<JoinedTimezoneLabel text={zone.val} />) : None;
   switch (header.kind) {
     case RailHeaderKind.Text:
       return (
-        <p aria-live="polite" className="text-xs tabular-nums text-muted-foreground">
-          {header.text}
+        <p className="text-xs tabular-nums text-muted-foreground">
+          <span aria-live="polite">{header.text}</span>
+          {label.some && label.val}
         </p>
       );
     case RailHeaderKind.Person: {
       const { userId, initials, fullName, detail } = header;
-      return <PersonHeader userId={userId} initials={initials} fullName={fullName} detail={Some(detail)} />;
+      return (
+        <PersonHeader userId={userId} initials={initials} fullName={fullName} detail={Some(detail)} trailing={label} />
+      );
     }
     default: {
       const _exhaustive: never = header;

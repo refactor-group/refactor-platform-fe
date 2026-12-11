@@ -311,3 +311,42 @@ Browser zone **Europe/Lisbon**. Set the coach's saved time zone to **America/Ind
 **Pass:** the **Time Zone** field shows **Knox** with its offset, not a blank field. Its list holds **Knox** and **Lisbon** once each, in order with the other zones.
 
 ## 15. Part 14: added with the labels
+
+While Lisbon time is showing on a Chicago profile, the places that show or take a session time say so: a globe and **Lisbon time**, joined to their line by a middle dot.
+
+### Case 14.1: override on
+
+Browser zone **Europe/Lisbon**, Lisbon time showing, as the coach, desktop.
+
+**Pass:**
+- **Next session** card: the label line reads **Next session · Lisbon time**. The two task cards beside it show no label.
+- **Your tasks today** › **Work through them**: the rail header reads **Today · N remaining · Lisbon time**.
+- **Schedule session** › When step: the **Time** line reads **Time · Lisbon time**. The same on the When step of **Reschedule…** from a week grid card's menu.
+- Week grid cards, task card rows and action due dates show no label.
+
+### Case 14.2: override off
+
+Choose **Chicago time** from the week grid chip.
+
+**Pass:** every label in Case 14.1 is gone, and each line reads as it did before this feature.
+
+### Case 14.3: the Prepare pill dialog
+
+Lisbon time showing. On the week grid, open a session's **Prepare** pill, then narrow the window until the dialog's rail is at its narrowest.
+
+**Pass:** the rail header shows the person's name, then the date and time **· Lisbon time**. When the line runs out of room, **· Lisbon time** wraps as one piece under the date and time; the name and the date never overlap it.
+
+### Case 14.4: phone Move sheet
+
+Phone at 390×844, Lisbon time showing. On the day agenda, tap a session card's **Move**.
+
+**Pass:** the sheet's **Time** line reads **Time · Lisbon time**. With Chicago time showing, it reads **Time** alone.
+
+### Case 14.5: the Repeat step's note
+
+Lisbon time showing. **Schedule session**, pick a person and a time, then go to the Repeat step.
+
+**Pass:**
+- With **Weekly** chosen, a globe and **Keeps its time in Chicago time** sit directly under the frequency chips.
+- Choosing **Doesn't repeat** removes it; choosing a repeat again brings it back.
+- With Chicago time showing, no note with any frequency.

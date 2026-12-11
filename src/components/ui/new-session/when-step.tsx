@@ -4,10 +4,12 @@ import { BusyNote } from "@/components/ui/new-session/busy-note";
 import { DurationField } from "@/components/ui/new-session/duration-field";
 import { MonthGrid } from "@/components/ui/new-session/month-grid";
 import { TimeField } from "@/components/ui/new-session/time-field";
+import { useOverrideZoneLabel } from "@/components/ui/timezone/timezone-label";
 import type { WhenModel } from "@/lib/new-session-dialog-model";
 
 export function WhenStep(props: WhenModel) {
   const { day, clash, onTimeChange } = props;
+  const zoneLabel = useOverrideZoneLabel();
   return (
     <div className="grid grid-cols-1 gap-7 modal:grid-cols-[minmax(0,1fr)_220px]">
       <div className="flex flex-col gap-4">
@@ -30,7 +32,7 @@ export function WhenStep(props: WhenModel) {
         )}
       </div>
       <div className="flex flex-col gap-6">
-        <TimeField suggestions={props.suggestions} value={props.time} onChange={onTimeChange} />
+        <TimeField suggestions={props.suggestions} value={props.time} onChange={onTimeChange} zoneLabel={zoneLabel} />
         <DurationField value={props.minutes} onChange={props.onMinutesChange} />
       </div>
     </div>

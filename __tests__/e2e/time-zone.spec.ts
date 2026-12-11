@@ -55,15 +55,15 @@ async function openDashboard(page: Page, context: Parameters<typeof setupAuthent
   await expect(card(page, 'tuesday')).toBeVisible()
 }
 
-/** Records the Chicago and Lisbon pair as answered, unless a reload finds a stored choice. */
-async function answerLisbonPair(page: Page) {
+/** Records the Chicago and `zone` pair as answered, unless a reload finds a stored choice. */
+async function answerPair(page: Page, zone = LISBON) {
   await page.addInitScript(
     ({ userId, pair }) => {
       if (localStorage.getItem('timezone-display')) return
       const byUser = { [userId]: { override: null, answered: [pair] } }
       localStorage.setItem('timezone-display', JSON.stringify({ state: { byUser }, version: 1 }))
     },
-    { userId: MOCK_USER_ID, pair: LISBON_PAIR }
+    { userId: MOCK_USER_ID, pair: `America/Chicago|${zone}` }
   )
 }
 
@@ -76,7 +76,7 @@ test.describe('Time zone chip, browser in Lisbon', () => {
   test.use({ ...DESKTOP, timezoneId: LISBON })
 
   test.beforeEach(async ({ page, context }) => {
-    await answerLisbonPair(page)
+    await answerPair(page)
     await openDashboard(page, context)
   })
 
@@ -139,7 +139,7 @@ test.describe('User menu time zone row, browser in Lisbon', () => {
   test.use({ ...DESKTOP, timezoneId: LISBON })
 
   test('opens the profile with the zone field focused', async ({ page, context }) => {
-    await answerLisbonPair(page)
+    await answerPair(page)
     await openDashboard(page, context)
     await page.route(
       (url) => url.pathname.endsWith(`/users/${MOCK_USER_ID}`),
@@ -170,7 +170,7 @@ test.describe('notices a zone change while the page is open', () => {
     }
     await setZone('America/Chicago')
     await page.clock.install({ time: NOW })
-    await answerLisbonPair(page)
+    await answerPair(page)
     await openDashboard(page, context, false)
     await expect(anyChip(page)).toHaveCount(0)
   })
@@ -186,7 +186,7 @@ test.describe('notices a zone change while the page is open', () => {
 
 test.describe('Time zone chip on a phone, browser in Lisbon', { tag: '@phone' }, () => {
   test.use(PHONE)
-  test.beforeEach(({ page }) => answerLisbonPair(page))
+  test.beforeEach(({ page }) => answerPair(page))
 
   test('sits under the title and switches through the sheet', async ({ page, context }) => {
     await openDashboard(page, context)
@@ -318,7 +318,7 @@ const face = (page: Page, city: string) => chip(page, city).locator('[data-chip-
 
 test.describe('Time zone chip on the session page, browser in Lisbon', () => {
   test.use({ ...DESKTOP, timezoneId: LISBON })
-  test.beforeEach(({ page }) => answerLisbonPair(page))
+  test.beforeEach(({ page }) => answerPair(page))
 
   test('follows the time and switches it to Lisbon', async ({ page, context }) => {
     await openSessionPage(page, context)
@@ -335,7 +335,7 @@ test.describe('Time zone chip on the session page, browser in Lisbon', () => {
 
 test.describe('Time zone chip on the session page on a phone, browser in Lisbon', { tag: '@phone' }, () => {
   test.use(PHONE)
-  test.beforeEach(({ page }) => answerLisbonPair(page))
+  test.beforeEach(({ page }) => answerPair(page))
 
   test('stays on the line with the time', async ({ page, context }) => {
     await openSessionPage(page, context)
@@ -346,5 +346,63 @@ test.describe('Time zone chip on the session page on a phone, browser in Lisbon'
     expect(middle).toBeGreaterThanOrEqual(text.top)
     expect(middle).toBeLessThanOrEqual(text.bottom)
     expect(box.x).toBeGreaterThan(text.right)
+  })
+})
+
+const newSession = (page: Page) => page.getByRole('dialog', { name: 'New session' })
+const timeLine = (page: Page) => newSession(page).getByText(/^Time/)
+
+/** Opens New session and picks the one person, landing on the When step. */
+async function openWhenStep(page: Page) {
+  await page.getByRole('button', { name: 'Schedule session' }).click()
+  await newSession(page).locator('button[aria-pressed]').first().click()
+  await newSession(page).getByRole('button', { name: /^Next( step)?$/ }).click()
+  await expect(newSession(page).getByLabel('Start time')).toBeVisible()
+}
+
+test.describe('Zone labels while the override is active, browser in Lisbon', () => {
+  test.use({ ...DESKTOP, timezoneId: LISBON })
+
+  test('label the next session card and the When step, and go with the override', async ({ page, context }) => {
+    await answerPair(page)
+    await openDashboard(page, context)
+    const nextSession = page.getByTestId('next-session-card')
+
+    await choose(page, 'Chicago', 'Lisbon')
+    await expect(nextSession.getByText('Next session')).toContainText('Lisbon time')
+    await openWhenStep(page)
+    await expect(timeLine(page)).toContainText('Lisbon time')
+
+    await page.keyboard.press('Escape')
+    await expect(newSession(page)).toBeHidden()
+    await choose(page, 'Lisbon', 'Chicago')
+    await expect(nextSession.getByText('Next session')).toHaveText('Next session')
+    await openWhenStep(page)
+    await expect(timeLine(page)).toHaveText('Time')
+  })
+})
+
+test.describe('Scheduling a repeat under the override, browser in Tokyo', () => {
+  test.use({ ...DESKTOP, timezoneId: 'Asia/Tokyo' })
+
+  test('sends a Tokyo Tuesday morning as the Monday it is in Chicago', async ({ page, context }) => {
+    await answerPair(page, 'Asia/Tokyo')
+    await openDashboard(page, context)
+    await choose(page, 'Chicago', 'Tokyo')
+    await page.route(
+      (url) => url.pathname === '/coaching_session_series',
+      (route) => route.abort()
+    )
+
+    await openWhenStep(page)
+    await newSession(page).getByRole('button', { name: /^Tuesday, August 25/ }).click()
+    await newSession(page).getByLabel('Start time').fill('09:00')
+    await newSession(page).getByRole('button', { name: /^Next( step)?$/ }).click()
+    await newSession(page).getByRole('button', { name: 'Weekly' }).click()
+    await expect(newSession(page).getByText('Keeps its time in Chicago time')).toBeVisible()
+
+    const create = page.waitForRequest((req) => req.method() === 'POST' && new URL(req.url()).pathname === '/coaching_session_series')
+    await newSession(page).getByRole('button', { name: /^Schedule \d+ sessions$/ }).click()
+    expect((await create).postDataJSON().recurrence.by_weekdays).toEqual(['Mon'])
   })
 })

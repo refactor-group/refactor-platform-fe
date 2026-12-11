@@ -19,7 +19,7 @@ import {
 } from "@/lib/hooks/use-add-relationship-dialog";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import type { Id } from "@/types/general";
-import { Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 import { relationshipRoleExplanation, relationshipRoleLabel } from "@/types/relationship-role";
 import type { User } from "@/types/user";
 
@@ -76,7 +76,7 @@ function Summary({ partner, line }: RelationshipSummary) {
 }
 
 function MemberHeader({ userId, initials, fullName, email }: Member) {
-  return <PersonHeader userId={userId} initials={initials} fullName={fullName} detail={Some(email)} />;
+  return <PersonHeader userId={userId} initials={initials} fullName={fullName} detail={Some(email)} trailing={None} />;
 }
 
 interface AddRelationshipDialogProps {
