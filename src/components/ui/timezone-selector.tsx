@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, type Ref } from "react";
+import { useMemo, useState, type Ref } from "react";
 import {
   Select,
   SelectContent,
@@ -27,7 +27,11 @@ export function TimezoneSelector({
   placeholder = "Select time zone",
   className,
 }: TimezoneSelectorProps) {
-  const timezones = useMemo(() => getTimezones(value ? [value] : []), [value]);
+  const [initialValue] = useState(value);
+  const timezones = useMemo(
+    () => getTimezones([initialValue, value].filter((tz): tz is string => !!tz)),
+    [initialValue, value]
+  );
   const isLoading = timezones.length === 0;
 
   return (

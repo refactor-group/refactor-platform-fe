@@ -29,6 +29,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { optionsMessage } from "@/components/ui/organization-switcher-parts";
 import { useOrganizationList } from "@/lib/api/organizations";
+import { useCloseWithoutRefocus } from "@/lib/hooks/use-close-without-refocus";
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { useCurrentUserRole } from "@/lib/hooks/use-current-user-role";
 import { useIsSuperAdmin } from "@/lib/hooks/use-is-super-admin";
@@ -63,6 +64,7 @@ export function UserMenu() {
     canScheduleSessions: state.canScheduleSessions,
   }));
   const logoutUser = useLogoutUser();
+  const { leave, onCloseAutoFocus } = useCloseWithoutRefocus();
   const { currentOrganizationId } = useCurrentOrganization();
   const roleState = useCurrentUserRole();
   const isSuperAdmin = useIsSuperAdmin();
@@ -86,6 +88,7 @@ export function UserMenu() {
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"
+        onCloseAutoFocus={onCloseAutoFocus}
         className="max-h-[var(--radix-dropdown-menu-content-available-height)] w-[268px] overflow-y-auto p-1.5"
       >
         <AccountHeader userSession={userSession} initials={initials} />
@@ -113,7 +116,7 @@ export function UserMenu() {
         <LinkRow href={`/members/${userSession.id}/profile`} icon={User} label="Profile" />
         {canScheduleSessions && <LinkRow href="/settings" icon={Settings} label="Settings" />}
         <AppearanceRow />
-        <TimezoneRow userId={userSession.id} />
+        <TimezoneRow userId={userSession.id} onLeave={leave} />
         <MenuSeparator />
         <DropdownMenuItem className={ROW} onSelect={logoutUser}>
           <LogOut className={ICON} />
@@ -238,11 +241,11 @@ function AppearanceRow() {
   );
 }
 
-function TimezoneRow({ userId }: { userId: Id }) {
+function TimezoneRow({ userId, onLeave }: { userId: Id; onLeave: () => void }) {
   const { profileZone, browserZone, differ } = useTimezoneDisplay();
   const href = profileZoneHref(userId);
   const row = (
-    <DropdownMenuItem asChild className={ROW}>
+    <DropdownMenuItem asChild className={ROW} onSelect={onLeave}>
       <Link href={href}>
         <Globe className={ICON} />
         Time zone{" "}
@@ -257,7 +260,11 @@ function TimezoneRow({ userId }: { userId: Id }) {
       {row}
       <div className={cn("flex items-center gap-2 pb-1.5 pr-1 text-xs", UNDER_LABEL)}>
         <span className="text-muted-foreground">You are in {zoneCity(browserZone.val)}</span>
-        <DropdownMenuItem asChild className="ml-auto px-1.5 py-1 text-xs underline underline-offset-2">
+        <DropdownMenuItem
+          asChild
+          className="ml-auto px-1.5 py-1 text-xs underline underline-offset-2"
+          onSelect={onLeave}
+        >
           <Link href={href}>Change in profile</Link>
         </DropdownMenuItem>
       </div>

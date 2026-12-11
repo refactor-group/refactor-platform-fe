@@ -19,15 +19,19 @@ function getTimezoneRegion(timezone: string): string {
 const byValue = (a: TimezoneOption, b: TimezoneOption) => (a.value < b.value ? -1 : a.value > b.value ? 1 : 0);
 
 /**
- * The browser region's zones and a few major ones, plus the browser zone and `including`, each once.
+ * The browser region's zones and a few major ones, plus the browser zone and `including`, one per label.
+ * Where zones share a label (Asia/Calcutta, Asia/Kolkata), `including` wins, then the browser zone.
  */
 export function getTimezones(including: readonly string[] = []): TimezoneOption[] {
-  const base = getBaseTimezones();
-  const listed = new Set(base.map((tz) => tz.value));
-  const extras = [...new Set([getBrowserTimezone(), ...including])].filter((tz) => !listed.has(tz));
-  if (extras.length === 0) return base;
+  const kept = [...new Set([...including, getBrowserTimezone()])];
   const now = DateTime.now();
-  return [...base, ...extras.map((tz) => ({ value: tz, label: formatTimezoneLabel(tz, now) }))].sort(byValue);
+  const byLabel = new Map<string, TimezoneOption>();
+  const add = (tz: TimezoneOption) => {
+    if (!byLabel.has(tz.label)) byLabel.set(tz.label, tz);
+  };
+  for (const value of kept) add({ value, label: formatTimezoneLabel(value, now) });
+  for (const tz of getBaseTimezones()) if (!kept.includes(tz.value)) add(tz);
+  return [...byLabel.values()].sort(byValue);
 }
 
 function getBaseTimezones(): TimezoneOption[] {
@@ -93,8 +97,8 @@ function getBaseTimezones(): TimezoneOption[] {
 function formatTimezoneLabel(timezone: string, baseTime?: DateTime): string {
   try {
     const now = baseTime ? baseTime.setZone(timezone) : DateTime.now().setZone(timezone);
-    const offset = now.toFormat('ZZ');
-    return `${zoneCity(timezone)} (${offset})`;
+    if (!now.isValid) return timezone;
+    return `${zoneCity(timezone)} (${now.toFormat('ZZ')})`;
   } catch {
     return timezone;
   }

@@ -13,6 +13,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useReplaceSearchParams } from "@/lib/hooks/use-replace-search-params";
 import { PROFILE_ZONE_FIELD as ZONE_FIELD } from "@/lib/timezone-menu";
 import { getBrowserTimezone } from "@/lib/timezone-utils";
 
@@ -210,14 +211,16 @@ export function ProfileInfoUpdateForm({
   );
 }
 
-/** Focuses the returned field when the URL asks for it with `?focus={field}`. */
+/** Focuses the returned field when the URL asks for it with `?focus={field}`, then drops the ask. */
 function useFocusFromSearchParams(field: string) {
   const focused = useSearchParams().get("focus") === field;
+  const replaceSearchParams = useReplaceSearchParams();
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!focused) return;
     ref.current?.focus();
     ref.current?.scrollIntoView({ block: "center" });
-  }, [focused]);
+    replaceSearchParams((params) => params.delete("focus"));
+  }, [focused, replaceSearchParams]);
   return ref;
 }

@@ -135,7 +135,8 @@ test.describe('Time zone chip, browser in Lisbon', () => {
   })
 })
 
-test.describe('User menu time zone row, browser in Lisbon', () => {
+// Cross-browser: WebKit settles menu-close focus differently, and the field must keep it.
+test.describe('User menu time zone row, browser in Lisbon', { tag: '@cross-browser' }, () => {
   test.use({ ...DESKTOP, timezoneId: LISBON })
 
   test('opens the profile with the zone field focused', async ({ page, context }) => {
@@ -150,7 +151,7 @@ test.describe('User menu time zone row, browser in Lisbon', () => {
     await expect(page.getByRole('menu').getByText('You are in Lisbon')).toBeVisible()
     await page.getByRole('menuitem', { name: 'Change in profile' }).click()
 
-    await expect(page).toHaveURL(new RegExp(`/members/${MOCK_USER_ID}/profile\\?focus=timezone$`))
+    await expect(page).toHaveURL(new RegExp(`/members/${MOCK_USER_ID}/profile$`))
     await expect(page.getByLabel('Time Zone')).toBeFocused()
   })
 })

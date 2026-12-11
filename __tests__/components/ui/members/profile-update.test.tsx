@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProfileInfoUpdateForm } from "@/components/ui/members/profile-info-update-form";
 import { MemberProfileContainer } from "@/components/ui/members/member-profile-container";
 import { createMockUser } from "../../../test-utils";
@@ -75,5 +75,13 @@ describe("the time zone field", () => {
   it("does not take focus otherwise", () => {
     renderWith("");
     expect(screen.getByLabelText("Time Zone")).not.toHaveFocus();
+  });
+
+  it("drops the ask from the URL once focused, keeping the other params", () => {
+    const replace = vi.fn();
+    vi.mocked(useRouter).mockReturnValue({ replace } as unknown as ReturnType<typeof useRouter>);
+    vi.mocked(usePathname).mockReturnValue("/members/user-1/profile");
+    renderWith("focus=timezone&from=menu");
+    expect(replace).toHaveBeenCalledWith("/members/user-1/profile?from=menu", { scroll: false });
   });
 });

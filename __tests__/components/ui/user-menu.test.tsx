@@ -209,6 +209,26 @@ describe('UserMenu', () => {
       expect(within(menu).getByText('You are in Lisbon')).toBeInTheDocument();
       expect(within(menu).getByRole('menuitem', { name: 'Change in profile' })).toHaveAttribute('href', ZONE_HREF);
     });
+
+    it('leaves focus to the profile page when a zone link is chosen, not the menu button', async () => {
+      h.display = mockTimezoneDisplay();
+      const { user, menu } = await openMenu();
+      // jsdom can't navigate; the link's own click is not under test.
+      window.addEventListener('click', (event) => event.preventDefault(), { once: true });
+
+      await user.click(within(menu).getByRole('menuitem', { name: 'Change in profile' }));
+
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Account menu' })).not.toHaveFocus();
+    });
+
+    it('still returns focus to the menu button on Escape', async () => {
+      const { user } = await openMenu();
+
+      await user.keyboard('{Escape}');
+
+      expect(screen.getByRole('button', { name: 'Account menu' })).toHaveFocus();
+    });
   });
 
   it('logs out', async () => {
