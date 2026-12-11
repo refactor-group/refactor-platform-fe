@@ -10,6 +10,7 @@ import {
 
 // The helpers' user has a Chicago profile.
 const LISBON = 'Europe/Lisbon'
+const LISBON_PAIR = `America/Chicago|${LISBON}`
 const RELATIONSHIP = mockRelationship('rel-1', { coach_id: MOCK_USER_ID })
 
 const session = (id: string, date: string) => ({
@@ -33,6 +34,7 @@ const TUESDAY = session('tuesday', '2026-08-19T01:30:00')
 const THURSDAY = session('thursday', '2026-08-20T15:00:00')
 
 const DESKTOP = { locale: 'en-US', viewport: { width: 1280, height: 900 } }
+const PHONE = { timezoneId: LISBON, locale: 'en-US', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
 
 const SESSIONS_PATH = `/users/${MOCK_USER_ID}/coaching_sessions`
 const isWeekSessions = (url: URL) => url.pathname === SESSIONS_PATH
@@ -60,7 +62,7 @@ async function answerLisbonPair(page: Page) {
       const byUser = { [userId]: { override: null, answered: [pair] } }
       localStorage.setItem('timezone-display', JSON.stringify({ state: { byUser }, version: 1 }))
     },
-    { userId: MOCK_USER_ID, pair: `America/Chicago|${LISBON}` }
+    { userId: MOCK_USER_ID, pair: LISBON_PAIR }
   )
 }
 
@@ -162,7 +164,7 @@ test.describe('notices a zone change while the page is open', () => {
 })
 
 test.describe('Time zone chip on a phone, browser in Lisbon', { tag: '@phone' }, () => {
-  test.use({ timezoneId: LISBON, locale: 'en-US', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  test.use(PHONE)
   test.beforeEach(({ page }) => answerLisbonPair(page))
 
   test('sits under the title and switches through the sheet', async ({ page, context }) => {
@@ -216,11 +218,11 @@ async function expectPrompt(page: Page, message: string) {
   await expect(promptButton(page, 'Keep')).toBeVisible()
 }
 
-async function reloadWithoutPrompt(page: Page) {
+/** The answer is stored, and a reload keeps the chip on `city` with no prompt. */
+async function expectAnsweredAfterReload(page: Page, city: string) {
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('timezone-display') ?? '')).toContain(LISBON_PAIR)
   await page.reload()
-  await expect(anyChip(page)).toBeVisible()
-  // The prompt would follow the chip by a beat; wait that beat before asserting it stayed away.
-  await page.waitForTimeout(500)
+  await expect(chip(page, city)).toHaveText(`Showing ${city} time`)
   await expect(prompt(page)).toHaveCount(0)
 }
 
@@ -236,20 +238,19 @@ test.describe('One-time time zone prompt, browser in Lisbon', () => {
     await promptButton(page, 'Switch').click()
     await expect(prompt(page)).toHaveCount(0)
     await expect(chip(page, 'Lisbon')).toHaveText('Showing Lisbon time')
-    await reloadWithoutPrompt(page)
-    await expect(chip(page, 'Lisbon')).toHaveText('Showing Lisbon time')
+    await expectAnsweredAfterReload(page, 'Lisbon')
   })
 
   test('Keep stays on Chicago time and never asks again', async ({ page }) => {
     await promptButton(page, 'Keep').click()
     await expect(prompt(page)).toHaveCount(0)
     await expect(chip(page, 'Chicago')).toHaveText('Showing Chicago time')
-    await reloadWithoutPrompt(page)
+    await expectAnsweredAfterReload(page, 'Chicago')
   })
 })
 
 test.describe('One-time time zone prompt on a phone, browser in Lisbon', { tag: '@phone' }, () => {
-  test.use({ timezoneId: LISBON, locale: 'en-US', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  test.use(PHONE)
 
   test('reads one line and switches to Lisbon', async ({ page, context }) => {
     await openDashboard(page, context)
@@ -312,7 +313,7 @@ test.describe('Time zone chip on the session page, browser in Lisbon', () => {
 })
 
 test.describe('Time zone chip on the session page on a phone, browser in Lisbon', { tag: '@phone' }, () => {
-  test.use({ timezoneId: LISBON, locale: 'en-US', viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true })
+  test.use(PHONE)
   test.beforeEach(({ page }) => answerLisbonPair(page))
 
   test('stays on the line with the time', async ({ page, context }) => {

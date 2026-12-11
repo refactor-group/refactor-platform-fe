@@ -16,7 +16,7 @@ export interface ToastOptions {
   cancel?: ToastAction;
   /** Replaces the kind's leading icon. */
   icon?: LucideIcon;
-  /** Runs once when the person closes the toast; never on `toast.dismiss` or a replacement. */
+  /** Runs once when the person closes the toast or its countdown ends; never on `toast.dismiss` or a replacement. */
   onDismiss?: () => void;
 }
 
@@ -87,15 +87,22 @@ function show(kind: ToastKind, message: ToastMessage, options: ToastOptions = {}
     ),
     { id: options.id, duration: Infinity }
   );
-  setShown([...without(id), { id, kind, onDismiss: options.onDismiss ?? noop }]);
+  const record = { id, kind, onDismiss: options.onDismiss ?? noop };
+  // A re-show keeps its place, so Escape still closes the newest toast.
+  const replaced = shown.some((toast) => toast.id === id);
+  setShown(replaced ? shown.map((toast) => (toast.id === id ? record : toast)) : [...shown, record]);
   return id;
 }
+
+const isEditable = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
 
 /** Dismisses the newest toast on Escape; returns whether it did. */
 export function handleToastEscape(event: KeyboardEvent): boolean {
   const newest = shown.at(-1);
-  // A Radix layer that already handled this Escape calls preventDefault.
-  if (event.key !== "Escape" || event.defaultPrevented || newest === undefined) return false;
+  // A Radix layer that already handled this Escape calls preventDefault; a field owns its own Escape.
+  if (event.key !== "Escape" || event.defaultPrevented || isEditable(event.target) || newest === undefined) return false;
   close(newest.id);
   return true;
 }

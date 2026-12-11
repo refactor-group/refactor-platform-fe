@@ -83,6 +83,33 @@ describe("toast", () => {
       expect(dismiss).toHaveBeenCalledWith("two");
     });
 
+    it("keeps a re-shown toast's place, so Escape still closes the newest", () => {
+      toast("A", { id: "a" });
+      toast("B", { id: "b" });
+      toast("A again", { id: "a" });
+      dismiss.mockClear();
+      expect(escape()).toBe(true);
+      expect(dismiss).toHaveBeenCalledWith("b");
+    });
+
+    it("leaves an Escape from a field to the field", () => {
+      const onDismiss = vi.fn();
+      toast("Moved", { id: "moved", onDismiss });
+      const input = document.createElement("input");
+      document.body.append(input);
+      const escapeFrom = (target: EventTarget) => {
+        const event = new KeyboardEvent("keydown", { key: "Escape", bubbles: true });
+        target.dispatchEvent(event);
+        return handleToastEscape(event);
+      };
+
+      expect(escapeFrom(input)).toBe(false);
+      expect(onDismiss).not.toHaveBeenCalled();
+      expect(escapeFrom(document.body)).toBe(true);
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+      input.remove();
+    });
+
     it("returns false when no toast is showing", () => {
       expect(handleToastEscape(new KeyboardEvent("keydown", { key: "Escape" }))).toBe(false);
       expect(dismiss).not.toHaveBeenCalled();

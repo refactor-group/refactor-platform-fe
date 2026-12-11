@@ -395,8 +395,8 @@ duration and pauses on hover, focus or a hidden tab. Action and cancel are under
 `font-medium` text buttons. Sonner places it bottom-center, 24px offset (16px on mobile),
 three visible, Sonner swipe off; the pill handles click, swipe and Esc itself.
 An `icon` option replaces the kind's icon for a notice that is not a success, error or
-warning (the time zone prompt's globe). `onDismiss` runs only when the person closes the
-toast (an action, a tap, a swipe, Esc or the ring), never on `toast.dismiss` or a replacement.
+warning (the time zone prompt's globe). `onDismiss` runs once when the toast closes other than
+through `toast.dismiss` or a replacement: the person closes it (an action, a tap, a swipe, Esc) or its ring runs out.
 
 ### Today and the time indicator
 
