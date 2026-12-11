@@ -29,8 +29,8 @@ function YourTasksRailHeader({ header }: { header: RailHeader }) {
   switch (header.kind) {
     case RailHeaderKind.Text:
       return (
-        <p aria-live="polite" className="text-xs tabular-nums text-muted-foreground">
-          {header.text}
+        <p className="text-xs tabular-nums text-muted-foreground">
+          <span aria-live="polite">{header.text}</span>
           {label.some && label.val}
         </p>
       );

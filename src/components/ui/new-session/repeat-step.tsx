@@ -71,7 +71,7 @@ function FrequencyChips(model: RepeatModel) {
         </Chip>
       ))}
       {note.some && (
-        <p className="basis-full">
+        <p className="basis-full text-label text-muted-foreground">
           <TimezoneLabel text={note.val} />
         </p>
       )}

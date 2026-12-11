@@ -290,6 +290,15 @@ describe("YourTasksDialog zone label", () => {
     expect(text.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("keeps the zone out of the text rail header's live region", () => {
+    viewport(true);
+    h.display = mockTimezoneDisplay({ overrideActive: true, displayZone: "Europe/Lisbon" });
+    renderWith(Some(dialogModel()));
+    const live = within(screen.getByRole("dialog")).getByText("Today · 3 remaining");
+    expect(live).toHaveAttribute("aria-live", "polite");
+    expect(live).not.toHaveTextContent("Lisbon time");
+  });
+
   it.each([
     ["text", {}],
     ["person", PERSON_HEADER],

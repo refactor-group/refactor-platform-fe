@@ -1,13 +1,13 @@
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { PersonHeader } from "@/components/ui/person-header";
-import { Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 
 const PERSON = { userId: "u1", initials: "PR", fullName: "Priya Raman", detail: Some("Tue, Aug 18 · 4:30 PM") };
 
 describe("PersonHeader", () => {
   it("truncates the detail line when nothing follows it", () => {
-    render(<PersonHeader {...PERSON} />);
+    render(<PersonHeader {...PERSON} trailing={None} />);
     const detail = screen.getByText("Tue, Aug 18 · 4:30 PM");
     expect(detail.tagName).toBe("P");
     expect(detail).toHaveClass("truncate", "text-xs", "text-muted-foreground");

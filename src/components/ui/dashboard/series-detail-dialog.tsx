@@ -115,6 +115,7 @@ function SeriesRailHeader({ person, facts }: { person: Option<MenuPerson>; facts
           initials={person.val.initials}
           fullName={person.val.fullName}
           detail={None}
+          trailing={None}
         />
       )}
       <dl className="-mx-2">
