@@ -40,6 +40,11 @@ const MetaSeparator = () => (
   </span>
 );
 
+// Phones put the timing on its own row; hold it so the line doesn't grow on load.
+const SessionTimingPlaceholder = () => (
+  <span aria-hidden="true" data-session-timing-placeholder className="min-h-11 basis-full sm:hidden" />
+);
+
 const SessionTiming: FC<{
   session: CoachingSession;
   state: CountdownState;
@@ -150,7 +155,7 @@ const CoachingSessionTitle: FC = () => {
           <PresenceIndicator presence={presenceOf(relationship.coachee_id)} />
           {coacheeName}
         </span>
-        {loadedCoachingSession.some && (
+        {loadedCoachingSession.some ? (
           <SessionTiming
             session={loadedCoachingSession.val}
             state={state}
@@ -158,6 +163,8 @@ const CoachingSessionTitle: FC = () => {
             timezone={timezone}
             isCancelled={isCancelled}
           />
+        ) : (
+          <SessionTimingPlaceholder />
         )}
       </p>
     </div>

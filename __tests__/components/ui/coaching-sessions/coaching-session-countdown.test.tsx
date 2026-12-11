@@ -252,6 +252,34 @@ describe("CoachingSessionTitle meta line", () => {
   });
 });
 
+describe("CoachingSessionTitle meta line timing row on phones", () => {
+  const metaLine = () => screen.getByText("Jordan Smith").closest("p") as HTMLElement;
+  const placeholder = () => metaLine().querySelector("[data-session-timing-placeholder]");
+
+  beforeEach(() => {
+    countdown = { state: IDLE, now: at("2026-12-03T12:00:00") };
+  });
+
+  afterEach(() => {
+    sessionLoaded = true;
+  });
+
+  it("holds the row below sm while the session loads, then swaps in the real row", () => {
+    sessionLoaded = false;
+    const { rerender } = render(<CoachingSessionTitle />);
+    expect(placeholder()).toHaveClass("min-h-11", "basis-full", "sm:hidden");
+    expect(placeholder()).toHaveAttribute("aria-hidden", "true");
+    expect(placeholder()).toBeEmptyDOMElement();
+    expect(metaLine()).not.toHaveTextContent("·");
+
+    sessionLoaded = true;
+    rerender(<CoachingSessionTitle />);
+    expect(placeholder()).toBeNull();
+    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toHaveClass("basis-full", "sm:basis-auto");
+    expect(Array.from(metaLine().querySelectorAll("span")).filter((s) => s.textContent === "·")).toHaveLength(1);
+  });
+});
+
 describe("CoachingSessionTitle meta line for a canceled session", () => {
   const metaLine = () => screen.getByText("Jordan Smith").closest("p") as HTMLElement;
 
