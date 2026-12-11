@@ -1,5 +1,5 @@
 import type { DateTime } from "ts-luxon";
-import { actionsDueAt, isOpenAction, isOverdue, isReviewed } from "@/lib/actions-due";
+import { actionsDueAt, isDueToday, isOpenAction, isOverdue, isReviewed } from "@/lib/actions-due";
 import { TaskWindow, windowRange } from "@/lib/briefing-window";
 import { type Preparation, PreparationKind, preparationOf } from "@/lib/session-readiness";
 import { sessionStartIn } from "@/lib/session-window";
@@ -37,7 +37,10 @@ export interface TaskInput {
   history: CoachingSession[];
   viewerId: Id;
   now: DateTime;
+  /** The display zone: session times and the windows. */
   timezone: string;
+  /** The profile zone: due days. */
+  dueZone: string;
 }
 
 export enum TopicsSummaryKind {
@@ -66,7 +69,7 @@ export function actionTaskId(actionId: Id): string {
   return `action:${actionId}`;
 }
 
-type Clock = Pick<TaskInput, "now" | "timezone">;
+type Clock = Pick<TaskInput, "now" | "dueZone">;
 
 export function startOf(session: EnrichedCoachingSession, timezone: string): DateTime {
   return sessionStartIn(session.date, timezone);
@@ -85,7 +88,7 @@ export function windowSessions(window: TaskWindow, input: TaskInput): EnrichedCo
 
 function dueSetAt(session: CoachingSession, input: TaskInput): Action[] {
   const actions = input.actionsByRelationship.get(session.coaching_relationship_id) ?? [];
-  return actionsDueAt(actions, input.history, session.id, input.timezone);
+  return actionsDueAt(actions, input.history, session.id, input.dueZone);
 }
 
 /** Whether `action` is in `session`'s Due set. */
@@ -184,13 +187,11 @@ function topicsOf(tasks: Task[]): TopicsSummary {
 
 /** Open and overdue or due today. A completed action awaiting review is never urgent. */
 function isUrgent(action: Action, now: DateTime): boolean {
-  if (!isOpenAction(action)) return false;
-  const dueToday = action.due_by.some && action.due_by.val.setZone(now.zone).hasSame(now, "day");
-  return dueToday || isOverdue(action, now);
+  return isOpenAction(action) && (isDueToday(action, now) || isOverdue(action, now));
 }
 
 function rowOf(tasks: Task[], clock: Clock): TaskSessionRow {
-  const now = clock.now.setZone(clock.timezone);
+  const now = clock.now.setZone(clock.dueZone);
   const actions = tasks.flatMap((task) => (task.kind === TaskKind.ActionDue ? [task.action] : []));
   return {
     session: tasks[0].session,

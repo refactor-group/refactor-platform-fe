@@ -5,6 +5,7 @@ import type { ScheduleData } from "@/lib/hooks/use-schedule-data";
 import { moveStart } from "@/lib/move-draft";
 import type { PersonEntry } from "@/lib/people";
 import {
+  type OccurrenceInput,
   type Resolution,
   lastOccurrence,
   lastSessionText,
@@ -225,18 +226,37 @@ export function seriesCadenceOf(repeat: Option<Cadence>): Option<Cadence> {
   return STANDARD_CADENCES.some((c) => sameCadence(c, repeat.val)) ? None : Some({ frequency, interval });
 }
 
-export function createsCount(repeat: RepeatChoice, start: Option<DateTime>, byWeekdays: Weekday[]): number {
-  if (repeat.kind === "none") return 1;
-  if (repeat.end.kind === "count") return repeat.end.count;
-  return start.some
-    ? occurrenceCount({ start: start.val, frequency: repeat.frequency, interval: repeat.interval, byWeekdays, end: repeat.end })
-    : 1;
+function occurrenceInput(
+  { frequency, interval, end }: Extract<RepeatChoice, { kind: "repeat" }>,
+  start: DateTime,
+  byWeekdays: Weekday[],
+  displayZone: string
+): OccurrenceInput {
+  return { start, frequency, interval, byWeekdays, end, untilZone: displayZone };
 }
 
-export function lastSessionOf(repeat: RepeatChoice, start: Option<DateTime>, byWeekdays: Weekday[]): Option<string> {
+/** `start` and `byWeekdays` as the rule's zone has them; an end date is a day of `displayZone`. */
+export function createsCount(
+  repeat: RepeatChoice,
+  start: Option<DateTime>,
+  byWeekdays: Weekday[],
+  displayZone: string
+): number {
+  if (repeat.kind === "none") return 1;
+  if (repeat.end.kind === "count") return repeat.end.count;
+  return start.some ? occurrenceCount(occurrenceInput(repeat, start.val, byWeekdays, displayZone)) : 1;
+}
+
+/** `start` and `byWeekdays` as the rule's zone has them; the date is shown in `displayZone`. */
+export function lastSessionOf(
+  repeat: RepeatChoice,
+  start: Option<DateTime>,
+  byWeekdays: Weekday[],
+  displayZone: string
+): Option<string> {
   if (repeat.kind === "none" || start.none) return None;
-  const last = lastOccurrence({ start: start.val, frequency: repeat.frequency, interval: repeat.interval, byWeekdays, end: repeat.end });
-  return last.some ? Some(lastSessionText(last.val, start.val)) : None;
+  const last = lastOccurrence(occurrenceInput(repeat, start.val, byWeekdays, displayZone));
+  return last.some ? Some(lastSessionText(last.val.setZone(displayZone), start.val.setZone(displayZone))) : None;
 }
 
 export function summaryOf(entry: PersonEntry, count: number, meeting: MeetingLink): SummaryModel {

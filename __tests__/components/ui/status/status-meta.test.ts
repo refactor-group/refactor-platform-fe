@@ -14,7 +14,7 @@ const now = at("2026-10-30T12:00:00");
 const changed = at("2026-10-01T09:00:00");
 
 const metaFor = (status: ItemStatus, dueBy: Option<DateTime> = None) =>
-  statusMeta({ status, dueBy, statusChangedAt: changed }, now);
+  statusMeta({ status, dueBy, statusChangedAt: changed }, now, zone);
 
 describe("statusMeta", () => {
   it("marks an open item due yesterday as overdue", () => {
@@ -43,14 +43,14 @@ describe("statusMeta", () => {
   it("returns done at statusChangedAt for a completed item", () => {
     const doneAt = at("2026-08-15");
     expect(
-      statusMeta({ status: ItemStatus.Completed, dueBy: None, statusChangedAt: doneAt }, now)
+      statusMeta({ status: ItemStatus.Completed, dueBy: None, statusChangedAt: doneAt }, now, zone)
     ).toEqual({ kind: "done", at: doneAt });
   });
 
   it("returns closed at statusChangedAt for a won't-do item", () => {
     const closedAt = at("2026-08-13");
     expect(
-      statusMeta({ status: ItemStatus.WontDo, dueBy: None, statusChangedAt: closedAt }, now)
+      statusMeta({ status: ItemStatus.WontDo, dueBy: None, statusChangedAt: closedAt }, now, zone)
     ).toEqual({ kind: "closed", at: closedAt });
   });
 });
@@ -61,13 +61,13 @@ describe("statusMeta in the profile zone", () => {
   const chicagoEvening = at("2026-10-29T20:00:00");
 
   it("dates the due day in now's zone", () => {
-    const meta = statusMeta({ status: ItemStatus.NotStarted, dueBy: Some(chicagoEvening), statusChangedAt: changed }, tokyoNow);
+    const meta = statusMeta({ status: ItemStatus.NotStarted, dueBy: Some(chicagoEvening), statusChangedAt: changed }, tokyoNow, tokyoNow.zoneName);
     expect(meta.kind).toBe("due");
     expect(formatStatusMeta(meta, "en-US")).toEqual(Some("Due Oct 30"));
   });
 
   it("dates done and closed in now's zone", () => {
-    const meta = statusMeta({ status: ItemStatus.Completed, dueBy: None, statusChangedAt: chicagoEvening }, tokyoNow);
+    const meta = statusMeta({ status: ItemStatus.Completed, dueBy: None, statusChangedAt: chicagoEvening }, tokyoNow, tokyoNow.zoneName);
     expect(formatStatusMeta(meta, "en-US")).toEqual(Some("Done Oct 30"));
   });
 });

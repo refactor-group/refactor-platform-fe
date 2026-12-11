@@ -482,9 +482,10 @@ export namespace EntityApi {
     id: Id
   ) => {
     const deletedUrl = `${baseUrl}/${id}`;
-    const isDeleted = (key: unknown) =>
-      typeof key === "string" &&
-      (key === deletedUrl || key.startsWith(`${deletedUrl}/`));
+    const isDeleted = (key: unknown) => {
+      const url = Array.isArray(key) ? key[0] : key;
+      return typeof url === "string" && (url === deletedUrl || url.startsWith(`${deletedUrl}/`));
+    };
     mutate(isDeleted, undefined, { revalidate: false });
     return mutate((key) => !isDeleted(key) && targetsBaseUrl(key, baseUrl));
   };

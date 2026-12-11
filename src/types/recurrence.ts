@@ -205,6 +205,8 @@ export interface ValidateRecurrenceInput {
   startWeekday: Weekday | null;
   /** User's timezone — `end.until` is parsed against the same wall clock as `start`. */
   timezone: string;
+  /** The day of the month the rule starts on; `start.day` unless the rule's zone differs. */
+  monthDay?: number;
 }
 
 export function validateRecurrence({
@@ -215,6 +217,7 @@ export function validateRecurrence({
   start,
   startWeekday,
   timezone,
+  monthDay = start?.day,
 }: ValidateRecurrenceInput): string | null {
   if (interval < 1) return "Interval must be at least 1.";
   if (end.kind === "count") {
@@ -241,7 +244,7 @@ export function validateRecurrence({
       }
     }
   }
-  if (frequency === Frequency.Monthly && start && start.day > 28) {
+  if (frequency === Frequency.Monthly && monthDay !== undefined && monthDay > 28) {
     return "Monthly sessions can't start on the 29th, 30th or 31st. Pick the 28th or earlier.";
   }
   if (frequencySupportsWeekdays(frequency)) {

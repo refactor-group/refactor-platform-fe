@@ -11,7 +11,10 @@ import { createMockGoal } from "../../../test-utils";
 import { NonMemberIdsProvider } from "@/components/ui/coaching-sessions/non-member-ids-context";
 
 const profile = vi.hoisted(() => ({ zone: "UTC" }));
-vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => profile.zone }));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({
+  useUserTimezone: () => profile.zone,
+  useProfileTimezone: () => profile.zone,
+}));
 
 function Wrapper({ children }: { children: ReactNode }) {
   return <TooltipProvider>{children}</TooltipProvider>;

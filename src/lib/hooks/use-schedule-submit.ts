@@ -17,7 +17,7 @@ import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
 import { CoachingSessionSeriesApi } from "@/lib/api/coaching-session-series";
 import { SessionWrite, sessionWriteFailure } from "@/lib/api/coaching-session-errors";
 import { revalidateEndpointCaches, useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
-import { followingPayload } from "@/lib/move-draft";
+import { type StoredEnd, followingPayload } from "@/lib/move-draft";
 import { seriesPayload, sessionPayload } from "@/lib/schedule-draft";
 import { writeSessionMove } from "@/lib/session-move";
 import type { RepeatChoice } from "@/lib/scheduling";
@@ -59,7 +59,10 @@ export type SessionPlan =
       provider: Option<Provider>;
       repeat: RepeatChoice;
       byWeekdays: Weekday[];
+      /** The display zone, where `byWeekdays` were picked. */
       timezone: string;
+      /** The profile zone, where the backend reads a rule's weekdays. */
+      ruleZone: string;
       moveOther: Option<OtherSessionMove>;
     }
   | ({ kind: "move" } & MovePlan)
@@ -71,6 +74,8 @@ export type SessionPlan =
       byWeekdays: Weekday[];
       end: RecurrenceEnd;
       timezone: string;
+      ruleZone: string;
+      storedEnd: Option<StoredEnd>;
     } & MovePlan);
 
 type MoveOutcome =

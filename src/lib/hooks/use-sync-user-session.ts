@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
 import { UserApi, USERS_BASEURL } from "@/lib/api/users";
 import { useApiSWR } from "@/lib/hooks/use-api-swr";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
+import { type Option, None, Some } from "@/types/option";
 import type { User, UserRole } from "@/types/user";
 
 const rolesFingerprint = (roles: readonly UserRole[] | undefined): string =>
@@ -14,8 +15,8 @@ const rolesFingerprint = (roles: readonly UserRole[] | undefined): string =>
     .join(",");
 
 /**
- * Keeps the persisted auth session's roles in step with the backend, so a
- * promotion or demotion takes effect without a logout. `GET /users/{id}` for
+ * Keeps the persisted auth session's roles and time zone in step with the backend, so a
+ * promotion, demotion or zone change takes effect without a logout. `GET /users/{id}` for
  * the signed-in user returns the complete cross-organization role set; never
  * repoint this at an org-scoped endpoint, which filters `roles` to one org.
  */
@@ -33,15 +34,23 @@ export const useSyncUserSession = () => {
     () => UserApi.get(userId),
     { revalidateOnFocus: true }
   );
+  // A local zone save lands before the next payload; re-reading this one would undo it.
+  const examined = useRef<Option<User>>(None);
+
+  // A later login must examine even a cached payload, since its session came from the login.
+  useEffect(() => {
+    examined.current = None;
+  }, [isLoggedIn, userId]);
 
   useEffect(() => {
     if (!isLoggedIn || !userId || !user) return;
     // Ignore anything that isn't the signed-in user: seeding the session from a
     // placeholder or another user's payload would wipe every membership.
     if (!user.id || user.id !== userId) return;
-    if (rolesFingerprint(user.roles) === rolesFingerprint(userSession?.roles)) {
-      return;
-    }
+    if (examined.current.some && examined.current.val === user) return;
+    examined.current = Some(user);
+    const rolesMatch = rolesFingerprint(user.roles) === rolesFingerprint(userSession?.roles);
+    if (rolesMatch && user.timezone === userSession?.timezone) return;
     syncUserSession(userId, user);
   }, [isLoggedIn, userId, user, userSession, syncUserSession]);
 };

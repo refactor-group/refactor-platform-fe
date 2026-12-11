@@ -1,7 +1,7 @@
 import type { DateTime } from "ts-luxon";
 import { ItemStatus } from "@/types/general";
 import { type Option, Some, None } from "@/types/option";
-import { isOverdue } from "@/lib/actions-due";
+import { dueDayIn, isOverdue } from "@/lib/actions-due";
 
 export type StatusMeta =
   | { kind: "none" }
@@ -28,10 +28,10 @@ function openMeta(status: ItemStatus, dueBy: Option<DateTime>, now: DateTime): S
     : { kind: "due", dueBy: dueBy.val };
 }
 
-/** Dates come back in `now`'s zone, so pass now in the user's profile zone. */
-export function statusMeta(input: StatusMetaInput, now: DateTime): StatusMeta {
-  const dueBy = input.dueBy.some ? Some(input.dueBy.val.setZone(now.zone)) : None;
-  const changedAt = input.statusChangedAt.setZone(now.zone);
+/** Due days come back in `now`'s zone, so pass now in the user's profile zone; `changedAt` is a moment, shown in `displayZone`. */
+export function statusMeta(input: StatusMetaInput, now: DateTime, displayZone: string): StatusMeta {
+  const dueBy = input.dueBy.some ? Some(dueDayIn(input.dueBy.val, now.zoneName)) : None;
+  const changedAt = input.statusChangedAt.setZone(displayZone);
   switch (input.status) {
     case ItemStatus.NotStarted:
     case ItemStatus.InProgress:

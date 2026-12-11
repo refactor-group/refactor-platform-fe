@@ -119,6 +119,8 @@ describe("followingPayload", () => {
         byWeekdays: [Weekday.Thu],
         end: { kind: "count", count: 3 },
         timezone: ZONE,
+        ruleZone: ZONE,
+        storedEnd: None,
       })
     ).toEqual({
       coaching_session_id: "e-18",
@@ -138,6 +140,8 @@ describe("followingPayload", () => {
       byWeekdays: [],
       end: { kind: "until", until: "2026-12-15" },
       timezone: ZONE,
+      ruleZone: ZONE,
+      storedEnd: None,
     });
     expect(payload.recurrence).toEqual({ frequency: Frequency.Monthly, until: "2026-12-16T05:59:59" });
   });
@@ -152,6 +156,8 @@ describe("followingPayload", () => {
       byWeekdays: [],
       end: { kind: "count", count: 3 },
       timezone: ZONE,
+      ruleZone: ZONE,
+      storedEnd: None,
     });
     expect(payload.recurrence).toEqual({ frequency: Frequency.Monthly, interval: 2, count: 3 });
   });

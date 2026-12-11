@@ -23,7 +23,9 @@ import {
 } from "@/components/ui/card-field";
 import { Id } from "@/types/general";
 import { useNonMemberIds } from "@/components/ui/coaching-sessions/non-member-ids-context";
-import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { useProfileTimezone } from "@/lib/hooks/use-user-timezone";
+import { dueDayIn, dueInstantFor } from "@/lib/actions-due";
+import { calendarDayOf } from "@/lib/timezone-utils";
 import { notAMemberText } from "@/lib/api/membership-errors";
 import { cn } from "@/components/lib/utils";
 import { DateTime } from "ts-luxon";
@@ -245,20 +247,20 @@ export function DueDatePicker({
   disabled = false,
 }: DueDatePickerProps) {
   const [open, setOpen] = useState(false);
-  const timezone = useUserTimezone();
-  const due = value.setZone(timezone);
-  const today = DateTime.now().setZone(timezone);
+  const profileZone = useProfileTimezone();
+  const due = dueDayIn(value, profileZone);
+  const today = DateTime.now().setZone(profileZone);
   // The calendar works in browser-local Dates, so carry profile-zone days across by their parts.
-  const dueDay = new Date(due.year, due.month - 1, due.day);
+  const dueDay = calendarDayOf(due);
 
   const formattedDate = due.setLocale(locale).toLocaleString(DateTime.DATE_MED);
 
   const handleSelect = (date: Date | undefined) => {
     if (date) {
       onChange(
-        DateTime.fromObject(
+        dueInstantFor(
           { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() },
-          { zone: timezone }
+          profileZone
         )
       );
       setOpen(false);
@@ -307,7 +309,7 @@ export function DueDatePicker({
         <Calendar
           mode="single"
           selected={dueDay}
-          today={new Date(today.year, today.month - 1, today.day)}
+          today={calendarDayOf(today)}
           // Open on the due date's month, not today's.
           defaultMonth={dueDay}
           onSelect={handleSelect}

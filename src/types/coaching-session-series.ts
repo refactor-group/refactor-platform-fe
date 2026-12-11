@@ -55,6 +55,8 @@ export interface SeriesRecurrence {
   by_weekdays?: Weekday[];
   count: Option<number>;
   until: Option<string>;
+  /** `until` as stored, naive UTC; resent as is when the end date is kept. */
+  until_at: Option<string>;
 }
 
 export interface SeriesRule {
@@ -81,6 +83,25 @@ export interface CoachingSessionSeriesWithSessions extends CoachingSessionSeries
   coaching_sessions: CoachingSession[];
 }
 
+const calendarDay = (at: DateTime, zone: string): number => {
+  const local = at.setZone(zone);
+  return Date.UTC(local.year, local.month - 1, local.day) / 86_400_000;
+};
+
+/** How many calendar days `to`'s date is ahead of `from`'s at the instant `at` (-2 to +2); 0 for an unknown zone. */
+export function dayShift(at: DateTime, from: string, to: string): number {
+  if (!at.setZone(from).isValid || !at.setZone(to).isValid) return 0;
+  return calendarDay(at, to) - calendarDay(at, from);
+}
+
+/** `days`, named in `from`, as they are named in `to` for a slot at the instant `at`. */
+export function weekdaysIn(days: Weekday[], at: DateTime, from: string, to: string): Weekday[] {
+  const shift = dayShift(at, from, to);
+  if (shift === 0) return days;
+  const shifted = new Set(days.map((day) => WEEKDAYS_ORDERED[(WEEKDAYS_ORDERED.indexOf(day) + shift + 7) % 7]));
+  return WEEKDAYS_ORDERED.filter((day) => shifted.has(day));
+}
+
 /**
  * The rule with its weekdays as they fall in `timezone` at the slot `at`. The rule keeps them in
  * its own zone, so a series made in Tokyo on Wednesdays at 9:00 AM repeats on Tuesdays in New
@@ -88,18 +109,9 @@ export interface CoachingSessionSeriesWithSessions extends CoachingSessionSeries
  */
 export function ruleIn(rule: SeriesRule, at: DateTime, timezone: string): SeriesRule {
   const weekdays = rule.recurrence.by_weekdays;
-  const here = at.setZone(timezone);
-  const there = at.setZone(rule.timezone);
-  // An unknown zone name can't be converted, so keep the rule's days.
-  if (!weekdays || !here.isValid || !there.isValid) return rule;
-  // Within a day either way, so a 6 is a -1 across the week's end.
-  const days = (((here.weekday - there.weekday) % 7) + 7) % 7;
-  if (days === 0) return rule;
-  const shifted = new Set(weekdays.map((day) => WEEKDAYS_ORDERED[(WEEKDAYS_ORDERED.indexOf(day) + days) % 7]));
-  return {
-    ...rule,
-    recurrence: { ...rule.recurrence, by_weekdays: WEEKDAYS_ORDERED.filter((day) => shifted.has(day)) },
-  };
+  if (!weekdays) return rule;
+  const by_weekdays = weekdaysIn(weekdays, at, rule.timezone, timezone);
+  return by_weekdays === weekdays ? rule : { ...rule, recurrence: { ...rule.recurrence, by_weekdays } };
 }
 
 function parseSeriesRule(raw: SeriesRuleRaw, timezone: string): SeriesRule {
@@ -125,6 +137,7 @@ function parseSeriesRule(raw: SeriesRuleRaw, timezone: string): SeriesRule {
       // stores it as a naive-UTC end-of-day datetime, so convert it back to the
       // user's local date — inverting `untilDateToUtcDateTime`.
       until: until !== null ? Some(utcDateTimeToUntilDate(until, timezone)) : None,
+      until_at: until !== null ? Some(until) : None,
     },
   };
 }
@@ -171,6 +184,7 @@ export function defaultCoachingSessionSeries(): CoachingSessionSeries {
         interval: 1,
         count: None,
         until: None,
+        until_at: None,
       },
     },
     created_at: now,
