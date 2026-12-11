@@ -135,8 +135,7 @@ test.describe('Time zone chip, browser in Lisbon', () => {
   })
 })
 
-// Cross-browser: WebKit settles menu-close focus differently, and the field must keep it.
-test.describe('User menu time zone row, browser in Lisbon', { tag: '@cross-browser' }, () => {
+test.describe('User menu time zone row, browser in Lisbon', () => {
   test.use({ ...DESKTOP, timezoneId: LISBON })
 
   test('opens the profile with the zone field focused', async ({ page, context }) => {
