@@ -8,7 +8,7 @@ import type {
   PointerEvent,
   ReactNode,
 } from "react";
-import { Check, CircleAlert, TriangleAlert } from "lucide-react";
+import { Check, CircleAlert, type LucideIcon, TriangleAlert } from "lucide-react";
 import { Spinner } from "@/components/ui/spinner";
 import { prefersReducedMotion } from "@/lib/utils/motion";
 import { type Option, None, Some } from "@/types/option";
@@ -31,6 +31,7 @@ export interface ToastAction {
 interface ToastPillProps {
   kind: ToastKind;
   message: string;
+  icon: Option<LucideIcon>;
   durationMs: Option<number>;
   action: Option<ToastAction>;
   cancel: Option<ToastAction>;
@@ -251,6 +252,7 @@ function CountdownRing({
 export function ToastPill({
   kind,
   message,
+  icon,
   durationMs,
   action,
   cancel,
@@ -290,7 +292,7 @@ export function ToastPill({
       onBlur={handleBlur}
       {...handlers}
     >
-      <LeadingIcon kind={kind} />
+      {icon.some ? <icon.val className="h-4 w-4 shrink-0" aria-hidden /> : <LeadingIcon kind={kind} />}
       <span className="min-w-0 line-clamp-2">{message}</span>
       {actionButton(action)}
       {actionButton(cancel)}

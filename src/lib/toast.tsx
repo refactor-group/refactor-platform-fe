@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-react";
 import { toast as sonnerToast } from "sonner";
 import { ToastPill, type ToastAction, type ToastKind } from "@/components/ui/toast-pill";
 import { type Option, None, Some } from "@/types/option";
@@ -13,15 +14,42 @@ export interface ToastOptions {
   duration?: number;
   action?: ToastAction;
   cancel?: ToastAction;
+  /** Replaces the kind's leading icon. */
+  icon?: LucideIcon;
+  /** Runs once when the person closes the toast; never on `toast.dismiss` or a replacement. */
+  onDismiss?: () => void;
+}
+
+interface ShownToast {
+  id: ToastId;
+  kind: ToastKind;
+  onDismiss: () => void;
 }
 
 const DEFAULT_DURATION_MS = 6000;
+const noop = () => {};
 
-let shownIds: ToastId[] = [];
+let shown: ShownToast[] = [];
+const errorListeners = new Set<() => void>();
 
-const forget = (id: ToastId) => {
-  shownIds = shownIds.filter((shown) => shown !== id);
+export function errorToastShowing(): boolean {
+  return shown.some((toast) => toast.kind === "error");
+}
+
+export function subscribeToErrorToasts(listener: () => void): () => void {
+  errorListeners.add(listener);
+  return () => {
+    errorListeners.delete(listener);
+  };
+}
+
+const setShown = (next: ShownToast[]) => {
+  const wasShowingError = errorToastShowing();
+  shown = next;
+  if (errorToastShowing() !== wasShowingError) errorListeners.forEach((listener) => listener());
 };
+
+const without = (id: ToastId) => shown.filter((toast) => toast.id !== id);
 
 const fromOptional = <T,>(value: T | undefined): Option<T> =>
   value === undefined ? None : Some(value);
@@ -33,12 +61,15 @@ const countdownFor = (kind: ToastKind, duration: number | undefined): Option<num
 };
 
 function dismiss(id?: ToastId): void {
-  if (id === undefined) {
-    shownIds = [];
-  } else {
-    forget(id);
-  }
+  setShown(id === undefined ? [] : without(id));
   sonnerToast.dismiss(id);
+}
+
+/** The person closed the toast. */
+function close(id: ToastId): void {
+  const closing = shown.find((toast) => toast.id === id);
+  dismiss(id);
+  closing?.onDismiss();
 }
 
 function show(kind: ToastKind, message: ToastMessage, options: ToastOptions = {}): ToastId {
@@ -47,25 +78,25 @@ function show(kind: ToastKind, message: ToastMessage, options: ToastOptions = {}
       <ToastPill
         kind={kind}
         message={message}
+        icon={fromOptional(options.icon)}
         durationMs={countdownFor(kind, options.duration)}
         action={fromOptional(options.action)}
         cancel={fromOptional(options.cancel)}
-        onDismiss={() => dismiss(toastId)}
+        onDismiss={() => close(toastId)}
       />
     ),
     { id: options.id, duration: Infinity }
   );
-  forget(id);
-  shownIds.push(id);
+  setShown([...without(id), { id, kind, onDismiss: options.onDismiss ?? noop }]);
   return id;
 }
 
 /** Dismisses the newest toast on Escape; returns whether it did. */
 export function handleToastEscape(event: KeyboardEvent): boolean {
-  const newest = shownIds.at(-1);
+  const newest = shown.at(-1);
   // A Radix layer that already handled this Escape calls preventDefault.
   if (event.key !== "Escape" || event.defaultPrevented || newest === undefined) return false;
-  dismiss(newest);
+  close(newest.id);
   return true;
 }
 

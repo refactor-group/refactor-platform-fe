@@ -1,4 +1,5 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
+import { Globe } from "lucide-react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -12,7 +13,7 @@ const { custom, dismiss } = vi.hoisted(() => {
 
 vi.mock("sonner", () => ({ toast: { custom, dismiss } }));
 
-import { handleToastEscape, toast } from "@/lib/toast";
+import { errorToastShowing, handleToastEscape, subscribeToErrorToasts, toast } from "@/lib/toast";
 
 type Factory = (id: string | number) => ReactElement;
 
@@ -20,6 +21,14 @@ function renderLastToast() {
   const factory = custom.mock.calls.at(-1)![0] as Factory;
   return render(factory("rendered-id")).container;
 }
+
+/** Renders the newest toast under the id it was shown with, so its close reaches the record. */
+function renderShownToast() {
+  const factory = custom.mock.calls.at(-1)![0] as Factory;
+  return render(factory(custom.mock.results.at(-1)!.value));
+}
+
+const escape = () => handleToastEscape(new KeyboardEvent("keydown", { key: "Escape" }));
 
 const ringDuration = (container: HTMLElement) =>
   container.querySelector<SVGCircleElement>('[data-slot="toast-ring"]')?.style.animationDuration;
@@ -92,5 +101,62 @@ describe("toast", () => {
       toast("first", { id: "one" });
       expect(handleToastEscape(new KeyboardEvent("keydown", { key: "Enter" }))).toBe(false);
     });
+  });
+  it("renders the given icon in place of the kind's", () => {
+    toast.success("Saved", { icon: Globe });
+    const container = renderLastToast();
+    expect(container.querySelector(".lucide-globe")).not.toBeNull();
+    expect(container.querySelector(".text-toast-check")).toBeNull();
+  });
+
+  describe("onDismiss", () => {
+    it("runs once when the person cancels", () => {
+      const onDismiss = vi.fn();
+      toast("Moved", { id: "moved", cancel: { label: "Keep", onClick: vi.fn() }, onDismiss });
+      renderShownToast();
+      fireEvent.click(screen.getByRole("button", { name: "Keep" }));
+      expect(escape()).toBe(false);
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it("runs once on Escape", () => {
+      const onDismiss = vi.fn();
+      toast("Moved", { id: "moved", onDismiss });
+      expect(escape()).toBe(true);
+      expect(escape()).toBe(false);
+      expect(onDismiss).toHaveBeenCalledTimes(1);
+    });
+
+    it("does not run when code dismisses or replaces the toast", () => {
+      const onDismiss = vi.fn();
+      toast("Moved", { id: "moved", onDismiss });
+      toast("Moved again", { id: "moved" });
+      toast("Moved", { id: "other", onDismiss });
+      toast.dismiss("other");
+      expect(onDismiss).not.toHaveBeenCalled();
+    });
+  });
+
+  it("tracks whether an error toast is showing and notifies only on a change", () => {
+    const listener = vi.fn();
+    const unsubscribe = subscribeToErrorToasts(listener);
+
+    toast.error("Failed", { id: "save" });
+    expect(errorToastShowing()).toBe(true);
+    toast("Moved", { id: "moved" });
+    toast.dismiss("moved");
+    expect(listener).toHaveBeenCalledTimes(1);
+
+    escape();
+    expect(errorToastShowing()).toBe(false);
+    toast.error("Failed", { id: "save" });
+    toast.dismiss("save");
+    expect(errorToastShowing()).toBe(false);
+    toast.error("Failed", { id: "save" });
+    toast.success("Saved", { id: "save" });
+    expect(errorToastShowing()).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(6);
+
+    unsubscribe();
   });
 });
