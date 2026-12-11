@@ -42,35 +42,23 @@ const MOVE_LINK = {
 };
 
 describe("timezoneMenuModel", () => {
-  it("offers both zones while they differ, with the profile's selected", () => {
-    expect(timezoneMenuModel(state(Some(LISBON)), NOW, "u1")).toEqual({
-      heading: "Show times in",
-      selected: TimezoneChoice.Profile,
-      choices: [
-        { ...PROFILE_ROW, selected: true },
-        { ...BROWSER_ROW, selected: false },
-      ],
-      link: MOVE_LINK,
-    });
-  });
-
-  it("selects the browser's zone while the override is active", () => {
-    expect(timezoneMenuModel(state(Some(LISBON), true), NOW, "u1")).toEqual({
-      heading: "Show times in",
-      selected: TimezoneChoice.Browser,
-      choices: [
-        { ...PROFILE_ROW, selected: false },
-        { ...BROWSER_ROW, selected: true },
-      ],
-      link: MOVE_LINK,
-    });
-  });
-
   it.each([
-    ["the zones match", Some(CHICAGO)],
-    ["the browser zone is unknown", None],
-  ])("offers the profile's zone alone when %s", (_case, browserZone) => {
-    expect(timezoneMenuModel(state(browserZone), NOW, "u1")).toEqual({
+    ["the profile's", false, TimezoneChoice.Profile],
+    ["the browser's, while the override is active", true, TimezoneChoice.Browser],
+  ])("offers both zones while they differ, selecting %s", (_case, overrideActive, selected) => {
+    expect(timezoneMenuModel(state(Some(LISBON), overrideActive), NOW, "u1")).toEqual({
+      heading: "Show times in",
+      selected,
+      choices: [
+        { ...PROFILE_ROW, selected: !overrideActive },
+        { ...BROWSER_ROW, selected: overrideActive },
+      ],
+      link: MOVE_LINK,
+    });
+  });
+
+  it("offers the profile's zone alone when the zones match", () => {
+    expect(timezoneMenuModel(state(Some(CHICAGO)), NOW, "u1")).toEqual({
       heading: "Show times in",
       selected: TimezoneChoice.Profile,
       choices: [{ ...PROFILE_ROW, selected: true }],

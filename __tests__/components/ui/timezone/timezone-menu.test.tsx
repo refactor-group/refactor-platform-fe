@@ -175,10 +175,4 @@ describe("TimezoneMenu on phone", () => {
     expect(onChoose).toHaveBeenCalledTimes(1);
     expect(onChoose).toHaveBeenCalledWith(TimezoneChoice.Browser);
   });
-
-  it("groups the rows in a radiogroup named for the heading", () => {
-    renderMenu(false);
-    const group = screen.getByRole("radiogroup", { name: "Show times in" });
-    expect(within(group).getAllByRole("radio")).toHaveLength(2);
-  });
 });

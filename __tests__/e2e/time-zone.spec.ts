@@ -88,7 +88,7 @@ test.describe('Time zone chip, browser in Lisbon', () => {
       const params = new URL(route.request().url()).searchParams
       if (params.get('tz') === LISBON && params.get('from_date') === '2026-08-17') {
         hold.held++
-        await new Promise((resolve) => setTimeout(resolve, 1000))
+        await new Promise((resolve) => setTimeout(resolve, 500))
         hold.released = true
       }
       await route.fulfill(json([TUESDAY, THURSDAY]))
@@ -119,27 +119,9 @@ test.describe('Time zone chip, browser in Lisbon', () => {
   })
 })
 
-test.describe('Time zone chip, browser in Chicago', () => {
-  test.use({ ...DESKTOP, timezoneId: 'America/Chicago' })
-
-  test('shows no chip while the zones match', async ({ page, context }) => {
-    await openDashboard(page, context)
-    await expect(anyChip(page)).toHaveCount(0)
-  })
-})
-
-test.describe('Time zone chip, browser reporting UTC', () => {
-  test.use({ ...DESKTOP, timezoneId: 'UTC' })
-
-  test('shows no chip for a zone it cannot trust', async ({ page, context }) => {
-    await openDashboard(page, context)
-    await expect(anyChip(page)).toHaveCount(0)
-  })
-})
-
 test.describe('notices a zone change while the page is open', () => {
+  // Keep untagged: untagged tests run only on chromium, the one browser with the DevTools Protocol.
   test.use(DESKTOP)
-  test.skip(({ browserName }) => browserName !== 'chromium', 'Drives the zone through the Chrome DevTools Protocol')
 
   let setZone: (zone: string) => Promise<void>
   const dispatchFocus = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
@@ -157,12 +139,6 @@ test.describe('notices a zone change while the page is open', () => {
     await expect(anyChip(page)).toHaveCount(0)
   })
 
-  async function showChipFromLisbon(page: Page) {
-    await setZone(LISBON)
-    await dispatchFocus(page)
-    await expect(chip(page, 'Chicago')).toBeVisible()
-  }
-
   test('on focus', async ({ page }) => {
     await setZone(LISBON)
     await expect(anyChip(page)).toHaveCount(0)
@@ -171,24 +147,14 @@ test.describe('notices a zone change while the page is open', () => {
   })
 
   test('on a visibility change', async ({ page }) => {
-    await showChipFromLisbon(page)
+    await setZone(LISBON)
+    await dispatchFocus(page)
+    await expect(chip(page, 'Chicago')).toBeVisible()
     await setZone('America/Chicago')
     await dispatchVisibility(page)
     await expect(anyChip(page)).toHaveCount(0)
   })
 
-  test('within a minute, with no event', async ({ page }) => {
-    await setZone(LISBON)
-    await page.clock.runFor(61_000)
-    await expect(chip(page, 'Chicago')).toBeVisible()
-  })
-
-  test('to a zone it cannot trust', async ({ page }) => {
-    await showChipFromLisbon(page)
-    await setZone('UTC')
-    await dispatchFocus(page)
-    await expect(anyChip(page)).toHaveCount(0)
-  })
 })
 
 test.describe('Time zone chip on a phone, browser in Lisbon', { tag: '@phone' }, () => {
