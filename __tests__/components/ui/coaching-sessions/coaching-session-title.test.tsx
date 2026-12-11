@@ -1,5 +1,6 @@
 import { render, screen, fireEvent, waitFor } from "@testing-library/react";
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { DateTime, Settings } from "ts-luxon";
 import { Some, None, type Option } from "@/types/option";
 import { CoachingSessionTitle } from "@/components/ui/coaching-sessions/coaching-session-title";
 import { RelationshipKind } from "@/types/coaching-relationship";
@@ -17,6 +18,17 @@ let sessionTitle: Option<string> = None;
 let goalTitle = "";
 let topicBodies: string[] = [];
 let presenceUsers = new Map<string, unknown>();
+let displayZone = "America/Chicago";
+let sessionDate = "2026-06-08T10:00:00.000Z";
+
+vi.mock("@/lib/hooks/use-user-timezone", () => ({
+  useUserTimezone: () => displayZone,
+  useProfileTimezone: () => displayZone,
+}));
+
+vi.mock("@/lib/hooks/use-media-query", () => ({
+  useMediaQuery: () => Some(true),
+}));
 
 vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
   useCurrentCoachingSession: vi.fn(() => ({
@@ -24,7 +36,7 @@ vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
     currentCoachingSession: {
       id: "session-1",
       coaching_relationship_id: "rel-1",
-      date: "2026-06-08T10:00:00.000Z",
+      date: sessionDate,
       duration_minutes: 60,
       title: sessionTitle,
     },
@@ -258,5 +270,52 @@ describe("CoachingSessionTitle — presence", () => {
     render(<CoachingSessionTitle locale="en-US" />);
     expect(dot("Jordan Smith")).toHaveAccessibleName("Offline");
     expect(dot("Alex Chen")).toHaveAccessibleName("Offline");
+  });
+});
+
+describe("CoachingSessionTitle — date, time and zone", () => {
+  const originalNow = Settings.now;
+  // A week before the session: noon, Monday Jun 1 2026, in Chicago.
+  const NOW = DateTime.fromISO("2026-06-01T17:00:00Z").toMillis();
+  const metaLine = () => screen.getByText("Jordan Smith").closest("p") as HTMLElement;
+
+  beforeEach(() => {
+    Settings.now = () => NOW;
+    sessionTitle = None;
+    displayZone = "America/Chicago";
+  });
+
+  afterEach(() => {
+    Settings.now = originalNow;
+    displayZone = "America/Chicago";
+    sessionDate = "2026-06-08T10:00:00.000Z";
+  });
+
+  it("shows no separator and no chip without a usable date", () => {
+    sessionDate = "";
+    render(<CoachingSessionTitle />);
+    expect(metaLine()).not.toHaveTextContent("·");
+    expect(screen.queryByRole("button", { name: /Time zone/ })).toBeNull();
+  });
+
+  it("reserves the chip's height on the meta line below the modal breakpoint", () => {
+    render(<CoachingSessionTitle />);
+    expect(metaLine()).toHaveClass("min-h-11", "modal:min-h-0");
+  });
+
+  it.each([
+    ["America/Chicago", "Scheduled for Jun 8 at 5:00 AM", "Chicago", /CDT|CST/],
+    ["Europe/Lisbon", "Scheduled for Jun 8 at 11:00 AM", "Lisbon", /5:00 AM|Chicago/],
+  ])("reads the time in %s with the chip after it and no abbreviation", (zone, when, city, absent) => {
+    displayZone = zone;
+    render(<CoachingSessionTitle />);
+    const time = screen.getByText(when);
+    const chip = screen.getByRole("button", { name: `Time zone: showing ${city} time` });
+    expect(time).toContainElement(chip);
+    const text = time.firstChild as Node;
+    expect(text.textContent).toBe(when);
+    expect(text.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(chip).toHaveTextContent(`${city} time`);
+    expect(metaLine()).not.toHaveTextContent(absent);
   });
 });

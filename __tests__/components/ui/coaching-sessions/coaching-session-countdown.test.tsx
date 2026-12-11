@@ -26,6 +26,8 @@ vi.mock("@/lib/contexts/coaching-session-cancelled-context", () => ({
   useIsCoachingSessionCancelled: () => cancelled,
 }));
 
+vi.mock("@/lib/hooks/use-media-query", () => ({ useMediaQuery: () => Some(true) }));
+
 vi.mock("@/lib/toast", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
@@ -84,8 +86,8 @@ vi.mock("@/components/ui/coaching-sessions/editor-cache-context", () => ({
 }));
 
 vi.mock("@/lib/providers/auth-store-provider", () => ({
-  useAuthStore: vi.fn((selector: (state: { userSession: { timezone: string } }) => unknown) =>
-    selector({ userSession: { timezone: "America/Chicago" } })
+  useAuthStore: vi.fn((selector: (state: { userSession: { id: string; timezone: string } }) => unknown) =>
+    selector({ userSession: { id: "coach-1", timezone: "America/Chicago" } })
   ),
 }));
 
@@ -184,42 +186,42 @@ describe("CoachingSessionTitle meta line", () => {
     sessionLoaded = true;
   });
 
-  it("says Scheduled for, with no countdown, long before the start", () => {
+  it("says Today, with no countdown, long before the start", () => {
     show(IDLE, "2026-12-03T12:00:00");
-    expect(metaLine()).toHaveTextContent(/Scheduled for Dec 3, 2026/);
+    expect(metaLine()).toHaveTextContent(/Today, Dec 3 at 9:00 AM/);
     expect(screen.queryByRole("timer")).toBeNull();
   });
 
-  it("keeps Scheduled for beside the countdown to the start", () => {
+  it("keeps Today beside the countdown to the start", () => {
     show(UPCOMING, "2026-12-03T14:50:00");
-    expect(metaLine()).toHaveTextContent(/Scheduled for Dec 3, 2026/);
+    expect(metaLine()).toHaveTextContent(/Today, Dec 3 at 9:00 AM/);
     expect(screen.getByRole("timer")).toHaveTextContent("Starts in 10 min");
   });
 
-  it("drops the prefix but keeps the date while running", () => {
+  it("keeps Today and the date while running", () => {
     show(RUNNING, "2026-12-03T15:30:00");
-    expect(metaLine()).toHaveTextContent(/Dec 3, 2026/);
-    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held on/);
+    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toBeInTheDocument();
+    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.getByRole("timer")).toHaveTextContent("30 min left");
   });
 
-  it("drops the prefix in overtime", () => {
+  it("keeps Today and the date in overtime", () => {
     show(OVER, "2026-12-03T16:05:00");
-    expect(metaLine()).toHaveTextContent(/Dec 3, 2026/);
-    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held on/);
+    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toBeInTheDocument();
+    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.getByRole("timer")).toHaveTextContent("5 min over");
   });
 
-  it("says Held on, with no countdown, after the end", () => {
+  it("says Held, with no countdown, after the end", () => {
     show(IDLE, "2026-12-03T16:05:00");
-    expect(metaLine()).toHaveTextContent(/Held on Dec 3, 2026/);
+    expect(metaLine()).toHaveTextContent(/Held Dec 3 at 9:00 AM/);
     expect(screen.queryByRole("timer")).toBeNull();
   });
 
-  it("has no prefix and no countdown inside the window when idle (a canceled session)", () => {
+  it("reads Today, with no countdown, when idle inside the window", () => {
     show(IDLE, "2026-12-03T15:30:00");
-    expect(metaLine()).toHaveTextContent(/Dec 3, 2026/);
-    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held on/);
+    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toBeInTheDocument();
+    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.queryByRole("timer")).toBeNull();
   });
 
@@ -235,7 +237,7 @@ describe("CoachingSessionTitle meta line", () => {
 
   it("puts the date and the countdown on their own lines on phones", () => {
     show(RUNNING, "2026-12-03T15:30:00");
-    const date = screen.getByText(/Dec 3, 2026/);
+    const date = screen.getByText(/Dec 3 at 9:00 AM/);
     expect(date).toHaveClass("basis-full", "sm:basis-auto");
     expect(screen.getByRole("timer").parentElement).toHaveClass("basis-full", "sm:basis-auto");
   });
@@ -245,8 +247,36 @@ describe("CoachingSessionTitle meta line", () => {
     show(IDLE, "2026-12-03T12:00:00");
     expect(metaLine()).toHaveTextContent(/Jordan Smith/);
     expect(metaLine()).toHaveTextContent(/Alex Chen/);
-    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Dec 3, 2026|·/);
+    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Today|Dec 3 at 9:00 AM|·/);
     expect(screen.queryByRole("timer")).toBeNull();
+  });
+});
+
+describe("CoachingSessionTitle meta line timing row on phones", () => {
+  const metaLine = () => screen.getByText("Jordan Smith").closest("p") as HTMLElement;
+  const placeholder = () => metaLine().querySelector("[data-session-timing-placeholder]");
+
+  beforeEach(() => {
+    countdown = { state: IDLE, now: at("2026-12-03T12:00:00") };
+  });
+
+  afterEach(() => {
+    sessionLoaded = true;
+  });
+
+  it("holds the row below sm while the session loads, then swaps in the real row", () => {
+    sessionLoaded = false;
+    const { rerender } = render(<CoachingSessionTitle />);
+    expect(placeholder()).toHaveClass("min-h-11", "basis-full", "sm:hidden");
+    expect(placeholder()).toHaveAttribute("aria-hidden", "true");
+    expect(placeholder()).toBeEmptyDOMElement();
+    expect(metaLine()).not.toHaveTextContent("·");
+
+    sessionLoaded = true;
+    rerender(<CoachingSessionTitle />);
+    expect(placeholder()).toBeNull();
+    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toHaveClass("basis-full", "sm:basis-auto");
+    expect(Array.from(metaLine().querySelectorAll("span")).filter((s) => s.textContent === "·")).toHaveLength(1);
   });
 });
 
@@ -268,7 +298,7 @@ describe("CoachingSessionTitle meta line for a canceled session", () => {
   ])("shows the bare date %s", (_, nowIso) => {
     countdown = { state: IDLE, now: at(nowIso) };
     render(<CoachingSessionTitle />);
-    expect(metaLine()).toHaveTextContent(/Dec 3, 2026/);
-    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held on/);
+    expect(metaLine()).toHaveTextContent(/Dec 3 at 9:00 AM/);
+    expect(metaLine()).not.toHaveTextContent(/Today|Scheduled for|Held/);
   });
 });

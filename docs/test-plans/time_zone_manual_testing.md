@@ -174,6 +174,59 @@ Record in the PR, for each browser, which steps passed without a reload.
 
 ## 13. Part 12: added with the session page
 
+The meta line under a session's title reads `Coach / Coachee · <date and time> <chip>`, with the countdown after it when one runs. The date and time carry no zone abbreviation.
+
+### Case 12.1: the chip, zones matching
+
+Browser zone **America/Chicago**. Open the Morning session as the coach.
+
+**Pass:**
+- Right after the time sits a small chip reading **Chicago time** with a globe and a chevron, on the gray fill. Its screen reader name is "Time zone: showing Chicago time".
+- No "CDT" or "CST" anywhere on the line.
+- Clicking the chip opens **Show times in** with only **Chicago time** (checked, "Your time zone") and **Change my time zone**, which goes to the profile page.
+
+### Case 12.2: the chip, zones differing
+
+Browser zone **Europe/Lisbon**. Open the Morning session.
+
+**Pass:**
+- The chip reads **Chicago time** on the gray fill.
+- Its menu has **Chicago time** (checked), **Lisbon time**, and **Change my time zone to Lisbon**, as on the week grid.
+- Choose **Lisbon time**: the chip reads **Lisbon time** with the brand tint, and the time on the line moves to Lisbon (4:00 PM). Choose **Chicago time** to go back: gray fill, 10:00 AM.
+
+### Case 12.3: the wording
+
+Read each session below with Chicago time showing, then with Lisbon time showing (Lisbon browser zone). The date is never followed by a zone name.
+
+| Session | Reads |
+| --- | --- |
+| Upcoming, later today | `Today, Aug 18 at 2:30 PM` |
+| Upcoming, another day this year | `Scheduled for Aug 20 at 2:30 PM` |
+| Under way (the countdown reads "min left" or "min over") | `Today, Aug 18 at 2:30 PM`, or the date alone (`Aug 17 at 11:30 PM`) when it started on an earlier day |
+| Ended | `Held Aug 11 at 2:30 PM` |
+| Held last year | `Held Aug 11, 2025 at 2:30 PM`: the year follows the date |
+| Canceled | The date alone, with no "Today", "Scheduled for" or "Held" |
+
+**Pass:** each session reads as in the table, in the date and time of the zone showing. "Today" and "this year" follow the zone showing too.
+
+### Case 12.4: a day that differs between the zones
+
+Best run on a Tuesday afternoon in Chicago. Open the Evening session (Tuesday 8:30 PM Chicago, Wednesday 2:30 AM Lisbon), Lisbon browser zone.
+
+**Pass:**
+- With Chicago time showing: `Today, <Tuesday's date> at 8:30 PM`.
+- With Lisbon time showing: `Scheduled for <Wednesday's date> at 2:30 AM`. No "Today", since it is still Tuesday in Lisbon until 6:00 PM Chicago time.
+
+### Case 12.5: phone
+
+Phone at 390×844, Lisbon browser zone. Open the Morning session, then one under way.
+
+**Pass:**
+- The date and time sit on their own line under the names, and the chip stays on that line, right after the time; it never wraps alone onto the next line.
+- When a countdown runs, it takes the line below.
+- Tapping the chip opens the bottom sheet **Show times in**; choosing **Lisbon time** closes it, and the line shows the Lisbon time beside the tinted chip.
+- Dark theme: the chip's fill and tint read clearly beside the muted time.
+
 ## 14. Part 13: added with the user menu
 
 ## 15. Part 14: added with the labels

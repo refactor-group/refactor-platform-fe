@@ -29,7 +29,7 @@ const SESSION = {
   updated_at: '2026-01-01T12:00:00Z',
 }
 
-const DATE_TEXT = 'Dec 3, 2026'
+const DATE_TEXT = 'Dec 3 at 9:00 AM'
 
 const json = (data: unknown) => ({
   status: 200,
@@ -83,7 +83,7 @@ test.describe('Coaching session countdown', () => {
     await openSessionAt(page, '2026-12-03T14:50:00Z')
 
     await expect(timer(page)).toHaveText('Starts in 10 min')
-    await expect(metaLine(page)).toContainText(`Scheduled for ${DATE_TEXT}`)
+    await expect(metaLine(page)).toContainText(`Today, ${DATE_TEXT}`)
     await expect(fill(page)).toHaveCount(0)
   })
 
@@ -101,7 +101,7 @@ test.describe('Coaching session countdown', () => {
     expect(percent).toBeGreaterThan(90)
     expect(percent).toBeLessThan(100)
     await expect(metaLine(page)).not.toContainText('Scheduled for')
-    await expect(metaLine(page)).not.toContainText('Held on')
+    await expect(metaLine(page)).not.toContainText('Held')
 
     await page.clock.runFor(45_000)
     await expect(timer(page)).toHaveText('1 min over')
@@ -109,7 +109,7 @@ test.describe('Coaching session countdown', () => {
     await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(1)
     await expect(fill(page)).toHaveClass(/\bbg-warning\b/)
     expect(await inlineWidth(fill(page))).toBe('100%')
-    await expect(metaLine(page)).not.toContainText('Held on')
+    await expect(metaLine(page)).not.toContainText('Held')
 
     await page.clock.runFor(2 * 60_000)
     await expect(timer(page)).toHaveText('2 min over')
@@ -124,7 +124,7 @@ test.describe('Coaching session countdown', () => {
 
     await page.reload()
 
-    await expect(metaLine(page)).toContainText(`Held on ${DATE_TEXT}`)
+    await expect(metaLine(page)).toContainText(`Held ${DATE_TEXT}`)
     await expect(timer(page)).toHaveCount(0)
     await expect(fill(page)).toHaveCount(0)
   })
@@ -159,7 +159,7 @@ test.describe('Coaching session countdown', () => {
     await openSessionAt(page, '2026-12-03T15:30:00Z')
     await expect(timer(page)).toHaveText('30 min left')
 
-    const date = metaLine(page).locator('span:not(:has(span))', { hasText: DATE_TEXT })
+    const date = metaLine(page).getByText(DATE_TEXT)
     const textCenter = (el: Element) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
       let node = walker.nextNode()
