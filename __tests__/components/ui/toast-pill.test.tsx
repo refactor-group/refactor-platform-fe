@@ -29,6 +29,7 @@ function renderPill(args: RenderArgs = {}) {
     <ToastPill
       kind={args.kind ?? "neutral"}
       message={args.message ?? "Saved"}
+      icon={None}
       durationMs={args.durationMs ?? Some(6000)}
       action={args.action ?? None}
       cancel={args.cancel ?? None}
@@ -213,6 +214,7 @@ describe("ToastPill", () => {
         <ToastPill
           kind="neutral"
           message="Saved"
+          icon={None}
           durationMs={None}
           action={None}
           cancel={None}

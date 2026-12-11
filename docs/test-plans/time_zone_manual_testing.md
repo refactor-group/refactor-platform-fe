@@ -47,6 +47,8 @@ Browser zone **America/Chicago**. Open the dashboard as the coach.
 
 Browser zone **Europe/Lisbon**. Open the dashboard as the coach.
 
+The first visit from Lisbon shows the one-time prompt; answer **Keep** to continue (Part 11 covers it).
+
 ### Case 2.1: the chip
 
 **Pass:**
@@ -170,7 +172,43 @@ Chromium's live zone change is covered by the "notices a zone change while the p
 
 Record in the PR, for each browser, which steps passed without a reload.
 
-## 12. Part 11: added with the prompt
+## 12. Part 11: The one-time prompt
+
+Browser zone **Europe/Lisbon**, the coach's profile in Chicago. Before each case, clear `timezone-display` from localStorage so the pair is unanswered, unless the case says otherwise. The prompt is a toast at the bottom center.
+
+### Case 11.1: first visit
+
+Open the dashboard. Then clear the pair again and open a session page directly by its URL.
+
+**Pass:** on both, the prompt reads **You seem to be on Lisbon time · Showing Chicago time** with a globe, **Switch** and **Keep**, and no countdown ring. It stays until answered.
+
+### Case 11.2: the answers
+
+Answer the prompt in each of these ways, clearing the pair between them:
+
+1. **Switch.** **Pass:** the prompt goes away and the chip reads **Showing Lisbon time**.
+2. **Keep.** **Pass:** the prompt goes away and the chip still reads **Showing Chicago time**.
+3. **Escape.** **Pass:** the prompt goes away; times stay in Chicago.
+4. **A tap on the prompt's text.** **Pass:** the prompt goes away; times stay in Chicago.
+5. **A swipe sideways** on a phone at 390×844. **Pass:** the prompt slides off; times stay in Chicago.
+
+### Case 11.3: never again for that pair
+
+After answering, reload; open a new tab; log out and back in as the coach.
+
+**Pass:** the prompt never shows again. Change the browser zone to **Asia/Tokyo** and reload: the prompt asks again, about **Tokyo time**.
+
+### Case 11.4: where it waits
+
+1. Log out. **Pass:** no prompt on the sign-in page. Sign in: the prompt shows on the dashboard.
+2. With the prompt showing, set DevTools › Network to **Offline** and make a save fail (for example, edit an action), so an error toast shows. **Pass:** the prompt is gone while the error shows. Go back online and dismiss the error: the prompt comes back.
+3. With the prompt showing, open the chip's menu and choose **Chicago time**. **Pass:** the prompt goes away and doesn't come back after a reload.
+
+### Case 11.5: phone
+
+Phone at 390×844.
+
+**Pass:** the prompt reads **You seem to be on Lisbon time** on one line, with **Switch** and **Keep**. Switch moves the chip to **Lisbon time**.
 
 ## 13. Part 12: added with the session page
 
