@@ -1,0 +1,179 @@
+# Test Plan: Manually Testing the Time Zone Display
+
+This plan checks how the app shows times when the browser's zone differs from the profile's: the "Showing … time" chip on the week grid, its "Show times in" menu, switching zones on this device, and scheduling and due dates while the switch is on.
+
+Each part names the PR that delivers it. Parts for later PRs are placeholders until those PRs add them.
+
+Results go in the PR, not in this plan.
+
+## 1. Prerequisites
+
+1. **Backend:** run `main` on `:4000` with email off: `RESEND_API_KEY=` and `SESSION_REMINDER_EMAIL_TEMPLATE_ID=` both blank.
+2. **Frontend:** check out the branch under test and run `npm run dev` on `:3000`.
+3. **Logins** (`PW_*_LOGIN_*` in `.env.local`). Clear cookies and localStorage between logins.
+   - **Coach:** `PW_USER_LOGIN_EMAIL` / `PW_USER_LOGIN_PASSWORD`, profile time zone **America/Chicago**, coaches the coachee below and can schedule sessions.
+   - **Coachee:** coached by the coach. Used to read sessions and due dates from the other side.
+4. **Seed the coach's current organization** relative to the current week (Monday to Sunday in Chicago):
+
+   | Session | When (Chicago) |
+   | --- | --- |
+   | **Evening** | This Tuesday at 8:30 PM, 50 min |
+   | **Morning** | This Thursday at 10:00 AM, 50 min |
+
+   Run on a Tuesday afternoon in Chicago if you can, so the Evening session is still ahead and falls today.
+5. **Emulating the browser's zone:** Chrome DevTools › Sensors › Location › Manage, add a custom location with Timezone ID `Europe/Lisbon` (and later `Asia/Tokyo`, `America/Los_Angeles`, `America/Chicago`), then pick it in Sensors › Location. Or open a Playwright context with that `timezoneId`. Reload after changing it unless the case says not to.
+6. **Expected values:** the table below assumes both zones are on summer time (Lisbon is Chicago + 6 hours). In the weeks when only one has changed clocks (March, late October to early November), Lisbon is Chicago + 5 hours; shift every Lisbon value by an hour.
+
+   | Item | Chicago time | Lisbon time |
+   | --- | --- | --- |
+   | Evening card | Tuesday's column, 8:30 PM | Wednesday's column, 2:30 AM |
+   | Morning card | Thursday's column, 10:00 AM | Thursday's column, 4:00 PM |
+   | Week range | Aug 17 – 23 style, Monday to Sunday in Chicago | The same week, Monday to Sunday in Lisbon |
+   | Today's column | Today in Chicago | Today in Lisbon (the next day once Chicago passes 6:00 PM) |
+   | Now line | At the current Chicago time | At the current Lisbon time |
+   | Subline "N sessions · M today" | Today counted in Chicago | Today counted in Lisbon |
+
+7. **Theme and widths:** Light and Dark; desktop at 1440×900; a phone at 390×844.
+
+## 2. Part 1: Zones match (this PR)
+
+Browser zone **America/Chicago**. Open the dashboard as the coach.
+
+**Pass:**
+- No chip anywhere on the week grid; the header looks as it did before this feature.
+- Every time matches the Chicago column of the table.
+
+## 3. Part 2: Browser in Lisbon (this PR)
+
+Browser zone **Europe/Lisbon**. Open the dashboard as the coach.
+
+### Case 2.1: the chip
+
+**Pass:**
+- On desktop the chip sits after the week's date range, vertically centered on it, reading **Showing Chicago time** with a globe and a chevron, on the gray fill.
+- Its screen reader name is "Time zone: showing Chicago time".
+- Every time on the dashboard matches the Chicago column.
+
+### Case 2.2: the menu
+
+Click the chip.
+
+**Pass:**
+- A dropdown titled **Show times in** opens below the chip, and the chip takes the brand tint while it's open.
+- Rows: **Chicago time** (checked, "Your time zone" with the current Chicago time), **Lisbon time** ("Where you are now" with the current Lisbon time), and a link **Change my time zone to Lisbon**.
+
+### Case 2.3: switching to Lisbon and back
+
+Choose **Lisbon time**.
+
+**Pass:**
+- The menu closes; the chip reads **Showing Lisbon time** and keeps the brand tint.
+- Every time on the dashboard moves at once to the Lisbon column of the table: both cards, Today's column, the now line, the subline, the Today's Briefing panel.
+- No loading state shows: the cards never disappear, the day columns don't blank, and the week doesn't slide.
+
+Open the chip and choose **Chicago time**.
+
+**Pass:** everything returns to the Chicago column, again without a loading state or a slide, and the chip goes back to the gray fill.
+
+### Case 2.4: paging is unchanged
+
+With Lisbon time showing, page to next week and back.
+
+**Pass:** each new week slides in from its side, and loads as it did before this feature. The chip stays and still reads Showing Lisbon time.
+
+## 4. Part 3: Day boundary (this PR)
+
+Browser zone **Europe/Lisbon**, Lisbon time showing. Best run on a Tuesday between 6:00 PM and midnight Chicago time.
+
+**Pass:**
+- The Evening session sits in Wednesday's column at 2:30 AM, not Tuesday's.
+- Today's column is Lisbon's today, which is already Wednesday after 6:00 PM in Chicago.
+- The now line is in Lisbon's today at the current Lisbon time.
+- Switch to Chicago time: the Evening session returns to Tuesday, Today's column to Chicago's today, and the now line with it.
+
+## 5. Part 4: The override ending (this PR)
+
+1. Lisbon time showing. Change the emulated zone to **America/Chicago** and reload.
+   **Pass:** the chip is gone and times are in Chicago. Change back to Lisbon and reload: the chip reads **Showing Chicago time** (the earlier switch to Lisbon doesn't come back).
+2. Choose Lisbon time, then change the emulated zone to **Asia/Tokyo** and reload.
+   **Pass:** the chip reads **Showing Chicago time**, and the menu offers **Tokyo time**, not Lisbon.
+3. Back in Lisbon with Lisbon time showing, open the menu and pick **Chicago time**.
+   **Pass:** the chip returns to the gray fill and stays on Chicago after a reload.
+
+## 6. Part 5: Two tabs, reload, logout (this PR)
+
+1. Open the dashboard in two tabs, Lisbon browser zone. Switch to Lisbon time in the first.
+   **Pass:** the second tab follows to Lisbon time without a reload.
+2. Reload.
+   **Pass:** Lisbon time is still showing.
+3. Log out and back in as the coach.
+   **Pass:** the choice is kept for this person on this device. Log in as the coachee in the same browser: the coachee's choice is their own, not the coach's.
+
+## 7. Part 6: Scheduling under the override, against the real backend (this PR)
+
+Browser zone **Europe/Lisbon**, Lisbon time showing, as the coach. For each case, schedule from **Schedule session**, then read the result back with Lisbon time showing **and** with Chicago time showing.
+
+| Case | Pick in Lisbon | Read back in Lisbon | Read back in Chicago |
+| --- | --- | --- | --- |
+| 6.1 One-off | Next Wednesday, 3:00 PM | Wednesday, 3:00 PM | Wednesday, 9:00 AM |
+| 6.2 Weekly, one day near midnight | Weekly on Tuesday, 1:00 AM | Every Tuesday, 1:00 AM | Every Monday, 7:00 PM; the series' rule says Monday |
+| 6.3 Weekly, two days | Weekly on Monday and Thursday, 10:00 AM | Mondays and Thursdays, 10:00 AM | Mondays and Thursdays, 4:00 AM |
+| 6.4 Biweekly, one day | Every 2 weeks on Wednesday, 4:00 PM | Every other Wednesday, 4:00 PM | Every other Wednesday, 10:00 AM |
+| 6.5 Biweekly, blocked | Every 2 weeks on Monday and Wednesday, 1:00 AM (Monday's falls on Sunday in Chicago, the week before; Wednesday's stays in the same week) | The dialog says "Switch to Chicago time to set this repeat." and Confirm is disabled | |
+| 6.6 Monthly | Monthly on the 28th, 11:00 AM | The 28th, 11:00 AM | The 28th, 5:00 AM |
+| 6.7 End date | Weekly on Friday, 2:00 PM, ending in four weeks | Fridays at 2:00 PM, last one on the picked end date | Fridays at 8:00 AM, last one on the same date |
+
+**Pass:** each session lands on the picked day and time in Lisbon, and the series' rule (as the series view and the emails' rule read) is in Chicago. Cancel each series afterwards.
+
+## 8. Part 7: Due dates under the override (this PR)
+
+Browser zone set as each case says, with that zone's time showing.
+
+1. An action due this Friday (set in Chicago). Read it from **America/Los_Angeles** and from **Europe/Lisbon**.
+   **Pass:** it reads Friday in both.
+2. Pick a due date of next Monday in Los Angeles, then one in Lisbon. Read each back with Chicago time showing.
+   **Pass:** each reads next Monday in Chicago.
+3. An action due today. Around Chicago's midnight, read it in Lisbon (where it's already tomorrow).
+   **Pass:** it turns overdue at Chicago's midnight, not Lisbon's.
+4. Open the Due tab, note its set of actions, switch between Lisbon and Chicago time.
+   **Pass:** the Due tab's set is unchanged.
+
+## 9. Part 8: Browser reporting UTC (this PR)
+
+Firefox with `privacy.resistFingerprinting` on (the browser reports UTC), or a Playwright context with `timezoneId: "UTC"`.
+
+**Pass:** no chip; times are in Chicago.
+
+## 10. Part 9: Phone, Dark, keyboard, screen reader (this PR)
+
+1. Phone at 390×844, Lisbon browser zone.
+   **Pass:** the chip sits on its own line under the title and range, above the subline. Tapping it opens a bottom sheet titled **Show times in**; choosing **Lisbon time** closes the sheet; the Evening session shows at 2:30 AM on Wednesday's agenda.
+2. Dark theme: the chip's fill, the brand tint, the menu and the sheet all read clearly.
+3. Keyboard on desktop: Tab reaches the chip, Enter opens the menu, arrows move between rows, Enter chooses, Escape closes and returns focus to the chip.
+4. Keyboard in the sheet: Tab reaches the selected row, arrow keys move between the two rows, Enter chooses.
+5. Screen reader: the chip reads "Time zone: showing Chicago time", the rows read as radio buttons with their detail, and the sheet as a dialog named "Show times in".
+
+## 11. Part 10: The OS zone changing with the app open (this PR, by hand)
+
+Run each step in Chrome, Firefox and Safari, with the coach's profile in Chicago. Steps run in order.
+
+1. **Window left focused:** open the dashboard with the OS zone in Chicago (no chip). Change the operating system's time zone to Lisbon and don't touch the browser.
+   **Pass:** the chip **Showing Chicago time** appears within about a minute, without a reload.
+2. **Focus:** change the OS zone back to Chicago, switch to another app, then return to the browser window.
+   **Pass:** the chip is gone when the window regains focus.
+3. **Visibility:** with the dashboard in a background tab, change the OS zone to Lisbon, then show the tab.
+   **Pass:** the chip appears when the tab becomes visible.
+4. **Baseline:** reload.
+   **Pass:** the chip is still there (the browser reports the new zone).
+
+Chromium's live zone change is covered by the "notices a zone change while the page is open" cases in `__tests__/e2e/time-zone.spec.ts`, so this pass by hand matters most for Firefox and Safari.
+
+Record in the PR, for each browser, which steps passed without a reload.
+
+## 12. Part 11: added with the prompt
+
+## 13. Part 12: added with the session page
+
+## 14. Part 13: added with the user menu
+
+## 15. Part 14: added with the labels

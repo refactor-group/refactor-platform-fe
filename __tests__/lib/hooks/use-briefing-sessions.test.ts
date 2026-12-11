@@ -63,6 +63,13 @@ describe("useBriefingSessions", () => {
     expect(result.current.isError).toBe(true);
   });
 
+  it("isn't loading while a zone switch refetches with this week's sessions kept up", () => {
+    byWeek[THIS_MONDAY] = { sessions: [fridaySession], isLoading: true, refetching: true, isError: false, refresh };
+    const { result } = renderHook(() => useBriefingSessions());
+    expect(result.current.isLoading).toBe(false);
+    expect(result.current.sessions).toEqual([fridaySession]);
+  });
+
   it("on Thursday, returns only this week's sessions", () => {
     const { result } = renderHook(() => useBriefingSessions());
     expect(result.current.sessions).toEqual([fridaySession]);

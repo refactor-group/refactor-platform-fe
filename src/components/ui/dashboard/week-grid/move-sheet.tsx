@@ -2,11 +2,12 @@
 
 import { useState } from "react";
 import type { DateTime } from "ts-luxon";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { DayCircle } from "@/components/ui/day-circle";
 import { BusyNote } from "@/components/ui/new-session/busy-note";
 import { TimeField } from "@/components/ui/new-session/time-field";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { SheetTitle } from "@/components/ui/sheet";
 import type { MoveChoices } from "@/lib/week-grid/move-choices";
 import { type Option, None, Some } from "@/types/option";
 
@@ -27,16 +28,9 @@ export interface MoveSheetProps {
 export function MoveSheet({ model, onConfirm, onResolve, onClose }: MoveSheetProps) {
   const { shown, openCount } = useShownModel(model);
   return (
-    <Sheet open={model.some} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent
-        side="bottom"
-        aria-describedby={undefined}
-        className="flex max-h-[85vh] flex-col gap-0 rounded-t-card p-0"
-      >
-        <div aria-hidden className="mx-auto mt-2.5 h-1 w-10 shrink-0 rounded-full bg-border" />
-        {shown.some && <MoveSheetBody key={openCount} model={shown.val} onConfirm={onConfirm} onResolve={onResolve} />}
-      </SheetContent>
-    </Sheet>
+    <BottomSheet open={model.some} onClose={onClose} trigger={None}>
+      {shown.some && <MoveSheetBody key={openCount} model={shown.val} onConfirm={onConfirm} onResolve={onResolve} />}
+    </BottomSheet>
   );
 }
 

@@ -90,7 +90,7 @@ vi.mock("@/lib/hooks/use-media-query", () => ({
 
 const toast = vi.fn();
 vi.mock("@/lib/toast", () => ({ toast: (...args: unknown[]) => toast(...args) }));
-vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => TZ }));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => TZ, useProfileTimezone: () => TZ }));
 
 let actionsInput: Record<string, unknown> = {};
 const run = vi.fn();
