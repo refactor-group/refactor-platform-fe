@@ -48,8 +48,13 @@ export function PlaceholderBar({ className }: { className: string }) {
 
 const LABEL_CLASS = "text-label font-medium text-ink-2";
 
-export function BriefingCardLabel({ text }: { text: string }) {
-  return <p className={LABEL_CLASS}>{text}</p>;
+export function BriefingCardLabel({ text, children }: { text: string; children?: ReactNode }) {
+  return (
+    <p className={LABEL_CLASS}>
+      {text}
+      {children}
+    </p>
+  );
 }
 
 /** A label that can take focus when the control holding it inside the card goes away. */

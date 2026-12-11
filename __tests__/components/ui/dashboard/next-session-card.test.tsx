@@ -8,6 +8,8 @@ import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-
 import { type CoachingSessionTopic, TopicStatus } from "@/types/coaching-session-topic";
 import { ActionsDueKind, type ActionsDueSummary } from "@/lib/actions-due";
 import { type Option, Some, None } from "@/types/option";
+import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
+import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
 
 /**
  * Story: "Show the viewer their next session this week at a glance, with a way
@@ -40,6 +42,9 @@ vi.mock("@/lib/hooks/use-actions-due", () => ({
 vi.mock("@/lib/hooks/use-user-timezone", () => ({
   useUserTimezone: () => "America/Chicago",
 }));
+
+const tz = vi.hoisted(() => ({ display: {} as TimezoneDisplayContextValue }));
+vi.mock("@/lib/hooks/use-timezone-display", () => ({ useTimezoneDisplay: () => tz.display }));
 
 import { NextSessionCard } from "@/components/ui/dashboard/next-session-card";
 import { GLANCE_HEADER_CLASS, GLANCE_ROW_CLASS } from "@/components/ui/dashboard/next-session-glance";
@@ -116,6 +121,7 @@ function glanceToggle(): HTMLElement {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  tz.display = mockTimezoneDisplay();
   setAuth();
   setNext({});
   setActionsDue({ kind: ActionsDueKind.None });
@@ -359,5 +365,28 @@ describe("NextSessionCard populated", () => {
     renderCard({ onRefreshNeeded });
 
     expect(onRefreshNeeded).toHaveBeenCalledWith(refresh);
+  });
+});
+
+describe("NextSessionCard zone label", () => {
+  const showLisbon = () => {
+    tz.display = mockTimezoneDisplay({ overrideActive: true, displayZone: "Europe/Lisbon" });
+  };
+
+  it("joins the shown zone to the loaded card's label line while the override is active", () => {
+    showLisbon();
+    setNext({ session: Some(sessionAt("15:05")) });
+    renderCard();
+    expect(screen.getByText("Next session")).toContainElement(screen.getByText("Lisbon time"));
+  });
+
+  it.each([
+    ["the loaded card without the override", () => setNext({ session: Some(sessionAt("15:05")) })],
+    ["the loading card", () => (showLisbon(), setNext({ isLoading: true }))],
+    ["the empty card", () => (showLisbon(), setNext({}))],
+  ])("leaves it off %s", (_, arrange) => {
+    arrange();
+    renderCard();
+    expect(screen.queryByText("Lisbon time")).not.toBeInTheDocument();
   });
 });

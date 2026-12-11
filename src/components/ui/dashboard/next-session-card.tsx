@@ -10,6 +10,7 @@ import { PulsingDot, PulsingDotTone } from "@/components/ui/pulsing-dot";
 import { CardError } from "@/components/ui/errors/card-error";
 import { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
 import { NextSessionCardEmpty } from "@/components/ui/dashboard/next-session-card-empty";
+import { JoinedTimezoneLabel, useOverrideZoneLabel } from "@/components/ui/timezone/timezone-label";
 import {
   BriefingCard,
   BriefingCardLabel,
@@ -163,6 +164,7 @@ function NextSessionBody({
   now: DateTime;
 }) {
   const timezone = useUserTimezone();
+  const zone = useOverrideZoneLabel();
   const start = sessionStartIn(session.date, timezone);
   const urgency = calculateSessionUrgency(session, now);
   const other = otherParticipantInSession(session, viewerId);
@@ -179,7 +181,9 @@ function NextSessionBody({
     <>
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <BriefingCardLabel text="Next session" />
+          <BriefingCardLabel text="Next session">
+            {zone.some && <JoinedTimezoneLabel text={zone.val} />}
+          </BriefingCardLabel>
           <h3 className="mt-2.5 text-subhead leading-[1.12] break-words">{headline}</h3>
         </div>
         {other.some && (

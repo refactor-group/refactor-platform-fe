@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { YourTasksDialog } from "@/components/ui/dashboard/your-tasks-dialog";
 import { TaskWindow } from "@/lib/briefing-window";
 import type { YourTasksDialogModel } from "@/lib/hooks/use-your-tasks-dialog";
@@ -9,10 +9,16 @@ import { changedLabel, goneLine } from "@/lib/your-tasks-copy";
 import { flatRail } from "@/components/ui/step-dialog";
 import type { YourTasksRequest } from "@/lib/stores/your-tasks-dialog-store";
 import { type Option, None, Some } from "@/types/option";
+import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
+import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
 import { CHICAGO, EHAB, OTHER, VIEWER, dueAction } from "../../../lib/your-tasks-fixtures";
 import { actionView, dialogModel, viewport } from "./your-tasks-dialog-fixtures";
 
-const h = vi.hoisted(() => ({ model: { none: true, some: false } as unknown, bodyProps: {} as object }));
+const h = vi.hoisted(() => ({
+  model: { none: true, some: false } as unknown,
+  bodyProps: {} as object,
+  display: {} as TimezoneDisplayContextValue,
+}));
 
 vi.mock("@/lib/hooks/use-your-tasks-dialog", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/hooks/use-your-tasks-dialog")>()),
@@ -22,6 +28,7 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (select: (s: { userId: string }) => unknown) => select({ userId: VIEWER }),
 }));
 vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO }));
+vi.mock("@/lib/hooks/use-timezone-display", () => ({ useTimezoneDisplay: () => h.display }));
 vi.mock("@/components/ui/dashboard/your-tasks-prepare-step", () => ({
   YourTasksPrepareStep: (props: object) => {
     h.bodyProps = props;
@@ -58,6 +65,10 @@ function expectGoneLineInBody(dialog: HTMLElement) {
   expect(footer).not.toContainElement(line);
   expect(within(dialog).queryByRole("button", { name: "Mark reviewed" })).not.toBeInTheDocument();
 }
+
+beforeEach(() => {
+  h.display = mockTimezoneDisplay();
+});
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -251,5 +262,40 @@ describe("YourTasksDialog", () => {
       expect(title.parentElement).toHaveTextContent(/^Your tasks\s*·\s*2 of 5$/);
       expect(screen.getByText("Today · 3 remaining")).toHaveAttribute("aria-live", "polite");
     });
+  });
+});
+
+describe("YourTasksDialog zone label", () => {
+  const PERSON_HEADER = {
+    railHeader: {
+      kind: RailHeaderKind.Person,
+      userId: OTHER,
+      initials: "PR",
+      fullName: "Priya Raman",
+      detail: "Tue, Aug 18 · 4:30 PM",
+    },
+  } as const;
+
+  it.each([
+    ["text", {}, "Today · 3 remaining"],
+    ["person", PERSON_HEADER, "Tue, Aug 18 · 4:30 PM"],
+  ])("follows the %s rail header's line while the override is active", (_, overrides, line) => {
+    viewport(true);
+    h.display = mockTimezoneDisplay({ overrideActive: true, displayZone: "Europe/Lisbon" });
+    renderWith(Some(dialogModel(overrides)));
+    const dialog = screen.getByRole("dialog");
+    const text = within(dialog).getByText(line);
+    const label = within(dialog).getByText("Lisbon time");
+    expect(text.closest("p")).toContainElement(label);
+    expect(text.compareDocumentPosition(label) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it.each([
+    ["text", {}],
+    ["person", PERSON_HEADER],
+  ])("leaves the %s rail header alone without the override", (_, overrides) => {
+    viewport(true);
+    renderWith(Some(dialogModel(overrides)));
+    expect(screen.queryByText("Lisbon time")).not.toBeInTheDocument();
   });
 });

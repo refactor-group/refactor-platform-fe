@@ -343,6 +343,24 @@ fill to `bg-brand`, so in dark mode it is `#7b7ff0` rather than the `primary` `#
   menu is open or the device override is active. Below `modal` the hit area is 44px tall
   around the drawn chip.
 
+### Time zone label
+
+`src/components/ui/timezone/timezone-label.tsx`.
+
+**Rule:** a card or field showing a time in a zone other than the profile's says so. While
+the device override is active, the Next session card's label line, the Your tasks rail header
+(text or person header), and the **Time** line of the New session When step and the phone
+Move sheet end in a middle dot (`text-faint`) and the label. Not the task cards or week grid
+cards: the week grid's chip already says it.
+
+- **`TimezoneLabel`**: a label, not a control. A 12px `Globe` and the text, `inline-flex gap-1
+  text-label text-muted-foreground`, never wrapping inside. `JoinedTimezoneLabel` puts the dot
+  before it so the pair wraps as one piece.
+- **`useOverrideZoneLabel`**: "Lisbon time" while the override is active, else nothing. Every
+  surface reads it.
+- The Repeat step uses the same label under its frequency chips, "Keeps its time in Chicago
+  time" (the profile's zone), while a repeat is chosen under the override.
+
 ### Status chips
 
 `src/components/ui/status/`, `dashboard/week-grid/session-card.tsx`, `errors/card-error.tsx`.
