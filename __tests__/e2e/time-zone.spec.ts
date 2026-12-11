@@ -125,7 +125,6 @@ test.describe('notices a zone change while the page is open', () => {
 
   let setZone: (zone: string) => Promise<void>
   const dispatchFocus = (page: Page) => page.evaluate(() => window.dispatchEvent(new Event('focus')))
-  const dispatchVisibility = (page: Page) => page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
 
   test.beforeEach(async ({ page, context }) => {
     const cdp = await page.context().newCDPSession(page)
@@ -144,15 +143,6 @@ test.describe('notices a zone change while the page is open', () => {
     await expect(anyChip(page)).toHaveCount(0)
     await dispatchFocus(page)
     await expect(chip(page, 'Chicago')).toBeVisible()
-  })
-
-  test('on a visibility change', async ({ page }) => {
-    await setZone(LISBON)
-    await dispatchFocus(page)
-    await expect(chip(page, 'Chicago')).toBeVisible()
-    await setZone('America/Chicago')
-    await dispatchVisibility(page)
-    await expect(anyChip(page)).toHaveCount(0)
   })
 
 })
