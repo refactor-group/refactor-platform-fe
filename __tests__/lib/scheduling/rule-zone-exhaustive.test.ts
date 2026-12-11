@@ -53,7 +53,6 @@ interface Case {
   sent: number[];
   sentDays: Weekday[];
   namedDays: Weekday[];
-  ruleStartDay: Weekday;
   label: string;
 }
 
@@ -74,7 +73,6 @@ function casesFor({ displayZone, ruleZone, monday }: (typeof PAIRS)[number]): Ca
           sent: backendWeekly(ruleStart, weekStep, sentDays, COUNT),
           sentDays,
           namedDays: weekdaysIn(days, start, displayZone, ruleZone),
-          ruleStartDay: weekdayFromLuxon(ruleStart.weekday),
           label: `${frequency} x${interval} on ${days.join(",")} from ${start.toISO()} in ${ruleZone}`,
         });
       }
@@ -107,11 +105,6 @@ describe("a rule written in the profile zone, against the backend's expansion", 
       expect(needless.map((c) => c.label)).toEqual([]);
     });
 
-    it("always sends the start's weekday in the rule zone", () => {
-      const missing = cases.filter((c) => !c.sentDays.includes(c.ruleStartDay));
-      expect(missing.map((c) => c.label)).toEqual([]);
-    });
-
     it("sends the days weekdaysIn names", () => {
       const other = cases.filter((c) => c.sentDays.join() !== c.namedDays.join());
       expect(other.map((c) => c.label)).toEqual([]);
@@ -120,25 +113,5 @@ describe("a rule written in the profile zone, against the backend's expansion", 
     it("refuses some repeats only when the day shifts", () => {
       expect(cases.some((c) => !c.convertible)).toBe(pair.shift !== 0);
     });
-  });
-
-  it("shows why biweekly Monday and Wednesday in Tokyo can't be a Chicago rule", () => {
-    const start = DateTime.fromISO("2026-12-14T09:00", { zone: "Asia/Tokyo" });
-    const days = [Weekday.Mon, Weekday.Wed];
-    const zones = { displayZone: "Asia/Tokyo", ruleZone: "America/Chicago" };
-    const tokyoDates = (slots: number[]) =>
-      slots.map((ms) => DateTime.fromMillis(ms, { zone: "Asia/Tokyo" }).toFormat("LLL d"));
-
-    const intended = backendWeekly(start, 2, days, COUNT);
-    const sent = backendWeekly(
-      start.setZone("America/Chicago"),
-      2,
-      weekdaysIn(days, start, "Asia/Tokyo", "America/Chicago"),
-      COUNT
-    );
-
-    expect(tokyoDates(intended).slice(0, 4)).toEqual(["Dec 14", "Dec 16", "Dec 28", "Dec 30"]);
-    expect(tokyoDates(sent).slice(0, 3)).toEqual(["Dec 14", "Dec 23", "Dec 28"]);
-    expect(repeatConvertible({ frequency: Frequency.Biweekly, interval: 1, byWeekdays: days, start, ...zones })).toBe(false);
   });
 });

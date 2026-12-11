@@ -69,16 +69,13 @@ beforeEach(() => {
 });
 
 describe("useCoachingSessionSeries keyed by zone", () => {
-  it.each([
-    [CHICAGO, LISBON],
-    [LISBON, CHICAGO],
-  ])("reads the end date in each hook's own zone, %s mounted first", async (first, second) => {
+  it("reads the end date in each hook's own zone, over one cache", async () => {
     const wrapper = sharedCache();
-    const one = await mountIn(first, wrapper);
-    const two = await mountIn(second, wrapper);
+    const chicago = await mountIn(CHICAGO, wrapper);
+    const lisbon = await mountIn(LISBON, wrapper);
 
-    const until = { [first]: untilOf(one.result.current.series), [second]: untilOf(two.result.current.series) };
-    expect(until).toEqual({ [CHICAGO]: "2027-01-15", [LISBON]: "2027-01-16" });
+    expect(untilOf(chicago.result.current.series)).toBe("2027-01-15");
+    expect(untilOf(lisbon.result.current.series)).toBe("2027-01-16");
   });
 
   it("revalidates when the series endpoint's caches are invalidated", async () => {

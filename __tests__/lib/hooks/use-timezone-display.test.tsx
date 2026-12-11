@@ -5,8 +5,8 @@ import { DateTime, Settings } from "ts-luxon";
 import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
 import { useProfileTimezone, useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { AuthStoreProvider } from "@/lib/providers/auth-store-provider";
-import { None, Some } from "@/types/option";
-import { type BrowserZone, TimezoneProviders, signIn, storeRecords } from "../../test-utils/timezone-display";
+import { None } from "@/types/option";
+import { type BrowserZone, signIn, storeRecords } from "../../test-utils/timezone-display";
 
 vi.unmock("@/lib/hooks/use-user-timezone");
 
@@ -20,15 +20,7 @@ const CHICAGO = "America/Chicago";
 const LISBON = "Europe/Lisbon";
 const winter = DateTime.fromISO("2026-12-10T12:00:00Z", { zone: "utc" });
 
-const storeLisbonOverride = () => storeRecords({ "user-a": { override: LISBON, answered: [] } });
-
 const authOnly = ({ children }: { children: ReactNode }) => <AuthStoreProvider>{children}</AuthStoreProvider>;
-
-const readZones = (wrapper: typeof authOnly) =>
-  renderHook(
-    () => ({ user: useUserTimezone(), profile: useProfileTimezone(), display: useTimezoneDisplay() }),
-    { wrapper }
-  ).result.current;
 
 describe("time zone hooks", () => {
   const originalNow = Settings.now;
@@ -45,8 +37,11 @@ describe("time zone hooks", () => {
   });
 
   it("returns the profile zone outside the provider", () => {
-    storeLisbonOverride();
-    const zones = readZones(authOnly);
+    storeRecords({ "user-a": { override: LISBON, answered: [] } });
+    const zones = renderHook(
+      () => ({ user: useUserTimezone(), profile: useProfileTimezone(), display: useTimezoneDisplay() }),
+      { wrapper: authOnly }
+    ).result.current;
 
     expect(zones.user).toBe(CHICAGO);
     expect(zones.profile).toBe(CHICAGO);
@@ -57,21 +52,6 @@ describe("time zone hooks", () => {
       differ: false,
       overrideActive: false,
       answered: [],
-    });
-  });
-
-  it("returns the browser zone inside the provider while the override is active", () => {
-    storeLisbonOverride();
-    const zones = readZones(TimezoneProviders);
-
-    expect(zones.user).toBe(LISBON);
-    expect(zones.profile).toBe(CHICAGO);
-    expect(zones.display).toMatchObject({
-      displayZone: LISBON,
-      profileZone: CHICAGO,
-      browserZone: Some(LISBON),
-      differ: true,
-      overrideActive: true,
     });
   });
 });

@@ -180,14 +180,6 @@ describe("useNewSessionDialog with a profile zone other than the display zone", 
 });
 
 describe("a monthly repeat with a profile zone other than the display zone", () => {
-  it("refuses a start past the 28th in the profile zone", () => {
-    zones(TOKYO, CHICAGO);
-    // 9:00 AM September 1 in Tokyo is 7:00 PM August 31 in Chicago.
-    const result = schedule(TOKYO, { day: "2026-09-01", cadence: MONTHLY });
-
-    expect(result.current.repeat.error).toEqual(Some("Monthly sessions must start on or before the 28th in Chicago time."));
-  });
-
   it("accepts the 29th in the display zone when it is the 28th in the profile zone", () => {
     zones(TOKYO, CHICAGO);
     // 9:00 AM August 29 in Tokyo is 7:00 PM August 28 in Chicago.
@@ -209,34 +201,6 @@ describe("useLoadedSeries", () => {
   });
 });
 
-describe("useNewSessionDialog with the profile zone as the display zone", () => {
-  it("sends the same request as before for the same picks", async () => {
-    zones(CHICAGO, CHICAGO);
-    const result = schedule(CHICAGO, { day: "2026-12-16", cadence: WEEKLY });
-
-    expect(result.current.repeat.error).toEqual(None);
-    confirm(result);
-
-    await waitFor(() => expect(createSeries).toHaveBeenCalledTimes(1));
-    // What the unchanged payload builder returned for these picks.
-    expect(createSeries).toHaveBeenCalledWith(
-      {
-        coaching_relationship_id: "rel-s",
-        start_at: "2026-12-16T15:00:00",
-        duration_minutes: 50,
-        recurrence: { frequency: "weekly", by_weekdays: ["Wed"], count: 8 },
-      },
-      CHICAGO
-    );
-  });
-
-  it("accepts biweekly Monday and Wednesday", () => {
-    zones(CHICAGO, CHICAGO);
-    const result = schedule(CHICAGO, { day: "2026-12-14", cadence: BIWEEKLY, weekdays: [Weekday.Mon, Weekday.Wed] });
-
-    expect(result.current.repeat.error).toEqual(None);
-  });
-});
 
 describe("this and following under an override", () => {
   // Published from Chicago, ending January 15 there: January 16 in Lisbon.

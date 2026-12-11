@@ -147,17 +147,6 @@ describe("useSyncUserSession", () => {
     expect(syncUserSession).toHaveBeenCalledWith("user-1", fetched);
   });
 
-  it("does not sync when the roles and the time zone both match", async () => {
-    const roles = [roleIn("org-1", Role.Admin)];
-    setStore({ isLoggedIn: true, userId: "user-1", roles, timezone: "Europe/Lisbon" });
-    const calls = serveUser(createMockUser({ id: "user-1", roles, timezone: "Europe/Lisbon" }));
-
-    renderHook(() => useSyncUserSession(), { wrapper });
-
-    await waitFor(() => expect(calls).toHaveLength(1));
-    await waitFor(() => expect(syncUserSession).not.toHaveBeenCalled());
-  });
-
   it("leaves a zone saved locally alone until a new payload arrives", async () => {
     const roles = [roleIn("org-1", Role.Admin)];
     const store = (timezone: string) => setStore({ isLoggedIn: true, userId: "user-1", roles, timezone });

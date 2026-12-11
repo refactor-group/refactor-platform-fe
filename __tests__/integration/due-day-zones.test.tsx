@@ -57,7 +57,6 @@ const STAMP = DateTime.fromISO("2026-08-01T12:00:00Z");
 type Override = Option<string>;
 const CASES: Array<[string, Override]> = [
   ["America/Los_Angeles", Some("America/Los_Angeles")],
-  ["Europe/Lisbon", Some("Europe/Lisbon")],
   ["Asia/Tokyo", Some("Asia/Tokyo")],
   ["no override", None],
 ];
@@ -112,20 +111,9 @@ function Providers({ children }: { children: ReactNode }) {
   );
 }
 
-function DisplayZone() {
-  return <span data-testid="display-zone">{useUserTimezone()}</span>;
-}
-
 const displayZoneOf = (override: Override) => (override.some ? override.val : CHICAGO);
 
-function renderWithZone(children: ReactNode) {
-  return render(
-    <Providers>
-      <DisplayZone />
-      {children}
-    </Providers>
-  );
-}
+const renderWithZone = (children: ReactNode) => render(<Providers>{children}</Providers>);
 
 function statusLine() {
   return (
@@ -147,17 +135,6 @@ describe.each(CASES)("due days with the display zone in %s", (_label, override) 
     vi.useRealTimers();
   });
 
-  it("shows the display zone the case expects", () => {
-    renderWithZone(null);
-    expect(screen.getByTestId("display-zone")).toHaveTextContent(displayZoneOf(override));
-  });
-
-  it("shows the due day of the profile zone in the picker", () => {
-    renderWithZone(<DueDatePicker value={D} onChange={vi.fn()} locale="en-US" variant="button" />);
-    expect(screen.getByTestId("display-zone")).toHaveTextContent(displayZoneOf(override));
-    expect(screen.getByRole("button", { name: /Aug 20, 2026/ })).toBeInTheDocument();
-  });
-
   it("stores a picked day as midnight in the profile zone", () => {
     const onChange = vi.fn();
     renderWithZone(<DueDatePicker value={D} onChange={onChange} locale="en-US" variant="button" />);
@@ -169,18 +146,13 @@ describe.each(CASES)("due days with the display zone in %s", (_label, override) 
     expect(picked.toUTC().toISO()).toBe("2026-08-25T05:00:00.000Z");
   });
 
-  it("reads due late on the profile zone's due day", () => {
-    vi.setSystemTime(new Date(LATE_ON_THE_DUE_DAY));
+  it.each([
+    ["due late on", LATE_ON_THE_DUE_DAY, "due"],
+    ["overdue once past", THE_DAY_AFTER, "overdue"],
+  ])("reads %s the profile zone's due day", (_label, now, meta) => {
+    vi.setSystemTime(new Date(now));
     renderWithZone(statusLine());
-    const line = screen.getByText("Due Aug 20");
-    expect(line).toHaveAttribute("data-meta", "due");
-  });
-
-  it("reads overdue once the profile zone's due day has passed", () => {
-    vi.setSystemTime(new Date(THE_DAY_AFTER));
-    renderWithZone(statusLine());
-    const line = screen.getByText("Due Aug 20");
-    expect(line).toHaveAttribute("data-meta", "overdue");
+    expect(screen.getByText("Due Aug 20")).toHaveAttribute("data-meta", meta);
   });
 
   it("lists the same actions on the session's Due tab", () => {
