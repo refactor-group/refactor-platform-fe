@@ -6,7 +6,7 @@ export type CountdownState =
   | { kind: "upcoming"; minutes: number }
   | { kind: "running"; minutesLeft: number; elapsed: number }
   | { kind: "over"; minutes: number }
-  // Frozen at the moment everyone left the call.
+  // Frozen at the moment the call ended.
   | { kind: "endedEarly"; minutes: number; elapsed: number }
   | { kind: "endedOver"; minutes: number }
   | { kind: "held" }

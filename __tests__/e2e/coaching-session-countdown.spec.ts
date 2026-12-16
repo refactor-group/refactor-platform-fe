@@ -52,10 +52,15 @@ const recordingFor = (status: string, endedAt?: string, endReason?: string) => (
 
 // The recording the page reads next; tests swap it to end the call.
 let recording: ReturnType<typeof recordingFor> = recordingFor('recording')
+test.beforeEach(() => {
+  recording = recordingFor('recording')
+})
 
 // SSE refetches the recording in the app; a focus event takes the same refetch path.
 async function refetchRecording(page: Page) {
+  const refetched = page.waitForResponse((response) => response.url().endsWith('/meeting_recording'))
   await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await refetched
 }
 
 const respondNow: SessionResponder = (route) => route.fulfill(json(SESSION))
@@ -97,7 +102,6 @@ test.describe('Coaching session countdown', () => {
   test.use({ viewport: DESKTOP })
 
   test.beforeEach(async ({ page, context }) => {
-    recording = recordingFor('recording')
     await setupAuthentication(page, context)
   })
 

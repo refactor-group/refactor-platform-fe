@@ -9,7 +9,8 @@ import { createServer, type Server } from 'node:http'
  * `meeting_recording_updated` SSE → page refetch.
  *
  * Needs a backend with RECALL_AI_BASE_URL pointed at this spec's Recall mock (so no bot is
- * ever created at Recall) and session email off. Env:
+ * ever created at Recall) and session email off. Run it natively: the Docker runner passes
+ * none of this env and can't reach the mock. Env:
  *   LIVE_E2E=1
  *   LIVE_BACKEND_URL      the backend the app under test calls (default http://localhost:4000)
  *   RECALL_MOCK_PORT      the port RECALL_AI_BASE_URL points at (default 4900)
@@ -32,7 +33,7 @@ const API_HEADERS = { 'X-Version': '1.0.0' }
 const isLocalBackend = ['localhost', '127.0.0.1'].includes(new URL(BACKEND).hostname)
 
 test.skip(
-  !process.env.LIVE_E2E || !WEBHOOK_SECRET || !EMAIL || !isLocalBackend,
+  !process.env.LIVE_E2E || !WEBHOOK_SECRET || !EMAIL || !PASSWORD || !isLocalBackend,
   'live end-to-end: set LIVE_E2E=1, RECALL_AI_WEBHOOK_SECRET, the PW_ORG_ADMIN_LOGIN_* creds and a local LIVE_BACKEND_URL'
 )
 test.describe.configure({ mode: 'serial' })
@@ -105,6 +106,10 @@ async function startRecording(request: APIRequestContext, sessionId: string): Pr
       return botId
     })
     .not.toBe('')
+  if (!mockBots.has(botId)) {
+    await request.delete(url, { headers: API_HEADERS })
+    throw new Error(`Bot ${botId} wasn't created at the mock: point RECALL_AI_BASE_URL at :${MOCK_PORT}`)
+  }
   return botId
 }
 

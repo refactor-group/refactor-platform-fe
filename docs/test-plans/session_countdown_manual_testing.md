@@ -8,7 +8,7 @@ The countdown logic and the running-to-overtime switch are also covered by unit 
 
 ## 1. Prerequisites
 
-1. **Backend:** run `main` on `:4000` with email off: `RESEND_API_KEY=` and `SESSION_REMINDER_EMAIL_TEMPLATE_ID=` both blank. No backend branch is needed.
+1. **Backend:** run `main` on `:4000` with email off (`RESEND_API_KEY=` blank). Part 6 also needs a backend that records why the recording bot left (`end_reason`), which isn't on `main` yet: run its branch instead.
 2. **Frontend:** check out the branch under test and run `npm run dev` on `:3000`.
 3. **Logins** (`PW_*_LOGIN_*` in `.env.local`): a coach, and that coach's coachee in a second browser profile or private window.
 4. **Seed sessions** with the New session dialog, relative to when you run each part:
@@ -132,30 +132,36 @@ From Case 4.1, with the page open, have both participants leave the call.
 
 ### Case 6.2: everyone leaves early
 
-Reseed S1. With the page open, have both participants leave the call while S1 still has minutes left.
+Seed a 60-minute session that starts now. With the page open, join with transcription, then have both participants leave the call about 10 minutes in.
 
 **Pass:**
 - The segment reads `Ended N min early`, in the regular text color, with no dot.
 - The divider keeps the fill it had when the call ended.
-- 30 minutes after the call ended, `Held on`, even if that is still inside S1's slot.
+- 30 minutes after the call ended, `Held on`, though the session's slot still has about 20 minutes left.
 
 ### Case 6.3: stopping the recording isn't ending the call
 
-Rejoin with transcription, then stop the recording from the Join menu while the call goes on.
+Reseed S1 and wait until it runs. Join with transcription, then stop the recording from the Join menu while the call goes on.
 
 **Pass:** the countdown keeps running as in Part 3 or 4.
 
 ### Case 6.4: removing the bot isn't ending the call
 
-Rejoin with transcription, then remove the bot from the meeting as the host while the call goes on.
+Reseed S1 and wait until it runs. Join with transcription, then remove the bot from the meeting as the host while the call goes on.
 
 **Pass:** the countdown keeps running as in Part 3 or 4, with the pulsing dot.
 
 ### Case 6.5: a short drop doesn't end the call
 
-Rejoin with transcription. Both participants leave the call and rejoin within a minute.
+Reseed S1 and wait until it runs. Join with transcription. Both participants leave the call and rejoin within a minute.
 
 **Pass:** the bot stays in the call and the countdown keeps running.
+
+### Case 6.6: a call before the start doesn't count
+
+Reseed S1. About 10 minutes before it starts, join with transcription, then have everyone leave. Wait for S1 to start.
+
+**Pass:** at the start, the countdown runs as in Part 3, with the pulsing dot, and never reads `Ended`.
 
 ## 7. Two participants
 
