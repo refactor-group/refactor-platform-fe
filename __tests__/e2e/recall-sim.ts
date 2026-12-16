@@ -37,6 +37,15 @@ const readBody = (req: IncomingMessage) =>
     req.on('end', () => resolve(body))
   })
 
+function sessionIdIn(body: string): string | undefined {
+  try {
+    const sessionId = JSON.parse(body)?.metadata?.coaching_session_id
+    return typeof sessionId === 'string' ? sessionId : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /**
  * Hands out a bot per create and accepts its leave_call. Reading a bot back says "still in
  * call" with no recordings, so nothing settles behind the test's back. Any other bot gets a
@@ -51,8 +60,9 @@ export async function startRecallMock(port: number): Promise<RecallMock> {
     }
     const url = req.url ?? ''
     if (req.method === 'POST' && url === '/api/v1/bot/') {
+      const sessionId = sessionIdIn(await readBody(req))
+      if (sessionId === undefined) return reply(400, {})
       const id = `bot-sim-${randomUUID()}`
-      const sessionId = JSON.parse(await readBody(req))?.metadata?.coaching_session_id ?? ''
       sessionOf.set(id, sessionId)
       return reply(201, { id })
     }
