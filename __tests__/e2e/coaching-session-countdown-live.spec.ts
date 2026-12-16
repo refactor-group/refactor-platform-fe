@@ -12,6 +12,7 @@ import { createServer, type Server } from 'node:http'
  *   LIVE_E2E=1
  *   LIVE_BACKEND_URL      the backend the app under test calls (default http://localhost:4000)
  *   RECALL_MOCK_PORT      the port RECALL_AI_BASE_URL points at (default 4900)
+ *   LIVE_RELATIONSHIP_ID  a relationship the login coaches (default: the dev DB's self-coaching one)
  *   RECALL_AI_WEBHOOK_SECRET, PW_ORG_ADMIN_LOGIN_EMAIL, PW_ORG_ADMIN_LOGIN_PASSWORD
  */
 
@@ -20,8 +21,8 @@ const MOCK_PORT = Number(process.env.RECALL_MOCK_PORT ?? 4900)
 const WEBHOOK_SECRET = process.env.RECALL_AI_WEBHOOK_SECRET ?? ''
 const EMAIL = process.env.PW_ORG_ADMIN_LOGIN_EMAIL ?? ''
 const PASSWORD = process.env.PW_ORG_ADMIN_LOGIN_PASSWORD ?? ''
-// Jim coaches Jim, so no third party is ever involved.
-const RELATIONSHIP_ID = '7adf81aa-23f4-4221-9f82-afb4a5f7512e'
+// The login's relationship with itself as coachee, so no one else is involved.
+const RELATIONSHIP_ID = process.env.LIVE_RELATIONSHIP_ID ?? '7adf81aa-23f4-4221-9f82-afb4a5f7512e'
 const MEETING_URL = 'https://meet.google.com/abc-defg-hij'
 const MINUTE = 60_000
 const API_HEADERS = { 'X-Version': '1.0.0' }
@@ -175,7 +176,7 @@ test('freezes the countdown when everyone leaves the call early', async ({ page 
 
   await joinThenLeaveCall(page.request, sessionId)
 
-  await expect(timer(page)).toHaveText(/^Ended (30|31) min early$/)
+  await expect(timer(page)).toHaveText(/^Ended (29|30) min early$/)
   await expect(liveDot(page)).toHaveCount(0)
   await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
 })

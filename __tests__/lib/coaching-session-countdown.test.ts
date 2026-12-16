@@ -143,6 +143,14 @@ describe("countdownStateAfterCall", () => {
     expect(afterCall("2026-12-03T15:20:00", "2026-12-03T15:50:00")).toEqual({ kind: "held" });
   });
 
+  it("keeps the live countdown when the call ended before the start", () => {
+    expect(afterCall("2026-12-03T14:50:00", "2026-12-03T15:30:00")).toMatchObject({
+      kind: "running",
+      minutesLeft: 30,
+    });
+    expect(afterCall("2026-12-03T14:50:00", "2026-12-03T16:05:00")).toEqual({ kind: "over", minutes: 5 });
+  });
+
   it("shows no overtime to someone who arrived after the end", () => {
     expect(
       afterCall("2026-12-03T16:10:00", "2026-12-03T16:15:00", at("2026-12-03T16:05:00"))

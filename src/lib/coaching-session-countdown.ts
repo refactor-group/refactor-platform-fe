@@ -54,20 +54,24 @@ export function countdownState(
   return { kind: "idle" };
 }
 
-/** The countdown once the call has ended: frozen at `callEndedAt`, then held. */
+/**
+ * The countdown once the call has ended: frozen at `callEndedAt`, then held. A call that
+ * ended while no countdown ran (before the start) leaves the live countdown alone.
+ */
 export function countdownStateAfterCall(
   session: SessionTiming,
   arrivedAt: DateTime,
   callEndedAt: DateTime,
   now: DateTime
 ): CountdownState {
-  if (now >= callEndedAt.plus({ minutes: HELD_AFTER_CALL_MINUTES })) return { kind: "held" };
   const atCallEnd = countdownState(session, arrivedAt, callEndedAt);
-  if (atCallEnd.kind === "running") {
-    return { kind: "endedEarly", minutes: atCallEnd.minutesLeft, elapsed: atCallEnd.elapsed };
+  if (atCallEnd.kind !== "running" && atCallEnd.kind !== "over") {
+    return countdownState(session, arrivedAt, now);
   }
-  if (atCallEnd.kind === "over") return { kind: "endedOver", minutes: atCallEnd.minutes };
-  return { kind: "idle" };
+  if (now >= callEndedAt.plus({ minutes: HELD_AFTER_CALL_MINUTES })) return { kind: "held" };
+  return atCallEnd.kind === "running"
+    ? { kind: "endedEarly", minutes: atCallEnd.minutesLeft, elapsed: atCallEnd.elapsed }
+    : { kind: "endedOver", minutes: atCallEnd.minutes };
 }
 
 export function countdownLabel(state: CountdownState): Option<string> {

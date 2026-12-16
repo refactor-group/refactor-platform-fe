@@ -149,13 +149,13 @@ Rejoin with transcription, then stop the recording from the Join menu while the 
 
 Reseed S1. The coach opens it before the start; the coachee doesn't open it yet.
 
-### Case 6.1: running
+### Case 7.1: running
 
 The coachee opens S1 while it runs.
 
 **Pass:** both see the same minutes left (allowing 15 seconds) and the same divider fill.
 
-### Case 6.2: overtime is per viewer
+### Case 7.2: overtime is per viewer
 
 Both stay on the page past the end. Then the coachee reloads.
 
@@ -179,7 +179,7 @@ With the profile zone differing from the machine's (Prerequisite 5), run Case 3.
 
 ## 10. Phone and Dark
 
-### Case 9.1: phone
+### Case 10.1: phone
 
 At 360×740, run Cases 2.2, 3.2 and 4.1.
 
@@ -188,7 +188,7 @@ At 360×740, run Cases 2.2, 3.2 and 4.1.
 - The date isn't cut off, and the divider fills as on desktop.
 - No horizontal scroll.
 
-### Case 9.2: Dark
+### Case 10.2: Dark
 
 Run Cases 3.2 and 4.1 in Dark.
 
