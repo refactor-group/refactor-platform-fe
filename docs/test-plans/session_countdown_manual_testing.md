@@ -4,20 +4,24 @@ This plan checks the countdown on the coaching session page: the segment after t
 
 Results go in the PR, not in this plan.
 
-The countdown logic and the running-to-overtime switch are also covered by unit tests and a mocked Playwright spec. This plan is the real-browser pass on top of them: real time, a real backend, two participants, a phone, Dark, and a screen reader.
+The countdown logic and the running-to-overtime switch are also covered by unit tests and a mocked Playwright spec. This plan is the real-browser pass on top of them: real time, a real backend, two participants, a phone, Dark, and a screen reader. Part 6 ends real calls; Part 7 runs every reason the recording bot can leave for through the Recall simulator (`npm run recall-sim`).
 
 ## 1. Prerequisites
 
-1. **Backend:** run `main` on `:4000` with email off (`RESEND_API_KEY=` blank). Part 6 also needs a backend that records why the recording bot left (`end_reason`), which isn't on `main` yet: run its branch instead.
+1. **Backend:** run `main` on `:4000` with email off (`RESEND_API_KEY=` blank). Parts 6 and 7 need a backend that records why the recording bot left (`end_reason`), which isn't on `main` yet: run its branch instead.
+   - Part 6 uses real Recall: the backend's usual `RECALL_AI_*` settings, and a Google Meet link on the session.
+   - Part 7 uses the Recall simulator instead: start the backend with `RECALL_AI_BASE_URL=http://localhost:4900`, then run `RECALL_AI_WEBHOOK_SECRET=<the backend's secret> npm run recall-sim` in the frontend checkout. No bot reaches Recall.
 2. **Frontend:** check out the branch under test and run `npm run dev` on `:3000`.
 3. **Logins** (`PW_*_LOGIN_*` in `.env.local`): a coach, and that coach's coachee in a second browser profile or private window.
 4. **Seed sessions** with the New session dialog, relative to when you run each part:
 
    | Session | Start | Duration | For |
    | --- | --- | --- | --- |
-   | **S1** | About 25 minutes from now | 10 minutes (type it) | Parts 2 to 7 |
+   | **S1** | About 25 minutes from now | 10 minutes (type it) | Parts 2 to 6, 8 |
    | **S2** | Any time later today | 30 minutes | Part 5 (switching sessions) |
-   | **S3** | Any time, then cancel it from the week grid's card menu | 30 minutes | Part 8 |
+   | **S3** | Any time, then cancel it from the week grid's card menu | 30 minutes | Part 9 |
+
+   | **S4** | Now | 60 minutes | Part 7 (simulated end reasons) |
 
    S1 runs through every state in about 45 minutes. Reseed it to repeat a part.
 5. **Time zone:** set the profile time zone to one that differs from the machine's, for example profile America/Chicago and OS Europe/London.
@@ -116,11 +120,13 @@ Close S1's page. Open it fresh after its end.
 
 **Pass:** `Held on`, no segment, plain gray divider.
 
-## 6. When the call ends
+## 6. When the call ends (real call)
 
-These need S1 joined with transcription on, so the recording bot is in the call, and a backend that records why the bot left. The bot waits a few minutes after everyone else has left before it leaves; only then, or when the host ends the meeting for everyone, does the page treat the call as ended.
+Join S1 with transcription on, so Recall's bot is in the call. The bot waits a few minutes after everyone else leaves before it leaves itself; only then, or when the host ends the call for everyone, does the page treat the call as ended.
 
-### Case 6.1: everyone leaves in overtime
+To see why the bot left, open DevTools › Network and read `end_reason` in the latest `meeting_recording` response.
+
+### Case 6.1: everyone leaves in overtime (`everyone_left`)
 
 From Case 4.1, with the page open, have both participants leave the call.
 
@@ -129,8 +135,9 @@ From Case 4.1, with the page open, have both participants leave the call.
 - The divider keeps its full warning fill.
 - The number stops counting. The date still has no prefix.
 - 30 minutes after the call ended, the line reads `Held on <date and time>`, with no segment and a plain gray divider.
+- `end_reason` is `everyone_left`.
 
-### Case 6.2: everyone leaves early
+### Case 6.2: everyone leaves early (`everyone_left`)
 
 Seed a 60-minute session that starts now. With the page open, join with transcription, then have both participants leave the call about 10 minutes in.
 
@@ -139,41 +146,78 @@ Seed a 60-minute session that starts now. With the page open, join with transcri
 - The divider keeps the fill it had when the call ended.
 - 30 minutes after the call ended, `Held on`, though the session's slot still has about 20 minutes left.
 
-### Case 6.3: stopping the recording isn't ending the call
+### Case 6.3: the host ends the call for everyone (`host_ended`)
+
+Reseed S1 and wait until it runs. Join with transcription, then the host chooses End call for everyone.
+
+**Pass:** within seconds, `Ended N min early` with no dot, frozen at the minute the call ended. `end_reason` is `host_ended`.
+
+### Case 6.4: stopping the recording isn't ending the call (`stopped`)
 
 Reseed S1 and wait until it runs. Join with transcription, then stop the recording from the Join menu while the call goes on.
 
-**Pass:** the countdown keeps running as in Part 3 or 4.
+**Pass:** the countdown keeps running as in Part 3 or 4. The recording is `cancelled` with `end_reason` `stopped`.
 
-### Case 6.4: removing the bot isn't ending the call
+### Case 6.5: removing the bot isn't ending the call (`removed_by_host`)
 
 Reseed S1 and wait until it runs. Join with transcription, then remove the bot from the meeting as the host while the call goes on.
 
-**Pass:** the countdown keeps running as in Part 3 or 4, with the pulsing dot.
+**Pass:** the countdown keeps running as in Part 3 or 4, with the pulsing dot. `end_reason` is `removed_by_host`.
 
-### Case 6.5: a short drop doesn't end the call
+### Case 6.6: a short drop doesn't end the call
 
 Reseed S1 and wait until it runs. Join with transcription. Both participants leave the call and rejoin within a minute.
 
-**Pass:** the bot stays in the call and the countdown keeps running.
+**Pass:** the bot stays in the call, the countdown keeps running, and `end_reason` stays null.
 
-### Case 6.6: a call before the start doesn't count
+### Case 6.7: a call before the start doesn't count
 
 Reseed S1. About 10 minutes before it starts, join with transcription, then have everyone leave. Wait for S1 to start.
 
 **Pass:** at the start, the countdown runs as in Part 3, with the pulsing dot, and never reads `Ended`.
 
-## 7. Two participants
+### Case 6.8: no one joins (`no_one_joined`, about 20 minutes)
+
+Seed a 60-minute session that starts now. Start transcription from the Join menu, but have no one join the call. Wait for the bot to give up (Recall's no-one-joined wait, 20 minutes by default).
+
+**Pass:** the countdown keeps running, with the pulsing dot. `end_reason` is `no_one_joined`.
+
+## 7. Every end reason (simulated)
+
+Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4's page open as the coach, choose Join › with transcription (the bot is created at the simulator), then in the simulator type `join <S4's page URL>`, then the row's command. To run the next row, start transcription again; if the Join menu won't start a new one, seed another session like S4.
+
+| Case | Simulator command | Pass |
+| --- | --- | --- |
+| 7.1 | `end <url> everyone_left` | `Ended N min early`, no dot; `Held on` 30 minutes after the time shown in `ended_at` |
+| 7.2 | `end <url> host_ended` | `Ended N min early`, no dot |
+| 7.3 | `end <url> removed_by_host` | Countdown keeps running, with the dot |
+| 7.4 | `end <url> no_one_joined` | Countdown keeps running, with the dot |
+| 7.5 | `end <url> inactivity` | Countdown keeps running, with the dot |
+| 7.6 | `end <url> time_limit` | Countdown keeps running, with the dot |
+| 7.7 | none: stop the recording from the Join menu | Countdown keeps running; recording `cancelled`, `end_reason` `stopped` |
+| 7.8 | `end <url> other` | Countdown keeps running, with the dot |
+
+**Pass for every row:**
+- `end_reason` in the `meeting_recording` response matches the row (for 7.8, `other`), and the page updated without a reload.
+- No error toast, and the Join button and transcript indicator still work.
+
+### Case 7.9: overtime with each freezing reason
+
+Seed a 10-minute session that starts now and keep its page open past the end, as in Case 4.1. Six or more minutes past the end, run 7.1's steps; the backend dates `everyone_left` back by the bot's wait (up to 5 minutes), so an earlier run reads `early`. Then repeat with a fresh session for 7.2, which isn't dated back.
+
+**Pass:** `Ended N min over` in the warning color, with no dot, and a full warning-colored divider. For `everyone_left`, N counts to when the last person left: the bot's wait isn't counted.
+
+## 8. Two participants
 
 Reseed S1. The coach opens it before the start; the coachee doesn't open it yet.
 
-### Case 7.1: running
+### Case 8.1: running
 
 The coachee opens S1 while it runs.
 
 **Pass:** both see the same minutes left (allowing 15 seconds) and the same divider fill.
 
-### Case 7.2: overtime is per viewer
+### Case 8.2: overtime is per viewer
 
 Both stay on the page past the end. Then the coachee reloads.
 
@@ -181,13 +225,13 @@ Both stay on the page past the end. Then the coachee reloads.
 - Both see overtime until the reload.
 - After the reload, the coachee sees `Held on`; the coach still sees overtime.
 
-## 8. Canceled session
+## 9. Canceled session
 
 Open S3's page.
 
 **Pass:** no countdown segment and a plain gray divider, whatever the time.
 
-## 9. Time zone
+## 10. Time zone
 
 With the profile zone differing from the machine's (Prerequisite 5), run Case 3.1 again.
 
@@ -195,9 +239,9 @@ With the profile zone differing from the machine's (Prerequisite 5), run Case 3.
 - The date shows the profile zone, as before.
 - The countdown starts at the session's real start, not shifted by the zone difference.
 
-## 10. Phone and Dark
+## 11. Phone and Dark
 
-### Case 10.1: phone
+### Case 11.1: phone
 
 At 360×740, run Cases 2.2, 3.2 and 4.1.
 
@@ -206,13 +250,13 @@ At 360×740, run Cases 2.2, 3.2 and 4.1.
 - The date isn't cut off, and the divider fills as on desktop.
 - No horizontal scroll.
 
-### Case 10.2: Dark
+### Case 11.2: Dark
 
 Run Cases 3.2 and 4.1 in Dark.
 
 **Pass:** the countdown text, the live dot, the accent fill and the warning color all read clearly against the dark background.
 
-## 11. Screen reader
+## 12. Screen reader
 
 With VoiceOver (macOS) on, move to the countdown while S1 runs.
 

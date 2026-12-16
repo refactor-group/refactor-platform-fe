@@ -1,6 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { createHmac, randomUUID } from 'node:crypto'
-import { createServer, type Server } from 'node:http'
+import { botJoined, botLeft, isLocalUrl, startRecallMock, type RecallMock } from './recall-sim'
 
 /**
  * Live end-to-end: the countdown freezes when Recall reports that the call ended, and keeps
@@ -30,7 +29,7 @@ const MINUTE = 60_000
 const API_HEADERS = { 'X-Version': '1.0.0' }
 
 // Never a shared backend: this spec writes sessions and signs webhooks.
-const isLocalBackend = ['localhost', '127.0.0.1'].includes(new URL(BACKEND).hostname)
+const isLocalBackend = isLocalUrl(BACKEND)
 
 test.skip(
   !process.env.LIVE_E2E || !WEBHOOK_SECRET || !EMAIL || !PASSWORD || !isLocalBackend,
@@ -39,31 +38,11 @@ test.skip(
 test.describe.configure({ mode: 'serial' })
 test.use({ viewport: { width: 1280, height: 800 } })
 
-// Stands in for Recall. bot.done makes the backend read the bot back; "still in call" with no
-// recordings leaves ours processing, with the end reason bot.call_ended wrote. Anything else gets a 500, which the stall sweep leaves
-// alone (a 404 would fail other recordings in the dev DB).
-const mockBots = new Set<string>()
-let recallMock: Server
+let recall: RecallMock
 test.beforeAll(async () => {
-  recallMock = createServer((req, res) => {
-    const reply = (status: number, body: unknown) => {
-      res.writeHead(status, { 'content-type': 'application/json' })
-      res.end(JSON.stringify(body))
-    }
-    if (req.method === 'POST' && req.url === '/api/v1/bot/') {
-      const id = `bot-countdown-${randomUUID()}`
-      mockBots.add(id)
-      return reply(201, { id })
-    }
-    const botId = req.method === 'GET' ? req.url?.match(/^\/api\/v1\/bot\/([^/]+)\/$/)?.[1] : undefined
-    if (botId && mockBots.has(botId)) {
-      return reply(200, { id: botId, status_changes: [{ code: 'in_call_recording' }], recordings: [] })
-    }
-    reply(500, {})
-  })
-  await new Promise<void>((resolve) => recallMock.listen(MOCK_PORT, '127.0.0.1', resolve))
+  recall = await startRecallMock(MOCK_PORT)
 })
-test.afterAll(() => recallMock.close())
+test.afterAll(() => recall.close())
 
 const naiveUtc = (ms: number) => new Date(ms).toISOString().slice(0, 19)
 
@@ -106,52 +85,22 @@ async function startRecording(request: APIRequestContext, sessionId: string): Pr
       return botId
     })
     .not.toBe('')
-  if (!mockBots.has(botId)) {
+  if (!recall.has(botId)) {
     await request.delete(url, { headers: API_HEADERS })
     throw new Error(`Bot ${botId} wasn't created at the mock: point RECALL_AI_BASE_URL at :${MOCK_PORT}`)
   }
   return botId
 }
 
-// Signs the way Recall's Svix does: v1 HMAC-SHA256 over "id.timestamp.body".
-type BotStatus = { code: string; sub_code: string }
-
-async function sendBotEvent(
+// The backend dates everyone_left back by the bot's wait; host_ended not.
+async function joinThenBotLeaves(
   request: APIRequestContext,
-  event: string,
-  botId: string,
-  status?: BotStatus
+  sessionId: string,
+  reason: Parameters<typeof botLeft>[3]
 ) {
-  const data = status
-    ? { data: { ...status, updated_at: new Date().toISOString() }, bot: { id: botId, metadata: {} } }
-    : { bot: { id: botId } }
-  const body = JSON.stringify({ event, data })
-  const id = `msg_${randomUUID()}`
-  const timestamp = Math.floor(Date.now() / 1000).toString()
-  const key = Buffer.from(WEBHOOK_SECRET.replace(/^whsec_/, ''), 'base64')
-  const signature = createHmac('sha256', key).update(`${id}.${timestamp}.${body}`).digest('base64')
-  const response = await request.post(`${BACKEND}/webhooks/recall_ai`, {
-    headers: {
-      'content-type': 'application/json',
-      'svix-id': id,
-      'svix-timestamp': timestamp,
-      'svix-signature': `v1,${signature}`,
-    },
-    data: body,
-  })
-  expect(response.status()).toBe(200)
-}
-
-// Recall's sub_codes. The backend dates everyone_left back by the bot's wait; host_ended not.
-const EVERYONE_LEFT = 'timeout_exceeded_everyone_left'
-const HOST_ENDED = 'call_ended_by_host'
-const KICKED = 'bot_kicked_from_call'
-
-async function joinThenBotLeaves(request: APIRequestContext, sessionId: string, subCode: string) {
   const botId = await startRecording(request, sessionId)
-  await sendBotEvent(request, 'bot.in_call_recording', botId)
-  await sendBotEvent(request, 'bot.call_ended', botId, { code: 'call_ended', sub_code: subCode })
-  await sendBotEvent(request, 'bot.done', botId)
+  await botJoined(BACKEND, WEBHOOK_SECRET, botId)
+  await botLeft(BACKEND, WEBHOOK_SECRET, botId, reason)
 }
 
 const timer = (page: Page) => page.getByRole('timer')
@@ -177,7 +126,7 @@ test('freezes the overtime when the host ends the call, then shows it held', asy
 
   // Real waiting: the backend stamps ended_at with its own clock.
   await expect(timer(page)).toHaveText('1 min over', { timeout: 3 * MINUTE })
-  await joinThenBotLeaves(page.request, sessionId, HOST_ENDED)
+  await joinThenBotLeaves(page.request, sessionId, 'host_ended')
 
   await expect(timer(page)).toHaveText('Ended 1 min over')
   await expect(liveDot(page)).toHaveCount(0)
@@ -196,7 +145,7 @@ test('freezes the countdown when everyone leaves the call early', async ({ page 
   await page.goto(`/coaching-sessions/${sessionId}`)
   await expect(timer(page)).toHaveText(/^\d+ min left$/)
 
-  await joinThenBotLeaves(page.request, sessionId, EVERYONE_LEFT)
+  await joinThenBotLeaves(page.request, sessionId, 'everyone_left')
 
   await expect(timer(page)).toHaveText(/^Ended \d+ min early$/)
   await expect(liveDot(page)).toHaveCount(0)
@@ -215,7 +164,7 @@ test('keeps counting down when the host removes the bot', async ({ page }) => {
       response.url().endsWith('/meeting_recording') &&
       (await response.text()).includes('"removed_by_host"')
   )
-  await joinThenBotLeaves(page.request, sessionId, KICKED)
+  await joinThenBotLeaves(page.request, sessionId, 'removed_by_host')
   await pageReadRemoval
 
   await expect(timer(page)).toHaveText(/^\d+ min left$/)
