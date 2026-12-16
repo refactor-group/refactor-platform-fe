@@ -26,9 +26,12 @@ const MEETING_URL = 'https://meet.google.com/abc-defg-hij'
 const MINUTE = 60_000
 const API_HEADERS = { 'X-Version': '1.0.0' }
 
+// Never a shared backend: this spec writes sessions and signs webhooks.
+const isLocalBackend = ['localhost', '127.0.0.1'].includes(new URL(BACKEND).hostname)
+
 test.skip(
-  !process.env.LIVE_E2E || !WEBHOOK_SECRET || !EMAIL,
-  'live end-to-end: set LIVE_E2E=1, RECALL_AI_WEBHOOK_SECRET and the PW_ORG_ADMIN_LOGIN_* creds'
+  !process.env.LIVE_E2E || !WEBHOOK_SECRET || !EMAIL || !isLocalBackend,
+  'live end-to-end: set LIVE_E2E=1, RECALL_AI_WEBHOOK_SECRET, the PW_ORG_ADMIN_LOGIN_* creds and a local LIVE_BACKEND_URL'
 )
 test.describe.configure({ mode: 'serial' })
 test.use({ viewport: { width: 1280, height: 800 } })
@@ -55,7 +58,7 @@ test.beforeAll(async () => {
     }
     reply(500, {})
   })
-  await new Promise<void>((resolve) => recallMock.listen(MOCK_PORT, resolve))
+  await new Promise<void>((resolve) => recallMock.listen(MOCK_PORT, '127.0.0.1', resolve))
 })
 test.afterAll(() => recallMock.close())
 
