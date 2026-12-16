@@ -1,5 +1,5 @@
 import { test, expect, type APIRequestContext, type Page } from '@playwright/test'
-import { botJoined, botLeft, isLocalUrl, startRecallMock, type RecallMock } from './recall-sim'
+import { botJoined, botLeft, isLocalUrl, startRecallMock, SUB_CODE_FOR, type RecallMock } from './recall-sim'
 
 /**
  * Live end-to-end: the countdown freezes when Recall reports that the call ended, and keeps
@@ -139,34 +139,41 @@ test('freezes the overtime when the host ends the call, then shows it held', asy
   await expect(fill(page)).toHaveCount(0)
 })
 
-test('freezes the countdown when everyone leaves the call early', async ({ page }) => {
-  await login(page)
-  sessionId = await createSession(page.request, Date.now() - 30 * MINUTE)
-  await page.goto(`/coaching-sessions/${sessionId}`)
-  await expect(timer(page)).toHaveText(/^\d+ min left$/)
+// Every reason the bot can leave for: only the call itself ending freezes the countdown.
+const FREEZES = new Set(['everyone_left', 'host_ended'])
+const REASONS = [...Object.keys(SUB_CODE_FOR), 'stopped'] as Array<keyof typeof SUB_CODE_FOR | 'stopped'>
 
-  await joinThenBotLeaves(page.request, sessionId, 'everyone_left')
+for (const reason of REASONS) {
+  test(`${FREEZES.has(reason) ? 'freezes' : 'keeps counting'} when the bot leaves: ${reason}`, async ({ page }) => {
+    await login(page)
+    sessionId = await createSession(page.request, Date.now() - 30 * MINUTE)
+    await page.goto(`/coaching-sessions/${sessionId}`)
+    await expect(timer(page)).toHaveText(/^\d+ min left$/)
 
-  await expect(timer(page)).toHaveText(/^Ended \d+ min early$/)
-  await expect(liveDot(page)).toHaveCount(0)
-  await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
-})
+    // The page must have read the reason before we check what it shows.
+    const pageReadReason = page.waitForResponse(
+      async (response) =>
+        response.url().endsWith('/meeting_recording') &&
+        (await response.text()).includes(`"end_reason":"${reason}"`)
+    )
+    const botId = await startRecording(page.request, sessionId)
+    await botJoined(BACKEND, WEBHOOK_SECRET, botId)
+    if (reason === 'stopped') {
+      await page.request.delete(`${BACKEND}/coaching_sessions/${sessionId}/meeting_recording`, {
+        headers: API_HEADERS,
+      })
+    } else {
+      await botLeft(BACKEND, WEBHOOK_SECRET, botId, reason)
+    }
+    await pageReadReason
 
-test('keeps counting down when the host removes the bot', async ({ page }) => {
-  await login(page)
-  sessionId = await createSession(page.request, Date.now() - 30 * MINUTE)
-  await page.goto(`/coaching-sessions/${sessionId}`)
-  await expect(timer(page)).toHaveText(/^\d+ min left$/)
-
-  // The page must have read the removal before we check that nothing froze.
-  const pageReadRemoval = page.waitForResponse(
-    async (response) =>
-      response.url().endsWith('/meeting_recording') &&
-      (await response.text()).includes('"removed_by_host"')
-  )
-  await joinThenBotLeaves(page.request, sessionId, 'removed_by_host')
-  await pageReadRemoval
-
-  await expect(timer(page)).toHaveText(/^\d+ min left$/)
-  await expect(liveDot(page)).toHaveCount(1)
-})
+    if (FREEZES.has(reason)) {
+      await expect(timer(page)).toHaveText(/^Ended \d+ min early$/)
+      await expect(liveDot(page)).toHaveCount(0)
+      await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
+    } else {
+      await expect(timer(page)).toHaveText(/^\d+ min left$/)
+      await expect(liveDot(page)).toHaveCount(1)
+    }
+  })
+}
