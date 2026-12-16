@@ -39,6 +39,24 @@ const json = (data: unknown) => ({
 
 type SessionResponder = (route: Route) => Promise<void>
 
+const recordingFor = (status: string, endedAt?: string) => ({
+  id: 'recording-countdown-1',
+  coaching_session_id: SESSION_ID,
+  bot_id: 'bot-1',
+  status,
+  ended_at: endedAt,
+  created_at: '2026-12-03T15:00:00Z',
+  updated_at: '2026-12-03T15:00:00Z',
+})
+
+// The recording the page reads next; tests swap it to end the call.
+let recording: ReturnType<typeof recordingFor> = recordingFor('recording')
+
+// SSE refetches the recording in the app; a focus event takes the same refetch path.
+async function refetchRecording(page: Page) {
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+}
+
 const respondNow: SessionResponder = (route) => route.fulfill(json(SESSION))
 
 async function mockBackend(page: Page, respond: SessionResponder = respondNow) {
@@ -51,6 +69,9 @@ async function mockBackend(page: Page, respond: SessionResponder = respondNow) {
   await mockCommonApiRoutes(page, { relationships: [AS_COACH], coachingSessions: [SESSION] })
   // Registered after the common routes so these win.
   await page.route('**/coaching_relationships/*', (route) => route.fulfill(json(AS_COACH)))
+  await page.route('**/coaching_sessions/*/meeting_recording', (route) =>
+    route.fulfill(json(recording))
+  )
   await page.route(
     (url) => url.pathname.endsWith(SESSION_PATH),
     (route) => (route.request().method() === 'GET' ? respond(route) : route.fallback())
@@ -75,6 +96,7 @@ test.describe('Coaching session countdown', () => {
   test.use({ viewport: DESKTOP })
 
   test.beforeEach(async ({ page, context }) => {
+    recording = recordingFor('recording')
     await setupAuthentication(page, context)
   })
 
@@ -127,6 +149,41 @@ test.describe('Coaching session countdown', () => {
     await expect(metaLine(page)).toContainText(`Held on ${DATE_TEXT}`)
     await expect(timer(page)).toHaveCount(0)
     await expect(fill(page)).toHaveCount(0)
+  })
+
+  test('freezes the overtime when everyone leaves the call, then shows it held', async ({
+    page,
+  }) => {
+    await mockBackend(page)
+    await openSessionAt(page, '2026-12-03T15:59:30Z')
+    await page.clock.runFor(12 * 60_000 + 45_000)
+    await expect(timer(page)).toHaveText('12 min over')
+
+    recording = recordingFor('processing', '2026-12-03T16:12:00Z')
+    await refetchRecording(page)
+    await expect(timer(page)).toHaveText('Ended 12 min over')
+    await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(0)
+    await expect(fill(page)).toHaveClass(/\bbg-warning\b/)
+
+    await page.clock.runFor(10 * 60_000)
+    await expect(timer(page)).toHaveText('Ended 12 min over')
+    await expect(metaLine(page)).not.toContainText('Held on')
+
+    await page.clock.runFor(20 * 60_000)
+    await expect(metaLine(page)).toContainText(`Held on ${DATE_TEXT}`)
+    await expect(timer(page)).toHaveCount(0)
+    await expect(fill(page)).toHaveCount(0)
+  })
+
+  test('freezes the countdown when the call ends early', async ({ page }) => {
+    recording = recordingFor('completed', '2026-12-03T15:20:00Z')
+    await mockBackend(page)
+    await openSessionAt(page, '2026-12-03T15:30:00Z')
+
+    await expect(timer(page)).toHaveText('Ended 40 min early')
+    await expect(timer(page)).not.toHaveClass(/\btext-warning-text\b/)
+    await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
+    expect(parseFloat(await inlineWidth(fill(page)))).toBeCloseTo(100 / 3, 1)
   })
 
   test('shows nothing until the session loads', async ({ page }) => {

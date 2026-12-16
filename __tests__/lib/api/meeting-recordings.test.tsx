@@ -5,7 +5,11 @@ import { SWRConfig } from "swr";
 import { http, HttpResponse } from "msw";
 import { server } from "@/test-utils/msw-server";
 import { useMeetingRecording } from "@/lib/api/meeting-recordings";
-import { MeetingRecordingStatus, parseMeetingRecording } from "@/types/meeting-recording";
+import {
+  MeetingRecordingStatus,
+  meetingEndedAt,
+  parseMeetingRecording,
+} from "@/types/meeting-recording";
 import { None, Some } from "@/types/option";
 
 // A concrete base URL so msw can match the hook's real requests.
@@ -38,6 +42,33 @@ describe("parseMeetingRecording", () => {
   it("reads a bot id, or None for a claim whose bot isn't dispatched yet", () => {
     expect(parseMeetingRecording(recording()).bot_id).toEqual(Some("bot-1"));
     expect(parseMeetingRecording(recording({ bot_id: null })).bot_id).toEqual(None);
+  });
+});
+
+describe("meetingEndedAt", () => {
+  const ENDED_AT = "2026-11-18T16:12:00Z";
+  const endedAt = (overrides: Record<string, unknown>) =>
+    meetingEndedAt(parseMeetingRecording(recording({ ended_at: ENDED_AT, ...overrides })));
+
+  it.each([MeetingRecordingStatus.Processing, MeetingRecordingStatus.Completed])(
+    "is when the call ended once the bot is %s",
+    (status) => {
+      const ended = endedAt({ status });
+      expect(ended.some && ended.val.toMillis()).toBe(Date.parse(ENDED_AT));
+    }
+  );
+
+  it.each([
+    MeetingRecordingStatus.Recording,
+    MeetingRecordingStatus.Cancelled,
+    MeetingRecordingStatus.Failed,
+  ])("is None while %s, since the call may go on", (status) => {
+    expect(endedAt({ status })).toEqual(None);
+  });
+
+  it("is None without a recording or an end time", () => {
+    expect(meetingEndedAt(null)).toEqual(None);
+    expect(endedAt({ status: MeetingRecordingStatus.Processing, ended_at: undefined })).toEqual(None);
   });
 });
 

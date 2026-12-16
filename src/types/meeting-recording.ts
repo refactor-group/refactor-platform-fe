@@ -1,3 +1,4 @@
+import { DateTime } from "ts-luxon";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
@@ -109,4 +110,17 @@ export function isRecordingTerminal(status: MeetingRecordingStatus): boolean {
     status === MeetingRecordingStatus.Failed ||
     status === MeetingRecordingStatus.Cancelled
   );
+}
+
+/**
+ * When the call ended: the bot leaves once everyone else has. Not `Cancelled`, where the
+ * bot was stopped and the call may go on.
+ */
+export function meetingEndedAt(recording: MeetingRecording | null): Option<DateTime> {
+  const ended =
+    recording?.status === MeetingRecordingStatus.Processing ||
+    recording?.status === MeetingRecordingStatus.Completed;
+  if (!ended || !recording.ended_at) return None;
+  const endedAt = DateTime.fromISO(recording.ended_at);
+  return endedAt.isValid ? Some(endedAt) : None;
 }

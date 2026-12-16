@@ -15,9 +15,9 @@ The countdown logic and the running-to-overtime switch are also covered by unit 
 
    | Session | Start | Duration | For |
    | --- | --- | --- | --- |
-   | **S1** | About 25 minutes from now | 10 minutes (type it) | Parts 2 to 6 |
+   | **S1** | About 25 minutes from now | 10 minutes (type it) | Parts 2 to 7 |
    | **S2** | Any time later today | 30 minutes | Part 5 (switching sessions) |
-   | **S3** | Any time, then cancel it from the week grid's card menu | 30 minutes | Part 7 |
+   | **S3** | Any time, then cancel it from the week grid's card menu | 30 minutes | Part 8 |
 
    S1 runs through every state in about 45 minutes. Reseed it to repeat a part.
 5. **Time zone:** set the profile time zone to one that differs from the machine's, for example profile America/Chicago and OS Europe/London.
@@ -116,7 +116,36 @@ Close S1's page. Open it fresh after its end.
 
 **Pass:** `Held on`, no segment, plain gray divider.
 
-## 6. Two participants
+## 6. When the call ends
+
+These need S1 joined with transcription on, so the recording bot is in the call. The page learns the call ended when the bot leaves, which it does once everyone else has.
+
+### Case 6.1: everyone leaves in overtime
+
+From Case 4.1, with the page open, have both participants leave the call.
+
+**Pass:**
+- Within a few seconds of the bot leaving, the segment reads `Ended N min over`, frozen at the minute the call ended. The pulsing dot goes away; the warning color stays.
+- The divider keeps its full warning fill.
+- The number stops counting. The date still has no prefix.
+- 30 minutes after the call ended, the line reads `Held on <date and time>`, with no segment and a plain gray divider.
+
+### Case 6.2: everyone leaves early
+
+Reseed S1. With the page open, have both participants leave the call while S1 still has minutes left.
+
+**Pass:**
+- The segment reads `Ended N min early`, in the regular text color, with no dot.
+- The divider keeps the fill it had when the call ended.
+- 30 minutes after the call ended, `Held on`, even if that is still inside S1's slot.
+
+### Case 6.3: stopping the recording isn't ending the call
+
+Rejoin with transcription, then stop the recording from the Join menu while the call goes on.
+
+**Pass:** the countdown keeps running as in Part 3 or 4.
+
+## 7. Two participants
 
 Reseed S1. The coach opens it before the start; the coachee doesn't open it yet.
 
@@ -134,13 +163,13 @@ Both stay on the page past the end. Then the coachee reloads.
 - Both see overtime until the reload.
 - After the reload, the coachee sees `Held on`; the coach still sees overtime.
 
-## 7. Canceled session
+## 8. Canceled session
 
 Open S3's page.
 
 **Pass:** no countdown segment and a plain gray divider, whatever the time.
 
-## 8. Time zone
+## 9. Time zone
 
 With the profile zone differing from the machine's (Prerequisite 5), run Case 3.1 again.
 
@@ -148,7 +177,7 @@ With the profile zone differing from the machine's (Prerequisite 5), run Case 3.
 - The date shows the profile zone, as before.
 - The countdown starts at the session's real start, not shifted by the zone difference.
 
-## 9. Phone and Dark
+## 10. Phone and Dark
 
 ### Case 9.1: phone
 
@@ -165,7 +194,7 @@ Run Cases 3.2 and 4.1 in Dark.
 
 **Pass:** the countdown text, the live dot, the accent fill and the warning color all read clearly against the dark background.
 
-## 10. Screen reader
+## 11. Screen reader
 
 With VoiceOver (macOS) on, move to the countdown while S1 runs.
 
