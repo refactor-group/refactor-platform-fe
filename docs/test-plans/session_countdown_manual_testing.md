@@ -118,14 +118,14 @@ Close S1's page. Open it fresh after its end.
 
 ## 6. When the call ends
 
-These need S1 joined with transcription on, so the recording bot is in the call. The page learns the call ended when the bot leaves, which it does once everyone else has.
+These need S1 joined with transcription on, so the recording bot is in the call, and a backend that records why the bot left. The bot waits a few minutes after everyone else has left before it leaves; only then, or when the host ends the meeting for everyone, does the page treat the call as ended.
 
 ### Case 6.1: everyone leaves in overtime
 
 From Case 4.1, with the page open, have both participants leave the call.
 
 **Pass:**
-- Within a few seconds of the bot leaving, the segment reads `Ended N min over`, frozen at the minute the call ended. The pulsing dot goes away; the warning color stays.
+- Once the bot leaves (a few minutes after the last person), the segment reads `Ended N min over`, frozen at the minute the last person left, not counting the bot's wait. The pulsing dot goes away; the warning color stays.
 - The divider keeps its full warning fill.
 - The number stops counting. The date still has no prefix.
 - 30 minutes after the call ended, the line reads `Held on <date and time>`, with no segment and a plain gray divider.
@@ -144,6 +144,18 @@ Reseed S1. With the page open, have both participants leave the call while S1 st
 Rejoin with transcription, then stop the recording from the Join menu while the call goes on.
 
 **Pass:** the countdown keeps running as in Part 3 or 4.
+
+### Case 6.4: removing the bot isn't ending the call
+
+Rejoin with transcription, then remove the bot from the meeting as the host while the call goes on.
+
+**Pass:** the countdown keeps running as in Part 3 or 4, with the pulsing dot.
+
+### Case 6.5: a short drop doesn't end the call
+
+Rejoin with transcription. Both participants leave the call and rejoin within a minute.
+
+**Pass:** the bot stays in the call and the countdown keeps running.
 
 ## 7. Two participants
 

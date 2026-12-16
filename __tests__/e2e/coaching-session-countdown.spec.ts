@@ -39,12 +39,13 @@ const json = (data: unknown) => ({
 
 type SessionResponder = (route: Route) => Promise<void>
 
-const recordingFor = (status: string, endedAt?: string) => ({
+const recordingFor = (status: string, endedAt?: string, endReason?: string) => ({
   id: 'recording-countdown-1',
   coaching_session_id: SESSION_ID,
   bot_id: 'bot-1',
   status,
   ended_at: endedAt,
+  end_reason: endReason ?? null,
   created_at: '2026-12-03T15:00:00Z',
   updated_at: '2026-12-03T15:00:00Z',
 })
@@ -159,7 +160,7 @@ test.describe('Coaching session countdown', () => {
     await page.clock.runFor(12 * 60_000 + 45_000)
     await expect(timer(page)).toHaveText('12 min over')
 
-    recording = recordingFor('processing', '2026-12-03T16:12:00Z')
+    recording = recordingFor('processing', '2026-12-03T16:12:00Z', 'everyone_left')
     await refetchRecording(page)
     await expect(timer(page)).toHaveText('Ended 12 min over')
     await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(0)
@@ -176,7 +177,7 @@ test.describe('Coaching session countdown', () => {
   })
 
   test('freezes the countdown when the call ends early', async ({ page }) => {
-    recording = recordingFor('completed', '2026-12-03T15:20:00Z')
+    recording = recordingFor('completed', '2026-12-03T15:20:00Z', 'host_ended')
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:30:00Z')
 
@@ -184,6 +185,19 @@ test.describe('Coaching session countdown', () => {
     await expect(timer(page)).not.toHaveClass(/\btext-warning-text\b/)
     await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
     expect(parseFloat(await inlineWidth(fill(page)))).toBeCloseTo(100 / 3, 1)
+  })
+
+  test('keeps counting when the bot is removed but the call goes on', async ({ page }) => {
+    await mockBackend(page)
+    await openSessionAt(page, '2026-12-03T15:59:30Z')
+    await page.clock.runFor(2 * 60_000 + 45_000)
+    await expect(timer(page)).toHaveText('2 min over')
+
+    recording = recordingFor('processing', '2026-12-03T16:02:00Z', 'removed_by_host')
+    await refetchRecording(page)
+    await page.clock.runFor(60_000)
+    await expect(timer(page)).toHaveText('3 min over')
+    await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(1)
   })
 
   test('shows nothing until the session loads', async ({ page }) => {

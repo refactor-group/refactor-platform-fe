@@ -3,9 +3,10 @@ import { createHmac, randomUUID } from 'node:crypto'
 import { createServer, type Server } from 'node:http'
 
 /**
- * Live end-to-end: the countdown freezes when Recall reports that everyone left the call.
- * Runs the real path the mocked spec can't: signed webhook → recording `processing` with
- * `ended_at` → `meeting_recording_updated` SSE → page refetch.
+ * Live end-to-end: the countdown freezes when Recall reports that the call ended, and keeps
+ * going when the bot left for another reason. Runs the real path the mocked spec can't:
+ * signed bot.call_ended → recording `processing` with `ended_at` and `end_reason` →
+ * `meeting_recording_updated` SSE → page refetch.
  *
  * Needs a backend with RECALL_AI_BASE_URL pointed at this spec's Recall mock (so no bot is
  * ever created at Recall) and session email off. Env:
@@ -38,7 +39,7 @@ test.describe.configure({ mode: 'serial' })
 test.use({ viewport: { width: 1280, height: 800 } })
 
 // Stands in for Recall. bot.done makes the backend read the bot back; "still in call" with no
-// recordings leaves ours processing. Anything else gets a 500, which the stall sweep leaves
+// recordings leaves ours processing, with the end reason bot.call_ended wrote. Anything else gets a 500, which the stall sweep leaves
 // alone (a 404 would fail other recordings in the dev DB).
 const mockBots = new Set<string>()
 let recallMock: Server
@@ -108,8 +109,18 @@ async function startRecording(request: APIRequestContext, sessionId: string): Pr
 }
 
 // Signs the way Recall's Svix does: v1 HMAC-SHA256 over "id.timestamp.body".
-async function sendBotEvent(request: APIRequestContext, event: string, botId: string) {
-  const body = JSON.stringify({ event, data: { bot: { id: botId } } })
+type BotStatus = { code: string; sub_code: string }
+
+async function sendBotEvent(
+  request: APIRequestContext,
+  event: string,
+  botId: string,
+  status?: BotStatus
+) {
+  const data = status
+    ? { data: { ...status, updated_at: new Date().toISOString() }, bot: { id: botId, metadata: {} } }
+    : { bot: { id: botId } }
+  const body = JSON.stringify({ event, data })
   const id = `msg_${randomUUID()}`
   const timestamp = Math.floor(Date.now() / 1000).toString()
   const key = Buffer.from(WEBHOOK_SECRET.replace(/^whsec_/, ''), 'base64')
@@ -126,9 +137,15 @@ async function sendBotEvent(request: APIRequestContext, event: string, botId: st
   expect(response.status()).toBe(200)
 }
 
-async function joinThenLeaveCall(request: APIRequestContext, sessionId: string) {
+// Recall's sub_codes. The backend dates everyone_left back by the bot's wait; host_ended not.
+const EVERYONE_LEFT = 'timeout_exceeded_everyone_left'
+const HOST_ENDED = 'call_ended_by_host'
+const KICKED = 'bot_kicked_from_call'
+
+async function joinThenBotLeaves(request: APIRequestContext, sessionId: string, subCode: string) {
   const botId = await startRecording(request, sessionId)
   await sendBotEvent(request, 'bot.in_call_recording', botId)
+  await sendBotEvent(request, 'bot.call_ended', botId, { code: 'call_ended', sub_code: subCode })
   await sendBotEvent(request, 'bot.done', botId)
 }
 
@@ -142,7 +159,7 @@ test.afterEach(async ({ page }) => {
   sessionId = ''
 })
 
-test('freezes the overtime when everyone leaves the call, then shows it held', async ({ page }) => {
+test('freezes the overtime when the host ends the call, then shows it held', async ({ page }) => {
   test.setTimeout(6 * MINUTE)
   await login(page)
   // The backend keeps whole minutes, so end on the minute after next: the page opens before it.
@@ -155,7 +172,7 @@ test('freezes the overtime when everyone leaves the call, then shows it held', a
 
   // Real waiting: the backend stamps ended_at with its own clock.
   await expect(timer(page)).toHaveText('1 min over', { timeout: 3 * MINUTE })
-  await joinThenLeaveCall(page.request, sessionId)
+  await joinThenBotLeaves(page.request, sessionId, HOST_ENDED)
 
   await expect(timer(page)).toHaveText('Ended 1 min over')
   await expect(liveDot(page)).toHaveCount(0)
@@ -174,9 +191,28 @@ test('freezes the countdown when everyone leaves the call early', async ({ page 
   await page.goto(`/coaching-sessions/${sessionId}`)
   await expect(timer(page)).toHaveText(/^\d+ min left$/)
 
-  await joinThenLeaveCall(page.request, sessionId)
+  await joinThenBotLeaves(page.request, sessionId, EVERYONE_LEFT)
 
-  await expect(timer(page)).toHaveText(/^Ended (29|30) min early$/)
+  await expect(timer(page)).toHaveText(/^Ended \d+ min early$/)
   await expect(liveDot(page)).toHaveCount(0)
   await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
+})
+
+test('keeps counting down when the host removes the bot', async ({ page }) => {
+  await login(page)
+  sessionId = await createSession(page.request, Date.now() - 30 * MINUTE)
+  await page.goto(`/coaching-sessions/${sessionId}`)
+  await expect(timer(page)).toHaveText(/^\d+ min left$/)
+
+  // The page must have read the removal before we check that nothing froze.
+  const pageReadRemoval = page.waitForResponse(
+    async (response) =>
+      response.url().endsWith('/meeting_recording') &&
+      (await response.text()).includes('"removed_by_host"')
+  )
+  await joinThenBotLeaves(page.request, sessionId, KICKED)
+  await pageReadRemoval
+
+  await expect(timer(page)).toHaveText(/^\d+ min left$/)
+  await expect(liveDot(page)).toHaveCount(1)
 })
