@@ -8,15 +8,17 @@ import type { MeetingRecordingEndReason } from '@/types/meeting-recording'
  * Plain TypeScript (no enums) so Node runs it without a build step.
  */
 
-/** A Recall sub_code that the backend maps to each end reason. */
-export const SUB_CODE_FOR: Record<`${MeetingRecordingEndReason}`, string> = {
+/**
+ * A Recall sub_code that the backend maps to each end reason. Not `stopped`: only our own
+ * stop, through the app, records that.
+ */
+export const SUB_CODE_FOR: Record<Exclude<`${MeetingRecordingEndReason}`, 'stopped'>, string> = {
   everyone_left: 'timeout_exceeded_everyone_left',
   host_ended: 'call_ended_by_host',
   removed_by_host: 'bot_kicked_from_call',
   no_one_joined: 'timeout_exceeded_noone_joined',
   inactivity: 'timeout_exceeded_silence_detected',
   time_limit: 'call_ended_by_platform_max_length',
-  stopped: 'bot_received_leave_call',
   // Not a Recall code: stands for one the backend doesn't know.
   other: 'recall_sim_unmapped_code',
 }
@@ -74,7 +76,10 @@ export async function startRecallMock(port: number): Promise<RecallMock> {
     }
     reply(500, {})
   })
-  await new Promise<void>((resolve) => server.listen(port, '127.0.0.1', resolve))
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', (error) => reject(new Error(`Recall mock can't listen on :${port}: ${error.message}`)))
+    server.listen(port, '127.0.0.1', resolve)
+  })
   return {
     botFor: (sessionId) => [...sessionOf].reverse().find(([, s]) => s === sessionId)?.[0],
     has: (botId) => sessionOf.has(botId),
@@ -121,7 +126,7 @@ export async function botLeft(
   backend: string,
   secret: string,
   botId: string,
-  reason: `${MeetingRecordingEndReason}`
+  reason: keyof typeof SUB_CODE_FOR
 ): Promise<void> {
   await sendBotEvent(backend, secret, 'bot.call_ended', botId, {
     code: 'call_ended',

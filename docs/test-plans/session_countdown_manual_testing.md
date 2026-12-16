@@ -20,7 +20,6 @@ The countdown logic and the running-to-overtime switch are also covered by unit 
    | **S1** | About 25 minutes from now | 10 minutes (type it) | Parts 2 to 6, 8 |
    | **S2** | Any time later today | 30 minutes | Part 5 (switching sessions) |
    | **S3** | Any time, then cancel it from the week grid's card menu | 30 minutes | Part 9 |
-
    | **S4** | Now | 60 minutes | Part 7 (simulated end reasons) |
 
    S1 runs through every state in about 45 minutes. Reseed it to repeat a part.
@@ -122,7 +121,7 @@ Close S1's page. Open it fresh after its end.
 
 ## 6. When the call ends (real call)
 
-Join S1 with transcription on, so Recall's bot is in the call. The bot waits a few minutes after everyone else leaves before it leaves itself; only then, or when the host ends the call for everyone, does the page treat the call as ended.
+Join S1 with transcription on, so Recall's bot is in the call. The bot waits 3 minutes after everyone else leaves before it leaves itself; only then, or when the host ends the call for everyone, does the page treat the call as ended.
 
 To see why the bot left, open DevTools › Network and read `end_reason` in the latest `meeting_recording` response.
 
@@ -131,7 +130,7 @@ To see why the bot left, open DevTools › Network and read `end_reason` in the 
 From Case 4.1, with the page open, have both participants leave the call.
 
 **Pass:**
-- Once the bot leaves (a few minutes after the last person), the segment reads `Ended N min over`, frozen at the minute the last person left, not counting the bot's wait. The pulsing dot goes away; the warning color stays.
+- Once the bot leaves (3 minutes after the last person), the segment reads `Ended N min over`, frozen at the minute the last person left, not counting the bot's wait. The pulsing dot goes away; the warning color stays.
 - The divider keeps its full warning fill.
 - The number stops counting. The date still has no prefix.
 - 30 minutes after the call ended, the line reads `Held on <date and time>`, with no segment and a plain gray divider.
@@ -182,6 +181,12 @@ Seed a 60-minute session that starts now. Start transcription from the Join menu
 
 **Pass:** the countdown keeps running, with the pulsing dot. `end_reason` is `no_one_joined`.
 
+### Case 6.9: a long drop (known limit)
+
+Reseed S1 and wait until it runs. Join with transcription. Both participants leave for longer than the bot's wait (3 minutes), then rejoin without starting transcription again.
+
+**Pass:** the countdown freezes at `Ended N min early` when the bot leaves and stays frozen after the rejoin. Nothing can see a call resume without a bot. Starting transcription again makes a new recording, and the countdown runs again.
+
 ## 7. Every end reason (simulated)
 
 Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4's page open as the coach, choose Join › with transcription (the bot is created at the simulator), then in the simulator type `join <S4's page URL>`, then the row's command. To run the next row, start transcription again; if the Join menu won't start a new one, seed another session like S4.
@@ -203,7 +208,7 @@ Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4
 
 ### Case 7.9: overtime with each freezing reason
 
-Seed a 10-minute session that starts now and keep its page open past the end, as in Case 4.1. Six or more minutes past the end, run 7.1's steps; the backend dates `everyone_left` back by the bot's wait (up to 5 minutes), so an earlier run reads `early`. Then repeat with a fresh session for 7.2, which isn't dated back.
+Seed a 10-minute session that starts now and keep its page open past the end, as in Case 4.1. Four or more minutes past the end, run 7.1's steps; the backend dates `everyone_left` back by the bot's 3-minute wait, so an earlier run reads `early`. Then repeat with a fresh session for 7.2, which isn't dated back.
 
 **Pass:** `Ended N min over` in the warning color, with no dot, and a full warning-colored divider. For `everyone_left`, N counts to when the last person left: the bot's wait isn't counted.
 

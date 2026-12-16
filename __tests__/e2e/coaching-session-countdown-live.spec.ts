@@ -35,14 +35,14 @@ test.skip(
   !process.env.LIVE_E2E || !WEBHOOK_SECRET || !EMAIL || !PASSWORD || !isLocalBackend,
   'live end-to-end: set LIVE_E2E=1, RECALL_AI_WEBHOOK_SECRET, the PW_ORG_ADMIN_LOGIN_* creds and a local LIVE_BACKEND_URL'
 )
-test.describe.configure({ mode: 'serial' })
+test.describe.configure({ mode: 'serial', timeout: 2 * MINUTE })
 test.use({ viewport: { width: 1280, height: 800 } })
 
 let recall: RecallMock
 test.beforeAll(async () => {
   recall = await startRecallMock(MOCK_PORT)
 })
-test.afterAll(() => recall.close())
+test.afterAll(() => recall?.close())
 
 const naiveUtc = (ms: number) => new Date(ms).toISOString().slice(0, 19)
 
