@@ -7,7 +7,7 @@ import { Globe } from "lucide-react";
 import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
 import { shouldPrompt } from "@/lib/timezone-display";
 import { zoneLabel } from "@/lib/timezone-names";
-import { errorToastShowing, subscribeToErrorToasts, toast } from "@/lib/toast";
+import { errorToastShowing, subscribeToErrorToasts, toast, ToastActionsLayout } from "@/lib/toast";
 
 const TIMEZONE_PROMPT_ID = "timezone-prompt";
 const SIGN_IN_PATHS = ["/forgot-password", "/reset-password", "/setup"];
@@ -36,6 +36,7 @@ function PromptToast({ browserZone, profileZone, onSwitch, onKeep }: PromptToast
     toast(`You seem to be on ${browser}`, {
       id: TIMEZONE_PROMPT_ID,
       icon: Globe,
+      actionsLayout: ToastActionsLayout.WrapBelow,
       duration: Infinity,
       action: { label: `Use ${browser}`, onClick: onSwitch },
       cancel: { label: `Keep ${profile}`, onClick: onKeep },

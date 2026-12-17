@@ -258,6 +258,10 @@ test.describe('One-time time zone prompt on a phone, browser in Lisbon', { tag: 
   test('fits the phone and switches to Lisbon', async ({ page, context }) => {
     await openDashboard(page, context)
     await expectPrompt(page)
+    // The buttons take their own row, so the message keeps its full width.
+    const message = (await prompt(page).getByText('You seem to be on Lisbon time', { exact: true }).boundingBox())!
+    const button = (await promptButton(page, USE_LISBON).boundingBox())!
+    expect(button.y).toBeGreaterThanOrEqual(message.y + message.height)
     await promptButton(page, USE_LISBON).tap()
     await expect(prompt(page)).toHaveCount(0)
     await expect(chip(page, 'Lisbon')).toBeVisible()
