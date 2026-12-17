@@ -2,7 +2,11 @@
 
 import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { DateTime } from "ts-luxon";
-import { countdownState, type CountdownState } from "@/lib/coaching-session-countdown";
+import {
+  countdownState,
+  countdownStateAfterCall,
+  type CountdownState,
+} from "@/lib/coaching-session-countdown";
 import { useNowReading } from "@/lib/hooks/use-now";
 import type { CoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
@@ -25,10 +29,13 @@ function computeState(
   session: Option<CoachingSession>,
   arrival: Option<Arrival>,
   isCancelled: boolean,
+  callEndedAt: Option<DateTime>,
   now: DateTime
 ): CountdownState {
   if (session.none || arrival.none || isCancelled) return { kind: "idle" };
-  return countdownState(session.val, arrival.val.at, now);
+  return callEndedAt.some
+    ? countdownStateAfterCall(session.val, arrival.val.at, callEndedAt.val, now)
+    : countdownState(session.val, arrival.val.at, now);
 }
 
 function wrapsSame<T>(a: Option<T>, b: Option<T>): boolean {
@@ -38,10 +45,13 @@ function wrapsSame<T>(a: Option<T>, b: Option<T>): boolean {
 export function CoachingSessionCountdownProvider({
   session,
   isCancelled,
+  callEndedAt = None,
   children,
 }: {
   session: Option<CoachingSession>;
   isCancelled: boolean;
+  /** Pass a stable value (memoized): a fresh one re-renders every consumer. */
+  callEndedAt?: Option<DateTime>;
   children: ReactNode;
 }) {
   const reading = useNowReading(TICK_MS);
@@ -67,8 +77,8 @@ export function CoachingSessionCountdownProvider({
   const value = useMemo(() => {
     // The last tick can predate the arrival by up to a tick.
     const now = arrival.some && arrival.val.at > tick ? arrival.val.at : tick;
-    return Some({ state: computeState(stableSession, arrival, isCancelled, now), now });
-  }, [stableSession, arrival, isCancelled, tick]);
+    return Some({ state: computeState(stableSession, arrival, isCancelled, callEndedAt, now), now });
+  }, [stableSession, arrival, isCancelled, callEndedAt, tick]);
 
   return (
     <CoachingSessionCountdownContext.Provider value={value}>
