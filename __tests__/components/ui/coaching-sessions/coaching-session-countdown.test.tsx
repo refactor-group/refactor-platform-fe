@@ -99,6 +99,9 @@ const ENDED_EARLY: CountdownState = { kind: "endedEarly", minutes: 10, elapsed: 
 const ENDED_OVER: CountdownState = { kind: "endedOver", minutes: 12 };
 const HELD: CountdownState = { kind: "held" };
 
+
+/** The date and time on the meta line; the clock time and its chip are one piece inside it. */
+const timingRow = () => screen.getByText(/^at 9:00 AM/).parentElement as HTMLElement;
 describe("CoachingSessionCountdown", () => {
   it.each([
     ["idle", IDLE],
@@ -221,14 +224,14 @@ describe("CoachingSessionTitle meta line", () => {
 
   it("keeps Today and the date while running", () => {
     show(RUNNING, "2026-12-03T15:30:00");
-    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toBeInTheDocument();
+    expect(timingRow()).toHaveTextContent(/^Today, Dec 3 at 9:00 AM/);
     expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.getByRole("timer")).toHaveTextContent("30 min left");
   });
 
   it("keeps Today and the date in overtime", () => {
     show(OVER, "2026-12-03T16:05:00");
-    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toBeInTheDocument();
+    expect(timingRow()).toHaveTextContent(/^Today, Dec 3 at 9:00 AM/);
     expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.getByRole("timer")).toHaveTextContent("5 min over");
   });
@@ -241,7 +244,7 @@ describe("CoachingSessionTitle meta line", () => {
 
   it("reads Today, with no countdown, when idle inside the window", () => {
     show(IDLE, "2026-12-03T15:30:00");
-    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toBeInTheDocument();
+    expect(timingRow()).toHaveTextContent(/^Today, Dec 3 at 9:00 AM/);
     expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.queryByRole("timer")).toBeNull();
   });
@@ -258,7 +261,7 @@ describe("CoachingSessionTitle meta line", () => {
 
   it("puts the date and the countdown on their own lines on phones", () => {
     show(RUNNING, "2026-12-03T15:30:00");
-    const date = screen.getByText(/Dec 3 at 9:00 AM/);
+    const date = timingRow();
     expect(date).toHaveClass("basis-full", "sm:basis-auto");
     expect(screen.getByRole("timer").parentElement).toHaveClass("basis-full", "sm:basis-auto");
   });
@@ -296,7 +299,7 @@ describe("CoachingSessionTitle meta line timing row on phones", () => {
     sessionLoaded = true;
     rerender(<CoachingSessionTitle />);
     expect(placeholder()).toBeNull();
-    expect(screen.getByText("Today, Dec 3 at 9:00 AM")).toHaveClass("basis-full", "sm:basis-auto");
+    expect(timingRow()).toHaveClass("basis-full", "sm:basis-auto");
     expect(Array.from(metaLine().querySelectorAll("span")).filter((s) => s.textContent === "·")).toHaveLength(1);
   });
 });
