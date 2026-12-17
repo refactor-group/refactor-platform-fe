@@ -14,6 +14,8 @@ interface TimezoneSelectorProps {
   id?: string;
   ref?: Ref<HTMLButtonElement>;
   value?: string;
+  /** A zone to keep listed whatever the field starts on, such as the saved one. */
+  keepListed?: string;
   onValueChange: (value: string) => void;
   placeholder?: string;
   className?: string;
@@ -23,14 +25,15 @@ export function TimezoneSelector({
   id,
   ref,
   value,
+  keepListed,
   onValueChange,
   placeholder = "Select time zone",
   className,
 }: TimezoneSelectorProps) {
   const [initialValue] = useState(value);
   const timezones = useMemo(
-    () => getTimezones([initialValue, value].filter((tz): tz is string => !!tz)),
-    [initialValue, value]
+    () => getTimezones([keepListed, initialValue, value].filter((tz): tz is string => !!tz)),
+    [keepListed, initialValue, value]
   );
   const isLoading = timezones.length === 0;
 
