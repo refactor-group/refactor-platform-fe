@@ -353,7 +353,7 @@ function ActiveDropdownButton({
             >
               <span className="font-medium">Stop recording</span>
               <span className="text-xs text-muted-foreground">
-                A transcription of this meeting won&apos;t be generated.
+                What&apos;s been recorded won&apos;t be transcribed.
               </span>
             </DropdownMenuItem>
           )}
@@ -364,8 +364,8 @@ function ActiveDropdownButton({
           <AlertDialogHeader>
             <AlertDialogTitle>Stop recording?</AlertDialogTitle>
             <AlertDialogDescription>
-              The bot will leave the meeting. A transcription of this session
-              won&apos;t be generated. This can&apos;t be undone.
+              The bot will leave the meeting, and nothing recorded so far will
+              be transcribed. You can start a new transcription afterward.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

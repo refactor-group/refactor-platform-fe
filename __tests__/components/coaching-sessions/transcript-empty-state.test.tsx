@@ -95,3 +95,11 @@ describe("TranscriptEmptyState — no-speech", () => {
     expect(screen.getByText("No speech detected")).toBeInTheDocument();
   });
 });
+
+describe("TranscriptEmptyState — recording-stopped", () => {
+  it("says no transcript was made, without a spinner", () => {
+    render(<TranscriptEmptyState variant={{ kind: "recording-stopped" }} />);
+    expect(screen.getByText("Transcription stopped")).toBeInTheDocument();
+    expect(screen.queryByText(/Generating transcript/)).not.toBeInTheDocument();
+  });
+});

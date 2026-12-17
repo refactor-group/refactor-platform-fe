@@ -95,10 +95,16 @@ const RUNNING: CountdownState = { kind: "running", minutesLeft: 30, elapsed: 0.5
 const OVER: CountdownState = { kind: "over", minutes: 5 };
 const UPCOMING: CountdownState = { kind: "upcoming", minutes: 10 };
 const IDLE: CountdownState = { kind: "idle" };
+const ENDED_EARLY: CountdownState = { kind: "endedEarly", minutes: 10, elapsed: 0.8 };
+const ENDED_OVER: CountdownState = { kind: "endedOver", minutes: 12 };
+const HELD: CountdownState = { kind: "held" };
 
 describe("CoachingSessionCountdown", () => {
-  it("renders nothing when idle", () => {
-    const { container } = render(<CoachingSessionCountdown state={IDLE} />);
+  it.each([
+    ["idle", IDLE],
+    ["held", HELD],
+  ])("renders nothing when %s", (_, state) => {
+    const { container } = render(<CoachingSessionCountdown state={state} />);
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -106,6 +112,8 @@ describe("CoachingSessionCountdown", () => {
     ["upcoming", UPCOMING, "Starts in 10 min"],
     ["running", RUNNING, "30 min left"],
     ["over", OVER, "5 min over"],
+    ["ended early", ENDED_EARLY, "Ended 10 min early"],
+    ["ended over", ENDED_OVER, "Ended 12 min over"],
   ])("labels %s as a quiet timer", (_, state, label) => {
     render(<CoachingSessionCountdown state={state} />);
     const timer = screen.getByRole("timer");
@@ -125,17 +133,23 @@ describe("CoachingSessionCountdown", () => {
     }
   });
 
-  it("has no live dot before the start", () => {
-    const { container } = render(<CoachingSessionCountdown state={UPCOMING} />);
+  it.each([
+    ["before the start", UPCOMING],
+    ["once the call ended early", ENDED_EARLY],
+    ["once the call ended over", ENDED_OVER],
+  ])("has no live dot %s", (_, state) => {
+    const { container } = render(<CoachingSessionCountdown state={state} />);
     expect(container.querySelector(".animate-live-pulse")).toBeNull();
   });
 
-  it("uses the warning color only in overtime", () => {
-    const { unmount } = render(<CoachingSessionCountdown state={OVER} />);
-    expect(screen.getByRole("timer")).toHaveClass("text-warning-text");
-    unmount();
-    render(<CoachingSessionCountdown state={RUNNING} />);
-    expect(screen.getByRole("timer")).not.toHaveClass("text-warning-text");
+  it.each([
+    [OVER, true],
+    [ENDED_OVER, true],
+    [RUNNING, false],
+    [ENDED_EARLY, false],
+  ])("uses the warning color only for overtime: %o", (state, warns) => {
+    render(<CoachingSessionCountdown state={state} />);
+    expect(screen.getByRole("timer").classList.contains("text-warning-text")).toBe(warns);
   });
 });
 
@@ -143,7 +157,7 @@ describe("CoachingSessionProgressLine", () => {
   const fillOf = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-countdown-fill]");
 
   it("always draws the divider", () => {
-    for (const state of [IDLE, UPCOMING, RUNNING, OVER]) {
+    for (const state of [IDLE, UPCOMING, RUNNING, OVER, ENDED_EARLY, ENDED_OVER, HELD]) {
       const { container, unmount } = render(<CoachingSessionProgressLine state={state} />);
       expect(container.querySelector('[data-orientation="horizontal"]')).not.toBeNull();
       unmount();
@@ -153,21 +167,28 @@ describe("CoachingSessionProgressLine", () => {
   it.each([
     ["idle", IDLE],
     ["upcoming", UPCOMING],
+    ["held", HELD],
   ])("has no fill when %s", (_, state) => {
     const { container } = render(<CoachingSessionProgressLine state={state} />);
     expect(fillOf(container)).toBeNull();
   });
 
-  it("fills to the elapsed share in the accent color while running", () => {
-    const { container } = render(<CoachingSessionProgressLine state={RUNNING} />);
+  it.each([
+    ["while running", RUNNING, "50%"],
+    ["frozen at an early end", ENDED_EARLY, "80%"],
+  ])("fills to the elapsed share in the accent color %s", (_, state, width) => {
+    const { container } = render(<CoachingSessionProgressLine state={state} />);
     const fill = fillOf(container);
     expect(fill).toHaveClass("bg-brand");
     expect(fill).toHaveAttribute("aria-hidden", "true");
-    expect(fill?.style.width).toBe("50%");
+    expect(fill?.style.width).toBe(width);
   });
 
-  it("fills the full width in the warning color in overtime", () => {
-    const { container } = render(<CoachingSessionProgressLine state={OVER} />);
+  it.each([
+    ["in overtime", OVER],
+    ["frozen after overtime", ENDED_OVER],
+  ])("fills the full width in the warning color %s", (_, state) => {
+    const { container } = render(<CoachingSessionProgressLine state={state} />);
     const fill = fillOf(container);
     expect(fill).toHaveClass("bg-warning");
     expect(fill?.style.width).toBe("100%");

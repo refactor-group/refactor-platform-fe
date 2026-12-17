@@ -17,6 +17,7 @@ export type TranscriptEmptyStateVariant =
   | { kind: "no-recording" }
   | { kind: "recording-live"; durationMs: number }
   | { kind: "processing" }
+  | { kind: "recording-stopped" }
   | { kind: "no-speech" }
   | { kind: "recording-failed"; errorMessage?: string }
   | { kind: "transcription-failed" };
@@ -35,6 +36,8 @@ export function TranscriptEmptyState({ variant }: TranscriptEmptyStateProps) {
       return <RecordingLive durationMs={variant.durationMs} />;
     case "processing":
       return <Processing />;
+    case "recording-stopped":
+      return <RecordingStopped />;
     case "no-speech":
       return <NoSpeech />;
     case "recording-failed":
@@ -128,6 +131,20 @@ function Processing() {
       <p className="text-sm text-foreground">Generating transcript…</p>
       <p className="text-xs text-muted-foreground">
         This usually takes a few minutes after the meeting ends.
+      </p>
+    </Shell>
+  );
+}
+
+function RecordingStopped() {
+  return (
+    <Shell
+      icon={<MicOff className="h-5 w-5 text-muted-foreground" aria-hidden="true" />}
+    >
+      <p className="text-sm text-foreground">Transcription stopped</p>
+      <p className="text-xs text-muted-foreground">
+        The recording was stopped, so no transcript was made. Use the Join
+        Meeting button to start a new one.
       </p>
     </Shell>
   );
