@@ -63,6 +63,12 @@ describe("MoveSheet", () => {
     expect(within(sheet()).getByText("Time")).toContainElement(within(sheet()).getByText(label));
   });
 
+  it("names no zone on the Time line while the browser's matches the profile's", () => {
+    h.display = mockTimezoneDisplay({ browserZone: Some(TZ), differ: false });
+    renderSheet();
+    expect(within(sheet()).getByText("Time")).toHaveTextContent(/^Time$/);
+  });
+
   it("is closed without a model", () => {
     renderSheet(None);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

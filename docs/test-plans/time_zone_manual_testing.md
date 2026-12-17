@@ -328,7 +328,7 @@ Browser zone **Europe/Lisbon**, Lisbon time showing, as the coach, desktop.
 
 Choose **Chicago time** from the week grid chip.
 
-**Pass:** every label in Case 14.1 is gone, except the **Time** line, which reads **Time · Your time zone**: it always says which zone the times are in.
+**Pass:** every label in Case 14.1 is gone, except the **Time** line, which reads **Time · Your time zone** while the browser's zone differs from the profile's. With the browser back in **America/Chicago**, the **Time** line has no label.
 
 ### Case 14.3: the Prepare pill dialog
 
