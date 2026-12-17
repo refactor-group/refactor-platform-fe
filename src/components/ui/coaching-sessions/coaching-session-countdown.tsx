@@ -13,7 +13,7 @@ export function CoachingSessionCountdown({ state }: { state: CountdownState }) {
       aria-live="off"
       className={cn(
         "inline-flex items-center gap-1.5 tabular-nums",
-        state.kind === "over" && "text-warning-text"
+        (state.kind === "over" || state.kind === "endedOver") && "text-warning-text"
       )}
     >
       {isLive && (
