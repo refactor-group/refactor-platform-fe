@@ -8,7 +8,8 @@ import type {
   PointerEvent,
   ReactNode,
 } from "react";
-import { Check, CircleAlert, TriangleAlert } from "lucide-react";
+import { Check, CircleAlert, type LucideIcon, TriangleAlert } from "lucide-react";
+import { cn } from "@/components/lib/utils";
 import { Spinner } from "@/components/ui/spinner";
 import { prefersReducedMotion } from "@/lib/utils/motion";
 import { type Option, None, Some } from "@/types/option";
@@ -21,6 +22,13 @@ export type ToastKind =
   | "warning"
   | "loading";
 
+export enum ToastActionsLayout {
+  /** Beside the message, which gives way to two lines. */
+  Inline = "inline",
+  /** Beside the message while they fit; on a row of their own when they don't. */
+  WrapBelow = "wrap-below",
+}
+
 export interface ToastAction {
   label: string;
   onClick: () => void;
@@ -31,9 +39,11 @@ export interface ToastAction {
 interface ToastPillProps {
   kind: ToastKind;
   message: string;
+  icon: Option<LucideIcon>;
   durationMs: Option<number>;
   action: Option<ToastAction>;
   cancel: Option<ToastAction>;
+  actionsLayout: ToastActionsLayout;
   onDismiss: () => void;
 }
 
@@ -251,9 +261,11 @@ function CountdownRing({
 export function ToastPill({
   kind,
   message,
+  icon,
   durationMs,
   action,
   cancel,
+  actionsLayout,
   onDismiss,
 }: ToastPillProps) {
   const [hovered, setHovered] = useState(false);
@@ -273,6 +285,7 @@ export function ToastPill({
 
   const actionButton = (slot: Option<ToastAction>): ReactNode =>
     slot.some && <ActionButton action={slot.val} onDismiss={onDismiss} />;
+  const wrap = actionsLayout === ToastActionsLayout.WrapBelow;
 
   return (
     <div
@@ -281,7 +294,11 @@ export function ToastPill({
       data-kind={kind}
       data-paused={paused ? "true" : "false"}
       data-swiping={swiping ? "true" : "false"}
-      className="pointer-events-auto flex w-full max-w-[min(100vw-32px,560px)] items-center gap-2.5 rounded-full bg-inverse px-4 py-2.5 text-[13px] text-inverse-foreground shadow-toast cursor-pointer select-none sm:mx-auto sm:w-fit"
+      className={cn(
+        "pointer-events-auto flex w-full max-w-[min(100vw-32px,560px)] items-center gap-2.5 bg-inverse",
+        "px-4 py-2.5 text-[13px] text-inverse-foreground shadow-toast cursor-pointer select-none sm:mx-auto sm:w-fit",
+        wrap ? "flex-wrap gap-y-1.5 rounded-3xl" : "rounded-full"
+      )}
       style={swipeStyle}
       onClick={handleClick}
       onMouseEnter={() => setHovered(true)}
@@ -290,10 +307,17 @@ export function ToastPill({
       onBlur={handleBlur}
       {...handlers}
     >
-      <LeadingIcon kind={kind} />
-      <span className="min-w-0 line-clamp-2">{message}</span>
-      {actionButton(action)}
-      {actionButton(cancel)}
+      <span className="flex min-w-0 items-center gap-2.5">
+        {icon.some ? <icon.val className="h-4 w-4 shrink-0" aria-hidden /> : <LeadingIcon kind={kind} />}
+        <span className={cn("min-w-0", !wrap && "line-clamp-2")}>{message}</span>
+      </span>
+      {(action.some || cancel.some) && (
+        // Indented under the message once on a row of its own, which is always on a phone.
+        <span className={cn("flex gap-2.5", wrap ? "min-w-0 flex-wrap gap-y-1.5 pl-[26px] sm:pl-0" : "shrink-0")}>
+          {actionButton(action)}
+          {actionButton(cancel)}
+        </span>
+      )}
       {durationMs.some && (
         <CountdownRing durationMs={durationMs.val} paused={paused} onElapsed={onDismiss} />
       )}

@@ -11,6 +11,7 @@ import { YourTasksDialogStoreProvider } from '@/lib/providers/your-tasks-dialog-
 import { WeekGridStoreProvider } from '@/lib/providers/week-grid-store-provider';
 import { NewSessionDialogHost } from '@/components/ui/new-session/new-session-dialog-host';
 import { YourTasksDialogHost } from '@/components/ui/dashboard/your-tasks-dialog-host';
+import { TimezonePrompt } from '@/components/ui/timezone/timezone-prompt';
 import { SessionCleanupProvider } from '@/lib/providers/session-cleanup-provider';
 import { SSEProvider } from '@/lib/providers/sse-provider';
 import { SWRConfig } from 'swr';
@@ -48,6 +49,7 @@ export function Providers({ children }: ProvidersProps) {
                             {children}
                             <NewSessionDialogHost />
                             <YourTasksDialogHost />
+                            <TimezonePrompt />
                           </SSEProvider>
                         </UserSessionSync>
                       </SWRConfig>
