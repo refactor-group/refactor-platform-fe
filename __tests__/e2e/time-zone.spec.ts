@@ -312,9 +312,9 @@ async function openSessionPage(page: Page, context: Parameters<typeof setupAuthe
   await page.goto(`/coaching-sessions/${TUESDAY.id}`)
 }
 
-/** The vertical extent and right edge of the time's text, without the chip. */
+/** The vertical extent and right edge of the clock time's text ("at 8:30 PM"), without the chip. */
 async function timeTextBox(page: Page, when: string) {
-  return page.getByText(when).evaluate((el) => {
+  return page.getByText(when).getByText(/^at /).evaluate((el) => {
     const range = document.createRange()
     range.selectNodeContents(el.firstChild as Node)
     const { top, bottom, right } = range.getBoundingClientRect()
@@ -345,14 +345,27 @@ test.describe('Time zone chip on the session page on a phone, browser in Lisbon'
   test.use(PHONE)
   test.beforeEach(({ page }) => answerLisbonPair(page))
 
-  test('stays on the line with the time', async ({ page, context }) => {
-    await openSessionPage(page, context)
-    await expect(chip(page, 'Chicago')).toBeVisible()
-    const text = await timeTextBox(page, CHICAGO_WHEN)
-    const box = (await face(page, 'Chicago').boundingBox())!
+  async function expectChipAfterTime(page: Page, when: string, city: string) {
+    await expect(chip(page, city)).toBeVisible()
+    const text = await timeTextBox(page, when)
+    const box = (await face(page, city).boundingBox())!
     const middle = box.y + box.height / 2
     expect(middle).toBeGreaterThanOrEqual(text.top)
     expect(middle).toBeLessThanOrEqual(text.bottom)
     expect(box.x).toBeGreaterThan(text.right)
+  }
+
+  test('stays on the line with the time', async ({ page, context }) => {
+    await openSessionPage(page, context)
+    await expectChipAfterTime(page, CHICAGO_WHEN, 'Chicago')
+  })
+
+  test('stays with the time when the wording wraps', async ({ page, context }) => {
+    await page.setViewportSize({ width: 360, height: 780 })
+    await page.addInitScript((byUser) => {
+      localStorage.setItem('timezone-display', JSON.stringify({ state: { byUser }, version: 1 }))
+    }, { [MOCK_USER_ID]: { override: `America/Chicago|${LISBON}`, answered: [`America/Chicago|${LISBON}`] } })
+    await openSessionPage(page, context)
+    await expectChipAfterTime(page, LISBON_WHEN, 'Lisbon')
   })
 })

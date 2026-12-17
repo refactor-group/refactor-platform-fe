@@ -56,12 +56,17 @@ const SessionTiming: FC<{
     ? sessionDateText(session, now, timezone)
     : sessionWhenText(session, state, now, timezone);
   if (when.none) return null;
+  // The time and chip wrap as one piece, so a narrow line breaks before "at", never between them.
+  const at = when.val.lastIndexOf(" at ");
   return (
     <>
       <MetaSeparator />
-      <span className="flex basis-full items-center gap-1.5 tabular-nums sm:basis-auto">
-        {when.val}
-        <TimezoneChip size={TimezoneChipSize.Inline} />
+      <span className="basis-full tabular-nums sm:basis-auto">
+        {when.val.slice(0, at)}{" "}
+        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+          {when.val.slice(at + 1)}
+          <TimezoneChip size={TimezoneChipSize.Inline} />
+        </span>
       </span>
       {countdownLabel(state).some && (
         <>
