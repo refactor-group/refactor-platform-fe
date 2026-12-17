@@ -42,22 +42,15 @@ Based on comprehensive analysis of the refactor-platform application, we have a 
 
 #### **2.3 Utility Functions** ✅ **COMPLETED**
 - **Create timezone utility functions** (`refactor-platform-fe/src/lib/timezone-utils.ts`)
-  - `formatDateInUserTimezone()` - basic timezone conversion
-  - `formatDateInUserTimezoneShort()` - short format
-  - `formatDateInUserTimezoneWithTZ()` - includes timezone abbreviations
+  - Date formatters, since removed: times are now formatted where they are shown, in the display zone (`useUserTimezone()`), and the session page names the zone with its chip (`sessionWhenText()` in `src/lib/coaching-session-countdown.ts`) instead of an abbreviation
   - `getTimezones()` - intelligently filtered timezone list
   - `getBrowserTimezone()` - browser timezone detection
 
 ### **Phase 3: Date Display Updates** ✅ **COMPLETED**
 
 #### **3.1 Core Components** ✅ **COMPLETED**
-- **Update coaching-session.tsx** (`refactor-platform-fe/src/components/ui/coaching-session.tsx`)
-  - Updated to use `formatDateInUserTimezoneWithTZ()` for timezone-aware formatting with abbreviations
-  - Integrated with auth store to get user timezone
-
-- **Update coaching-session-selector.tsx** (`refactor-platform-fe/src/components/ui/coaching-session-selector.tsx`)
-  - Updated to use `formatDateInUserTimezone()` with user timezone from auth store
-  - Applied to both dropdown items and selected value display
+- **Session page title** (`refactor-platform-fe/src/components/ui/coaching-sessions/coaching-session-title.tsx`)
+  - Shows the session's date and time in the user's timezone, followed by the zone chip (no abbreviation)
 
 #### **3.2 Dashboard Components** ✅ **COMPLETED**
 - **Dashboard components updated** to use timezone-aware date handling
