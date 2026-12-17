@@ -24,8 +24,8 @@ import {
 import { Id } from "@/types/general";
 import { useNonMemberIds } from "@/components/ui/coaching-sessions/non-member-ids-context";
 import { useProfileTimezone } from "@/lib/hooks/use-user-timezone";
-import { dueDayIn, dueInstantFor } from "@/lib/actions-due";
-import { calendarDayOf } from "@/lib/timezone-utils";
+import { dueDayIn } from "@/lib/actions-due";
+import { calendarDayOf, pickedDayIn } from "@/lib/timezone-utils";
 import { notAMemberText } from "@/lib/api/membership-errors";
 import { cn } from "@/components/lib/utils";
 import { DateTime } from "ts-luxon";
@@ -257,12 +257,7 @@ export function DueDatePicker({
 
   const handleSelect = (date: Date | undefined) => {
     if (date) {
-      onChange(
-        dueInstantFor(
-          { year: date.getFullYear(), month: date.getMonth() + 1, day: date.getDate() },
-          profileZone
-        )
-      );
+      onChange(pickedDayIn(date, profileZone));
       setOpen(false);
     }
   };

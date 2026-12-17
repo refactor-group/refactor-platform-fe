@@ -1,4 +1,5 @@
 import { DateTime } from "ts-luxon";
+import { isValidTimezone } from "@/lib/timezone-utils";
 import { type Option, None, Some } from "@/types/option";
 
 export interface ZoneInputs {
@@ -25,13 +26,13 @@ export interface TimezoneDisplayState {
  */
 export function profileZoneOf(sessionId: string | undefined, sessionZone: string | undefined, browserZone: string): string {
   if (!sessionId || !sessionZone) return browserZone;
-  return DateTime.now().setZone(sessionZone).isValid ? sessionZone : browserZone;
+  return isValidTimezone(sessionZone) ? sessionZone : browserZone;
 }
 
 /** The browser's zone, or None when it reports UTC, a fixed offset or an id luxon cannot resolve. */
 export function usableBrowserZone(raw: string): Option<string> {
   if (raw === "" || raw === "UTC" || raw === "GMT" || raw.startsWith("Etc/")) return None;
-  return DateTime.now().setZone(raw).isValid ? Some(raw) : None;
+  return isValidTimezone(raw) ? Some(raw) : None;
 }
 
 /** Whether the two zones' UTC offsets differ at `now`. Browsers disagree on ids, so names are never compared. */

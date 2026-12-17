@@ -4,7 +4,6 @@ import {
   ActionsDueKind,
   actionsDueAt,
   dueDayIn,
-  dueInstantFor,
   isChanged,
   isOpenAction,
   isOverdue,
@@ -12,6 +11,7 @@ import {
   previousSessionOf,
   summarizeActionsDue,
 } from "@/lib/actions-due";
+import { pickedDayIn } from "@/lib/timezone-utils";
 import type { Action } from "@/types/action";
 import type { CoachingSession } from "@/types/coaching-session";
 import { ItemStatus } from "@/types/general";
@@ -341,7 +341,7 @@ describe("due days in the profile zone", () => {
   });
 
   it("stores a picked day as midnight in the profile zone", () => {
-    expect(dueInstantFor({ year: 2026, month: 8, day: 25 }, "America/Chicago").toUTC().toISO()).toBe(
+    expect(pickedDayIn(new Date(2026, 7, 25), "America/Chicago").toUTC().toISO()).toBe(
       "2026-08-25T05:00:00.000Z"
     );
   });
@@ -349,7 +349,7 @@ describe("due days in the profile zone", () => {
   it.each(ZONES)("round-trips every day across the daylight-saving changes in %s", (zone) => {
     expect(DAYS).toHaveLength(53);
     for (const { year, month, day } of DAYS) {
-      const back = dueDayIn(dueInstantFor({ year, month, day }, zone), zone);
+      const back = dueDayIn(pickedDayIn(new Date(year, month - 1, day), zone), zone);
       expect({ year: back.year, month: back.month, day: back.day }).toEqual({ year, month, day });
     }
   });

@@ -5,7 +5,10 @@ const state = vi.hoisted(() => ({ userSession: { id: "", timezone: "UTC" } }));
 vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (selector: (s: typeof state) => unknown) => selector(state),
 }));
-vi.mock("@/lib/timezone-utils", () => ({ getBrowserTimezone: () => "America/Chicago" }));
+vi.mock("@/lib/timezone-utils", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/timezone-utils")>()),
+  getBrowserTimezone: () => "America/Chicago",
+}));
 
 const { useUserTimezone } = await vi.importActual<typeof import("@/lib/hooks/use-user-timezone")>(
   "@/lib/hooks/use-user-timezone"

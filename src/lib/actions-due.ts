@@ -144,14 +144,6 @@ export function dueDayIn(dueBy: DateTime, profileZone: string): DateTime {
   return dueBy.setZone(profileZone).startOf("day");
 }
 
-/** The instant stored for a due day picked as year, month, day: midnight in `profileZone`. */
-export function dueInstantFor(
-  day: { year: number; month: number; day: number },
-  profileZone: string
-): DateTime {
-  return DateTime.fromObject(day, { zone: profileZone });
-}
-
 /** Due today in `now`'s zone, whatever its status. Pass `now` in the profile zone. */
 export function isDueToday(action: Pick<Action, "due_by">, now: DateTime): boolean {
   return action.due_by.some && dueDayIn(action.due_by.val, now.zoneName).hasSame(now, "day");
