@@ -23,7 +23,7 @@ describe("theirTimeLine", () => {
 
   it("stays quiet when their clock reads the same", () => {
     expect(theirTimeLine(at("15:15"), CHICAGO, "Caleb")).toEqual(None);
-    expect(theirTimeLine(at("15:15"), "America/Winnipeg", "Caleb")).toEqual(None);
+    expect(theirTimeLine(at("15:15"), "America/Menominee", "Caleb")).toEqual(None);
   });
 
   it("follows each zone's own clock change", () => {
