@@ -73,10 +73,11 @@ function deriveEmptyState(
   switch (recording.status) {
     case MeetingRecordingStatus.Failed:
       return { kind: "recording-failed", errorMessage: recording.error_message };
-    case MeetingRecordingStatus.Completed:
     case MeetingRecordingStatus.Cancelled:
-      // Cancelled = user stopped early; bot may have produced a partial
-      // transcript. Downstream pipeline is identical to Completed.
+      // A stopped recording is never transcribed; a transcript here is an earlier one.
+      if (!transcription) return { kind: "recording-stopped" };
+    // falls through
+    case MeetingRecordingStatus.Completed:
       if (transcription?.status === TranscriptionStatus.Failed) {
         return { kind: "transcription-failed" };
       }
