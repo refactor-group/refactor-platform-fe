@@ -6,7 +6,7 @@ import { TimezoneMenu } from "@/components/ui/timezone/timezone-menu";
 import { TimezoneChoice, type TimezoneMenuModel } from "@/lib/timezone-menu";
 
 const PROFILE_DETAIL = "Your time zone · 10:36 AM now";
-const BROWSER_DETAIL = "Where you are now · 4:36 PM. This device only, until you are back";
+const BROWSER_DETAIL = "Where you are now · 4:36 PM. This device only, until you are back on Chicago time";
 
 const MODEL: TimezoneMenuModel = {
   heading: "Show times in",

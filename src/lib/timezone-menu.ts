@@ -57,7 +57,11 @@ export function timezoneMenuModel(state: TimezoneDisplayState, now: DateTime, us
   });
   const profile = row(TimezoneChoice.Profile, profileZone, (clock) => `Your time zone · ${clock} now`);
   const browser = (zone: string) =>
-    row(TimezoneChoice.Browser, zone, (clock) => `Where you are now · ${clock}. This device only, until you are back`);
+    row(
+      TimezoneChoice.Browser,
+      zone,
+      (clock) => `Where you are now · ${clock}. This device only, until you are back on ${zoneLabel(profileZone)}`
+    );
   return {
     heading: "Show times in",
     selected,

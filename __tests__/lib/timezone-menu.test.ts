@@ -33,7 +33,7 @@ const PROFILE_ROW = {
 const BROWSER_ROW = {
   choice: TimezoneChoice.Browser,
   title: "Lisbon time",
-  detail: "Where you are now · 4:36 PM. This device only, until you are back",
+  detail: "Where you are now · 4:36 PM. This device only, until you are back on Chicago time",
 };
 const MOVE_LINK = {
   title: "Change my time zone to Lisbon",
