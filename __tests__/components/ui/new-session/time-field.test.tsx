@@ -56,7 +56,7 @@ describe("TimeField", () => {
 
   it.each([
     ["while the override is active", { overrideActive: true, displayZone: "Europe/Lisbon" }, "Lisbon time"],
-    ["on the profile zone", {}, "Chicago time"],
+    ["on the profile zone", {}, "Your time zone"],
   ])("joins the zone shown to the Time line %s", (_, display, label) => {
     h.display = mockTimezoneDisplay(display);
     render(<TimeField suggestions={[]} value={None} onChange={vi.fn()} />);
