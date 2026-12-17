@@ -15,6 +15,7 @@
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:docker": "bash scripts/e2e-docker.sh",
+    "recall-sim": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/recall-sim.ts",
     "test:all": "npm run test && npm run test:e2e",
     "test:all:run": "npm run test:run && npm run test:e2e",
     "dev:pw": "npm run dev"
