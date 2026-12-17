@@ -63,6 +63,12 @@ describe("TimeField", () => {
     expect(screen.getByText("Time")).toContainElement(screen.getByText(label));
   });
 
+  it("names no zone while the browser's matches the profile's", () => {
+    h.display = mockTimezoneDisplay({ browserZone: Some("America/Chicago"), differ: false });
+    render(<TimeField suggestions={[]} value={None} onChange={vi.fn()} />);
+    expect(screen.getByText("Time")).toHaveTextContent(/^Time$/);
+  });
+
   it("still offers the input with no suggestions", () => {
     render(<TimeField suggestions={[]} value={None} onChange={vi.fn()} />);
     expect(screen.getByLabelText("Start time")).toBeInTheDocument();
