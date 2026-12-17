@@ -100,12 +100,7 @@ export function getBrowserTimezone(): string {
  * Validate if a timezone string is valid
  */
 export function isValidTimezone(timezone: string): boolean {
-  try {
-    DateTime.now().setZone(timezone);
-    return true;
-  } catch {
-    return false;
-  }
+  return DateTime.now().setZone(timezone).isValid;
 }
 
 // Calendars work in plain days: midnight in the browser's timezone. These map
