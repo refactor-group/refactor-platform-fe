@@ -1,10 +1,10 @@
 "use client";
 
+import { Globe } from "lucide-react";
 import { BusyNote } from "@/components/ui/new-session/busy-note";
 import { DurationField } from "@/components/ui/new-session/duration-field";
 import { MonthGrid } from "@/components/ui/new-session/month-grid";
 import { TimeField } from "@/components/ui/new-session/time-field";
-import { TimezoneLabel } from "@/components/ui/timezone/timezone-label";
 import type { WhenModel } from "@/lib/new-session-dialog-model";
 
 export function WhenStep(props: WhenModel) {
@@ -34,8 +34,9 @@ export function WhenStep(props: WhenModel) {
         <div className="flex flex-col gap-2">
           <TimeField suggestions={props.suggestions} value={props.time} onChange={onTimeChange} />
           {props.theirTime.some && (
-            <p className="text-xs tabular-nums">
-              <TimezoneLabel text={props.theirTime.val} />
+            <p className="flex items-start gap-1 text-xs tabular-nums text-muted-foreground">
+              <Globe aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
+              {props.theirTime.val}
             </p>
           )}
         </div>

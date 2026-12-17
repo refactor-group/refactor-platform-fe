@@ -111,7 +111,7 @@ const CONTROL_TAGS = new Set(["BUTTON", "A"]);
 function heightClass(height: StepDialogHeight): string {
   switch (height) {
     case StepDialogHeight.Tall:
-      return "h-[560px]";
+      return "h-[620px]";
     case StepDialogHeight.Standard:
       return "h-[520px]";
     default: {
