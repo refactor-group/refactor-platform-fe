@@ -38,6 +38,7 @@ export interface TimezoneMenuModel {
 const EMAILS = "Also changes the times in your emails and reminders";
 
 export const PROFILE_ZONE_FIELD = "timezone";
+export const FOCUS_PARAM = "focus";
 export const FILL_PARAM = "fill";
 
 export enum ProfileZoneFill {
@@ -49,7 +50,7 @@ export enum ProfileZoneFill {
 
 /** The profile page, with focus on its time zone field. */
 export function profileZoneHref(userId: Id, fill: ProfileZoneFill): string {
-  const href = `/members/${userId}/profile?focus=${PROFILE_ZONE_FIELD}`;
+  const href = `/members/${userId}/profile?${FOCUS_PARAM}=${PROFILE_ZONE_FIELD}`;
   return fill === ProfileZoneFill.Browser ? `${href}&${FILL_PARAM}=${fill}` : href;
 }
 

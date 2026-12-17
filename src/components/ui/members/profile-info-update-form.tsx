@@ -14,7 +14,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { useReplaceSearchParams } from "@/lib/hooks/use-replace-search-params";
-import { FILL_PARAM, PROFILE_ZONE_FIELD as ZONE_FIELD, ProfileZoneFill } from "@/lib/timezone-menu";
+import { FILL_PARAM, FOCUS_PARAM, PROFILE_ZONE_FIELD as ZONE_FIELD, ProfileZoneFill } from "@/lib/timezone-menu";
 import { usableBrowserZone } from "@/lib/timezone-display";
 import { getBrowserTimezone } from "@/lib/timezone-utils";
 import { None, unwrapOr } from "@/types/option";
@@ -219,7 +219,7 @@ export function ProfileInfoUpdateForm({
  */
 function useZoneFieldAsk() {
   const params = useSearchParams();
-  const focused = params.get("focus") === ZONE_FIELD;
+  const focused = params.get(FOCUS_PARAM) === ZONE_FIELD;
   const fill =
     focused && params.get(FILL_PARAM) === ProfileZoneFill.Browser ? usableBrowserZone(getBrowserTimezone()) : None;
   const replaceSearchParams = useReplaceSearchParams();
@@ -229,7 +229,7 @@ function useZoneFieldAsk() {
     ref.current?.focus();
     ref.current?.scrollIntoView({ block: "center" });
     replaceSearchParams((params) => {
-      params.delete("focus");
+      params.delete(FOCUS_PARAM);
       params.delete(FILL_PARAM);
     });
   }, [focused, replaceSearchParams]);
