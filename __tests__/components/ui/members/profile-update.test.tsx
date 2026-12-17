@@ -86,6 +86,18 @@ describe("the time zone field", () => {
     expect(replace).toHaveBeenCalledWith("/members/user-1/profile?from=menu", { scroll: false });
   });
 
+  it("opens the profile form when the link is followed from the Password tab", async () => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as ReturnType<typeof useSearchParams>);
+    const { rerender } = render(<MemberProfileContainer userId="user-1" />);
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Password" }));
+    expect(screen.queryByLabelText("Time Zone")).toBeNull();
+
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams("focus=timezone") as ReturnType<typeof useSearchParams>);
+    rerender(<MemberProfileContainer userId="user-1" />);
+    expect(screen.getByRole("tab", { name: "Profile Information" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText("Time Zone")).toHaveFocus();
+  });
+
   describe("asked to fill in the browser's zone", () => {
     const zoneShown = () => screen.getByLabelText("Time Zone");
     const inBrowser = (zone: string) =>
