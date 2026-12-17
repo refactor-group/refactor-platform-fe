@@ -233,10 +233,13 @@ test.describe('Time zone chip on a phone, browser in Lisbon', { tag: '@phone' },
 const prompt = (page: Page) => page.getByRole('status').filter({ hasText: 'You seem to be on' })
 const promptButton = (page: Page, name: string) => prompt(page).getByRole('button', { name })
 
-async function expectPrompt(page: Page, message: string) {
-  await expect(prompt(page).getByText(message, { exact: true })).toBeVisible()
-  await expect(promptButton(page, 'Switch')).toBeVisible()
-  await expect(promptButton(page, 'Keep')).toBeVisible()
+const USE_LISBON = 'Use Lisbon time'
+const KEEP_CHICAGO = 'Keep Chicago time'
+
+async function expectPrompt(page: Page) {
+  await expect(prompt(page).getByText('You seem to be on Lisbon time', { exact: true })).toBeVisible()
+  await expect(promptButton(page, USE_LISBON)).toBeVisible()
+  await expect(promptButton(page, KEEP_CHICAGO)).toBeVisible()
 }
 
 /** The answer is stored, and a reload keeps the chip on `city` with no prompt. */
@@ -252,18 +255,18 @@ test.describe('One-time time zone prompt, browser in Lisbon', () => {
 
   test.beforeEach(async ({ page, context }) => {
     await openDashboard(page, context)
-    await expectPrompt(page, 'You seem to be on Lisbon time · Showing Chicago time')
+    await expectPrompt(page)
   })
 
-  test('Switch shows Lisbon time and never asks again', async ({ page }) => {
-    await promptButton(page, 'Switch').click()
+  test('Use Lisbon time switches and never asks again', async ({ page }) => {
+    await promptButton(page, USE_LISBON).click()
     await expect(prompt(page)).toHaveCount(0)
     await expect(chip(page, 'Lisbon')).toHaveText('Showing Lisbon time')
     await expectAnsweredAfterReload(page, 'Lisbon')
   })
 
-  test('Keep stays on Chicago time and never asks again', async ({ page }) => {
-    await promptButton(page, 'Keep').click()
+  test('Keep Chicago time stays and never asks again', async ({ page }) => {
+    await promptButton(page, KEEP_CHICAGO).click()
     await expect(prompt(page)).toHaveCount(0)
     await expect(chip(page, 'Chicago')).toHaveText('Showing Chicago time')
     await expectAnsweredAfterReload(page, 'Chicago')
@@ -273,10 +276,14 @@ test.describe('One-time time zone prompt, browser in Lisbon', () => {
 test.describe('One-time time zone prompt on a phone, browser in Lisbon', { tag: '@phone' }, () => {
   test.use(PHONE)
 
-  test('reads one line and switches to Lisbon', async ({ page, context }) => {
+  test('fits the phone and switches to Lisbon', async ({ page, context }) => {
     await openDashboard(page, context)
-    await expectPrompt(page, 'You seem to be on Lisbon time')
-    await promptButton(page, 'Switch').tap()
+    await expectPrompt(page)
+    // The buttons take their own row, so the message keeps its full width.
+    const message = (await prompt(page).getByText('You seem to be on Lisbon time', { exact: true }).boundingBox())!
+    const button = (await promptButton(page, USE_LISBON).boundingBox())!
+    expect(button.y).toBeGreaterThanOrEqual(message.y + message.height)
+    await promptButton(page, USE_LISBON).tap()
     await expect(prompt(page)).toHaveCount(0)
     await expect(chip(page, 'Lisbon')).toBeVisible()
   })

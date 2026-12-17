@@ -1,8 +1,9 @@
 import type { LucideIcon } from "lucide-react";
 import { toast as sonnerToast } from "sonner";
-import { ToastPill, type ToastAction, type ToastKind } from "@/components/ui/toast-pill";
+import { ToastActionsLayout, ToastPill, type ToastAction, type ToastKind } from "@/components/ui/toast-pill";
 import { type Option, None, Some } from "@/types/option";
 
+export { ToastActionsLayout };
 export type { ToastAction, ToastKind };
 
 type ToastId = string | number;
@@ -16,6 +17,8 @@ export interface ToastOptions {
   cancel?: ToastAction;
   /** Replaces the kind's leading icon. */
   icon?: LucideIcon;
+  /** Defaults to Inline. */
+  actionsLayout?: ToastActionsLayout;
   /** Runs once when the person closes the toast or its countdown ends; never on `toast.dismiss` or a replacement. */
   onDismiss?: () => void;
 }
@@ -82,6 +85,7 @@ function show(kind: ToastKind, message: ToastMessage, options: ToastOptions = {}
         durationMs={countdownFor(kind, options.duration)}
         action={fromOptional(options.action)}
         cancel={fromOptional(options.cancel)}
+        actionsLayout={options.actionsLayout ?? ToastActionsLayout.Inline}
         onDismiss={() => close(toastId)}
       />
     ),

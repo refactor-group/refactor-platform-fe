@@ -47,7 +47,7 @@ Browser zone **America/Chicago**. Open the dashboard as the coach.
 
 Browser zone **Europe/Lisbon**. Open the dashboard as the coach.
 
-The first visit from Lisbon shows the one-time prompt; answer **Keep** to continue (Part 11 covers it).
+The first visit from Lisbon shows the one-time prompt; answer **Keep Chicago time** to continue (Part 11 covers it).
 
 ### Case 2.1: the chip
 
@@ -180,14 +180,14 @@ Browser zone **Europe/Lisbon**, the coach's profile in Chicago. Before each case
 
 Open the dashboard. Then clear the pair again and open a session page directly by its URL.
 
-**Pass:** on both, the prompt reads **You seem to be on Lisbon time · Showing Chicago time** with a globe, **Switch** and **Keep**, and no countdown ring. It stays until answered.
+**Pass:** on both, the prompt reads **You seem to be on Lisbon time** with a globe, **Use Lisbon time** and **Keep Chicago time**, and no countdown ring. It stays until answered.
 
 ### Case 11.2: the answers
 
 Answer the prompt in each of these ways, clearing the pair between them:
 
-1. **Switch.** **Pass:** the prompt goes away and the chip reads **Showing Lisbon time**.
-2. **Keep.** **Pass:** the prompt goes away and the chip still reads **Showing Chicago time**.
+1. **Use Lisbon time.** **Pass:** the prompt goes away and the chip reads **Showing Lisbon time**.
+2. **Keep Chicago time.** **Pass:** the prompt goes away and the chip still reads **Showing Chicago time**.
 3. **Escape.** **Pass:** the prompt goes away; times stay in Chicago.
 4. **A tap on the prompt's text.** **Pass:** the prompt goes away; times stay in Chicago.
 5. **A swipe sideways** on a phone at 390×844. **Pass:** the prompt slides off; times stay in Chicago.
@@ -208,7 +208,7 @@ After answering, reload; open a new tab; log out and back in as the coach.
 
 Phone at 390×844.
 
-**Pass:** the prompt reads **You seem to be on Lisbon time** on one line, with **Switch** and **Keep**. Switch moves the chip to **Lisbon time**.
+**Pass:** the prompt shows the same text as on desktop, with nothing cut off. **Use Lisbon time** moves the chip to **Lisbon time**.
 
 ## 13. Part 12: added with the session page
 
