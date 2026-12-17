@@ -250,6 +250,18 @@ describe("this and following under an override", () => {
     return reschedule.mock.calls[0][1].recurrence.until;
   }
 
+  it.each([
+    ["names the series' zone when it is the profile zone", CHICAGO, Some(CHICAGO)],
+    ["names no zone when the series is kept in another", TOKYO, None],
+  ])("%s", (_, profile, keepsTimeIn) => {
+    zones(LISBON, profile);
+    const series = { ...SERIES, coaching_sessions: [E_04, E_11, E_18] };
+    const { result } = renderHook(() =>
+      useNewSessionDialog({ kind: "move", session: E_18, scope: MoveScope.Following, target: None }, { kind: "loaded", series }, vi.fn())
+    );
+    expect(result.current.repeat.keepsTimeIn).toEqual(keepsTimeIn);
+  });
+
   it("resends the stored end when it is left alone", async () => {
     expect(await moveFollowing({ change: false })).toBe(STORED_UNTIL);
   });

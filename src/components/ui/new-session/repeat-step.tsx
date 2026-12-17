@@ -8,7 +8,6 @@ import { WeekdayPicker } from "@/components/ui/new-session/weekday-picker";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { TimezoneLabel } from "@/components/ui/timezone/timezone-label";
 import { useOverrideZoneLabel } from "@/lib/hooks/use-override-zone-label";
-import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
 import { type RepeatModel, STANDARD_CADENCES, sameCadence } from "@/lib/new-session-dialog-model";
 import type { Cadence } from "@/lib/scheduling";
 import { cadenceLabel } from "@/lib/scheduling-copy";
@@ -49,12 +48,11 @@ function SectionLabel({ id, children }: { id: string; children: string }) {
   );
 }
 
-// A repeat keeps its wall-clock time in the profile zone, not the zone shown.
-function useKeepsTimeNote({ repeat }: RepeatModel): Option<string> {
+// A repeat keeps its wall-clock time in its own zone, not the zone shown.
+function useKeepsTimeNote({ repeat, keepsTimeIn }: RepeatModel): Option<string> {
   const override = useOverrideZoneLabel();
-  const { profileZone } = useTimezoneDisplay();
-  if (override.none || repeat.kind !== "repeat") return None;
-  return Some(`Keeps its time in ${zoneLabel(profileZone)}`);
+  if (override.none || repeat.kind !== "repeat" || keepsTimeIn.none) return None;
+  return Some(`Keeps its time in ${zoneLabel(keepsTimeIn.val)}`);
 }
 
 function FrequencyChips(model: RepeatModel) {
