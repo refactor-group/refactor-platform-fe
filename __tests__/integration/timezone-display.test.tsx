@@ -46,7 +46,8 @@ const display = () => seen.display[seen.display.length - 1];
 const auth = () => seen.auth[seen.auth.length - 1].getState();
 const shownZone = () => screen.getByTestId("zone").textContent;
 
-const lisbonOverride = (): StoredRecord => ({ override: LISBON, answered: [] });
+const LISBON_PAIR = pairKey(CHICAGO, LISBON);
+const lisbonOverride = (): StoredRecord => ({ override: LISBON_PAIR, answered: [] });
 
 function storedRecords(): Record<string, StoredRecord> {
   return JSON.parse(localStorage.getItem(STORAGE_KEY) ?? "null").state.byUser;
@@ -92,7 +93,7 @@ describe("time zone display", () => {
     expect(shownZone()).toBe(LISBON);
     expect(display().overrideActive).toBe(true);
     expect(display().answered).toEqual([pairKey(CHICAGO, LISBON)]);
-    expect(storedRecords()["user-a"]).toEqual({ override: LISBON, answered: [pairKey(CHICAGO, LISBON)] });
+    expect(storedRecords()["user-a"]).toEqual({ override: LISBON_PAIR, answered: [LISBON_PAIR] });
 
     act(() => display().showProfileZone());
     expect(shownZone()).toBe(CHICAGO);
@@ -132,6 +133,18 @@ describe("time zone display", () => {
     });
 
     expect(shownZone()).toBe(CHICAGO);
+    expect(storedRecords()["user-a"].override).toBeNull();
+  });
+
+  it("ends the override when the profile moves to a third zone", () => {
+    storeRecords({ "user-a": lisbonOverride() });
+    renderProbe();
+    expect(display().overrideActive).toBe(true);
+
+    act(() => auth().setTimezone("America/New_York"));
+
+    expect(display().overrideActive).toBe(false);
+    expect(shownZone()).toBe("America/New_York");
     expect(storedRecords()["user-a"].override).toBeNull();
   });
 
@@ -238,12 +251,12 @@ describe("time zone display", () => {
     storeRecords({ "user-a": lisbonOverride() });
 
     expect(() => renderProbe()).not.toThrow();
-    expect(storedRecords()["user-a"].override).toBe(LISBON);
+    expect(storedRecords()["user-a"].override).toBe(LISBON_PAIR);
 
     act(() => auth().syncUserSession("user-a", createMockUser({ id: "user-a", timezone: CHICAGO })));
 
     expect(shownZone()).toBe(LISBON);
     expect(display().overrideActive).toBe(true);
-    expect(storedRecords()["user-a"].override).toBe(LISBON);
+    expect(storedRecords()["user-a"].override).toBe(LISBON_PAIR);
   });
 });

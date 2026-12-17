@@ -5,6 +5,7 @@ import { DateTime, Settings } from "ts-luxon";
 import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
 import { useProfileTimezone, useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { AuthStoreProvider } from "@/lib/providers/auth-store-provider";
+import { pairKey } from "@/lib/timezone-display";
 import { None } from "@/types/option";
 import { type BrowserZone, signIn, storeRecords } from "../../test-utils/timezone-display";
 
@@ -37,7 +38,7 @@ describe("time zone hooks", () => {
   });
 
   it("returns the profile zone outside the provider", () => {
-    storeRecords({ "user-a": { override: LISBON, answered: [] } });
+    storeRecords({ "user-a": { override: pairKey(CHICAGO, LISBON), answered: [] } });
     const zones = renderHook(
       () => ({ user: useUserTimezone(), profile: useProfileTimezone(), display: useTimezoneDisplay() }),
       { wrapper: authOnly }
