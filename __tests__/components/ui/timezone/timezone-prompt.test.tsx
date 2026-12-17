@@ -5,23 +5,19 @@ import { Toaster } from "@/components/ui/sonner";
 import { TimezonePrompt } from "@/components/ui/timezone/timezone-prompt";
 import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
 import { toast } from "@/lib/toast";
-import { Some } from "@/types/option";
 import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
 
 const h = vi.hoisted(() => ({
-  desktop: true,
   display: {} as TimezoneDisplayContextValue,
 }));
 
 vi.mock("@/lib/hooks/use-timezone-display", () => ({
   useTimezoneDisplay: () => h.display,
 }));
-vi.mock("@/lib/hooks/use-media-query", () => ({
-  useMediaQuery: () => Some(h.desktop),
-}));
 
-const DESKTOP_MESSAGE = "You seem to be on Lisbon time · Showing Chicago time";
-const PHONE_MESSAGE = "You seem to be on Lisbon time";
+const MESSAGE = "You seem to be on Lisbon time";
+const SWITCH = "Use Lisbon time";
+const KEEP = "Keep Chicago time";
 
 const app = () => (
   <>
@@ -36,7 +32,7 @@ function renderPrompt(path = "/dashboard") {
   return render(app());
 }
 
-const findPrompt = (message = DESKTOP_MESSAGE) => screen.findByText(message);
+const findPrompt = () => screen.findByText(MESSAGE);
 const button = (name: string) => screen.getByRole("button", { name });
 
 // Sonner adds a toast on a timer, so absence is only known after one.
@@ -45,7 +41,6 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve)));
 describe("TimezonePrompt", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    h.desktop = true;
     // Sonner reads the color scheme; jsdom has no matchMedia.
     window.matchMedia = vi.fn((media: string) => ({
       matches: false,
@@ -64,32 +59,26 @@ describe("TimezonePrompt", () => {
     delete (window as { matchMedia?: unknown }).matchMedia;
   });
 
-  it("shows the desktop message with the globe, Switch and Keep", async () => {
+  it("names the browser zone, with buttons naming both zones", async () => {
     renderPrompt();
     const pill = (await findPrompt()).closest<HTMLElement>("[data-kind]")!;
     expect(pill).toHaveAttribute("data-kind", "neutral");
     expect(pill.querySelector(".lucide-globe")).not.toBeNull();
-    expect(within(pill).getByRole("button", { name: "Switch" })).toBeVisible();
-    expect(within(pill).getByRole("button", { name: "Keep" })).toBeVisible();
-  });
-
-  it("drops the second fact below modal", async () => {
-    h.desktop = false;
-    renderPrompt();
-    expect(await findPrompt(PHONE_MESSAGE)).toBeVisible();
+    expect(within(pill).getByRole("button", { name: SWITCH })).toBeVisible();
+    expect(within(pill).getByRole("button", { name: KEEP })).toBeVisible();
   });
 
   it("switches through showBrowserZone", async () => {
     renderPrompt();
     await findPrompt();
-    fireEvent.click(button("Switch"));
+    fireEvent.click(button(SWITCH));
     expect(h.display.showBrowserZone).toHaveBeenCalledTimes(1);
   });
 
   it("records the pair on Keep and on Escape", async () => {
     const { unmount } = renderPrompt();
     await findPrompt();
-    fireEvent.click(button("Keep"));
+    fireEvent.click(button(KEEP));
     expect(h.display.markAnswered).toHaveBeenCalled();
     unmount();
 
@@ -102,7 +91,7 @@ describe("TimezonePrompt", () => {
   it.each(["/", "/forgot-password", "/reset-password/token-1", "/setup/token-1"])("is not shown on %s", async (path) => {
     renderPrompt(path);
     await settle();
-    expect(screen.queryByText(DESKTOP_MESSAGE)).toBeNull();
+    expect(screen.queryByText(MESSAGE)).toBeNull();
   });
 
   it("waits until an error toast is closed", async () => {
@@ -110,7 +99,7 @@ describe("TimezonePrompt", () => {
     renderPrompt();
     await screen.findByText("Could not save");
     await settle();
-    expect(screen.queryByText(DESKTOP_MESSAGE)).toBeNull();
+    expect(screen.queryByText(MESSAGE)).toBeNull();
 
     fireEvent.keyDown(window, { key: "Escape" });
     expect(await findPrompt()).toBeVisible();
@@ -121,7 +110,7 @@ describe("TimezonePrompt", () => {
     await findPrompt();
     h.display = { ...h.display, answered: ["America/Chicago|Europe/Lisbon"] };
     rerender(app());
-    await waitFor(() => expect(screen.queryByText(DESKTOP_MESSAGE)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(MESSAGE)).toBeNull());
     expect(h.display.markAnswered).not.toHaveBeenCalled();
   });
 });
