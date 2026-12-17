@@ -8,7 +8,6 @@ import { DayCircle } from "@/components/ui/day-circle";
 import { BusyNote } from "@/components/ui/new-session/busy-note";
 import { TimeField } from "@/components/ui/new-session/time-field";
 import { SheetTitle } from "@/components/ui/sheet";
-import { useOverrideZoneLabel } from "@/lib/hooks/use-override-zone-label";
 import type { MoveChoices } from "@/lib/week-grid/move-choices";
 import { type Option, None, Some } from "@/types/option";
 
@@ -65,7 +64,6 @@ function MoveSheetBody({ model, onConfirm, onResolve }: MoveSheetBodyProps) {
   const { name, current, days, suggestionsFor, busyOn, clashAt } = model;
   const [day, setDay] = useState(current.startOf("day"));
   const [time, setTime] = useState<Option<string>>(Some(asTime(current)));
-  const zoneLabel = useOverrideZoneLabel();
   const start = time.some ? Some(startAt(day, time.val)) : None;
   const clash = start.some ? clashAt(start.val) : None;
   // A time belongs to the shown day; a new day starts over without one.
@@ -99,7 +97,6 @@ function MoveSheetBody({ model, onConfirm, onResolve }: MoveSheetBodyProps) {
           suggestions={suggestionsFor(day)}
           value={time}
           onChange={(t) => setTime(Some(t))}
-          zoneLabel={zoneLabel}
         />
       </div>
       <div className="shrink-0 border-t px-5 py-4">

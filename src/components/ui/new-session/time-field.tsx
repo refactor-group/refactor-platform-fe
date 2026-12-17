@@ -4,7 +4,9 @@ import type { DateTime } from "ts-luxon";
 import { Chip } from "@/components/ui/chip";
 import { Input } from "@/components/ui/input";
 import { JoinedTimezoneLabel } from "@/components/ui/timezone/timezone-label";
+import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
 import { timeOfDay } from "@/lib/session-window";
+import { zoneLabel } from "@/lib/timezone-names";
 import type { Option } from "@/types/option";
 
 interface TimeFieldProps {
@@ -12,17 +14,19 @@ interface TimeFieldProps {
   /** "HH:mm". */
   value: Option<string>;
   onChange: (time: string) => void;
-  zoneLabel: Option<string>;
 }
 
 const asValue = (time: DateTime): string => time.toFormat("HH:mm");
 
-export function TimeField({ suggestions, value, onChange, zoneLabel }: TimeFieldProps) {
+export function TimeField({ suggestions, value, onChange }: TimeFieldProps) {
+  const { displayZone, profileZone, differ } = useTimezoneDisplay();
   return (
     <div className="flex flex-col gap-2.5">
       <span className="text-label font-medium text-muted-foreground">
         Time
-        {zoneLabel.some && <JoinedTimezoneLabel text={zoneLabel.val} />}
+        {differ && (
+          <JoinedTimezoneLabel text={displayZone === profileZone ? "Your time zone" : zoneLabel(displayZone)} />
+        )}
       </span>
       {suggestions.length > 0 && (
         <div className="flex flex-wrap gap-x-1.5 gap-y-2.5">

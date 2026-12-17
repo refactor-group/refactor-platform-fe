@@ -388,7 +388,7 @@ async function openWhenStep(page: Page) {
 test.describe('Zone labels while the override is active, browser in Lisbon', () => {
   test.use({ ...DESKTOP, timezoneId: LISBON })
 
-  test('label the next session card and the When step, and go with the override', async ({ page, context }) => {
+  test('label the next session card with the override, and the When step with the zone shown', async ({ page, context }) => {
     await answerPair(page)
     await openDashboard(page, context)
     const nextSession = page.getByTestId('next-session-card')
@@ -403,7 +403,7 @@ test.describe('Zone labels while the override is active, browser in Lisbon', () 
     await choose(page, 'Lisbon', 'Chicago')
     await expect(nextSession.getByText('Next session')).toHaveText('Next session')
     await openWhenStep(page)
-    await expect(timeLine(page)).toHaveText('Time')
+    await expect(timeLine(page)).toContainText('Your time zone')
   })
 })
 

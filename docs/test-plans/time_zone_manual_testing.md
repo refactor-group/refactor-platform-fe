@@ -328,7 +328,7 @@ Browser zone **Europe/Lisbon**, Lisbon time showing, as the coach, desktop.
 
 Choose **Chicago time** from the week grid chip.
 
-**Pass:** every label in Case 14.1 is gone, and each line reads as it did before this feature.
+**Pass:** every label in Case 14.1 is gone, except the **Time** line, which reads **Time · Your time zone** while the browser's zone differs from the profile's. With the browser back in **America/Chicago**, the **Time** line has no label.
 
 ### Case 14.3: the Prepare pill dialog
 
@@ -340,7 +340,7 @@ Lisbon time showing. On the week grid, open a session's **Prepare** pill, then n
 
 Phone at 390×844, Lisbon time showing. On the day agenda, tap a session card's **Move**.
 
-**Pass:** the sheet's **Time** line reads **Time · Lisbon time**. With Chicago time showing, it reads **Time** alone.
+**Pass:** the sheet's **Time** line reads **Time · Lisbon time**. With Chicago time showing, it reads **Time · Your time zone**.
 
 ### Case 14.5: the Repeat step's note
 
