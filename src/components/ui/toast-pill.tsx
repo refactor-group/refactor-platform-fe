@@ -24,9 +24,9 @@ export type ToastKind =
 
 export enum ToastActionsLayout {
   /** Beside the message, which gives way to two lines. */
-  Inline,
+  Inline = "inline",
   /** Beside the message while they fit; on a row of their own when they don't. */
-  WrapBelow,
+  WrapBelow = "wrap-below",
 }
 
 export interface ToastAction {
