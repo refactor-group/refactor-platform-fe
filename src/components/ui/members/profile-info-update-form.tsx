@@ -194,6 +194,7 @@ export function ProfileInfoUpdateForm({
           id={ZONE_FIELD}
           ref={zoneField}
           value={formData.timezone}
+          keepListed={user.timezone}
           onValueChange={handleTimezoneChange}
           placeholder="Select your timezone"
           className={errors.timezone ? "border-red-500" : ""}

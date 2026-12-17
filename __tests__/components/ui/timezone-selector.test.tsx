@@ -14,4 +14,9 @@ describe("TimezoneSelector", () => {
     rerender(<TimezoneSelector value="Europe/Paris" onValueChange={vi.fn()} />);
     expect(vi.mocked(getTimezones)).toHaveBeenLastCalledWith(["America/Indiana/Knox", "Europe/Paris"]);
   });
+
+  it("keeps a saved zone listed when it opens on another", () => {
+    render(<TimezoneSelector value="Europe/Lisbon" keepListed="America/Indiana/Knox" onValueChange={vi.fn()} />);
+    expect(vi.mocked(getTimezones)).toHaveBeenLastCalledWith(["America/Indiana/Knox", "Europe/Lisbon", "Europe/Lisbon"]);
+  });
 });

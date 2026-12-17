@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProfileInfoUpdateForm } from "@/components/ui/members/profile-info-update-form";
@@ -85,6 +86,18 @@ describe("the time zone field", () => {
     expect(replace).toHaveBeenCalledWith("/members/user-1/profile?from=menu", { scroll: false });
   });
 
+  it("opens the profile form when the link is followed from the Password tab", async () => {
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as ReturnType<typeof useSearchParams>);
+    const { rerender } = render(<MemberProfileContainer userId="user-1" />);
+    await userEvent.setup().click(screen.getByRole("tab", { name: "Password" }));
+    expect(screen.queryByLabelText("Time Zone")).toBeNull();
+
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams("focus=timezone") as ReturnType<typeof useSearchParams>);
+    rerender(<MemberProfileContainer userId="user-1" />);
+    expect(screen.getByRole("tab", { name: "Profile Information" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByLabelText("Time Zone")).toHaveFocus();
+  });
+
   describe("asked to fill in the browser's zone", () => {
     const zoneShown = () => screen.getByLabelText("Time Zone");
     const inBrowser = (zone: string) =>
@@ -117,6 +130,18 @@ describe("the time zone field", () => {
       );
       rerender(<ProfileInfoUpdateForm user={USER} onSubmit={vi.fn()} isSubmitting={false} />);
       expect(zoneShown()).toHaveTextContent("Tokyo");
+    });
+
+    it("keeps the saved zone in the list to pick again", async () => {
+      inBrowser("Europe/Lisbon");
+      vi.mocked(useSearchParams).mockReturnValue(
+        new URLSearchParams("focus=timezone&fill=browser") as ReturnType<typeof useSearchParams>
+      );
+      const knox = { ...USER, timezone: "America/Indiana/Knox" };
+      render(<ProfileInfoUpdateForm user={knox} onSubmit={vi.fn()} isSubmitting={false} />);
+      expect(zoneShown()).toHaveTextContent("Lisbon");
+      await userEvent.setup().click(zoneShown());
+      expect(screen.getByRole("option", { name: /^Knox/ })).toBeInTheDocument();
     });
 
     it.each([

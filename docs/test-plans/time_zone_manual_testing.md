@@ -168,7 +168,7 @@ Run each step in Chrome, Firefox and Safari, with the coach's profile in Chicago
 4. **Baseline:** reload.
    **Pass:** the chip is still there (the browser reports the new zone).
 
-Chromium's live zone change is covered by the "notices a zone change while the page is open" cases in `__tests__/e2e/time-zone.spec.ts`, so this pass by hand matters most for Firefox and Safari.
+In Chromium, `__tests__/e2e/time-zone.spec.ts` covers only step 2 (focus); the unit tests cover the visibility and minute checks against a mocked zone. Run all four steps by hand in every browser.
 
 Record in the PR, for each browser, which steps passed without a reload.
 

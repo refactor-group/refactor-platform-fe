@@ -105,6 +105,21 @@ describe("TimezonePrompt", () => {
     expect(await findPrompt()).toBeVisible();
   });
 
+  it("steps aside for an error that arrives while it shows, then comes back", async () => {
+    renderPrompt();
+    await findPrompt();
+    act(() => {
+      toast.error("Could not save", { id: "save-error" });
+    });
+    await screen.findByText("Could not save");
+    await waitFor(() => expect(screen.queryByText(MESSAGE)).toBeNull());
+    expect(h.display.markAnswered).not.toHaveBeenCalled();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(await findPrompt()).toBeVisible();
+    expect(h.display.markAnswered).not.toHaveBeenCalled();
+  });
+
   it("goes away without recording when the pair is answered elsewhere", async () => {
     const { rerender } = renderPrompt();
     await findPrompt();
