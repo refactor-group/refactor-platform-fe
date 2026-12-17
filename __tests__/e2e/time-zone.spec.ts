@@ -281,9 +281,13 @@ test.describe('One-time time zone prompt on a phone, browser in Lisbon', { tag: 
     await openDashboard(page, context)
     await expectPrompt(page)
     // The buttons take their own row, so the message keeps its full width.
-    const message = (await prompt(page).getByText('You seem to be on Lisbon time', { exact: true }).boundingBox())!
-    const button = (await promptButton(page, USE_LISBON).boundingBox())!
-    expect(button.y).toBeGreaterThanOrEqual(message.y + message.height)
+    // Measured together: the toast is still sliding in, so separate reads catch it at different heights.
+    const { messageBottom, buttonTop } = await prompt(page).evaluate((el, label) => {
+      const message = [...el.querySelectorAll('span')].find((s) => s.textContent === 'You seem to be on Lisbon time')!
+      const button = [...el.querySelectorAll('button')].find((b) => b.textContent === label)!
+      return { messageBottom: message.getBoundingClientRect().bottom, buttonTop: button.getBoundingClientRect().top }
+    }, USE_LISBON)
+    expect(buttonTop).toBeGreaterThanOrEqual(messageBottom)
     await promptButton(page, USE_LISBON).tap()
     await expect(prompt(page)).toHaveCount(0)
     await expect(chip(page, 'Lisbon')).toBeVisible()
