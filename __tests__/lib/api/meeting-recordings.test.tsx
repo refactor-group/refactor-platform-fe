@@ -5,7 +5,12 @@ import { SWRConfig } from "swr";
 import { http, HttpResponse } from "msw";
 import { server } from "@/test-utils/msw-server";
 import { useMeetingRecording } from "@/lib/api/meeting-recordings";
-import { MeetingRecordingStatus, parseMeetingRecording } from "@/types/meeting-recording";
+import {
+  MeetingRecordingEndReason,
+  MeetingRecordingStatus,
+  meetingEndedAt,
+  parseMeetingRecording,
+} from "@/types/meeting-recording";
 import { None, Some } from "@/types/option";
 
 // A concrete base URL so msw can match the hook's real requests.
@@ -38,6 +43,57 @@ describe("parseMeetingRecording", () => {
   it("reads a bot id, or None for a claim whose bot isn't dispatched yet", () => {
     expect(parseMeetingRecording(recording()).bot_id).toEqual(Some("bot-1"));
     expect(parseMeetingRecording(recording({ bot_id: null })).bot_id).toEqual(None);
+  });
+});
+
+describe("parseMeetingRecording: end_reason", () => {
+  it("reads a known reason, and None for null or absent", () => {
+    expect(parseMeetingRecording(recording({ end_reason: "everyone_left" })).end_reason).toEqual(
+      Some(MeetingRecordingEndReason.EveryoneLeft)
+    );
+    expect(parseMeetingRecording(recording({ end_reason: null })).end_reason).toEqual(None);
+    expect(parseMeetingRecording(recording()).end_reason).toEqual(None);
+  });
+
+  it("rejects a reason outside the contract", () => {
+    expect(() => parseMeetingRecording(recording({ end_reason: "bot_kicked_from_call" }))).toThrow(
+      /end reason/
+    );
+  });
+});
+
+describe("meetingEndedAt", () => {
+  const ENDED_AT = "2026-11-18T16:12:00Z";
+  const endedAt = (overrides: Record<string, unknown>) =>
+    meetingEndedAt(
+      parseMeetingRecording(
+        recording({ status: MeetingRecordingStatus.Processing, ended_at: ENDED_AT, ...overrides })
+      )
+    );
+
+  it.each([MeetingRecordingEndReason.EveryoneLeft, MeetingRecordingEndReason.HostEnded])(
+    "is when the call ended once the bot left because %s",
+    (end_reason) => {
+      const ended = endedAt({ end_reason });
+      expect(ended.some && ended.val.toMillis()).toBe(Date.parse(ENDED_AT));
+    }
+  );
+
+  it.each([
+    MeetingRecordingEndReason.RemovedByHost,
+    MeetingRecordingEndReason.NoOneJoined,
+    MeetingRecordingEndReason.Inactivity,
+    MeetingRecordingEndReason.TimeLimit,
+    MeetingRecordingEndReason.Stopped,
+    MeetingRecordingEndReason.Other,
+  ])("is None when the bot left because %s, since the call may go on", (end_reason) => {
+    expect(endedAt({ end_reason })).toEqual(None);
+  });
+
+  it("is None while the reason is unknown, without a recording, or without an end time", () => {
+    expect(endedAt({ end_reason: null })).toEqual(None);
+    expect(meetingEndedAt(null)).toEqual(None);
+    expect(endedAt({ end_reason: "everyone_left", ended_at: undefined })).toEqual(None);
   });
 });
 

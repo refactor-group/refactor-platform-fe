@@ -7,6 +7,10 @@ export type CountdownState =
   | { kind: "upcoming"; minutes: number }
   | { kind: "running"; minutesLeft: number; elapsed: number }
   | { kind: "over"; minutes: number }
+  // Frozen at the moment the call ended.
+  | { kind: "endedEarly"; minutes: number; elapsed: number }
+  | { kind: "endedOver"; minutes: number }
+  | { kind: "held" }
   | { kind: "idle" };
 
 type SessionTiming = Pick<CoachingSession, "date" | "duration_minutes">;
@@ -14,6 +18,7 @@ type SessionTiming = Pick<CoachingSession, "date" | "duration_minutes">;
 type SessionWindow = { start: DateTime; end: DateTime };
 
 const UPCOMING_WINDOW_MINUTES = 15;
+const HELD_AFTER_CALL_MINUTES = 30;
 
 function sessionWindow(session: SessionTiming): Option<SessionWindow> {
   const start = DateTime.fromISO(session.date, { zone: "utc" });
@@ -50,6 +55,26 @@ export function countdownState(
   return { kind: "idle" };
 }
 
+/**
+ * The countdown once the call has ended: frozen at `callEndedAt`, then held. A call that
+ * ended while no countdown ran (before the start) leaves the live countdown alone.
+ */
+export function countdownStateAfterCall(
+  session: SessionTiming,
+  arrivedAt: DateTime,
+  callEndedAt: DateTime,
+  now: DateTime
+): CountdownState {
+  const atCallEnd = countdownState(session, arrivedAt, callEndedAt);
+  if (atCallEnd.kind !== "running" && atCallEnd.kind !== "over") {
+    return countdownState(session, arrivedAt, now);
+  }
+  if (now >= callEndedAt.plus({ minutes: HELD_AFTER_CALL_MINUTES })) return { kind: "held" };
+  return atCallEnd.kind === "running"
+    ? { kind: "endedEarly", minutes: atCallEnd.minutesLeft, elapsed: atCallEnd.elapsed }
+    : { kind: "endedOver", minutes: atCallEnd.minutes };
+}
+
 export function countdownLabel(state: CountdownState): Option<string> {
   switch (state.kind) {
     case "upcoming":
@@ -58,6 +83,11 @@ export function countdownLabel(state: CountdownState): Option<string> {
       return Some(state.minutesLeft <= 1 ? "Under 1 min left" : `${state.minutesLeft} min left`);
     case "over":
       return Some(`${state.minutes} min over`);
+    case "endedEarly":
+      return Some(`Ended ${state.minutes} min early`);
+    case "endedOver":
+      return Some(`Ended ${state.minutes} min over`);
+    case "held":
     case "idle":
       return None;
     default: {
@@ -83,7 +113,9 @@ function sessionPhase(
   start: DateTime,
   now: DateTime
 ): SessionPhase {
-  if (state.kind === "running" || state.kind === "over") return SessionPhase.Underway;
+  const showsCountdown = ["running", "over", "endedEarly", "endedOver"].includes(state.kind);
+  if (showsCountdown) return SessionPhase.Underway;
+  if (state.kind === "held") return SessionPhase.Held;
   const sessionSpan = sessionWindow(session);
   if (sessionSpan.none) return startOnlyPhase(start, now);
   if (now < sessionSpan.val.start) return SessionPhase.Upcoming;
