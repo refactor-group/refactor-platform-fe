@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ChangeEvent } from "react";
 import { useSearchParams } from "next/navigation";
 import type { User, UserProfileUpdate } from "@/types/user";
 import { Button } from "@/components/ui/button";
@@ -39,6 +39,12 @@ export function ProfileInfoUpdateForm({
     timezone: unwrapOr(fill, user.timezone || getBrowserTimezone()),
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // The link followed from this page, where the form is already up.
+  const [askedFill, setAskedFill] = useState(fill);
+  if (fill !== askedFill) {
+    setAskedFill(fill);
+    if (fill.some) setFormData((prev) => ({ ...prev, timezone: fill.val }));
+  }
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -215,13 +221,13 @@ export function ProfileInfoUpdateForm({
 
 /**
  * Answers a profile link that asks for the zone field: focuses it, and with `fill=browser`
- * offers the browser's zone to start the field with. Then drops the ask from the URL.
+ * returns the browser's zone to fill in, unsaved. Then drops the ask from the URL.
  */
 function useZoneFieldAsk() {
   const params = useSearchParams();
   const focused = params.get(FOCUS_PARAM) === ZONE_FIELD;
-  const fill =
-    focused && params.get(FILL_PARAM) === ProfileZoneFill.Browser ? usableBrowserZone(getBrowserTimezone()) : None;
+  const fillBrowser = focused && params.get(FILL_PARAM) === ProfileZoneFill.Browser;
+  const fill = useMemo(() => (fillBrowser ? usableBrowserZone(getBrowserTimezone()) : None), [fillBrowser]);
   const replaceSearchParams = useReplaceSearchParams();
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {

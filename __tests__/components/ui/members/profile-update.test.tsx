@@ -64,7 +64,7 @@ describe("profile saves", () => {
 describe("the time zone field", () => {
   const renderWith = (search: string) => {
     vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams(search) as ReturnType<typeof useSearchParams>);
-    render(<ProfileInfoUpdateForm user={USER} onSubmit={vi.fn()} isSubmitting={false} />);
+    return render(<ProfileInfoUpdateForm user={USER} onSubmit={vi.fn()} isSubmitting={false} />);
   };
 
   it("has focus when the URL asks for it", () => {
@@ -106,6 +106,17 @@ describe("the time zone field", () => {
       expect(onSubmit).not.toHaveBeenCalled();
       fireEvent.click(screen.getByRole("button", { name: "Save Profile" }));
       await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ ...PROFILE, first_name: "Jim", timezone: "Asia/Tokyo" }));
+    });
+
+    it("picks it when the link is followed from the profile page itself", () => {
+      inBrowser("Asia/Tokyo");
+      const { rerender } = renderWith("");
+      expect(zoneShown()).toHaveTextContent("Chicago");
+      vi.mocked(useSearchParams).mockReturnValue(
+        new URLSearchParams("focus=timezone&fill=browser") as ReturnType<typeof useSearchParams>
+      );
+      rerender(<ProfileInfoUpdateForm user={USER} onSubmit={vi.fn()} isSubmitting={false} />);
+      expect(zoneShown()).toHaveTextContent("Tokyo");
     });
 
     it.each([
