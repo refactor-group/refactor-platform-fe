@@ -1,3 +1,4 @@
+import { isValidTimezone } from "@/lib/timezone-utils";
 import { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 import { isRelationshipRole, RelationshipRole } from "@/types/relationship-role";
@@ -44,7 +45,7 @@ function parseParticipant(value: unknown): Option<Participant> {
     email,
     role,
     is_member,
-    timezone: typeof timezone === "string" ? Some(timezone) : None,
+    timezone: typeof timezone === "string" && isValidTimezone(timezone) ? Some(timezone) : None,
   });
 }
 

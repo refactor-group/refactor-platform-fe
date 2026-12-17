@@ -81,6 +81,15 @@ describe("parseCoachingRelationship", () => {
     expect(coachee.timezone).toEqual(Some("Europe/London"));
   });
 
+  it("treats a zone it can't read as unknown", () => {
+    const raw = wire();
+    raw.participants[0].timezone = "";
+    raw.participants[1].timezone = "Europe/Londn";
+    const [coach, coachee] = parseCoachingRelationship(raw).participants;
+    expect(coach.timezone).toEqual(None);
+    expect(coachee.timezone).toEqual(None);
+  });
+
   it("rejects the old shape, with names and no participants", () => {
     const { participants: _participants, ...rest } = wire();
     const old = { ...rest, coach_first_name: "Jim", coach_last_name: "Hodapp", coachee_first_name: "Caleb", coachee_last_name: "Bourg" };
