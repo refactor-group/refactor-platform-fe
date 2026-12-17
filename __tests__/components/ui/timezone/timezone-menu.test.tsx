@@ -121,6 +121,20 @@ describe("TimezoneMenu on desktop", () => {
   });
 });
 
+describe("TimezoneMenu's profile link on desktop", () => {
+  it("leaves focus to the profile page instead of the trigger", async () => {
+    const user = userEvent.setup();
+    render(<ClosedMenu desktop />);
+    const trigger = screen.getByRole("button", { name: "Zone" });
+    await user.click(trigger);
+    // jsdom can't navigate; the link's own click is not under test.
+    window.addEventListener("click", (event) => event.preventDefault(), { once: true });
+    await user.click(await screen.findByRole("menuitem", { name: /^Change my time zone to Lisbon/ }));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger).not.toHaveFocus();
+  });
+});
+
 describe("TimezoneMenu on phone", () => {
   it("marks its trigger as opening a dialog and tracks the sheet", async () => {
     const user = userEvent.setup();

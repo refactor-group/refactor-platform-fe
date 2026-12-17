@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, type FormEvent, type ChangeEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ChangeEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import type { User, UserProfileUpdate } from "@/types/user";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -12,7 +13,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { useReplaceSearchParams } from "@/lib/hooks/use-replace-search-params";
+import { FILL_PARAM, FOCUS_PARAM, PROFILE_ZONE_FIELD as ZONE_FIELD, ProfileZoneFill } from "@/lib/timezone-menu";
+import { usableBrowserZone } from "@/lib/timezone-display";
 import { getBrowserTimezone } from "@/lib/timezone-utils";
+import { None, unwrapOr } from "@/types/option";
 
 interface ProfileInfoFormProps {
   user: User;
@@ -25,14 +30,21 @@ export function ProfileInfoUpdateForm({
   onSubmit,
   isSubmitting,
 }: ProfileInfoFormProps) {
-  const [formData, setFormData] = useState<UserProfileUpdate>({
+  const { ref: zoneField, fill } = useZoneFieldAsk();
+  const [formData, setFormData] = useState<UserProfileUpdate>(() => ({
     email: user.email,
     first_name: user.first_name,
     last_name: user.last_name,
     display_name: user.display_name,
-    timezone: user.timezone || getBrowserTimezone(),
-  });
+    timezone: unwrapOr(fill, user.timezone || getBrowserTimezone()),
+  }));
   const [errors, setErrors] = useState<Record<string, string>>({});
+  // The link followed from this page, where the form is already up.
+  const [askedFill, setAskedFill] = useState(fill);
+  if (fill !== askedFill) {
+    setAskedFill(fill);
+    if (fill.some) setFormData((prev) => ({ ...prev, timezone: fill.val }));
+  }
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
@@ -166,7 +178,7 @@ export function ProfileInfoUpdateForm({
         <TooltipProvider>
           <Tooltip>
             <TooltipTrigger asChild>
-              <Label htmlFor="timezone" className="cursor-help">
+              <Label htmlFor={ZONE_FIELD} className="cursor-help">
                 Time Zone
               </Label>
             </TooltipTrigger>
@@ -179,7 +191,10 @@ export function ProfileInfoUpdateForm({
           </Tooltip>
         </TooltipProvider>
         <TimezoneSelector
+          id={ZONE_FIELD}
+          ref={zoneField}
           value={formData.timezone}
+          keepListed={user.timezone}
           onValueChange={handleTimezoneChange}
           placeholder="Select your timezone"
           className={errors.timezone ? "border-red-500" : ""}
@@ -203,4 +218,27 @@ export function ProfileInfoUpdateForm({
       </div>
     </form>
   );
+}
+
+/**
+ * Answers a profile link that asks for the zone field: focuses it, and with `fill=browser`
+ * returns the browser's zone to fill in, unsaved. Then drops the ask from the URL.
+ */
+function useZoneFieldAsk() {
+  const params = useSearchParams();
+  const focused = params.get(FOCUS_PARAM) === ZONE_FIELD;
+  const fillBrowser = focused && params.get(FILL_PARAM) === ProfileZoneFill.Browser;
+  const fill = useMemo(() => (fillBrowser ? usableBrowserZone(getBrowserTimezone()) : None), [fillBrowser]);
+  const replaceSearchParams = useReplaceSearchParams();
+  const ref = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!focused) return;
+    ref.current?.focus();
+    ref.current?.scrollIntoView({ block: "center" });
+    replaceSearchParams((params) => {
+      params.delete(FOCUS_PARAM);
+      params.delete(FILL_PARAM);
+    });
+  }, [focused, replaceSearchParams]);
+  return { ref, fill };
 }
