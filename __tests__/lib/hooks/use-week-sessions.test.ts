@@ -2,6 +2,7 @@ import { renderHook } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
 import { CoachingSessionInclude } from "@/types/coaching-session";
+import { KEEP_WHILE_LOADING } from "@/lib/api/swr-options";
 import { weekOf } from "@/lib/week-grid/week";
 import { useAdjacentWeekSessions, useWeekSessions } from "@/lib/hooks/use-week-sessions";
 
@@ -102,6 +103,68 @@ describe("useWeekSessions", () => {
     const sessions = [{ id: "s-1" }];
     listForUser.mockReturnValue({ enrichedSessions: sessions, isLoading: true, isError: true, refresh });
     const { result } = renderHook(() => useWeekSessions(week));
-    expect(result.current).toEqual({ sessions, isLoading: true, isError: true, refresh });
+    expect(result.current).toEqual({ sessions, isLoading: true, refetching: false, isError: true, refresh });
+  });
+
+  describe("keeping sessions up while the next key loads", () => {
+    const LISBON = "Europe/Lisbon";
+    const at = (offset: number, zone: string) => weekOf(offset, DateTime.fromISO("2026-08-19T15:00:00Z"), zone);
+    const keeps = () => listForUser.mock.calls.at(-1)![9];
+
+    it("keeps them across a zone switch of the same week", () => {
+      const { rerender } = renderHook(({ shown }) => useWeekSessions(shown), { initialProps: { shown: at(0, TZ) } });
+      listForUser.mockReturnValue({ enrichedSessions: [{ id: "s-1" }], isLoading: true, isError: false, refresh });
+      rerender({ shown: at(0, LISBON) });
+      expect(keeps()).toBe(KEEP_WHILE_LOADING);
+    });
+
+    it("lets a different week wait empty, as paging always has", () => {
+      const { rerender } = renderHook(({ shown }) => useWeekSessions(shown), { initialProps: { shown: at(0, TZ) } });
+      listForUser.mockReturnValue({ enrichedSessions: [], isLoading: true, isError: false, refresh });
+      rerender({ shown: at(1, TZ) });
+      expect(keeps()).toBeUndefined();
+      rerender({ shown: at(1, LISBON) });
+      expect(keeps()).toBeUndefined();
+      listForUser.mockReturnValue({ enrichedSessions: [], isLoading: false, isError: false, refresh });
+      rerender({ shown: at(1, LISBON) });
+      rerender({ shown: at(1, TZ) });
+      expect(keeps()).toBe(KEEP_WHILE_LOADING);
+    });
+
+    it("reports a refetch only while the kept sessions are up", () => {
+      const { result, rerender } = renderHook(({ shown }) => useWeekSessions(shown), { initialProps: { shown: at(0, TZ) } });
+      expect(result.current.refetching).toBe(false);
+      listForUser.mockReturnValue({ enrichedSessions: [], isLoading: true, isError: false, refresh });
+      rerender({ shown: at(0, LISBON) });
+      expect(result.current.refetching).toBe(true);
+      rerender({ shown: at(1, LISBON) });
+      expect(result.current.refetching).toBe(false);
+    });
+
+    it("doesn't call a first load a refetch when the fetch was skipped before", () => {
+      const { result, rerender } = renderHook(({ enabled }) => useWeekSessions(at(0, TZ), enabled), {
+        initialProps: { enabled: false },
+      });
+      listForUser.mockReturnValue({ enrichedSessions: [], isLoading: true, isError: false, refresh });
+      rerender({ enabled: true });
+      expect(result.current.refetching).toBe(false);
+    });
+
+    it("drops them when the organization changes on the same week", () => {
+      const { rerender } = renderHook(({ shown }) => useWeekSessions(shown), { initialProps: { shown: at(0, TZ) } });
+      listForUser.mockReturnValue({ enrichedSessions: [{ id: "s-1" }], isLoading: true, isError: false, refresh });
+      organizationId = "org-2";
+      rerender({ shown: at(0, TZ) });
+      expect(keeps()).toBeUndefined();
+      expect(listForUser.mock.calls.at(-1)![8]).toBe("org-2");
+    });
+
+    it("doesn't count a failed week as loaded", () => {
+      const { rerender } = renderHook(({ shown }) => useWeekSessions(shown), { initialProps: { shown: at(0, TZ) } });
+      listForUser.mockReturnValue({ enrichedSessions: [], isLoading: false, isError: true, refresh });
+      rerender({ shown: at(1, TZ) });
+      rerender({ shown: at(1, TZ) });
+      expect(keeps()).toBeUndefined();
+    });
   });
 });

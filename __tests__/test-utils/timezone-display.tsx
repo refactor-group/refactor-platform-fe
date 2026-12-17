@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
+import { vi } from "vitest";
 import { AuthStoreProvider } from "@/lib/providers/auth-store-provider";
-import { TimezoneDisplayProvider } from "@/lib/providers/timezone-display-provider";
+import { type TimezoneDisplayContextValue, TimezoneDisplayProvider } from "@/lib/providers/timezone-display-provider";
 import { TIMEZONE_DISPLAY_STORAGE_KEY } from "@/lib/stores/timezone-display-store";
+import { Some } from "@/types/option";
 import { createMockUser } from "../test-utils";
 
 /** The hoisted state a file's `getBrowserTimezone` mock reads; set `zone` to move the browser. */
@@ -30,4 +32,20 @@ export function TimezoneProviders({ children }: { children: ReactNode }) {
       <TimezoneDisplayProvider>{children}</TimezoneDisplayProvider>
     </AuthStoreProvider>
   );
+}
+
+/** A Chicago profile in a Lisbon browser, showing Chicago time, for a mocked `useTimezoneDisplay`. */
+export function mockTimezoneDisplay(overrides: Partial<TimezoneDisplayContextValue> = {}): TimezoneDisplayContextValue {
+  return {
+    displayZone: "America/Chicago",
+    profileZone: "America/Chicago",
+    browserZone: Some("Europe/Lisbon"),
+    differ: true,
+    overrideActive: false,
+    answered: [],
+    showBrowserZone: vi.fn(),
+    showProfileZone: vi.fn(),
+    markAnswered: vi.fn(),
+    ...overrides,
+  };
 }
