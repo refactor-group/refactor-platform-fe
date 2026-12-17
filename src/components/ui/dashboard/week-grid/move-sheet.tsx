@@ -8,7 +8,7 @@ import { DayCircle } from "@/components/ui/day-circle";
 import { BusyNote } from "@/components/ui/new-session/busy-note";
 import { TimeField } from "@/components/ui/new-session/time-field";
 import { SheetTitle } from "@/components/ui/sheet";
-import { useOverrideZoneLabel } from "@/components/ui/timezone/timezone-label";
+import { useOverrideZoneLabel } from "@/lib/hooks/use-override-zone-label";
 import type { MoveChoices } from "@/lib/week-grid/move-choices";
 import { type Option, None, Some } from "@/types/option";
 

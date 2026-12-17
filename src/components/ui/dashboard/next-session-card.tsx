@@ -10,7 +10,8 @@ import { PulsingDot, PulsingDotTone } from "@/components/ui/pulsing-dot";
 import { CardError } from "@/components/ui/errors/card-error";
 import { PanelSection } from "@/components/ui/coaching-sessions/coaching-session-panel-selector";
 import { NextSessionCardEmpty } from "@/components/ui/dashboard/next-session-card-empty";
-import { JoinedTimezoneLabel, useOverrideZoneLabel } from "@/components/ui/timezone/timezone-label";
+import { JoinedTimezoneLabel } from "@/components/ui/timezone/timezone-label";
+import { useOverrideZoneLabel } from "@/lib/hooks/use-override-zone-label";
 import {
   BriefingCard,
   BriefingCardLabel,

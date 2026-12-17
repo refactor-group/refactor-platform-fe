@@ -1,9 +1,9 @@
 import { renderHook } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
-import { useOverrideZoneLabel } from "@/components/ui/timezone/timezone-label";
+import { useOverrideZoneLabel } from "@/lib/hooks/use-override-zone-label";
 import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
 import { None, Some } from "@/types/option";
-import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
+import { mockTimezoneDisplay } from "../../test-utils/timezone-display";
 
 const h = vi.hoisted(() => ({ display: {} as TimezoneDisplayContextValue }));
 

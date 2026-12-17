@@ -4,7 +4,7 @@ import { BusyNote } from "@/components/ui/new-session/busy-note";
 import { DurationField } from "@/components/ui/new-session/duration-field";
 import { MonthGrid } from "@/components/ui/new-session/month-grid";
 import { TimeField } from "@/components/ui/new-session/time-field";
-import { useOverrideZoneLabel } from "@/components/ui/timezone/timezone-label";
+import { useOverrideZoneLabel } from "@/lib/hooks/use-override-zone-label";
 import type { WhenModel } from "@/lib/new-session-dialog-model";
 
 export function WhenStep(props: WhenModel) {
