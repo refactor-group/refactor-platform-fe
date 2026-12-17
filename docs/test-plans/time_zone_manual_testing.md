@@ -60,7 +60,7 @@ Click the chip.
 
 **Pass:**
 - A dropdown titled **Show times in** opens below the chip, and the chip takes the brand tint while it's open.
-- Rows: **Chicago time** (checked, "Your time zone" with the current Chicago time), **Lisbon time** ("Where you are now" with the current Lisbon time), and a link **Change my time zone to Lisbon**.
+- Rows: **Chicago time** (checked, "Your time zone" with the current Chicago time), **Lisbon time** ("Where you are now" with the current Lisbon time, then "This device only, until you are back on Chicago time"), and a link **Change my time zone to Lisbon**.
 
 ### Case 2.3: switching to Lisbon and back
 
