@@ -7,6 +7,7 @@ import { StatusMetaLine } from "@/components/ui/status/status-meta-line";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { usePanelActions } from "@/lib/hooks/use-panel-actions";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { pairKey } from "@/lib/timezone-display";
 import type { Action } from "@/types/action";
 import type { CoachingSession } from "@/types/coaching-session";
 import { ItemStatus } from "@/types/general";
@@ -100,7 +101,7 @@ const DUE_IN_CHICAGO = ["a-in-window", "a-on-session-day"];
 function signIn(override: Override) {
   browser.zone = override.some ? override.val : CHICAGO;
   signInAs(USER, CHICAGO);
-  if (override.some) storeRecords({ [USER]: { override: override.val, answered: [] } });
+  if (override.some) storeRecords({ [USER]: { override: pairKey(CHICAGO, override.val), answered: [] } });
 }
 
 function Providers({ children }: { children: ReactNode }) {
