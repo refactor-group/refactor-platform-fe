@@ -3,6 +3,7 @@ import { DateTime } from "ts-luxon";
 import {
   countdownLabel,
   countdownState,
+  countdownStateAfterCall,
   sessionDateText,
   sessionWhenText,
   type CountdownState,
@@ -113,6 +114,66 @@ describe("countdownState", () => {
   });
 });
 
+describe("countdownStateAfterCall", () => {
+  const afterCall = (endedIso: string, nowIso: string, arrivedAt = early) =>
+    countdownStateAfterCall(session, arrivedAt, at(endedIso), at(nowIso));
+
+  it("freezes overtime at the call's end", () => {
+    expect(afterCall("2026-12-03T16:12:00", "2026-12-03T16:25:00")).toEqual({
+      kind: "endedOver",
+      minutes: 12,
+    });
+  });
+
+  it("freezes the countdown when the call ends early", () => {
+    expect(afterCall("2026-12-03T15:50:00", "2026-12-03T15:55:00")).toEqual({
+      kind: "endedEarly",
+      minutes: 10,
+      elapsed: 50 / 60,
+    });
+  });
+
+  it("stays frozen until 30 minutes after the call, then is held", () => {
+    expect(afterCall("2026-12-03T16:12:00", "2026-12-03T16:41:59.999")).toMatchObject({
+      kind: "endedOver",
+    });
+    expect(afterCall("2026-12-03T16:12:00", "2026-12-03T16:42:00")).toEqual({ kind: "held" });
+  });
+
+  it("is held 30 minutes after an early end, though still inside the slot", () => {
+    expect(afterCall("2026-12-03T15:20:00", "2026-12-03T15:50:00")).toEqual({ kind: "held" });
+  });
+
+  it("reads a call that ended exactly at the end as 1 min over", () => {
+    expect(afterCall("2026-12-03T16:00:00", "2026-12-03T16:05:00")).toEqual({
+      kind: "endedOver",
+      minutes: 1,
+    });
+  });
+
+  it("freezes a call that ended exactly at the start as the full duration early", () => {
+    expect(afterCall("2026-12-03T15:00:00", "2026-12-03T15:05:00")).toEqual({
+      kind: "endedEarly",
+      minutes: 60,
+      elapsed: 0,
+    });
+  });
+
+  it("keeps the live countdown when the call ended before the start", () => {
+    expect(afterCall("2026-12-03T14:50:00", "2026-12-03T15:30:00")).toMatchObject({
+      kind: "running",
+      minutesLeft: 30,
+    });
+    expect(afterCall("2026-12-03T14:50:00", "2026-12-03T16:05:00")).toEqual({ kind: "over", minutes: 5 });
+  });
+
+  it("shows no overtime to someone who arrived after the end", () => {
+    expect(
+      afterCall("2026-12-03T16:10:00", "2026-12-03T16:15:00", at("2026-12-03T16:05:00"))
+    ).toEqual({ kind: "idle" });
+  });
+});
+
 describe("countdownLabel", () => {
   it.each<[CountdownState, ReturnType<typeof countdownLabel>]>([
     [{ kind: "upcoming", minutes: 12 }, Some("Starts in 12 min")],
@@ -122,6 +183,9 @@ describe("countdownLabel", () => {
     [{ kind: "running", minutesLeft: 1, elapsed: 0.99 }, Some("Under 1 min left")],
     [{ kind: "over", minutes: 1 }, Some("1 min over")],
     [{ kind: "over", minutes: 8 }, Some("8 min over")],
+    [{ kind: "endedEarly", minutes: 10, elapsed: 0.8 }, Some("Ended 10 min early")],
+    [{ kind: "endedOver", minutes: 12 }, Some("Ended 12 min over")],
+    [{ kind: "held" }, None],
     [{ kind: "idle" }, None],
   ])("labels %o", (state, label) => {
     expect(countdownLabel(state)).toEqual(label);
@@ -164,6 +228,17 @@ describe("sessionWhenText", () => {
     ["over", OVER],
   ])("shows the bare date while %s when the start was an earlier day", (_, state) => {
     expect(when(YESTERDAY_11_30, state)).toEqual(Some("Aug 17 at 11:30 PM"));
+  });
+
+  it.each([
+    ["endedEarly", { kind: "endedEarly", minutes: 10, elapsed: 0.8 }],
+    ["endedOver", { kind: "endedOver", minutes: 12 }],
+  ] as [string, CountdownState][])("reads as under way while a call's end is frozen (%s)", (_, state) => {
+    expect(when(TODAY_2_30, state)).toEqual(Some("Today, Aug 18 at 2:30 PM"));
+  });
+
+  it("says Held once held, even inside the session's window", () => {
+    expect(when("2026-08-18T16:30:00", { kind: "held" })).toEqual(Some("Held Aug 18 at 11:30 AM"));
   });
 
   it("reads like a running session when idle inside the window", () => {

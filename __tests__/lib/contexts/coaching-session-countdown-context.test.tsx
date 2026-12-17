@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, renderHook, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
+import { DateTime } from "ts-luxon";
 import {
   CoachingSessionCountdownProvider,
   useCoachingSessionCountdown,
@@ -18,6 +19,7 @@ const MINUTE = 60_000;
 interface Props {
   session: Option<CoachingSession>;
   isCancelled: boolean;
+  callEndedAt?: Option<DateTime>;
 }
 
 // renderHook passes rerender props to the hook only, so the wrapper reads them from here.
@@ -25,7 +27,11 @@ function renderCountdown(initial: Props) {
   let props = initial;
   const view = renderHook(() => useCoachingSessionCountdown(), {
     wrapper: ({ children }: { children: ReactNode }) => (
-      <CoachingSessionCountdownProvider session={props.session} isCancelled={props.isCancelled}>
+      <CoachingSessionCountdownProvider
+        session={props.session}
+        isCancelled={props.isCancelled}
+        callEndedAt={props.callEndedAt}
+      >
         {children}
       </CoachingSessionCountdownProvider>
     ),
@@ -120,6 +126,24 @@ describe("CoachingSessionCountdownProvider", () => {
     rerender({ session: Some(A), isCancelled: false });
     expect(result.current.state).toMatchObject({ kind: "running" });
     rerender({ session: Some(A), isCancelled: true });
+    expect(result.current.state).toEqual({ kind: "idle" });
+  });
+
+  it("freezes overtime when the call ends, then holds 30 minutes later", () => {
+    const { result, rerender } = renderCountdown({ session: Some(A), isCancelled: false });
+    advance(42 * MINUTE);
+    const endedAt = Some(DateTime.fromISO("2026-12-03T16:12:00Z"));
+    rerender({ session: Some(A), isCancelled: false, callEndedAt: endedAt });
+    expect(result.current.state).toEqual({ kind: "endedOver", minutes: 12 });
+    advance(29 * MINUTE);
+    expect(result.current.state).toEqual({ kind: "endedOver", minutes: 12 });
+    advance(MINUTE);
+    expect(result.current.state).toEqual({ kind: "held" });
+  });
+
+  it("is idle for a canceled session whose call ended", () => {
+    const endedAt = Some(DateTime.fromISO("2026-12-03T15:20:00Z"));
+    const { result } = renderCountdown({ session: Some(A), isCancelled: true, callEndedAt: endedAt });
     expect(result.current.state).toEqual({ kind: "idle" });
   });
 
