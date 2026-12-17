@@ -117,7 +117,7 @@ export function ChangeRelationshipDialog(props: ChangeRelationshipDialogProps) {
       title={`Change ${fullName}'s relationship`}
       height={StepDialogHeight.Standard}
       variant={StepDialogVariant.Steps}
-      railHeader={<PersonHeader userId={userId} initials={initials} fullName={fullName} detail={Some(email)} />}
+      railHeader={<PersonHeader userId={userId} initials={initials} fullName={fullName} detail={Some(email)} trailing={None} />}
       rail={flatRail(model.rail)}
       stepTitle={model.stepTitle}
       lead={model.lead}

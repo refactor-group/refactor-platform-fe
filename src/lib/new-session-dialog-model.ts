@@ -98,6 +98,8 @@ export interface RepeatModel {
   error: Option<string>;
   /** When a counted series' last session falls, as text. */
   lastSession: Option<string>;
+  /** The zone the repeat keeps its clock time in; None when editing a series kept in another zone, which the backend may keep. */
+  keepsTimeIn: Option<string>;
   onRepeatChange: (cadence: Option<Cadence>) => void;
   onWeekdaysChange: (days: Weekday[]) => void;
   onEndChange: (end: RecurrenceEnd) => void;

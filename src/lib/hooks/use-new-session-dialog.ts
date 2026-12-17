@@ -369,6 +369,7 @@ export function useNewSessionDialog(
       seriesCadence: seriesCadenceOf(prefill.some ? Some(prefill.val.repeat) : None),
       error,
       lastSession: lastSessionOf(repeat, ruleStart, ruleWeekdays, timezone),
+      keepsTimeIn: following && series.some && series.val.rule.timezone !== ruleZone ? None : Some(ruleZone),
       onRepeatChange: (choice) => {
         setRepeating(choice.some);
         if (choice.some) recurrence.setCadence(choice.val);
