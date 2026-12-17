@@ -56,7 +56,7 @@ describe("MoveSheet", () => {
 
   it.each([
     ["while the override is active", true, "Lisbon time"],
-    ["on the profile zone", false, "Chicago time"],
+    ["on the profile zone", false, "Your time zone"],
   ])("labels the Time line with the zone shown %s", (_, overrideActive, label) => {
     h.display = mockTimezoneDisplay({ overrideActive, displayZone: overrideActive ? "Europe/Lisbon" : TZ });
     renderSheet();

@@ -403,7 +403,7 @@ test.describe('Zone labels while the override is active, browser in Lisbon', () 
     await choose(page, 'Lisbon', 'Chicago')
     await expect(nextSession.getByText('Next session')).toHaveText('Next session')
     await openWhenStep(page)
-    await expect(timeLine(page)).toContainText('Chicago time')
+    await expect(timeLine(page)).toContainText('Your time zone')
   })
 })
 
