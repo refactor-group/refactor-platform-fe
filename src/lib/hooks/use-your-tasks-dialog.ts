@@ -13,7 +13,7 @@ import { useCoachingSessionTopicWrites } from "@/lib/api/coaching-session-topics
 import { CoachingSessionViewApi } from "@/lib/api/coaching-session-views";
 import { useUserActionsByRelationship } from "@/lib/api/user-actions";
 import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
-import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { useProfileTimezone, useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWeekAt } from "@/lib/hooks/use-week-at";
 import { useWeekSessions } from "@/lib/hooks/use-week-sessions";
 import { type YourTasksState, YourTasksStateKind, mergeHistory, useYourTasks } from "@/lib/hooks/use-your-tasks";
@@ -94,8 +94,8 @@ export interface YourTasksDialogModel {
   dialog: StepDialogFields;
   railHeader: RailHeader;
   view: StepView;
-  /** The briefing's clock, in the user's zone. */
-  now: DateTime;
+  /** The briefing's clock in the profile zone, for due days. */
+  dueNow: DateTime;
   draft: Draft;
   topicEdits: TopicEdits;
   onStatusChange: (status: ItemStatus) => void;
@@ -240,6 +240,7 @@ function useSessionScopeInput(
 ): Option<TaskInput> {
   const viewerId = useAuthStore((s) => s.userId);
   const timezone = useUserTimezone();
+  const dueZone = useProfileTimezone();
   const offset = session.some ? weekOffsetOf(startOf(session.val, timezone), now, timezone) : CURRENT_WEEK;
   const week = useWeekSessions(useWeekAt(offset, now, timezone), session.some);
   const loaded = !week.isLoading && !week.isError;
@@ -261,8 +262,8 @@ function useSessionScopeInput(
   return useMemo(() => {
     if (actions.none || isLoading) return None;
     const history = mergeHistory(coachingSessions, sessions);
-    return Some({ sessions, actionsByRelationship: actions.val, history, viewerId, now, timezone });
-  }, [actions, isLoading, coachingSessions, sessions, viewerId, now, timezone]);
+    return Some({ sessions, actionsByRelationship: actions.val, history, viewerId, now, timezone, dueZone });
+  }, [actions, isLoading, coachingSessions, sessions, viewerId, now, timezone, dueZone]);
 }
 
 function useLiveInput(request: YourTasksRequest): { live: Option<LiveInput>; tasks: Option<LoadedTasks> } {
@@ -697,7 +698,7 @@ function dialogModelOf({ request, views, current, live, draft, advancing, creati
     },
     railHeader: railHeaderOf(request, views, current, input),
     view: current,
-    now: now.setZone(input.timezone),
+    dueNow: now.setZone(input.dueZone),
     draft,
     topicEdits,
     onStatusChange: (status) => handlers.bodyChange({ kind: ChangeKind.Status, status }),

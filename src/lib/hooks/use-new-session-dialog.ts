@@ -8,7 +8,7 @@ import { useOrganizationList } from "@/lib/api/organizations";
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { DEFAULT_REPEAT_COUNT, type RepeatPrefill, useDialogRecurrence } from "@/lib/hooks/use-dialog-recurrence";
 import { type SeriesLoad, useScheduleData } from "@/lib/hooks/use-schedule-data";
-import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { useProfileTimezone, useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { type SessionPlan, useScheduleSubmit } from "@/lib/hooks/use-schedule-submit";
 import { useWorkingHours } from "@/lib/hooks/use-working-hours";
 import {
@@ -19,6 +19,7 @@ import {
   moveRail,
   seriesRepeatFrom,
   startMoved,
+  storedEndOf,
 } from "@/lib/move-draft";
 import type { PersonEntry } from "@/lib/people";
 import {
@@ -42,7 +43,7 @@ import {
   usualOf,
   whoState,
 } from "@/lib/new-session-dialog-model";
-import { clashFor, prefillWhen, scheduleHint, scheduleRail } from "@/lib/schedule-draft";
+import { clashFor, prefillWhen, ruleZoneError, scheduleHint, scheduleRail } from "@/lib/schedule-draft";
 import { seriesSlotStart } from "@/lib/session-window";
 import {
   MoveScope,
@@ -62,7 +63,7 @@ import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import type { NewSessionRequest } from "@/lib/stores/new-session-dialog-store";
 import { canScheduleNowIn } from "@/types/coaching-relationship";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
-import { type CoachingSessionSeriesWithSessions, ruleIn } from "@/types/coaching-session-series";
+import { type CoachingSessionSeriesWithSessions, ruleIn, weekdaysIn } from "@/types/coaching-session-series";
 import type { Id } from "@/types/general";
 import { type Option, None, Some, unwrapOr } from "@/types/option";
 import { validateRecurrence, weekdayFromLuxon } from "@/types/recurrence";
@@ -96,6 +97,7 @@ export function useNewSessionDialog(
   const seriesFailed = seriesLoad.kind === "error";
   const desktop = unwrapOr(useMediaQuery(MODAL_DESKTOP_QUERY), false);
   const zone = useUserTimezone();
+  const ruleZone = useProfileTimezone();
   const [initial] = useState(() => initialDraft(request, zone));
   const moving = request.kind === "move" ? Some(request.session) : None;
   const [personId, setPersonId] = useState<Option<Id>>(None);
@@ -140,6 +142,12 @@ export function useNewSessionDialog(
   });
   const cadence = { frequency: recurrence.frequency, interval: recurrence.interval };
   const repeat = repeatChoice(repeatOn, cadence, recurrence.end);
+  // The backend expands a rule in the profile zone, so the dialog walks it there.
+  const ruleStart = start.some ? Some(start.val.setZone(ruleZone)) : None;
+  const zoneError =
+    repeatOn && start.some
+      ? ruleZoneError({ ...cadence, byWeekdays: recurrence.byWeekdays, start: start.val, displayZone: timezone, ruleZone })
+      : None;
   const recurrenceError = repeatOn
     ? validateRecurrence({
         frequency: recurrence.frequency,
@@ -149,9 +157,13 @@ export function useNewSessionDialog(
         start: start.some ? start.val : null,
         startWeekday,
         timezone,
+        monthDay: ruleStart.some ? ruleStart.val.day : undefined,
       })
     : null;
-  const error: Option<string> = recurrenceError ? Some(recurrenceError) : None;
+  const error: Option<string> = zoneError.some ? zoneError : recurrenceError ? Some(recurrenceError) : None;
+  const ruleWeekdays = start.some
+    ? weekdaysIn(recurrence.byWeekdays, start.val, timezone, ruleZone)
+    : recurrence.byWeekdays;
 
   const entry = moving.some ? movePerson(moving.val, data.userId, peopleEntries(data)) : entryFor(data, personId);
   const personName = entry.some ? Some(entry.val.person.fullName) : None;
@@ -202,6 +214,8 @@ export function useNewSessionDialog(
         end,
         byWeekdays: recurrence.byWeekdays,
         timezone,
+        ruleZone,
+        storedEnd: series.some ? storedEndOf(series.val.rule.recurrence) : None,
       };
     }
     return {
@@ -214,6 +228,7 @@ export function useNewSessionDialog(
       repeat,
       byWeekdays: recurrence.byWeekdays,
       timezone,
+      ruleZone,
       moveOther,
     };
   };
@@ -234,7 +249,7 @@ export function useNewSessionDialog(
       : None;
 
   const confirm = () => {
-    if (entry.none || start.none) return;
+    if (entry.none || start.none || error.some) return;
     submit(planFor(entry.val, start.val));
   };
 
@@ -288,7 +303,7 @@ export function useNewSessionDialog(
     }),
     summary:
       entry.some && moving.none
-        ? Some(summaryOf(entry.val, createsCount(repeat, start, recurrence.byWeekdays), data.meeting))
+        ? Some(summaryOf(entry.val, createsCount(repeat, ruleStart, ruleWeekdays, timezone), data.meeting))
         : None,
     moves,
     who: {
@@ -353,7 +368,7 @@ export function useNewSessionDialog(
       defaultEnd: { count: DEFAULT_REPEAT_COUNT, until: untilAfter(start.some ? start.val : now) },
       seriesCadence: seriesCadenceOf(prefill.some ? Some(prefill.val.repeat) : None),
       error,
-      lastSession: lastSessionOf(repeat, start, recurrence.byWeekdays),
+      lastSession: lastSessionOf(repeat, ruleStart, ruleWeekdays, timezone),
       onRepeatChange: (choice) => {
         setRepeating(choice.some);
         if (choice.some) recurrence.setCadence(choice.val);

@@ -68,6 +68,7 @@ function loaded(sessions: EnrichedCoachingSession[], actions: Action[] = []): Yo
     viewerId: VIEWER,
     now: NOW,
     timezone: CHICAGO,
+    dueZone: CHICAGO,
   };
   return { kind: YourTasksStateKind.Loaded, input, tasks: tasksByWindow(input) };
 }

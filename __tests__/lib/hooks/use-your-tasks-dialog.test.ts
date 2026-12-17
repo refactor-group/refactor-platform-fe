@@ -71,7 +71,10 @@ vi.mock("@/lib/utils/motion", () => ({ prefersReducedMotion: h.reducedMotion }))
 vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (select: (s: { userId: string }) => unknown) => select({ userId: VIEWER }),
 }));
-vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO }));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({
+  useUserTimezone: () => CHICAGO,
+  useProfileTimezone: () => CHICAGO,
+}));
 
 function dueBy18(id: string, body: string, created: string): Action {
   return dueAction({
@@ -126,6 +129,7 @@ function loaded(
     viewerId: VIEWER,
     now: NOW,
     timezone: CHICAGO,
+    dueZone: CHICAGO,
   };
   return { kind: YourTasksStateKind.Loaded, input, tasks: tasksByWindow(input) };
 }

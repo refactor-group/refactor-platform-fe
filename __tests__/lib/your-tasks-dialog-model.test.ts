@@ -61,6 +61,7 @@ function input(sessions: EnrichedCoachingSession[], actions: Action[]): TaskInpu
     viewerId: VIEWER,
     now: NOW,
     timezone: CHICAGO,
+    dueZone: CHICAGO,
   };
 }
 
@@ -495,7 +496,7 @@ describe("view model", () => {
       const rel = `rel-${a.coaching_session_id}`;
       byRelationship.set(rel, [...(byRelationship.get(rel) ?? []), a]);
     });
-    return { sessions, actionsByRelationship: byRelationship, history: [], viewerId: VIEWER, now: NOW, timezone: CHICAGO };
+    return { sessions, actionsByRelationship: byRelationship, history: [], viewerId: VIEWER, now: NOW, timezone: CHICAGO, dueZone: CHICAGO };
   }
 
   function statesFor(steps: DialogStep[], overrides: Record<number, StepState> = {}): Map<string, StepState> {

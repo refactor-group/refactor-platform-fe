@@ -33,7 +33,10 @@ vi.mock("@/lib/api/coaching-sessions", () => ({
   },
 }));
 
-vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => TZ }));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({
+  useUserTimezone: () => TZ,
+  useProfileTimezone: () => TZ,
+}));
 
 const pinnedNow = DateTime.fromISO("2026-11-19T18:00:00Z");
 
