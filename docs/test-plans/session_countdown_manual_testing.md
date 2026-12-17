@@ -133,7 +133,7 @@ From Case 4.1, with the page open, have both participants leave the call.
 - Once the bot leaves (3 minutes after the last person), the segment reads `Ended N min over`, frozen at the minute the last person left, not counting the bot's wait. The pulsing dot goes away; the warning color stays.
 - The divider keeps its full warning fill.
 - The number stops counting. The date still has no prefix.
-- 30 minutes after the call ended, the line reads `Held on <date and time>`, with no segment and a plain gray divider.
+- 30 minutes after the call ended, the line reads `Held <date> at <time>`, with no segment and a plain gray divider.
 - `end_reason` is `everyone_left`.
 
 ### Case 6.2: everyone leaves early (`everyone_left`)
@@ -143,7 +143,7 @@ Seed a 60-minute session that starts now. With the page open, join with transcri
 **Pass:**
 - The segment reads `Ended N min early`, in the regular text color, with no dot.
 - The divider keeps the fill it had when the call ended.
-- 30 minutes after the call ended, `Held on`, though the session's slot still has about 20 minutes left.
+- 30 minutes after the call ended, `Held <date> at <time>`, though the session's slot still has about 20 minutes left.
 
 ### Case 6.3: the host ends the call for everyone (`host_ended`)
 
@@ -193,7 +193,7 @@ Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4
 
 | Case | Simulator command | Pass |
 | --- | --- | --- |
-| 7.1 | `end <url> everyone_left` | `Ended N min early`, no dot; `Held on` 30 minutes after the time shown in `ended_at` |
+| 7.1 | `end <url> everyone_left` | `Ended N min early`, no dot; `Held <date> at <time>` 30 minutes after the time shown in `ended_at` |
 | 7.2 | `end <url> host_ended` | `Ended N min early`, no dot |
 | 7.3 | `end <url> removed_by_host` | Countdown keeps running, with the dot |
 | 7.4 | `end <url> no_one_joined` | Countdown keeps running, with the dot |

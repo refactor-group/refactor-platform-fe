@@ -134,7 +134,7 @@ test('freezes the overtime when the host ends the call, then shows it held', asy
 
   // One tick past: the page's clock can trail the backend's by a few ms.
   await page.clock.runFor(30 * MINUTE + 15_000)
-  await expect(page.locator('p').filter({ hasText: 'Held on' })).toBeVisible()
+  await expect(page.locator('p').filter({ hasText: /\bHeld / })).toBeVisible()
   await expect(timer(page)).toHaveCount(0)
   await expect(fill(page)).toHaveCount(0)
 })
