@@ -283,8 +283,8 @@ Browser zone **Europe/Lisbon**. Open the account menu.
 
 **Pass:**
 - The row and a second line share one gray block. The second line reads **You are in Lisbon**, starting under the "Time zone" text, not under the globe, with no globe of its own.
-- At the right of the second line, an underlined **Change in profile** opens the same page with the **Time Zone** field focused.
-- Choosing the **Time zone** row itself does the same.
+- At the right of the second line, an underlined **Change in profile** opens the same page with the **Time Zone** field focused and **Lisbon** picked, not yet saved. Leaving without **Save Profile** keeps Chicago.
+- Choosing the **Time zone** row itself opens the page with the field focused, still on **Chicago**.
 
 ### Case 13.3: unknown browser zone
 
@@ -296,13 +296,13 @@ Browser reporting UTC, as in Part 8.
 
 Browser zone **Europe/Lisbon**. Open the account menu with the keyboard and arrow down.
 
-**Pass:** the **Time zone** row and **Change in profile** are separate stops, in that order; Enter on either opens the profile page with the **Time Zone** field focused. A screen reader names the row "Time zone Chicago" and the second link "Change in profile".
+**Pass:** the **Time zone** row and **Change in profile** are separate stops, in that order; Enter on either opens the profile page with the **Time Zone** field focused (**Change in profile** also picks Lisbon). A screen reader names the row "Time zone Chicago" and the second link "Change in profile".
 
 ### Case 13.5: the chip's link
 
 Browser zone **Europe/Lisbon**. On the dashboard, open the chip and choose **Change my time zone to Lisbon**.
 
-**Pass:** the profile page opens with the **Time Zone** field focused.
+**Pass:** the profile page opens with the **Time Zone** field focused and **Lisbon** picked, not yet saved. **Save Profile** moves the profile to Lisbon; the chip and prompt then go away.
 
 ### Case 13.6: the profile's zone list
 

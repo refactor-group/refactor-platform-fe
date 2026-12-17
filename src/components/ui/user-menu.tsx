@@ -36,7 +36,7 @@ import { useIsSuperAdmin } from "@/lib/hooks/use-is-super-admin";
 import { useLogoutUser } from "@/lib/hooks/use-logout-user";
 import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
-import { profileZoneHref } from "@/lib/timezone-menu";
+import { ProfileZoneFill, profileZoneHref } from "@/lib/timezone-menu";
 import { zoneCity } from "@/lib/timezone-names";
 import type { Id } from "@/types/general";
 import { isAdminOrSuperAdmin } from "@/types/user";
@@ -243,7 +243,7 @@ function AppearanceRow() {
 
 function TimezoneRow({ userId, onLeave }: { userId: Id; onLeave: () => void }) {
   const { profileZone, browserZone, differ } = useTimezoneDisplay();
-  const href = profileZoneHref(userId);
+  const href = profileZoneHref(userId, ProfileZoneFill.Saved);
   const row = (
     <DropdownMenuItem asChild className={ROW} onSelect={onLeave}>
       <Link href={href}>
@@ -265,7 +265,7 @@ function TimezoneRow({ userId, onLeave }: { userId: Id; onLeave: () => void }) {
           className="ml-auto px-1.5 py-1 text-xs underline underline-offset-2"
           onSelect={onLeave}
         >
-          <Link href={href}>Change in profile</Link>
+          <Link href={profileZoneHref(userId, ProfileZoneFill.Browser)}>Change in profile</Link>
         </DropdownMenuItem>
       </div>
     </div>

@@ -191,6 +191,7 @@ describe('UserMenu', () => {
 
   describe('Time zone', () => {
     const ZONE_HREF = '/members/user-1/profile?focus=timezone';
+    const MOVE_HREF = `${ZONE_HREF}&fill=browser`;
 
     it('links to the profile zone field with the profile city when the zones match', async () => {
       const { menu } = await openMenu();
@@ -207,7 +208,7 @@ describe('UserMenu', () => {
 
       expect(within(menu).getByRole('menuitem', { name: 'Time zone Chicago' })).toHaveAttribute('href', ZONE_HREF);
       expect(within(menu).getByText('You are in Lisbon')).toBeInTheDocument();
-      expect(within(menu).getByRole('menuitem', { name: 'Change in profile' })).toHaveAttribute('href', ZONE_HREF);
+      expect(within(menu).getByRole('menuitem', { name: 'Change in profile' })).toHaveAttribute('href', MOVE_HREF);
     });
 
     it('leaves focus to the profile page when a zone link is chosen, not the menu button', async () => {

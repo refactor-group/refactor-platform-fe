@@ -1,5 +1,5 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProfileInfoUpdateForm } from "@/components/ui/members/profile-info-update-form";
 import { MemberProfileContainer } from "@/components/ui/members/member-profile-container";
@@ -81,7 +81,40 @@ describe("the time zone field", () => {
     const replace = vi.fn();
     vi.mocked(useRouter).mockReturnValue({ replace } as unknown as ReturnType<typeof useRouter>);
     vi.mocked(usePathname).mockReturnValue("/members/user-1/profile");
-    renderWith("focus=timezone&from=menu");
+    renderWith("focus=timezone&fill=browser&from=menu");
     expect(replace).toHaveBeenCalledWith("/members/user-1/profile?from=menu", { scroll: false });
+  });
+
+  describe("asked to fill in the browser's zone", () => {
+    const zoneShown = () => screen.getByLabelText("Time Zone");
+    const inBrowser = (zone: string) =>
+      vi.spyOn(Intl.DateTimeFormat.prototype, "resolvedOptions").mockReturnValue({
+        ...new Intl.DateTimeFormat().resolvedOptions(),
+        timeZone: zone,
+      });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it("picks it, unsaved, and saves it only on Save", async () => {
+      inBrowser("Asia/Tokyo");
+      const onSubmit = vi.fn().mockResolvedValue(undefined);
+      vi.mocked(useSearchParams).mockReturnValue(
+        new URLSearchParams("focus=timezone&fill=browser") as ReturnType<typeof useSearchParams>
+      );
+      render(<ProfileInfoUpdateForm user={USER} onSubmit={onSubmit} isSubmitting={false} />);
+      expect(zoneShown()).toHaveTextContent("Tokyo");
+      expect(onSubmit).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole("button", { name: "Save Profile" }));
+      await waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ ...PROFILE, first_name: "Jim", timezone: "Asia/Tokyo" }));
+    });
+
+    it.each([
+      ["a focus-only link", "focus=timezone", "Asia/Tokyo"],
+      ["a browser in UTC", "focus=timezone&fill=browser", "UTC"],
+    ])("keeps the saved zone for %s", (_case, search, zone) => {
+      inBrowser(zone);
+      renderWith(search);
+      expect(zoneShown()).toHaveTextContent("Chicago");
+    });
   });
 });

@@ -138,7 +138,7 @@ test.describe('Time zone chip, browser in Lisbon', () => {
 test.describe('User menu time zone row, browser in Lisbon', () => {
   test.use({ ...DESKTOP, timezoneId: LISBON })
 
-  test('opens the profile with the zone field focused', async ({ page, context }) => {
+  test('opens the profile with the zone field focused and Lisbon picked', async ({ page, context }) => {
     await answerLisbonPair(page)
     await openDashboard(page, context)
     await page.route(
@@ -152,6 +152,7 @@ test.describe('User menu time zone row, browser in Lisbon', () => {
 
     await expect(page).toHaveURL(new RegExp(`/members/${MOCK_USER_ID}/profile$`))
     await expect(page.getByLabel('Time Zone')).toBeFocused()
+    await expect(page.getByLabel('Time Zone')).toContainText('Lisbon')
   })
 })
 
