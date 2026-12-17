@@ -78,9 +78,10 @@ export function TimezoneDisplayProvider({ children }: { children: ReactNode }) {
 
   const showBrowserZone = useCallback(() => {
     if (!sessionLoaded || browserZone.none) return;
-    store.getState().setOverride(userId, browserZone.val);
+    // Kept as the pair, so a new profile zone or a move ends it.
+    store.getState().setOverride(userId, pairKey(profileZone, browserZone.val));
     markAnswered();
-  }, [store, sessionLoaded, userId, browserZone, markAnswered]);
+  }, [store, sessionLoaded, userId, profileZone, browserZone, markAnswered]);
 
   const showProfileZone = useCallback(() => {
     if (!sessionLoaded) return;

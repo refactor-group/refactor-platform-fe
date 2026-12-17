@@ -6,7 +6,7 @@ export interface ZoneInputs {
   profile: string;
   /** None when unknown. */
   browser: Option<string>;
-  /** The stored zone. */
+  /** The stored override: the profile and browser pair it was chosen for. */
   override: Option<string>;
   now: DateTime;
 }
@@ -47,7 +47,7 @@ export function overrideActive({ profile, browser, override, now }: ZoneInputs):
   return (
     override.some &&
     browser.some &&
-    override.val === browser.val &&
+    override.val === pairKey(profile, browser.val) &&
     zonesDiffer(profile, browser.val, now)
   );
 }
