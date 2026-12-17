@@ -2,7 +2,7 @@ import { DateTime } from "ts-luxon";
 import { Id, parseViewerMarker } from "@/types/general";
 import { SortOrder } from "@/types/sorting";
 import { CoachingRelationship } from "@/types/coaching-relationship";
-import { isParticipants, type Participants } from "@/types/participant";
+import { parseParticipants, type Participants } from "@/types/participant";
 import { Organization } from "@/types/organization";
 import { Goal } from "@/types/goal";
 import { Agreement } from "@/types/agreement";
@@ -212,10 +212,9 @@ export function transformCoachingSession(raw: any): EnrichedCoachingSession {
 
 function transformParticipants(raw: any): Option<Participants> {
   if (raw.relationship == null) return None;
-  if (!isParticipants(raw.participants)) {
-    throw new Error("Unexpected coaching session participants shape");
-  }
-  return Some(raw.participants);
+  const participants = parseParticipants(raw.participants);
+  if (participants.none) throw new Error("Unexpected coaching session participants shape");
+  return participants;
 }
 
 function transformSeriesSummary(raw: any): Option<CoachingSessionSeriesSummary> {

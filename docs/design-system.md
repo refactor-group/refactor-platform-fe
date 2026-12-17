@@ -523,7 +523,7 @@ limits it to one per screen.
 `src/components/ui/step-dialog.tsx`.
 
 Desktop (900px and up, the `modal` screen): an 860px-wide dialog,
-`StepDialogHeight.Tall` 560px or `Standard` 520px, `rounded-card shadow-modal`, `dark:border`,
+`StepDialogHeight.Tall` 620px or `Standard` 520px, `rounded-card shadow-modal`, `dark:border`,
 over `bg-scrim`. Two columns:
 
 - **Rail** (300px): `bg-card`, `border-r border-rail-border`, title `text-card-title

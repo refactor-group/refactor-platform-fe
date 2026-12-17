@@ -16,6 +16,7 @@ import { createMockEnrichedSession } from "../../test-utils";
 const entry = (userId: string, fullName: string, relationshipIds: string[]): PersonEntry => ({
   person: { userId, firstName: fullName.split(" ")[0], fullName, initials: "XX" },
   relationshipIds,
+  timezone: None,
 });
 const ALEX = entry("u-alex", "Alex Chen", ["rel-alex"]);
 const ERIN = entry("u-erin", "Erin Park", ["rel-erin"]);

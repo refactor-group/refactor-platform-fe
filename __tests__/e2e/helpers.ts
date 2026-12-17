@@ -33,6 +33,7 @@ export interface MockParticipant {
   email: string
   role: MockRole
   is_member: boolean
+  timezone?: string
 }
 
 /** Mirrors RelationshipViewer: what the backend says the signed-in user may do. */

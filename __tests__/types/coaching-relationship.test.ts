@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { parseCoachingRelationship, sortRelationshipsByParticipantName } from "@/types/coaching-relationship";
+import { None, Some } from "@/types/option";
 import { createMockRelationship } from "../test-utils";
 
 describe("sortRelationshipsByParticipantName", () => {
@@ -58,11 +59,35 @@ describe("sortRelationshipsByParticipantName", () => {
 });
 
 describe("parseCoachingRelationship", () => {
-  const wire = () => JSON.parse(JSON.stringify(createMockRelationship({ coach_id: "c", coachee_id: "e" })));
+  const wire = () => {
+    const raw = JSON.parse(JSON.stringify(createMockRelationship({ coach_id: "c", coachee_id: "e" })));
+    for (const p of raw.participants) delete p.timezone;
+    return raw;
+  };
 
   it("accepts a relationship with both seats among its participants", () => {
     const raw = wire();
-    expect(parseCoachingRelationship(raw)).toBe(raw);
+    expect(parseCoachingRelationship(raw)).toEqual({
+      ...raw,
+      participants: raw.participants.map((p: object) => ({ ...p, timezone: None })),
+    });
+  });
+
+  it("reads each participant's zone when the backend sends it", () => {
+    const raw = wire();
+    raw.participants[1].timezone = "Europe/London";
+    const [coach, coachee] = parseCoachingRelationship(raw).participants;
+    expect(coach.timezone).toEqual(None);
+    expect(coachee.timezone).toEqual(Some("Europe/London"));
+  });
+
+  it("treats a zone it can't read as unknown", () => {
+    const raw = wire();
+    raw.participants[0].timezone = "";
+    raw.participants[1].timezone = "Europe/Londn";
+    const [coach, coachee] = parseCoachingRelationship(raw).participants;
+    expect(coach.timezone).toEqual(None);
+    expect(coachee.timezone).toEqual(None);
   });
 
   it("rejects the old shape, with names and no participants", () => {

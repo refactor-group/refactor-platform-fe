@@ -287,7 +287,7 @@ export function measureLayout({ desktop }: { desktop: boolean }): LayoutReport {
   }
   if (desktop) {
     if (Math.abs(d.width - 860) > T) violations.push(`dialog is ${px(d.width)} wide, expected 860px`)
-    const height = Math.min(560, H - 48)
+    const height = Math.min(620, H - 48)
     if (Math.abs(d.height - height) > T) violations.push(`dialog is ${px(d.height)} tall, expected ${height}px`)
   }
 

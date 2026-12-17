@@ -25,7 +25,7 @@ import {
   type UsualSlot,
   type WorkingHours,
 } from "@/lib/scheduling";
-import { currentlyLine, overlapsNewLine, overlapsNewLines, resolveSubline } from "@/lib/scheduling-copy";
+import { currentlyLine, overlapsNewLine, overlapsNewLines, resolveSubline, theirTimeLine } from "@/lib/scheduling-copy";
 import { sessionStartIn } from "@/lib/session-window";
 import type { NewSessionRequest } from "@/lib/stores/new-session-dialog-store";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
@@ -66,6 +66,8 @@ export interface WhenModel {
   clash: Option<BusyClash>;
   suggestions: DateTime[];
   time: Option<string>;
+  /** The picked start on the other person's clock, when it reads differently. */
+  theirTime: Option<string>;
   minutes: number;
   tooltips: boolean;
   onSelectDay: (day: DateTime) => void;
@@ -200,6 +202,11 @@ export function entryFor(data: ScheduleData, personId: Option<Id>): Option<Perso
   if (personId.none) return None;
   const entry = peopleEntries(data).find((e) => e.person.userId === personId.val);
   return entry ? Some(entry) : None;
+}
+
+export function theirTimeFor(entry: Option<PersonEntry>, start: Option<DateTime>): Option<string> {
+  if (entry.none || start.none || entry.val.timezone.none) return None;
+  return theirTimeLine(start.val, entry.val.timezone.val, entry.val.person.firstName);
 }
 
 export function usualOf(data: ScheduleData, entry: Option<PersonEntry>): Option<UsualSlot> {

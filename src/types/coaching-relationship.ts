@@ -1,6 +1,6 @@
 import { DateTime } from "ts-luxon";
 import { Id } from "@/types/general";
-import { isParticipants, type Participant, type Participants } from "@/types/participant";
+import { parseParticipants, type Participant, type Participants } from "@/types/participant";
 import { type Option, None, Some } from "@/types/option";
 import { RelationshipRole } from "@/types/relationship-role";
 import { otherParticipantOf, participantName, roleOf } from "@/lib/participants";
@@ -122,17 +122,18 @@ export function isPairOf(relationship: CoachingRelationshipWithUserNames, a: Id,
  */
 export function parseCoachingRelationship(value: unknown): CoachingRelationshipWithUserNames {
   const object = value && typeof value === "object" ? (value as Record<string, unknown>) : {};
+  const participants = parseParticipants(object.participants);
   if (
     typeof object.id !== "string" ||
     typeof object.coach_id !== "string" ||
     typeof object.coachee_id !== "string" ||
-    !isParticipants(object.participants) ||
-    !object.participants.some((p) => p.id === object.coach_id) ||
-    !object.participants.some((p) => p.id === object.coachee_id)
+    participants.none ||
+    !participants.val.some((p) => p.id === object.coach_id) ||
+    !participants.val.some((p) => p.id === object.coachee_id)
   ) {
     throw new Error("Unexpected coaching relationship shape");
   }
-  return value as CoachingRelationshipWithUserNames;
+  return { ...(value as CoachingRelationshipWithUserNames), participants: participants.val };
 }
 
 /** Placeholder until a relationship loads; its empty ids match no one. */
@@ -157,7 +158,7 @@ export function defaultCoachingRelationshipWithUserNames(): CoachingRelationship
 }
 
 function placeholderParticipant(role: RelationshipRole): Participant {
-  return { id: "", first_name: "", last_name: "", email: "", role, is_member: true };
+  return { id: "", first_name: "", last_name: "", email: "", role, is_member: true, timezone: None };
 }
 
 function hasRole(userId: Id, role: RelationshipRole) {

@@ -2,7 +2,7 @@ import { DateTime, Info } from "ts-luxon";
 import { type BusySession, type Cadence, MoveScope, type RepeatChoice, type UsualSlot } from "@/lib/scheduling";
 import { shortDate, timeOfDay } from "@/lib/session-window";
 import { formatWeekdayDate } from "@/lib/utils/date";
-import type { Option } from "@/types/option";
+import { type Option, None, Some } from "@/types/option";
 import { Provider } from "@/types/provider";
 import type { SeriesRecurrence } from "@/types/coaching-session-series";
 import { Frequency, type RecurrenceEnd, WEEKDAYS_ORDERED, type Weekday, frequencySupportsWeekdays } from "@/types/recurrence";
@@ -21,6 +21,14 @@ export function durationText(minutes: number): string {
 
 export function firstNameOf(fullName: string): string {
   return fullName.trim().split(/\s+/)[0];
+}
+
+/** "4:15 PM for Caleb", with the day when theirs is another; none when their clock reads the same. */
+export function theirTimeLine(start: DateTime, zone: string, firstName: string): Option<string> {
+  const theirs = start.setZone(zone);
+  if (theirs.offset === start.offset) return None;
+  const day = theirs.toISODate() === start.toISODate() ? "" : `${theirs.toFormat("ccc")} `;
+  return Some(`${day}${timeOfDay(theirs)} for ${firstName}`);
 }
 
 /** "Tue 18". */
