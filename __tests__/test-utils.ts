@@ -73,6 +73,7 @@ export function createMockParticipant(overrides?: Partial<Participant>): Partici
     email: "jim@example.com",
     role: RelationshipRole.Coach,
     is_member: true,
+    timezone: None,
     ...overrides,
   };
 }

@@ -32,6 +32,7 @@ export function movePerson(session: EnrichedCoachingSession, userId: Id, entries
   return Some({
     person: menuPerson(other.id, other.first_name, other.last_name, other.email),
     relationshipIds: [session.coaching_relationship_id],
+    timezone: other.timezone,
   });
 }
 

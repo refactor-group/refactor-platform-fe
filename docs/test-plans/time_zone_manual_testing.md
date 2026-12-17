@@ -350,3 +350,31 @@ Lisbon time showing. **Schedule session**, pick a person and a time, then go to 
 - With **Weekly** chosen, a globe and **Keeps its time in Chicago time** sit directly under the frequency chips.
 - Choosing **Doesn't repeat** removes it; choosing a repeat again brings it back.
 - With Chicago time showing, no note with any frequency.
+
+## 16. Part 15: added with the other person's time
+
+The When step reads the picked time on the other person's clock when it differs from the times shown.
+
+**Needs** a backend that sends each participant's zone (refactor-platform-rs#589 or later). Set the coachee's profile zone to **Europe/London**; put it back afterwards.
+
+### Case 15.1: their clock differs
+
+Browser zone **America/Chicago**, as the coach, desktop. **Schedule session**, pick the coachee, then a day and **3:15 PM**.
+
+**Pass:**
+- Under the time field, a globe and **9:15 PM for** the coachee's first name (**8:15 PM** in the weeks when only one zone has changed clocks).
+- Pick **9:00 PM**: it reads **3:00 AM** with the next day's short name first, e.g. **Wed 3:00 AM for …**.
+- Pick another time or day: the line follows. Before a time is picked, there's no line.
+- The same on the When step of **Reschedule…** from one of the coachee's week grid cards.
+
+### Case 15.2: their clock reads the same
+
+Set the coachee's zone back to **America/Chicago** and reload.
+
+**Pass:** no line under the time field. With Lisbon time showing (browser in **Europe/Lisbon**), the line comes back and reads the Chicago time, e.g. **9:15 PM** picked reads **3:15 PM for …**.
+
+### Case 15.3: phone
+
+Phone at 390×844, coachee in **Europe/London**. **Schedule session** to the When step and pick a time.
+
+**Pass:** the line sits directly under the time field, on one line, above the bottom bar.

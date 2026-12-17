@@ -431,3 +431,21 @@ test.describe('Scheduling a repeat under the override, browser in Tokyo', () => 
     expect((await create).postDataJSON().recurrence.by_weekdays).toEqual(['Mon'])
   })
 })
+
+test.describe("The other person's time on the When step, browser in Chicago", () => {
+  test.use({ ...DESKTOP, timezoneId: 'America/Chicago' })
+
+  test('reads the picked time on their clock', async ({ page, context }) => {
+    await page.clock.setFixedTime(NOW)
+    await setupAuthentication(page, context)
+    const inLondon = mockRelationship('rel-1', { coach_id: MOCK_USER_ID }, { coachee: { timezone: 'Europe/London' } })
+    await mockCommonApiRoutes(page, { relationships: [inLondon] })
+    await page.route(isWeekSessions, (route) => route.fulfill(json([TUESDAY, THURSDAY])))
+    await page.goto('/dashboard')
+
+    await openWhenStep(page)
+    await newSession(page).getByRole('button', { name: /^Tuesday, August 25/ }).click()
+    await newSession(page).getByLabel('Start time').fill('15:15')
+    await expect(newSession(page).getByText('9:15 PM for Jane')).toBeVisible()
+  })
+})

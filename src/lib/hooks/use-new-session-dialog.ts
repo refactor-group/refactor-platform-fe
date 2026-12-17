@@ -40,6 +40,7 @@ import {
   seriesCadenceOf,
   startAt,
   summaryOf,
+  theirTimeFor,
   usualOf,
   whoState,
 } from "@/lib/new-session-dialog-model";
@@ -346,6 +347,7 @@ export function useNewSessionDialog(
           })
         : [],
       time,
+      theirTime: theirTimeFor(entry, start),
       minutes,
       tooltips: desktop,
       onSelectDay: (picked) => {

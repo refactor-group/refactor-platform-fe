@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { otherParticipant } from "@/lib/people";
+import { otherParticipant, peopleFor } from "@/lib/people";
+import { Some } from "@/types/option";
 import { createMockRelationship } from "../test-utils";
 
 describe("otherParticipant", () => {
@@ -25,5 +26,15 @@ describe("otherParticipant", () => {
       initials: "ML",
       email: "maryann@example.com",
     });
+  });
+});
+
+describe("peopleFor", () => {
+  it("keeps the other person's zone", () => {
+    const rel = createMockRelationship(
+      { coach_id: "me", coachee_id: "caleb" },
+      { coachee: { timezone: Some("Europe/London") } }
+    );
+    expect(peopleFor("me", [rel])[0].timezone).toEqual(Some("Europe/London"));
   });
 });
