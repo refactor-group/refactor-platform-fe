@@ -172,10 +172,10 @@ test.describe('Coaching session countdown', () => {
 
     await page.clock.runFor(10 * 60_000)
     await expect(timer(page)).toHaveText('Ended 12 min over')
-    await expect(metaLine(page)).not.toContainText('Held on')
+    await expect(metaLine(page)).not.toContainText('Held')
 
     await page.clock.runFor(20 * 60_000)
-    await expect(metaLine(page)).toContainText(`Held on ${DATE_TEXT}`)
+    await expect(metaLine(page)).toContainText(`Held ${DATE_TEXT}`)
     await expect(timer(page)).toHaveCount(0)
     await expect(fill(page)).toHaveCount(0)
   })
