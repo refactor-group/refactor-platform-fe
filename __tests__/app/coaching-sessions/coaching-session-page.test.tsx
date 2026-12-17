@@ -25,6 +25,12 @@ vi.mock('@/lib/hooks/use-current-coaching-session')
 vi.mock('@/lib/hooks/use-current-coaching-relationship')
 vi.mock('@/lib/hooks/use-current-relationship-role')
 
+const zones = vi.hoisted(() => ({ display: 'America/Chicago', profile: 'America/Chicago' }))
+vi.mock('@/lib/hooks/use-user-timezone', () => ({
+  useUserTimezone: () => zones.display,
+  useProfileTimezone: () => zones.profile,
+}))
+
 // Mock auth store
 vi.mock('@/lib/providers/auth-store-provider', () => ({
   useAuthStore: vi.fn(() => ({
@@ -552,6 +558,23 @@ describe('CoachingSessionsPage - after-session lock scopes', () => {
     const panel = renderForSessionDate(futureDate)
     expect(panel).toHaveAttribute('data-sections-scope', 'None')
     expect(panel).toHaveAttribute('data-newtopic-scope', 'None')
+  })
+
+  describe('while showing another zone', () => {
+    afterEach(() => {
+      vi.useRealTimers()
+      zones.display = 'America/Chicago'
+    })
+
+    // 6 PM Dec 3 in Chicago, already 9 AM Dec 4 in Tokyo.
+    it('locks at the end of the profile zone\'s day, not the shown zone\'s', () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      // 3:30 AM Dec 4 in Chicago, past its Dec 3; still Dec 4 in Tokyo.
+      vi.setSystemTime(new Date('2026-12-04T09:30:00Z'))
+      zones.display = 'Asia/Tokyo'
+      const panel = renderForSessionDate('2026-12-04T00:00:00.000Z')
+      expect(panel).toHaveAttribute('data-sections-scope', 'coachee')
+    })
   })
 })
 

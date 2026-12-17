@@ -18,7 +18,8 @@ interface TimezoneDisplayStoreState {
 }
 
 interface TimezoneDisplayStoreActions {
-  setOverride: (userId: Id, zone: string) => void;
+  /** `pair` is the profile and browser pair the browser's zone was chosen for. */
+  setOverride: (userId: Id, pair: string) => void;
   clearOverride: (userId: Id) => void;
   markAnswered: (userId: Id, pair: string) => void;
 }
@@ -78,8 +79,8 @@ export const createTimezoneDisplayStore = () => {
         (set, get) => ({
           byUser: {},
 
-          setOverride: (userId, zone) => {
-            set((prev) => withOverride(prev.byUser, userId, zone));
+          setOverride: (userId, pair) => {
+            set((prev) => withOverride(prev.byUser, userId, pair));
           },
 
           clearOverride: (userId) => {

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { useProfileTimezone } from "@/lib/hooks/use-user-timezone";
 import { useAddFromNotes } from "@/lib/hooks/use-add-from-notes";
 
 import { CoachingSessionTitle } from "@/components/ui/coaching-sessions/coaching-session-title";
@@ -77,7 +77,7 @@ const FLEX_COL = "minmax(0,1fr)";
 
 /**
  * After-session lock scopes by concern, gated on whether the session has ended
- * (end-of-day in the viewer's timezone). The panel resolves each scope against
+ * (end of day in the viewer's profile zone, wherever they are). The panel resolves each scope against
  * the viewer's role:
  *  - Agreements lock for the coachee (the coach edits retroactively),
  *  - the new-topic affordance locks for both (a concluded session takes no new
@@ -176,7 +176,7 @@ export default function CoachingSessionsPage() {
     });
   }, [searchParams, reviewLink, replaceSearchParams]);
 
-  const timezone = useUserTimezone();
+  const timezone = useProfileTimezone();
 
   // Get current coaching session from URL
   const { currentCoachingSession, currentCoachingSessionId, loadedCoachingSession, isError } =
