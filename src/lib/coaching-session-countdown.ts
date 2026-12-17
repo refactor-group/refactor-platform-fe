@@ -98,9 +98,9 @@ export function countdownLabel(state: CountdownState): Option<string> {
 }
 
 enum SessionPhase {
-  Upcoming,
-  Underway,
-  Held,
+  Upcoming = "upcoming",
+  Underway = "underway",
+  Held = "held",
 }
 
 function startOnlyPhase(start: DateTime, now: DateTime): SessionPhase {
