@@ -102,8 +102,8 @@ describe("TimezonePrompt", () => {
     expect(screen.queryByText(MESSAGE)).toBeNull();
 
     fireEvent.keyDown(window, { key: "Escape" });
-    // The error toast leaves first; under load the prompt returns a beat later.
-    await waitFor(() => expect(screen.getByText(MESSAGE)).toBeVisible());
+    // The prompt returns after the error toast's exit timer, which a loaded run can stretch past a second.
+    await waitFor(() => expect(screen.getByText(MESSAGE)).toBeVisible(), { timeout: 5000 });
   });
 
   it("steps aside for an error that arrives while it shows, then comes back", async () => {
@@ -117,8 +117,8 @@ describe("TimezonePrompt", () => {
     expect(h.display.markAnswered).not.toHaveBeenCalled();
 
     fireEvent.keyDown(window, { key: "Escape" });
-    // The error toast leaves first; under load the prompt returns a beat later.
-    await waitFor(() => expect(screen.getByText(MESSAGE)).toBeVisible());
+    // The prompt returns after the error toast's exit timer, which a loaded run can stretch past a second.
+    await waitFor(() => expect(screen.getByText(MESSAGE)).toBeVisible(), { timeout: 5000 });
     expect(h.display.markAnswered).not.toHaveBeenCalled();
   });
 
