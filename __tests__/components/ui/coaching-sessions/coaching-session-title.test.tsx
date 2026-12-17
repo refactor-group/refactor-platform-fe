@@ -309,12 +309,13 @@ describe("CoachingSessionTitle — date, time and zone", () => {
   ])("reads the time in %s with the chip after it and no abbreviation", (zone, when, city, absent) => {
     displayZone = zone;
     render(<CoachingSessionTitle />);
-    const time = screen.getByText(when);
     const chip = screen.getByRole("button", { name: `Time zone: showing ${city} time` });
-    expect(time).toContainElement(chip);
-    const text = time.firstChild as Node;
-    expect(text.textContent).toBe(when);
-    expect(text.compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const clock = screen.getByText(when.slice(when.lastIndexOf("at ")));
+    // The clock time and chip wrap as one piece.
+    expect(clock).toContainElement(chip);
+    expect(clock).toHaveClass("whitespace-nowrap");
+    expect(clock.parentElement!.textContent).toBe(`${when}${city} time`);
+    expect((clock.firstChild as Node).compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(chip).toHaveTextContent(`${city} time`);
     expect(metaLine()).not.toHaveTextContent(absent);
   });
