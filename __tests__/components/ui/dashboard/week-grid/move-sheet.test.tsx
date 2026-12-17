@@ -55,13 +55,12 @@ describe("MoveSheet", () => {
   });
 
   it.each([
-    ["active", true],
-    ["off", false],
-  ])("labels the Time line with the shown zone only while the override is active (%s)", (_, overrideActive) => {
+    ["while the override is active", true, "Lisbon time"],
+    ["on the profile zone", false, "Chicago time"],
+  ])("labels the Time line with the zone shown %s", (_, overrideActive, label) => {
     h.display = mockTimezoneDisplay({ overrideActive, displayZone: overrideActive ? "Europe/Lisbon" : TZ });
     renderSheet();
-    const time = within(sheet()).getByText("Time");
-    expect(within(time).queryAllByText("Lisbon time")).toHaveLength(overrideActive ? 1 : 0);
+    expect(within(sheet()).getByText("Time")).toContainElement(within(sheet()).getByText(label));
   });
 
   it("is closed without a model", () => {
