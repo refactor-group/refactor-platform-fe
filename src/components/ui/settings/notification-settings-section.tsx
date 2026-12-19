@@ -96,7 +96,7 @@ const SettingSwitch: FC<{
       id={row.id}
       className={settings.none ? "invisible" : undefined}
       disabled={settings.none}
-      checked={settings.some && settings.val[row.key]}
+      checked={settings.some && settings.val[row.key] === true}
       onCheckedChange={(enabled) => onToggle(row.key, enabled)}
     />
   </Field>

@@ -109,6 +109,23 @@ describe("NotificationSettingsSection", () => {
     await waitFor(() => expect(bodies).toEqual([{ action_due_reminder_email_enabled: false }]));
   });
 
+  it("shows reminders off and snaps back after a 422 from a backend without the field", async () => {
+    server.use(
+      http.get(SETTINGS_URL, () =>
+        HttpResponse.json({ status_code: 200, data: { suggested_actions_email_enabled: true } })
+      ),
+      http.put(SETTINGS_URL, () => HttpResponse.json({ status_code: 422 }, { status: 422 }))
+    );
+    renderSection();
+    await waitFor(() => expect(reminderSwitch()).toBeEnabled());
+    expect(reminderSwitch()).not.toBeChecked();
+
+    await userEvent.click(reminderSwitch());
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't save that change · Try again"));
+    expect(reminderSwitch()).not.toBeChecked();
+  });
+
   it("holds the other switch while one save is in flight", async () => {
     let puts = 0;
     server.use(
