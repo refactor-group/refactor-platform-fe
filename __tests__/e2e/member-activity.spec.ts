@@ -43,16 +43,17 @@ const MEMBERS = [
   member('pending', 'Drew', 'pending'),
 ]
 
-// Late in the day UTC, so calendar days differ between Chicago and Tokyo.
+// NOW is 9:00 AM Dec 19 in Chicago and midnight Dec 20 in Tokyo. Blake's 24.5 hours ago is
+// one calendar day back in Chicago (Dec 18, 8:30 AM) and two in Tokyo (Dec 18, 11:30 PM).
 const ACTIVITY = [
   { user_id: 'active', last_active_at: '2026-12-19T14:58:00Z', last_login_at: '2026-12-19T13:00:00Z' },
-  { user_id: 'away', last_active_at: '2026-12-15T23:30:00Z', last_login_at: '2026-12-07T15:00:00Z' },
+  { user_id: 'away', last_active_at: '2026-12-18T14:30:00Z', last_login_at: '2026-12-07T15:00:00Z' },
   { user_id: 'nologin', last_active_at: '2026-12-10T15:00:00Z', last_login_at: null },
 ]
 
 const EXPECTED: Record<string, string> = {
   Avery: 'Active now · Last login 2 hours ago',
-  Blake: 'Last active 3 days ago · Last login 12 days ago',
+  Blake: 'Last active 1 day ago · Last login 12 days ago',
   Casey: 'Last active 9 days ago',
   Drew: 'Never logged in',
 }
@@ -102,5 +103,8 @@ test.describe('Member activity lines across zones', () => {
     // Switching needn't redraw the lines; a fresh render in Tokyo time must match too.
     await page.reload()
     await expectLines(page)
+    await expect
+      .poll(() => page.evaluate((id) => JSON.parse(localStorage.getItem('timezone-display') ?? '{}').state?.byUser?.[id]?.override, MOCK_USER_ID))
+      .toBe('America/Chicago|Asia/Tokyo')
   })
 })
