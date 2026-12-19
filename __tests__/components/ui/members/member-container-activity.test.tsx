@@ -28,7 +28,6 @@ vi.mock("@/components/ui/members/member-list", () => ({
 }));
 
 const admin: UserRoleState = { status: "success", role: Role.Admin, hasAccess: true };
-const member: UserRoleState = { status: "success", role: Role.User, hasAccess: true };
 const pending = createMockUser({ id: "p1", invite_status: "pending" });
 const active = createMockUser({ id: "a1", invite_status: "active" });
 
@@ -50,28 +49,26 @@ function renderAs(role: UserRoleState) {
 
 describe("MemberContainer activity", () => {
   beforeEach(() => {
-    vi.mocked(useMemberActivity).mockImplementation((_org, enabled) =>
-      enabled
-        ? Some(new Map([["a1", { user_id: "a1", last_active_at: Some(DateTime.fromISO("2026-12-19T14:58:00Z")), last_login_at: None }]]))
-        : None
-    );
+    vi.mocked(useMemberActivity).mockReturnValue({
+      kind: "loaded",
+      byUser: new Map([
+        ["a1", { user_id: "a1", last_active_at: Some(DateTime.fromISO("2026-12-19T14:58:00Z")), last_login_at: None }],
+      ]),
+    });
   });
 
-  it("reads and shows activity for admins, with pending invites never logged in", () => {
+  it("shows activity once read, with pending invites never logged in", () => {
     const activityOf = renderAs(admin);
-    expect(useMemberActivity).toHaveBeenLastCalledWith("org-1", true);
+    expect(useMemberActivity).toHaveBeenLastCalledWith("org-1");
     expect(activityOf.some && activityOf.val(pending)).toEqual({ kind: "neverLoggedIn" });
     expect(activityOf.some && activityOf.val(active)).toEqual({ kind: "activeNow", lastLogin: None });
   });
 
-  it("shows nothing until the read succeeds", () => {
-    vi.mocked(useMemberActivity).mockReturnValue(None);
-    expect(renderAs(admin).none).toBe(true);
-  });
-
-  it("neither reads nor shows activity for anyone else", () => {
-    const activityOf = renderAs(member);
-    expect(useMemberActivity).toHaveBeenLastCalledWith("org-1", false);
-    expect(activityOf.none).toBe(true);
-  });
+  it.each([{ kind: "loading" as const }, { kind: "failed" as const, retry: vi.fn() }])(
+    "shows nothing while $kind",
+    (state) => {
+      vi.mocked(useMemberActivity).mockReturnValue(state);
+      expect(renderAs(admin).none).toBe(true);
+    }
+  );
 });

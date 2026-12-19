@@ -42,8 +42,7 @@ export function MemberContainer({
   const { setIsACoach, isACoach } = useAuthStore((state) => state);
   const currentUserRoleState = useCurrentUserRole();
   const { currentOrganization, currentOrganizationId } = useCurrentOrganization();
-  const isAdmin = isAdminOrSuperAdmin(currentUserRoleState);
-  const activityByUser = useMemberActivity(currentOrganizationId, isAdmin);
+  const activity = useMemberActivity(currentOrganizationId);
   const now = useNow(60_000);
 
   // Check if current user is a coach in ANY relationship
@@ -90,8 +89,8 @@ export function MemberContainer({
         currentUserId={userSession.id}
         currentUserRoleState={currentUserRoleState}
         activityOf={
-          activityByUser.some
-            ? Some((user: User) => memberActivitySummary(user, activityByUser.val, now))
+          activity.kind === "loaded"
+            ? Some((user: User) => memberActivitySummary(user, activity.byUser, now))
             : None
         }
       />
