@@ -33,6 +33,13 @@ describe("summarizeActivity", () => {
     });
   });
 
+  it.each(["2026-12-19T14:59:30Z", "2026-12-19T15:00:40Z"])("says just now under a minute, or ahead of now (%s)", (login) => {
+    expect(summarizeActivity(Some(activity("2026-12-19T15:00:00Z", login)), false, now)).toEqual({
+      kind: "activeNow",
+      lastLogin: Some("Last login just now"),
+    });
+  });
+
   it("gives how long ago past five minutes, with no login when none was recorded", () => {
     expect(summarizeActivity(Some(activity("2026-12-19T14:54:00Z")), false, now)).toEqual({
       kind: "lastActive",

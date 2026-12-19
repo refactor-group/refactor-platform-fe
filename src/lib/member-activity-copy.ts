@@ -13,7 +13,9 @@ export type ActivitySummary =
   | { kind: "activeNow"; lastLogin: Option<string> }
   | { kind: "lastActive"; when: string; lastLogin: Option<string> };
 
-const ago = (at: DateTime, now: DateTime): string => at.toRelative({ base: now }) ?? "";
+// `now` ticks once a minute, so fresher data can be slightly ahead of it.
+const ago = (at: DateTime, now: DateTime): string =>
+  now.diff(at).as("minutes") < 1 ? "just now" : (at.toRelative({ base: now }) ?? "");
 
 /** An invite not yet accepted means they have never logged in, whatever was recorded. */
 export function summarizeActivity(
