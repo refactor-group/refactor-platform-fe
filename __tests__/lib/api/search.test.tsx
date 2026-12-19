@@ -74,7 +74,7 @@ describe("buildSearchQuery", () => {
     expect(qs.has("organization_id")).toBe(false);
   });
 
-  it("asks for every type it can parse when none are given", () => {
+  it("asks for every content type it can parse when none are given, and never for people", () => {
     const typesOf = (types?: SearchableType[]) =>
       buildSearchQuery({ q: "plan", types }).get("types")?.split(",").sort();
     const expected = [
