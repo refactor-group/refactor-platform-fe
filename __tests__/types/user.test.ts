@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   canAddExistingMembers,
+  canSearchPeople,
   getUserRoleForOrganization,
   isAdminOrSuperAdmin,
   parseUser,
@@ -248,5 +249,26 @@ describe('isAdminOrSuperAdmin', () => {
       reason: 'NO_ORG_SELECTED',
     };
     expect(isAdminOrSuperAdmin(noOrgRoleState)).toBe(false);
+  });
+});
+
+describe('canSearchPeople', () => {
+  const role = (r: Role, organization_id: string | null): UserRole => ({
+    id: `role-${r}-${organization_id}`,
+    user_id: 'user-1',
+    role: r,
+    organization_id,
+    created_at: '2026-01-01T00:00:00Z',
+    updated_at: '2026-01-01T00:00:00Z',
+  });
+
+  it('is true for an admin of any organization and for a super admin', () => {
+    expect(canSearchPeople([role(Role.User, 'org-1'), role(Role.Admin, 'org-2')])).toBe(true);
+    expect(canSearchPeople([role(Role.SuperAdmin, null)])).toBe(true);
+  });
+
+  it('is false for someone who administers nothing', () => {
+    expect(canSearchPeople([role(Role.User, 'org-1')])).toBe(false);
+    expect(canSearchPeople([])).toBe(false);
   });
 });
