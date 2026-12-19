@@ -67,7 +67,9 @@ jobs:
           set -e
           npm run knip
           [ "$GITHUB_EVENT_NAME" = pull_request ] || exit 0
+          # A base without a baseline yet (the PR adding it) leaves no file: skip.
           git restore --source=HEAD^1 -- .knip-suppressions.json 2>/dev/null || exit 0
+          test -f .knip-suppressions.json || exit 0
           npx --no-install knip --no-progress
 
   # === UNIT TEST JOB ===
