@@ -27,7 +27,10 @@ export const NotificationSettingsApi = {
   },
 };
 
-const DEFAULT_SETTINGS: NotificationSettings = { suggested_actions_email_enabled: true };
+const DEFAULT_SETTINGS: NotificationSettings = {
+  suggested_actions_email_enabled: true,
+  action_due_reminder_email_enabled: true,
+};
 
 /**
  * The signed-in user's notification settings. `update` shows the change at once

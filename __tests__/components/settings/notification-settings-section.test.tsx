@@ -27,8 +27,14 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
 
 const SETTINGS_URL = "http://localhost:4000/users/user-1/notification_settings";
 
-const settings = (enabled: boolean) =>
-  HttpResponse.json({ status_code: 200, data: { suggested_actions_email_enabled: enabled } });
+const settings = (enabled: boolean, reminderEnabled = true) =>
+  HttpResponse.json({
+    status_code: 200,
+    data: {
+      suggested_actions_email_enabled: enabled,
+      action_due_reminder_email_enabled: reminderEnabled,
+    },
+  });
 
 function Fresh({ children }: { children: ReactNode }) {
   return <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>;
@@ -42,6 +48,7 @@ const renderSection = () =>
   );
 
 const emailSwitch = () => screen.getByRole("switch", { name: "Suggested actions" });
+const reminderSwitch = () => screen.getByRole("switch", { name: "Action due reminders" });
 
 describe("NotificationSettingsSection", () => {
   beforeEach(() => {
@@ -73,6 +80,54 @@ describe("NotificationSettingsSection", () => {
     await waitFor(() => expect(bodies).toEqual([{ suggested_actions_email_enabled: false }]));
     expect(toast.success).not.toHaveBeenCalled();
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it("shows the saved reminder choice next to the suggested-actions one", async () => {
+    server.use(http.get(SETTINGS_URL, () => settings(true, false)));
+    renderSection();
+    await waitFor(() => expect(reminderSwitch()).toBeEnabled());
+    expect(reminderSwitch()).not.toBeChecked();
+    expect(emailSwitch()).toBeChecked();
+  });
+
+  it("sends only the reminder field when its switch flips", async () => {
+    const bodies: unknown[] = [];
+    server.use(
+      http.get(SETTINGS_URL, () => settings(true, true)),
+      http.put(SETTINGS_URL, async ({ request }) => {
+        bodies.push(await request.json());
+        return settings(true, false);
+      })
+    );
+    renderSection();
+    await waitFor(() => expect(reminderSwitch()).toBeChecked());
+
+    await userEvent.click(reminderSwitch());
+
+    expect(reminderSwitch()).not.toBeChecked();
+    expect(emailSwitch()).toBeChecked();
+    await waitFor(() => expect(bodies).toEqual([{ action_due_reminder_email_enabled: false }]));
+  });
+
+  it("holds the other switch while one save is in flight", async () => {
+    let puts = 0;
+    server.use(
+      http.get(SETTINGS_URL, () => settings(true)),
+      http.put(SETTINGS_URL, async () => {
+        puts += 1;
+        await new Promise(() => {});
+        return settings(false);
+      })
+    );
+    renderSection();
+    await waitFor(() => expect(emailSwitch()).toBeChecked());
+
+    await userEvent.click(emailSwitch());
+    await waitFor(() => expect(puts).toBe(1));
+    await userEvent.click(reminderSwitch());
+
+    expect(puts).toBe(1);
+    expect(reminderSwitch()).toBeChecked();
   });
 
   it("ignores a second flip until the first save lands", async () => {
