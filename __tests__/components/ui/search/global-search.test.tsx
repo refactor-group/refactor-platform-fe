@@ -514,6 +514,113 @@ describe("GlobalSearch", () => {
     });
   });
 
+  describe("field characterization", () => {
+    const fieldRoot = (el: Element) => el.closest('[class*="transition-[width]"]')!;
+    const overlay = (input: Element) => input.closest('[class*="inset-0"]')!;
+
+    afterEach(() => {
+      delete (window as { matchMedia?: unknown }).matchMedia;
+    });
+
+    it("shows a Search ⌘K tooltip on the magnifier", async () => {
+      mockSearch({ kind: "idle" });
+      render(<GlobalSearch />, { wrapper: TestProviders });
+      const button = screen.getByRole("button", { name: "Open search" });
+
+      await userEvent.tab();
+      expect(button).toHaveFocus();
+      const tooltip = await screen.findByRole("tooltip");
+      expect(tooltip).toHaveTextContent("Search");
+      expect(tooltip).toHaveTextContent("⌘K");
+    });
+
+    it("widens the root only while open", async () => {
+      mockSearch({ kind: "idle" });
+      render(<GlobalSearch />, { wrapper: TestProviders });
+      const root = fieldRoot(screen.getByRole("button", { name: "Open search" }));
+      expect(root).not.toHaveClass("md:w-[340px]");
+
+      await expand();
+      expect(root).toHaveClass("md:w-[340px]", "md:min-w-[160px]", "md:shrink");
+    });
+
+    it("wraps the open input in the overlay element", async () => {
+      mockSearch({ kind: "idle" });
+      render(<GlobalSearch />, { wrapper: TestProviders });
+      const input = await expand();
+
+      const element = overlay(input);
+      expect(element).not.toBeNull();
+      expect(element).toHaveClass("absolute", "inset-0", "z-10", "md:static");
+    });
+
+    it("refocuses a blurred pill on ⌘K, keeping its query", async () => {
+      mockMedia({ wide: true, reducedMotion: true });
+      mockSearch(loaded([goalHit]));
+      render(
+        <>
+          <button type="button">Elsewhere</button>
+          <GlobalSearch />
+        </>,
+        { wrapper: TestProviders }
+      );
+      const input = await typeQuery("weekly");
+
+      await userEvent.click(screen.getByRole("button", { name: "Elsewhere" }));
+      expect(input).toBeInTheDocument();
+      expect(input).toHaveValue("weekly");
+      expect(input).not.toHaveFocus();
+
+      await userEvent.keyboard("{Meta>}k{/Meta}");
+      expect(input).toHaveFocus();
+      expect(input).toHaveValue("weekly");
+    });
+
+    it("renders the dropdown inside the overlay element", async () => {
+      mockSearch(loaded([goalHit]));
+      render(<GlobalSearch />, { wrapper: TestProviders });
+      const input = await typeQuery("weekly");
+
+      expect(overlay(input)).toContainElement(screen.getByText("Weekly planning habit"));
+    });
+
+    describe("while collapsing", () => {
+      async function startCollapse() {
+        mockMedia({ wide: true, reducedMotion: false });
+        mockSearch({ kind: "idle" });
+        render(<GlobalSearch />, { wrapper: TestProviders });
+        const input = await expand();
+        await userEvent.keyboard("{Escape}");
+        return input;
+      }
+
+      it("re-expands when the input is clicked", async () => {
+        const input = await startCollapse();
+        expect(fieldRoot(input)).not.toHaveClass("md:w-[340px]");
+
+        await userEvent.click(input);
+        expect(fieldRoot(input)).toHaveClass("md:w-[340px]");
+        expect(screen.queryByRole("button", { name: "Open search" })).not.toBeInTheDocument();
+      });
+
+      it("drops the input from the tab order", async () => {
+        const input = await startCollapse();
+        expect(input).toHaveAttribute("tabindex", "-1");
+      });
+    });
+
+    it("keeps focus and the open field after Clear", async () => {
+      mockSearch(loaded([goalHit]));
+      render(<GlobalSearch />, { wrapper: TestProviders });
+      const input = await typeQuery("weekly");
+
+      await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
+      expect(input).toHaveValue("");
+      expect(input).toHaveFocus();
+      expect(fieldRoot(input)).toHaveClass("md:w-[340px]");
+    });
+  });
+
   it("uses the design-system pill input", async () => {
     mockSearch(loaded([goalHit]));
     render(<GlobalSearch />, { wrapper: TestProviders });
