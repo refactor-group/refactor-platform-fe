@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AddMemberButton } from "@/components/ui/members/add-member-button";
 import { activityCellState } from "@/components/ui/members/list/activity-cell";
 import { AllPeopleView, type MemberRowContext } from "@/components/ui/members/list/all-people-view";
@@ -8,6 +8,7 @@ import { MemberDialogs } from "@/components/ui/members/list/member-dialogs";
 import type { MemberIntent } from "@/components/ui/members/list/member-intent";
 import { MembersListHeader } from "@/components/ui/members/list/members-list-header";
 import { MembersListPanel, type MembersPanelState } from "@/components/ui/members/list/members-list-panel";
+import { MembersPager } from "@/components/ui/members/list/members-pager";
 import { RelationshipView } from "@/components/ui/members/list/relationship-view";
 import { useMemberActions } from "@/components/ui/members/list/use-member-actions";
 import { useMembersView } from "@/components/ui/members/list/use-members-view";
@@ -27,10 +28,12 @@ import {
   RoleFilter,
 } from "@/lib/members-list/filter";
 import { buildHierarchy } from "@/lib/members-list/hierarchy";
+import { pageMembers } from "@/lib/members-list/paging";
 import { entriesInOrder, memberEntries, type MemberEntry } from "@/lib/members-list/people";
 import { MembersView } from "@/lib/members-list/view";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { toast } from "@/lib/toast";
+import { prefersReducedMotion } from "@/lib/utils/motion";
 import { type CoachingRelationshipWithUserNames, coachesAnyone } from "@/types/coaching-relationship";
 import { None, type Option, Some } from "@/types/option";
 import {
@@ -76,6 +79,8 @@ export function MembersList({
   const [role, setRole] = useState(RoleFilter.All);
   const [intent, setIntent] = useState<Option<MemberIntent>>(None);
   const [collapsed, setCollapsed] = useState<ReadonlySet<Id>>(new Set());
+  const [page, setPage] = useState(0);
+  const panel = useRef<HTMLDivElement>(null);
 
   const actions = useMemberActions(currentOrganizationId, onRefresh, (next) => setIntent(Some(next)));
   useActivityFailureToast(activity);
@@ -93,6 +98,7 @@ export function MembersList({
   const match = memberMatcher(query, role);
   const filtering = isFiltering(query, role);
   const matches = countMatches(entries, match);
+  const people = pageMembers(filterPeople(entriesInOrder(entries), match), entries.size, page);
 
   const toggleGroup = (head: Id) =>
     setCollapsed((current) => {
@@ -109,9 +115,27 @@ export function MembersList({
     onIntent: (next) => setIntent(Some(next)),
   };
 
+  // Each change starts over on the first page.
+  const changeView = (next: MembersView) => {
+    setView(next);
+    setPage(0);
+  };
+  const changeRole = (next: RoleFilter) => {
+    setRole(next);
+    setPage(0);
+  };
+  const changeQuery = (next: string) => {
+    setQuery(next);
+    setPage(0);
+  };
   const clearFilters = () => {
-    setQuery("");
-    setRole(RoleFilter.All);
+    changeQuery("");
+    changeRole(RoleFilter.All);
+  };
+
+  const turnPage = (index: number) => {
+    setPage(index);
+    scrollPanelTopIntoView(panel.current);
   };
 
   const panelState = membersPanelState({
@@ -138,12 +162,12 @@ export function MembersList({
             : None
         }
         view={view}
-        onViewChange={setView}
+        onViewChange={changeView}
         role={role}
         roleCounts={counts}
-        onRoleChange={setRole}
+        onRoleChange={changeRole}
         query={query}
-        onQueryChange={setQuery}
+        onQueryChange={changeQuery}
         addMember={
           isACoach || isAdminOrSuperAdmin(viewerRole)
             ? Some((label: string) => (
@@ -161,7 +185,25 @@ export function MembersList({
             : None
         }
       />
-      <MembersListPanel state={panelState} view={view} onRetry={onRefresh} onClearFilters={clearFilters}>
+      <MembersListPanel
+        ref={panel}
+        state={panelState}
+        view={view}
+        onRetry={onRefresh}
+        onClearFilters={clearFilters}
+        footer={
+          view === MembersView.AllPeople && people.kind === "paged"
+            ? Some(
+                <MembersPager
+                  labels={people.labels}
+                  current={people.current}
+                  rangeLabel={people.rangeLabel}
+                  onPage={turnPage}
+                />
+              )
+            : None
+        }
+      >
         {view === MembersView.Relationship && (
           <RelationshipView
             hierarchy={filterHierarchy(hierarchy, entries, match)}
@@ -172,7 +214,7 @@ export function MembersList({
           />
         )}
         {view === MembersView.AllPeople && (
-          <AllPeopleView rows={filterPeople(entriesInOrder(entries), match)} {...rowContext} />
+          <AllPeopleView rows={people.rows} {...rowContext} />
         )}
       </MembersListPanel>
       <MemberDialogs
@@ -219,6 +261,14 @@ function countShown(state: MembersPanelState): boolean {
     }
   }
 }
+
+/** Only when the top has scrolled up under the app header. */
+function scrollPanelTopIntoView(panel: HTMLDivElement | null) {
+  if (!panel || panel.getBoundingClientRect().top >= APP_HEADER_HEIGHT) return;
+  panel.scrollIntoView({ block: "start", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+}
+
+const APP_HEADER_HEIGHT = 56;
 
 const NO_RETRY = () => {};
 

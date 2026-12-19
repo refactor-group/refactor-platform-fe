@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, Ref } from "react";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { CardError } from "@/components/ui/errors/card-error";
@@ -12,7 +12,7 @@ import {
 import { ROW_RULE } from "@/components/ui/members/list/member-row";
 import { MembersView } from "@/lib/members-list/view";
 import type { NoMatchCopy } from "@/lib/members-list/copy";
-import { Some } from "@/types/option";
+import { type Option, Some } from "@/types/option";
 
 export type MembersPanelState =
   | { kind: "loading" }
@@ -28,19 +28,24 @@ interface MembersListPanelProps {
   onClearFilters: () => void;
   /** The view's body, shown when ready. */
   children: ReactNode;
+  /** Shown under a ready body, above the panel's bottom edge. */
+  footer: Option<ReactNode>;
+  ref: Ref<HTMLDivElement>;
 }
 
-export function MembersListPanel({ state, view, onRetry, onClearFilters, children }: MembersListPanelProps) {
+type PanelBodyProps = Omit<MembersListPanelProps, "footer" | "ref">;
+
+// scroll-mt clears the sticky app header when paging scrolls the panel into view.
+export function MembersListPanel({ footer, ref, ...body }: MembersListPanelProps) {
   return (
-    <div className="rounded-card border bg-card px-3 pb-1.5 pt-4">
-      <PanelBody state={state} view={view} onRetry={onRetry} onClearFilters={onClearFilters}>
-        {children}
-      </PanelBody>
+    <div ref={ref} className="scroll-mt-20 rounded-card border bg-card px-3 pb-1.5 pt-4">
+      <PanelBody {...body} />
+      {body.state.kind === "ready" && footer.some && footer.val}
     </div>
   );
 }
 
-function PanelBody({ state, view, onRetry, onClearFilters, children }: MembersListPanelProps) {
+function PanelBody({ state, view, onRetry, onClearFilters, children }: PanelBodyProps) {
   switch (state.kind) {
     case "loading":
       return (

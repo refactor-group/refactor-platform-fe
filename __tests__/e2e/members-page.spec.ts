@@ -319,3 +319,85 @@ test.describe('Members page on a phone', { tag: '@phone' }, () => {
     await expect(countLine(page)).toHaveText('Acme Corp · 1 of 7 people · 2 invited')
   })
 })
+
+/** You plus 239 others: 50 each under A to D, then 39 under E. */
+const LARGE_ORG = [
+  SELF,
+  ...Array.from({ length: 239 }, (_, n) => {
+    const name = `${'ABCDE'[Math.floor(n / 50)]}${String(n % 50).padStart(3, '0')}`
+    return member(`m-${name}`, `${name} Person`)
+  }),
+]
+
+const pager = (page: Page) => page.getByRole('navigation', { name: 'Pages' })
+const firstRow = (page: Page) => page.getByRole('table', { name: 'Members' }).getByRole('row').nth(1)
+
+async function openAllPeoplePaged(page: Page) {
+  await openMembers(page, LARGE_ORG)
+  await page.getByRole('radio', { name: 'All people' }).click()
+  await expect(pager(page)).toContainText('1–51 of 240 people')
+}
+
+test.describe('Members page, paged by name', () => {
+  test.use({ viewport: { width: 1280, height: 900 } })
+
+  test.beforeEach(async ({ page, context }) => {
+    await signInAsAdmin(page, context, [])
+  })
+
+  test('pages All people by name ranges, pinning you above page one', async ({ page }) => {
+    await openAllPeoplePaged(page)
+    await expect(pager(page).getByRole('listitem')).toHaveText(['A', 'B', 'C', 'D', 'E'])
+    await expect(pager(page).getByRole('button', { name: 'Page A' })).toHaveAttribute('aria-current', 'page')
+    await expect(pager(page).getByRole('button', { name: 'Previous page' })).toBeDisabled()
+    await expect(firstRow(page)).toContainText('Test User')
+
+    await page.getByRole('radio', { name: 'By relationship' }).click()
+    await expect(pager(page)).toHaveCount(0)
+    await page.getByRole('radio', { name: 'All people' }).click()
+
+    await page.mouse.wheel(0, 3000)
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(1000)
+    const pageB = pager(page).getByRole('button', { name: 'Page B' })
+    await pageB.click()
+    await expect(pager(page)).toContainText('52–101 of 240 people')
+    await expect(pageB).toHaveAttribute('aria-current', 'page')
+    await expect(pageB).toBeFocused()
+    await expect(firstRow(page)).toContainText('B000 Person')
+    // The panel's top comes back into view under the app header.
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(1000)
+
+    await pager(page).getByRole('button', { name: 'Page E' }).click()
+    await expect(pager(page)).toContainText('202–240 of 240 people')
+    await expect(pager(page).getByRole('button', { name: 'Next page' })).toBeDisabled()
+  })
+
+  test('a search of 50 or fewer drops the pager, and clearing it starts on page one', async ({ page }) => {
+    await openAllPeoplePaged(page)
+    await pager(page).getByRole('button', { name: 'Next page' }).click()
+    await expect(pager(page)).toContainText('52–101 of 240 people')
+
+    await search(page, 'C0')
+    await expect(pager(page)).toHaveCount(0)
+    await page.getByRole('searchbox', { name: 'Find a person' }).fill('')
+    await expect(pager(page)).toContainText('1–51 of 240 people')
+  })
+})
+
+test.describe('Members page, paged on a phone', { tag: '@phone' }, () => {
+  test.use({ viewport: { width: 390, height: 844 } })
+
+  test('shows the arrows around the current range, without scrolling sideways', async ({ page, context }) => {
+    await signInAsAdmin(page, context, [])
+    await openAllPeoplePaged(page)
+    await expect(pager(page).getByText('A · 1 of 5')).toBeVisible()
+    await expect(pager(page).getByRole('list')).toBeHidden()
+    const next = pager(page).getByRole('button', { name: 'Next page' })
+    expect((await next.boundingBox())!.height).toBe(44)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390)
+
+    await next.click()
+    await expect(pager(page).getByText('B · 2 of 5')).toBeVisible()
+    await expect(pager(page)).toContainText('52–101 of 240 people')
+  })
+})

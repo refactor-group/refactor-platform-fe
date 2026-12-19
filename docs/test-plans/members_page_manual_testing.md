@@ -8,7 +8,7 @@ Results go in the PR, not in this plan.
 
 ## 1. Prerequisites
 
-1. **Backend:** `main` on `:4000`, started with `ALLOWED_ORIGINS` including the frontend's origin, email off (`RESEND_API_KEY=` and `SESSION_REMINDER_EMAIL_TEMPLATE_ID=` blank). Use a scratch database for Part 8's deletes; never delete on the shared dev database.
+1. **Backend:** `main` on `:4000`, started with `ALLOWED_ORIGINS` including the frontend's origin, email off (`RESEND_API_KEY=` and `SESSION_REMINDER_EMAIL_TEMPLATE_ID=` blank). Use a scratch database for Part 5's deletes; never delete on the shared dev database.
 2. **Frontend:** the branch under test, `npm run dev` on `:3000`.
 3. **Logins** (`PW_*_LOGIN_*` in `.env.local`; never paste values here). Clear cookies and localStorage between logins.
    - **Admin:** `PW_ORG_ADMIN_LOGIN_*`, an admin of the target organization.
@@ -102,4 +102,13 @@ As the admin.
 
 ## 9. Part 8: Paging (PR 4)
 
-All people pages by name in organizations over 100 people.
+Needs an organization of more than 100 people, on a scratch database (240 makes five or so pages). As its admin, at 1440, choose All people.
+
+**Pass:**
+- A footer inside the panel: "1–51 of N people" on the left, and on the right a previous arrow, pages labeled by letters ("A–C", "D–H"), a next arrow. You sit first on page one, above the A names.
+- The current page is a gray pill; the others are muted and gray on hover. Previous is disabled on page one, next on the last page.
+- Choose the second page: its range reads "52–101 of N people", its rows start at its first letter, and if you had scrolled down the panel's top comes back under the app header. Focus stays on the page you chose; arrow to the last page and focus moves to previous.
+- More than seven pages: the middle collapses to "…" around the current page.
+- Search for something matching 50 or fewer: the footer goes away. Clear it: page one again. From page two, changing the search, the role filter or the view each returns to page one.
+- By relationship never shows a footer. An organization of 100 or fewer never pages.
+- At 390 and 360: 44px arrows at both ends, "B · 2 of 5" over the range between them, no sideways scroll. Light and Dark.

@@ -534,7 +534,18 @@ with a `FilterChip` for the role, and the controls: the view's segmented control
   second line runs beneath it. Below `sm` the title is 26px, search and filter are 44px icon
   buttons beside "+ Add", the count sits under the title and the view switch spans the width
   at 44px.
-- **Paging.** All people pages by name in organizations over 100 people.
+- **Paging by name ranges.** All people pages only in an organization over 100 people, and
+  only when the result has more than 50; By relationship never pages. Pages hold up to 50
+  people, labeled by the letters they span ("A–C", "D", or "Sa–Sm" when one letter overflows
+  a page), with numbers as the fallback when the list is out of name order. You sit pinned
+  above page one, outside the ranges, so page one reads "1–51 of 240 people". A `border-hairline`
+  footer inside the panel (`MembersPager`) holds the range in `text-label tabular-nums
+  text-muted-foreground` on the left and, on the right, 32px arrows around up to seven 32px
+  page pills (13px / 500): the current on `bg-fill text-foreground`, the others muted with
+  `bg-well` on hover, the middle of more than seven pages collapsed to "…". Below `sm` the
+  slots give way to 44px arrows at the ends with "B · 2 of 5" over the range between them.
+  Search, the role filter and the view reset to page one; turning a page brings the panel's
+  top back under the app header.
 
 ---
 
