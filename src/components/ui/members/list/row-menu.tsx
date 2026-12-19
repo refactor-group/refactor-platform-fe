@@ -53,7 +53,7 @@ export function RowMenu({ entry, viewerRole, actions, onIntent }: RowMenuProps) 
           variant="ghost"
           size="icon-sm"
           aria-label={`Actions for ${entry.fullName}`}
-          className="text-faint hover:text-ink-2 max-md:h-11 max-md:w-11 [&_svg]:size-[18px]"
+          className="text-faint hover:text-ink-2 max-md:h-11 max-md:w-11 max-sm:-mr-3 [&_svg]:size-[18px]"
         >
           <MoreHorizontal />
         </Button>
@@ -65,7 +65,7 @@ export function RowMenu({ entry, viewerRole, actions, onIntent }: RowMenuProps) 
           </RowMenuItem>
         )}
         <RowMenuItem icon={UserPlus} onSelect={intent(MemberIntentKind.Pair)}>
-          Pair with…
+          Pair with other member
         </RowMenuItem>
         {entry.relationships.length > 0 && (
           <RowMenuItem
@@ -73,7 +73,7 @@ export function RowMenu({ entry, viewerRole, actions, onIntent }: RowMenuProps) 
             disabled={!canChangeRelationship}
             onSelect={intent(MemberIntentKind.ChangeRelationship)}
           >
-            Change relationship…
+            Change relationship type
           </RowMenuItem>
         )}
         <RoleItem entry={entry} disabled={rolePending} onChange={(role) => actions.changeRole(entry, role)} />

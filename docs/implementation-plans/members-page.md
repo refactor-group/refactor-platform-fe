@@ -40,6 +40,7 @@ The build runs with the overseer-handoff workflow: one overseer owns this plan, 
 | D19 | The view body waits for `ui-preferences-store` to hydrate (skeleton until then), so a stored All people never flashes By relationship. |
 | D20 | Self as a top row with no coachees or colleagues reads "Coached by {first}" (or "+{n}") in the last column and shows no chevron. |
 | D21 | Resend lives only in the ⋯ menu at every width; no link beside the pill (Jim, 2026-12-19, to reduce clutter). |
+| D22 | Chevron at the far left of top rows; menu reads Pair with other member / Change relationship type; column header Org role (Jim, 2026-12-19). Below `md` children skip the chevron's slot and their line hangs from the chevron's center, so names keep their room. Below `sm` the invite pill and "You" lead the folded line, the ⋯ column is 32px (its 44px button overhangs the row padding), the column gap is 8px, and below 380px Add is a 44px "+" named Add member; the title never wraps. |
 
 ## 1. The model (`src/lib/members-list/`, pure, no React)
 
@@ -211,8 +212,8 @@ Also updated in PR 3: `__tests__/app/organizations/members/members-page.test.tsx
 | --- | --- |
 | `lg` (1024) and up | All columns |
 | `md` to `lg` | Last login dropped; last column truncates |
-| Below `md` | Folded rows (D13): second line per row, ⋯ always shown with a 44px hit area, "Expired", indent 28px, Last login dropped; a top row's chevron ends the name line so the second line runs beneath it; the second line wraps to at most two lines |
-| Below `sm` | Also the phone title row: "Members" 26px, 44px search and filter icons, "+ Add", count under the title, view switch full width at 44px |
+| Below `md` | Folded rows (D13): second line per row, ⋯ always shown with a 44px hit area, "Expired", indent 28px, Last login dropped; the chevron stays first in a top row, children skip its slot and hang from its center (D22); the second line wraps to at most two lines |
+| Below `sm` | Also the phone title row: "Members" 26px on one line, 44px search and filter icons, "+ Add" (a 44px "+" named Add member below 380px), count under the title, view switch full width at 44px. Rows: the invite pill and "You" leave the name line and lead the second line; ⋯ column 32px with the 44px button overhanging the row padding; column gap 8px (D22) |
 
 Below `md` the open search lays over the title row (`relative` on that row), 44px tall, 16px text, and blur closes it; text stays and the button shows a dot (D18).
 
@@ -221,8 +222,8 @@ The column header is `sticky top-14` (the 56px app header). No ancestor of the p
 ## 9. Accessibility
 
 - All people: `role="table"` with `rowgroup`, `row`, `columnheader`, `cell` on the CSS grid. A real `<table>` fights the pinned header, the hover radius and the phone fold. Folded cells keep `role="cell"`.
-- By relationship: nested lists. `<ul aria-label="Members by relationship">`; each group an `<li>` holding the top row and `<ul aria-label="People {name} works with">`. The column header row is `aria-hidden`; cells carry `sr-only` labels ("Role", "Last active"). A treegrid would need a full roving-focus model for little gain on a page of buttons.
-- Focus order follows reading order: name, Pair with someone, collapse, ⋯. Hover-revealed controls show on `focus-visible` and on `[@media(hover:none)]`.
+- By relationship: nested lists. `<ul aria-label="Members by relationship">`; each group an `<li>` holding the top row and `<ul aria-label="People {name} works with">`. The column header row is `aria-hidden`; cells carry `sr-only` labels ("Org role", "Last active"). A treegrid would need a full roving-focus model for little gain on a page of buttons.
+- Focus order follows reading order: collapse, Pair with someone, ⋯. Hover-revealed controls show on `focus-visible` and on `[@media(hover:none)]`.
 - Collapse button: "Collapse {name}'s people" / "Expand {name}'s people", `aria-expanded`, `aria-controls`. ⋯ keeps "Actions for {name}".
 - Count line: `aria-live="polite"`. Dimmed rows stay in the tree, never `aria-hidden`.
 

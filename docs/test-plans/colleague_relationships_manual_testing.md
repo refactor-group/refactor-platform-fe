@@ -73,7 +73,7 @@ changes arrive live.
 
 ### 3.1 Creating a colleague relationship (`COL-0x`)
 
-From the Members page, the person's row **⋯ > Pair with…**.
+From the Members page, the person's row **⋯ > Pair with other member**.
 
 | ID | Control | Viewer | Expected | BE |
 |---|---|---|---|---|
@@ -109,13 +109,13 @@ open it for R1 as COACH and COACHEE and check the coaching words are unchanged.
 
 | ID | Surface | Expected for RC | BE |
 |---|---|---|---|
-| COL-20 | Members page: By relationship's **Colleague** pills and summaries ("1 colleague"), All people's **Coached by**, **Pair with…** sublines ("Already Member's colleague") | Colleague wording; **Coached by** never lists a colleague | REL-05 |
+| COL-20 | Members page: By relationship's **Colleague** pills and summaries ("1 colleague"), All people's **Coached by**, **Pair with other member** sublines ("Already Member's colleague") | Colleague wording; **Coached by** never lists a colleague | REL-05 |
 | COL-21 | New session dialog **Who** list, week filter (group "Active"), open session menu | The other colleague by name, no role word | REL-01 |
 | COL-22 | Actions page relationship filter and kanban card header | "You and {Other}" for RC; "You → {Coachee}" for R1 | ACT-08 |
 | COL-23 | Session page: header presence slots, goals card heading, action assignee picker | Goals heading "Active goals with {Other}"; both colleagues offered as assignees, named without a role | ACT-36 |
 | COL-24 | Actions page view toggle | MEMBER (colleague only): My Actions \| Colleagues' Actions. COACH (coach of R1, colleague in RC): My Actions \| Coachee Actions \| Colleagues' Actions. COACHEE: no toggle | ACT-01 |
 | COL-25 | Dashboard upcoming card, no session today | MEMBER: the scheduling button, not "Your coach will schedule" | SES-27 |
-| COL-26 | Cancel and remove toasts, Pair with… and Add member toasts | Name the other person; no coach or coachee word | |
+| COL-26 | Cancel and remove toasts, Pair with other member and Add member toasts | Name the other person; no coach or coachee word | |
 | COL-27 | Open an RC session URL as ADMIN (not a participant) | Denial copy names no role ("Only the people meeting in it can view this session.") | SES-05 |
 | COL-28 | Session page header presence dots, with the other colleague in a second browser context | Each dot follows its own person: yours turns green when you open the page, the other's only while they're on it, and grey again within a few seconds of them leaving. Run it as COACH and as MEMBER, then the same on an R1 session (coach and coachee dots) | |
 | COL-29 | Header **Open session** switcher, per organization | Shown to anyone who coaches or is a colleague there, even with one relationship: MEMBER (colleague of one), COACH. Never to someone only ever coached there (COACHEE), however many coaches they have, nor to ADMIN with no relationship | |
@@ -209,7 +209,7 @@ mock Resend capture.
 ### 3.10 Changing a relationship's kind (`COL-Ax`)
 
 Needs the phase 5 backend (rs#517: `PUT …/coaching_relationships/{id}/kind`, contract
-`RelationshipKindSwitch` v3). Open the dialog from a person's ⋯ menu on the Members page, **Change relationship…**,
+`RelationshipKindSwitch` v3). Open the dialog from a person's ⋯ menu on the Members page, **Change relationship type**,
 as ADMIN. Keep the other participant in a second browser context for the live rows.
 
 | ID | Control | Viewer | Expected | BE |

@@ -44,13 +44,12 @@ export function RelationshipRow(props: RelationshipRowProps) {
         size={size}
         depth={depth}
         folded={foldedLine(entry, entries, relationship, activity)}
-        chevronBeside={collapse.some}
+        lead={size === RowSize.Top ? Some(<ChevronSlot name={entry.fullName} collapse={collapse} />) : None}
       />
       <RoleCell entry={entry} />
       <ActivityCell state={activity} column={ActivityColumn.LastActive} />
       <RelationshipCell content={relationship} />
-      <MemberCell column={MemberColumn.Actions} className={cn("items-center justify-end gap-3.5 max-md:relative", ROW_ACTIONS)}>
-        {collapse.some && <CollapseButton name={entry.fullName} {...collapse.val} />}
+      <MemberCell column={MemberColumn.Actions} className={cn("items-center justify-end", ROW_ACTIONS)}>
         <RowMenu entry={entry} viewerRole={viewerRole} actions={actions} onIntent={onIntent} />
       </MemberCell>
     </MemberRow>
@@ -80,6 +79,11 @@ function foldedLine(
   }
 }
 
+/** A top row's first 20px, empty when it has no toggle so every avatar lines up. */
+function ChevronSlot({ name, collapse }: { name: string; collapse: Option<CollapseControl> }) {
+  return collapse.some ? <CollapseButton name={name} {...collapse.val} /> : <span className="w-5 shrink-0" />;
+}
+
 function CollapseButton({ name, open, controls, onToggle }: CollapseControl & { name: string }) {
   return (
     <Button
@@ -89,7 +93,7 @@ function CollapseButton({ name, open, controls, onToggle }: CollapseControl & { 
       aria-expanded={open}
       aria-controls={controls}
       onClick={onToggle}
-      className="text-faint hover:text-ink-2 max-md:absolute max-md:right-full max-md:top-0 [&_svg]:size-[18px]"
+      className="-mx-2 shrink-0 text-faint hover:text-ink-2 [&_svg]:size-[18px]"
     >
       {open ? <ChevronUp /> : <ChevronDown />}
     </Button>

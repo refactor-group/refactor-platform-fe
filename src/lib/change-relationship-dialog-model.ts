@@ -90,7 +90,7 @@ export function relationshipChoices(
     }));
 }
 
-/** Whether "Change relationship…" has anything to offer. */
+/** Whether "Change relationship type" has anything to offer. */
 export function hasChangeableRelationship(
   member: Member,
   relationships: readonly CoachingRelationshipWithUserNames[]

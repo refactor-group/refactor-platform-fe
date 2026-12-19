@@ -1,6 +1,8 @@
 import { Fragment, type ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { lastActiveLabel, type ActivityCellState } from "@/components/ui/members/list/activity-cell";
+import { InvitePill } from "@/components/ui/members/list/invite-pill";
+import type { InviteStatus } from "@/types/user";
 import type { Option } from "@/types/option";
 
 /** A row's columns folded into one line: lead, then last active, then an optional trail. */
@@ -10,18 +12,25 @@ export interface FoldedLineContent {
   trail: Option<string>;
 }
 
-/** Below md, the line under a name that stands in for the hidden columns. */
-export function FoldedLine({ lead, activity, trail }: FoldedLineContent) {
+interface FoldedLineProps extends FoldedLineContent {
+  self: boolean;
+  invite: InviteStatus;
+}
+
+/** Below md, the line under a name that stands in for the hidden columns; below sm it also takes the name's pill and "You". */
+export function FoldedLine({ lead, activity, trail, self, invite }: FoldedLineProps) {
   const parts: { key: string; node: ReactNode }[] = [
+    ...(self ? [{ key: "self", node: <span className="sm:hidden">You</span> }] : []),
     { key: "lead", node: lead },
     ...foldedActivity(activity),
     ...(trail.some ? [{ key: "trail", node: trail.val }] : []),
   ];
   return (
     <div data-folded-line className="mt-0.5 text-xs tabular-nums text-muted-foreground max-md:line-clamp-2 md:hidden">
+      <InvitePill invite={invite} className="mr-1.5 align-middle sm:hidden" />
       {parts.map(({ key, node }, index) => (
         <Fragment key={key}>
-          {index > 0 && " · "}
+          {index > 0 && <span className={index === 1 && self ? "sm:hidden" : undefined}> · </span>}
           {node}
         </Fragment>
       ))}

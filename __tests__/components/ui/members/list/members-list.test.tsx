@@ -220,7 +220,11 @@ describe("MembersList, All people", () => {
     await showAllPeople();
     expect(rowNames()).toEqual(NAMES_IN_ORDER);
     const [selfRow] = within(screen.getAllByRole("rowgroup")[1]).getAllByRole("row");
-    expect(within(selfRow).getByText("You")).toBeInTheDocument();
+    // Beside the name from sm; below sm it leads the folded line.
+    const [nameYou, foldedYou] = within(selfRow).getAllByText("You");
+    expect(nameYou).toHaveClass("max-sm:hidden");
+    expect(foldedYou).toHaveClass("sm:hidden");
+    expect(foldedLine(selfRow)).toContainElement(foldedYou);
   });
 
   it("labels the columns", async () => {
@@ -228,7 +232,7 @@ describe("MembersList, All people", () => {
     await showAllPeople();
     expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual([
       "Person",
-      "Role",
+      "Org role",
       "Last active",
       "Last login",
       "Coached by",
@@ -343,8 +347,8 @@ describe("MembersList, All people", () => {
     renderList();
     await showAllPeople();
     expect(screen.queryByRole("button", { name: "Resend" })).toBeNull();
-    expect(within(rowCells("Tess Moreau")[0]).getByText("Invitation expired")).toBeInTheDocument();
-    expect(within(rowCells("Priya Raman")[0]).getByText("Invited")).toBeInTheDocument();
+    expect(within(rowCells("Tess Moreau")[0]).getAllByText("Invitation expired")[0]).toBeInTheDocument();
+    expect(within(rowCells("Priya Raman")[0]).getAllByText("Invited")[0]).toBeInTheDocument();
     const u = user();
     await u.click(screen.getByRole("button", { name: "Actions for Tess Moreau" }));
     expect((await screen.findAllByRole("menuitem"))[0]).toHaveTextContent("Resend invitation");
@@ -524,7 +528,17 @@ describe("MembersList, folded rows below md", () => {
     renderList();
     await showAllPeople();
     expect(within(rowCells("Tess Moreau")[0]).getByText("tess@harbor.org")).toHaveClass("hidden", "md:block");
-    expect(within(rowCells("Tess Moreau")[0]).getByText("Expired")).toHaveClass("md:hidden");
+    expect(within(rowCells("Tess Moreau")[0]).getAllByText("Expired")[0]).toHaveClass("md:hidden");
+  });
+
+  it("moves the invite pill from the name line to the start of the folded line below sm", async () => {
+    renderList();
+    await showAllPeople();
+    const cell = rowCells("Tess Moreau")[0];
+    const [namePill, foldedPill] = within(cell).getAllByText("Expired").map((label) => label.parentElement!);
+    expect(namePill).toHaveClass("max-sm:hidden");
+    expect(foldedPill).toHaveClass("sm:hidden");
+    expect(foldedLine(cell).firstElementChild).toBe(foldedPill);
   });
 });
 

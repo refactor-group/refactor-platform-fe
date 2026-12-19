@@ -146,9 +146,10 @@ export function MembersList({
         onQueryChange={setQuery}
         addMember={
           isACoach || isAdminOrSuperAdmin(viewerRole)
-            ? Some((label: string) => (
+            ? Some((label: string, narrowLabel: Option<string>) => (
                 <AddMemberButton
                   label={label}
+                  narrowLabel={narrowLabel}
                   onMemberAdded={onRefresh}
                   openAddMemberDialog={openAddMemberDialog}
                   onDialogClose={onAddMemberDialogClose}
