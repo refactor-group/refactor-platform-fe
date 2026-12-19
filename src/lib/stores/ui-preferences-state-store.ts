@@ -1,15 +1,19 @@
 import { create } from "zustand";
 import { createJSONStorage, devtools, persist } from "zustand/middleware";
+import type { MembersView } from "@/lib/members-list/view";
 
 interface UiPreferencesState {
   // Per-session record of the last transcription id the user has viewed.
   // Used to clear the transcript-ready badge dot once the panel is opened
   // and to suppress repeat "transcript ready" toasts on remount/reload.
   viewedTranscripts: Record<string, string>;
+  // The Members page view each user last chose, by user id.
+  membersView: Record<string, MembersView>;
 }
 
 interface UiPreferencesActions {
   markTranscriptViewed: (sessionId: string, transcriptionId: string) => void;
+  setMembersView: (userId: string, view: MembersView) => void;
   resetUiPreferences: () => void;
 }
 
@@ -17,6 +21,7 @@ export type UiPreferencesStore = UiPreferencesState & UiPreferencesActions;
 
 export const defaultInitState: UiPreferencesState = {
   viewedTranscripts: {},
+  membersView: {},
 };
 
 export const createUiPreferencesStore = (
@@ -35,6 +40,10 @@ export const createUiPreferencesStore = (
                 [sessionId]: transcriptionId,
               },
             }));
+          },
+
+          setMembersView: (userId, view) => {
+            set((prev) => ({ membersView: { ...prev.membersView, [userId]: view } }));
           },
 
           resetUiPreferences: () => {

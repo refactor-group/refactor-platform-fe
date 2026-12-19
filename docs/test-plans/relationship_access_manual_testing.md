@@ -70,7 +70,7 @@ Each of these has produced a false result before:
 | ID | Control | Viewer | Expected | BE |
 |---|---|---|---|---|
 | DASH-01 | Week panel **Schedule session** | COACH | Shown | SES-09 |
-| DASH-02 | Members page **Add Member** (User menu **Members**) | ADMIN | Shown | ORG-01 |
+| DASH-02 | Members page **Add member** (User menu **Members**) | ADMIN | Shown | ORG-01 |
 | DASH-03 | Week panel **Schedule session** | COACHEE, MEMBER | Hidden | SES-10 |
 | DASH-04 | Next session card, no session left this week | COACH | "No more sessions this week." and "Check back on Monday." plus **Schedule a session** | SES-27 |
 | DASH-05 | Next session card, no session left this week | COACHEE | Same copy, no button | SES-28 |
@@ -158,8 +158,8 @@ Each of these has produced a false result before:
 | ADM-02 | User menu **Organizations** | all | Shown to SUPER only | |
 | ADM-03 | User menu **Settings** | all | Shown to COACH and OTHER_COACH only | |
 | ADM-04 | `/organizations/O1/members` | COACH, COACHEE, MEMBER | 404 page | REL-07 |
-| ADM-05 | Members page: each card's "Roles:" line shows Coach / Coachee from R1–R3 | ADMIN, SUPER | Lists every relationship pairing | REL-05, REL-06 |
-| ADM-06 | Member card **⋯**: Pair with…, Change relationship…, Grant/Revoke admin, Remove, Delete | ADMIN | All shown on others. On their own card only Pair with… and Change relationship… | REL-15, ORG-03 to ORG-07 |
+| ADM-05 | Members page, By relationship: R1–R3's coachees nest under their coaches with **Coaching** pills; All people's **Coached by** names each coach | ADMIN, SUPER | Lists every relationship pairing | REL-05, REL-06 |
+| ADM-06 | Member row **⋯**: Pair with other member, Change relationship type, Grant/Revoke organization admin access, Remove from organization, Delete account… | ADMIN | All shown on others (Resend invitation first on an expired invite). On their own row only Pair with other member and Change relationship type | REL-15, ORG-03 to ORG-07 |
 | ADM-07 | `/admin/organizations` | anyone but SUPER | 404 page | |
 | ADM-08 | `/members/{other id}/profile` | any | "You can only update your own profile." | |
 

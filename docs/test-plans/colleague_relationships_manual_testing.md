@@ -73,12 +73,12 @@ changes arrive live.
 
 ### 3.1 Creating a colleague relationship (`COL-0x`)
 
-From the Members page, member card **⋯ > Pair with…**.
+From the Members page, the person's row **⋯ > Pair with other member**.
 
 | ID | Control | Viewer | Expected | BE |
 |---|---|---|---|---|
-| COL-01 | Pair MEMBER with COACH, role **Colleague** | ADMIN | The person step reads "Choose Member's colleague". Request body has `kind: "colleague"`. Toast "{Member} and {Coach} are now colleagues". Both member cards show Colleague in Roles and a "Colleagues:" line naming the other; neither lists the other under "Coaches:" | KIND-04 |
-| COL-02 | Pair COACH with MEMBER, role **Colleague** (the other order) | ADMIN | Succeeds with the same relationship `id` as COL-01; neither card lists a second relationship | KIND-11 |
+| COL-01 | Pair MEMBER with COACH, role **Colleague** | ADMIN | The person step reads "Choose Member's colleague". Request body has `kind: "colleague"`. Toast "{Member} and {Coach} are now colleagues". By relationship: each shows the other beneath them with a **Colleague** pill, and the top row's summary counts a colleague. All people: neither appears in the other's **Coached by** | KIND-04 |
+| COL-02 | Pair COACH with MEMBER, role **Colleague** (the other order) | ADMIN | Succeeds with the same relationship `id` as COL-01; neither row lists a second relationship | KIND-11 |
 | COL-03 | Pair COACH with MEMBER as **Coach** or **Coachee**, while RC exists | ADMIN | The picker shows MEMBER dimmed, "Already Coach's colleague", not pickable. Forcing the POST (stale dialog: pick MEMBER, then create RC with curl, then **Pair them**) gets the toast "{Coach} and {Member} are already colleagues"; the dialog stays open, MEMBER turns dimmed and **Pair them** is disabled; nothing new is listed | KIND-13 |
 | COL-04 | Pair COACH with COACHEE as **Colleague**, while R1 exists | ADMIN | Same as COL-03, against the coaching relationship. The toast reads "{Coach} is already {Coachee}'s coach" | KIND-12 |
 | COL-05 | Pair COACHEE with COACH as **Coach** (the other way round from R1) | ADMIN | Allowed, as before phase 4. Delete it afterwards | KIND-14 |
@@ -87,7 +87,7 @@ From the Members page, member card **⋯ > Pair with…**.
 
 ### 3.2 Adding members with a relationship (`COL-1x`)
 
-Members page **Add Member**: the **New person** and **Has an account** chips. COL-14 re-adds REMOVED; remove them again before COL-15.
+Members page **Add member**: the **New person** and **Has an account** chips. COL-14 re-adds REMOVED; remove them again before COL-15.
 
 | ID | Control | Viewer | Expected | BE |
 |---|---|---|---|---|
@@ -109,13 +109,13 @@ open it for R1 as COACH and COACHEE and check the coaching words are unchanged.
 
 | ID | Surface | Expected for RC | BE |
 |---|---|---|---|
-| COL-20 | Members page: Roles line, "Colleagues:" line, **Pair with…** sublines ("Already Member's colleague") | Colleague wording; "Coaches:" never lists a colleague | REL-05 |
+| COL-20 | Members page: By relationship's **Colleague** pills and summaries ("1 colleague"), All people's **Coached by**, **Pair with other member** sublines ("Already Member's colleague") | Colleague wording; **Coached by** never lists a colleague | REL-05 |
 | COL-21 | New session dialog **Who** list, week filter (group "Active"), open session menu | The other colleague by name, no role word | REL-01 |
 | COL-22 | Actions page relationship filter and kanban card header | "You and {Other}" for RC; "You → {Coachee}" for R1 | ACT-08 |
 | COL-23 | Session page: header presence slots, goals card heading, action assignee picker | Goals heading "Active goals with {Other}"; both colleagues offered as assignees, named without a role | ACT-36 |
 | COL-24 | Actions page view toggle | MEMBER (colleague only): My Actions \| Colleagues' Actions. COACH (coach of R1, colleague in RC): My Actions \| Coachee Actions \| Colleagues' Actions. COACHEE: no toggle | ACT-01 |
 | COL-25 | Dashboard upcoming card, no session today | MEMBER: the scheduling button, not "Your coach will schedule" | SES-27 |
-| COL-26 | Cancel and remove toasts, Pair with… and Add member toasts | Name the other person; no coach or coachee word | |
+| COL-26 | Cancel and remove toasts, Pair with other member and Add member toasts | Name the other person; no coach or coachee word | |
 | COL-27 | Open an RC session URL as ADMIN (not a participant) | Denial copy names no role ("Only the people meeting in it can view this session.") | SES-05 |
 | COL-28 | Session page header presence dots, with the other colleague in a second browser context | Each dot follows its own person: yours turns green when you open the page, the other's only while they're on it, and grey again within a few seconds of them leaving. Run it as COACH and as MEMBER, then the same on an R1 session (coach and coachee dots) | |
 | COL-29 | Header **Open session** switcher, per organization | Shown to anyone who coaches or is a colleague there, even with one relationship: MEMBER (colleague of one), COACH. Never to someone only ever coached there (COACHEE), however many coaches they have, nor to ADMIN with no relationship | |
@@ -209,15 +209,15 @@ mock Resend capture.
 ### 3.10 Changing a relationship's kind (`COL-Ax`)
 
 Needs the phase 5 backend (rs#517: `PUT …/coaching_relationships/{id}/kind`, contract
-`RelationshipKindSwitch` v3). Open the dialog from a member card's ⋯ menu, **Change relationship…**,
+`RelationshipKindSwitch` v3). Open the dialog from a person's ⋯ menu on the Members page, **Change relationship type**,
 as ADMIN. Keep the other participant in a second browser context for the live rows.
 
 | ID | Control | Viewer | Expected | BE |
 |---|---|---|---|---|
 | COL-A0 | Step 1 for COACH | ADMIN | Each person COACH works with, once, named with their email and what they are to COACH ("Coach's colleague", "coached by Coach"). Someone who left is shown but can't be picked | |
 | COL-A1 | Step 2, role | ADMIN | The current role is preselected and marked "(current)"; the next arrow stays disabled until another role is picked | |
-| COL-A2 | Switch RC to coaching, COACH coaching MEMBER | ADMIN | Review lists the consequences in plain words ("{Name} will see N actions assigned to {Other}", who gains or loses scheduling), or "Nothing else changes for them". Nothing is saved until **Change relationship**; then the toast names both people, and both member cards update | KIND-28, KIND-29 |
-| COL-A3 | Reverse R1 (the coachee becomes the coach) | ADMIN | Review reads "{Coachee} will coach {Coach}"; after confirming, the cards show the new direction | KIND-30, KIND-32 |
+| COL-A2 | Switch RC to coaching, COACH coaching MEMBER | ADMIN | Review lists the consequences in plain words ("{Name} will see N actions assigned to {Other}", who gains or loses scheduling), or "Nothing else changes for them". Nothing is saved until **Change relationship**; then the toast names both people, and both rows update (the pill and nesting in By relationship) | KIND-28, KIND-29 |
+| COL-A3 | Reverse R1 (the coachee becomes the coach) | ADMIN | Review reads "{Coachee} will coach {Coach}"; after confirming, By relationship nests them the new way round | KIND-30, KIND-32 |
 | COL-A4 | Refusals: a participant left (stale dialog), the pair is already related the other way, the relationship was deleted, an archived organization | ADMIN | Toasts: who left, with Add back; "{A} is already {B}'s coach" (or colleagues); "This relationship no longer exists"; "This organization is archived · It can't be changed", which closes the dialog whether it comes from the review or from confirming. Nothing changes. After "who left", the members list drops them at once, and Add back, clicked on the Members page itself, opens Add member on "Has an account", where Find locates them; re-adding works, and the URL loses `?addMember` once the dialog closes | KIND-33, KIND-36, KIND-44 |
 | COL-A5 | The other participant's open tabs during COL-A2 | COACH, MEMBER | Members page, session page and Actions page update without a refresh | KIND-43 |
 | COL-A6 | Mock Resend capture after COL-A2 | | Upcoming sessions' invites are resent to both, worded for the new kind | KIND-38 |
@@ -230,7 +230,7 @@ in DevTools that the responses have `participants` and none of the removed keys.
 
 | ID | Control | Viewer | Expected | BE |
 |---|---|---|---|---|
-| COL-B0 | Members page, Roles and Coaches / Colleagues lines | ADMIN | Same roles, names and emails per person as before phase 6; MEMBER is "Colleague" only, KID "Coachee" and "Colleague" | |
+| COL-B0 | Members page, By relationship and All people | ADMIN | Same names, emails and pairings per person as before phase 6; MEMBER appears only with **Colleague** pills, KID under their coach with a **Coaching** pill and beside their colleague with a **Colleague** pill | |
 | COL-B1 | Dashboard week grid, upcoming card, open session menu, New session **Who** list | COACH, COACHEE, MEMBER | The other person named on every R1 and RC session; COACHEE never offered scheduling | |
 | COL-B2 | Session page header, goals heading, assignee picker | COACH, MEMBER | Names as in COL-23; both colleagues offered on RC | |
 | COL-B3 | Actions page, every view, with COL-41's seed | COACH, COACHEE, MEMBER | Same lists as COL-41 to COL-48; the batch response's key is `actions_by_relationship` | |

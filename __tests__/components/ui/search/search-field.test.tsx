@@ -3,6 +3,7 @@ import { createRef, useState, type RefObject } from "react";
 import { render, screen, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import {
+  SearchButtonSize,
   SearchField,
   SearchFieldPlace,
   plainInput,
@@ -29,10 +30,11 @@ const mockMedia = ({ wide }: { wide: boolean }) => {
 interface HarnessProps {
   onBlurOutside: (closeResults: boolean) => void;
   queryDot: boolean;
+  buttonSize: SearchButtonSize;
   handle: RefObject<SearchFieldHandle | null>;
 }
 
-function Harness({ onBlurOutside, queryDot, handle }: HarnessProps) {
+function Harness({ onBlurOutside, queryDot, buttonSize, handle }: HarnessProps) {
   const [query, setQuery] = useState("");
   const [state, setState] = useState<SearchFieldState>(COLLAPSED);
   return (
@@ -54,16 +56,17 @@ function Harness({ onBlurOutside, queryDot, handle }: HarnessProps) {
         onInputFocus={() => {}}
         onBlurOutside={onBlurOutside}
         queryDot={queryDot}
+        buttonSize={buttonSize}
         className=""
       />
     </>
   );
 }
 
-function renderField({ queryDot = false } = {}) {
+function renderField({ queryDot = false, buttonSize = SearchButtonSize.Default } = {}) {
   const onBlurOutside = vi.fn();
   const handle = createRef<SearchFieldHandle>();
-  render(<Harness onBlurOutside={onBlurOutside} queryDot={queryDot} handle={handle} />);
+  render(<Harness onBlurOutside={onBlurOutside} queryDot={queryDot} buttonSize={buttonSize} handle={handle} />);
   return { onBlurOutside, handle };
 }
 
@@ -162,6 +165,21 @@ describe("SearchField", () => {
     expect(root).toHaveClass("md:w-[280px]", "md:min-w-[160px]", "md:shrink");
     expect(input).toHaveClass("h-11", "text-base", "md:h-9", "md:text-item");
     expect(input.closest('[class*="inset-0"]')).not.toHaveClass("px-4");
+  });
+
+  it("hides the native search cancel button beside its own clear button", async () => {
+    renderField();
+    const input = await open();
+    expect(input).toHaveClass(
+      "[&::-webkit-search-cancel-button]:appearance-none",
+      "[&::-webkit-search-decoration]:appearance-none"
+    );
+  });
+
+  it("gives the button a 44px tap target on phones", () => {
+    renderField({ buttonSize: SearchButtonSize.Phone });
+    expect(openButton()).toHaveClass("h-11", "w-11");
+    expect(fieldRoot(openButton())).toHaveClass("w-11");
   });
 
   it("shows the query dot only while collapsed with a query", async () => {

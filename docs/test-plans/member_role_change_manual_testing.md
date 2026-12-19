@@ -66,9 +66,9 @@ organization admin access"** on an admin's. Never both, and never the role alrea
 scoped to the organization in wording, so neither is mistaken for global SuperAdmin. A success toast confirms the
 change ("{name} is now an organization Admin" / "…is no longer an organization Admin").
 
-The row's `Roles:` line separately carries Coach/Coachee and Super Admin. It renders roles by their
-recipient-facing names rather than raw enum values: `User` shows as **"Member"** (the same word the
-menu and the add-member dialog use) and `SuperAdmin` as **"Super Admin"**.
+The row's **Role** column (folded into the second line below 768px) shows **"Admin"** or
+**"Member"**, the same words the menu and the add-member dialog use. Relationships live in the
+Relationship and Coached by columns, not beside the role.
 
 ---
 
@@ -90,7 +90,7 @@ observable** — with the ancestor gate in place, removing it changes nothing a 
 As the org admin, open your own row's menu.
 
 Expected: **neither** role item appears — hidden, not disabled, matching Remove/Delete on your own
-row. Nothing is lost, since the `Roles:` line still shows your own role.
+row. Nothing is lost, since the Role column still shows your own role.
 
 Then confirm via curl that the endpoint returns 403 in **both** directions — promote and demote,
 even to the role already held. Mirrors backend E4/E9.
@@ -106,13 +106,13 @@ reload.
 > role a member already holds. The backend's idempotent-no-op path (its section C) is unreachable
 > through the browser — exercise it with curl.
 
-### S4 — Last-admin refusal, inline
+### S4 — Last-admin refusal
 
 As the **super admin** (the org admin cannot target themselves), demote the org's only admin.
 
-Expected: the backend's 409 message renders in a `role="alert"` node **on that row**, and **no toast
-appears**. The message is the backend's own; the FE keys off the `error` slug, never the prose, which
-has already changed once. Mirrors backend D1.
+Expected: one error toast, "They're this organization's only admin · Make someone else an admin
+first", and the row still reads Admin. Nothing renders inline on the row. The FE keys off the
+`error` slug, never the backend's prose, which has already changed once. Mirrors backend D1.
 
 ### S5 — Org-scoped response must not destroy other memberships
 
@@ -200,7 +200,7 @@ everyone else is a User. Verify through `GET /organizations/{id}/users` before s
 - [ ] S1 control visibility
 - [ ] S2 self-row shows neither item; endpoint 403s both directions
 - [ ] S3 promote/demote round trip, toast, persists across reload
-- [ ] S4 last-admin refusal inline, no toast
+- [ ] S4 last-admin refusal toast, nothing inline
 - [ ] S5 multi-org memberships intact after a change
 - [ ] S6 demoted user's open session updates on refocus
 - [ ] S7 no remove-then-add, no undo affordance
