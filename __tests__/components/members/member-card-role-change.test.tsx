@@ -1,3 +1,4 @@
+import { None } from "@/types/option";
 import { render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import userEvent from "@testing-library/user-event";
@@ -90,6 +91,7 @@ function renderCard(options?: {
       onRefresh={vi.fn()}
       users={[cardUser]}
       currentUserRoleState={options?.viewerRoleState ?? adminRole}
+      activity={None}
     />
   );
 }
