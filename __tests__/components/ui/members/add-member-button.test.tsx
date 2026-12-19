@@ -22,6 +22,7 @@ function renderButton(request: Option<AddMemberMode>) {
     organizationMembers: [],
     relationships: [],
     canAddExistingMembers: true,
+    label: "Add Member",
   };
   const view = render(<AddMemberButton {...props} openAddMemberDialog={request} />);
   const rerender = (next: Option<AddMemberMode>) =>

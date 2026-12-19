@@ -126,7 +126,7 @@ export function MembersList({
     <div className="space-y-6">
       <MembersListHeader
         countLine={
-          currentOrganization
+          countShown(panelState) && currentOrganization && currentOrganization.name !== ""
             ? Some(
                 countLine({
                   organization: currentOrganization.name,
@@ -145,17 +145,20 @@ export function MembersList({
         query={query}
         onQueryChange={setQuery}
         addMember={
-          (isACoach || isAdminOrSuperAdmin(viewerRole)) && (
-            <AddMemberButton
-              onMemberAdded={onRefresh}
-              openAddMemberDialog={openAddMemberDialog}
-              onDialogClose={onAddMemberDialogClose}
-              currentUserRoleState={viewerRole}
-              organizationMembers={sortUsersAlphabetically(users, userSession.id)}
-              relationships={relationships}
-              canAddExistingMembers={canAddExistingMembers(userSession.roles)}
-            />
-          )
+          isACoach || isAdminOrSuperAdmin(viewerRole)
+            ? Some((label: string) => (
+                <AddMemberButton
+                  label={label}
+                  onMemberAdded={onRefresh}
+                  openAddMemberDialog={openAddMemberDialog}
+                  onDialogClose={onAddMemberDialogClose}
+                  currentUserRoleState={viewerRole}
+                  organizationMembers={sortUsersAlphabetically(users, userSession.id)}
+                  relationships={relationships}
+                  canAddExistingMembers={canAddExistingMembers(userSession.roles)}
+                />
+              ))
+            : None
         }
       />
       <MembersListPanel state={panelState} view={view} onRetry={onRefresh} onClearFilters={clearFilters}>
@@ -199,6 +202,22 @@ function membersPanelState({ loading, loadFailed, noMatch, query, role }: PanelI
   if (loadFailed) return { kind: "failed" };
   if (noMatch) return { kind: "noMatch", copy: noMatchCopy(query, role) };
   return { kind: "ready" };
+}
+
+/** The count only describes a list that is showing. */
+function countShown(state: MembersPanelState): boolean {
+  switch (state.kind) {
+    case "ready":
+    case "noMatch":
+      return true;
+    case "loading":
+    case "failed":
+      return false;
+    default: {
+      const _exhaustive: never = state;
+      throw new Error(`Unhandled members panel state: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
 }
 
 const NO_RETRY = () => {};

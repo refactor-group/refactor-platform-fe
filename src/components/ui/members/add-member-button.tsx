@@ -21,6 +21,8 @@ interface AddMemberButtonProps {
   /// False hides adding an existing account, which has nothing to offer an
   /// admin of a single organization.
   canAddExistingMembers: boolean;
+  /// The button's text, shorter on phones
+  label: string;
 }
 
 export function AddMemberButton({
@@ -31,6 +33,7 @@ export function AddMemberButton({
   organizationMembers,
   relationships,
   canAddExistingMembers,
+  label,
 }: AddMemberButtonProps) {
   const [open, setOpen] = useState(false);
   // The link's mode applies to the dialog it opens; the button always starts on Create.
@@ -55,7 +58,7 @@ export function AddMemberButton({
     <>
       <Button onClick={openFromButton}>
         <Plus className="mr-2 h-4 w-4" />
-        Add Member
+        {label}
       </Button>
       {open && (
         <AddMemberDialog

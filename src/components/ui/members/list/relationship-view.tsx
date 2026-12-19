@@ -23,7 +23,7 @@ export function RelationshipView({ hierarchy, collapsed, onToggle, filtering, ..
     return collapsed.has(head) ? GroupToggle.Collapsed : GroupToggle.Open;
   };
   return (
-    <div className="[--member-connector-gap:8px] [--member-indent:17px] md:[--member-connector-gap:12px] md:[--member-indent:30px]">
+    <div className="[--member-indent:28px] md:[--member-indent:30px]">
       <ul aria-label="Members by relationship">
         {hierarchy.groups.map((group) => (
           <RelationshipGroup

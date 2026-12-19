@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { DateTime } from "ts-luxon";
@@ -20,8 +20,9 @@ import { drawing, person } from "../../../../lib/members-list/fixtures";
 
 vi.mock("@/lib/api/organizations/user-activity", () => ({ useMemberActivity: vi.fn() }));
 vi.mock("@/lib/hooks/use-current-user-role", () => ({ useCurrentUserRole: vi.fn() }));
+const org = vi.hoisted(() => ({ name: "Acme" }));
 vi.mock("@/lib/hooks/use-current-organization", () => ({
-  useCurrentOrganization: () => ({ currentOrganization: { name: "Acme" }, currentOrganizationId: "org-1" }),
+  useCurrentOrganization: () => ({ currentOrganization: { name: org.name }, currentOrganizationId: "org-1" }),
 }));
 vi.mock("@/lib/hooks/use-now", () => ({ useNow: () => DateTime.fromISO("2026-12-19T15:00:00Z") }));
 const auth = vi.hoisted(() => ({ setIsACoach: vi.fn(), isACoach: false }));
@@ -29,7 +30,7 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (select: (s: object) => unknown) => select(auth),
 }));
 vi.mock("@/components/ui/members/add-member-button", () => ({
-  AddMemberButton: () => <button type="button">Add Member</button>,
+  AddMemberButton: ({ label }: { label: string }) => <button type="button">{label}</button>,
 }));
 vi.mock("@/lib/api/organizations/users", () => ({
   UserApi: { resendInvite: vi.fn() },
@@ -93,6 +94,25 @@ function renderList({
 
 const user = () => userEvent.setup();
 
+/** Answers width queries as if the window were this wide, under reduced motion so collapses finish at once. */
+function stubWidth(width: number) {
+  window.matchMedia = vi.fn((query: string) => {
+    const min = /min-width:\s*(\d+)px/.exec(query);
+    const max = /max-width:\s*(\d+)px/.exec(query);
+    const fits = (!min || width >= Number(min[1])) && (!max || width <= Number(max[1]));
+    return {
+      matches: query.includes("prefers-reduced-motion") || fits,
+      media: query,
+      onchange: null,
+      addListener: vi.fn(),
+      removeListener: vi.fn(),
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      dispatchEvent: vi.fn(),
+    };
+  }) as unknown as typeof window.matchMedia;
+}
+
 async function showAllPeople() {
   await user().click(screen.getByRole("radio", { name: "All people" }));
   return screen.getByRole("table", { name: "Members" });
@@ -110,6 +130,8 @@ function rowNames(): string[] {
 const noMatchButton = (label: string) => screen.getByText(label, { selector: "button" });
 
 const countLine = () => screen.getByText(/^Acme ·/);
+const liveRegion = () => document.querySelector('[aria-live="polite"]')!;
+const foldedLine = (scope: HTMLElement) => scope.querySelector("[data-folded-line]")!;
 
 async function search(text: string) {
   const u = user();
@@ -126,6 +148,8 @@ async function chooseRole(name: "Admins" | "Members") {
 beforeEach(() => {
   vi.clearAllMocks();
   localStorage.clear();
+  stubWidth(1440);
+  org.name = "Acme";
   auth.isACoach = false;
   vi.mocked(useCurrentUserRole).mockReturnValue(admin);
   vi.mocked(useMemberActivity).mockReturnValue({
@@ -167,6 +191,26 @@ describe("MembersList states", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("Members did not load.");
     await user().click(screen.getByRole("button", { name: "Try again" }));
     expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["loading", { isLoading: true }],
+    ["failed", { loadFailed: true }],
+  ])("keeps the count line empty while the list is %s", (_, options) => {
+    renderList(options);
+    expect(liveRegion()).toBeEmptyDOMElement();
+  });
+
+  it("keeps the count line empty while the organization has no name", () => {
+    org.name = "";
+    renderList();
+    expect(liveRegion()).toBeEmptyDOMElement();
+  });
+
+  it("keeps the count line when nothing matches", async () => {
+    renderList();
+    await search("zed");
+    expect(liveRegion()).toHaveTextContent("Acme · 0 of 9 people · 2 invited");
   });
 });
 
@@ -261,7 +305,7 @@ describe("MembersList, All people", () => {
     renderList();
     await showAllPeople();
     const [jimRow, , , markRow] = within(screen.getAllByRole("rowgroup")[1]).getAllByRole("row");
-    expect(within(jimRow).getByText("Active now")).toBeInTheDocument();
+    expect(within(within(jimRow).getAllByRole("cell")[2]).getByText("Active now")).toBeInTheDocument();
     const markCells = within(markRow).getAllByRole("cell");
     expect(markCells[2]).toHaveTextContent("3 hours ago");
     expect(markCells[3]).toHaveTextContent("1 day ago");
@@ -295,12 +339,23 @@ describe("MembersList, All people", () => {
     expect(rowCells("Mark Richardson")[4]).toHaveTextContent("No coach");
   });
 
-  it("offers Resend on an expired invitation to admins", async () => {
+  it("offers Resend only in an expired invitation's row menu", async () => {
     renderList();
     await showAllPeople();
-    expect(within(rowCells("Tess Moreau")[0]).getByRole("button", { name: "Resend" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Resend" })).toBeNull();
     expect(within(rowCells("Tess Moreau")[0]).getByText("Invitation expired")).toBeInTheDocument();
     expect(within(rowCells("Priya Raman")[0]).getByText("Invited")).toBeInTheDocument();
+    const u = user();
+    await u.click(screen.getByRole("button", { name: "Actions for Tess Moreau" }));
+    expect((await screen.findAllByRole("menuitem"))[0]).toHaveTextContent("Resend invitation");
+  });
+
+  it("offers no row menu, so no Resend, to a member", async () => {
+    vi.mocked(useCurrentUserRole).mockReturnValue(member);
+    renderList();
+    await showAllPeople();
+    expect(screen.queryByRole("button", { name: "Actions for Tess Moreau" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Resend" })).toBeNull();
   });
 });
 
@@ -425,6 +480,80 @@ describe("MembersList menu and access", () => {
   it("counts a single person in the singular", () => {
     renderList({ users: [person("jim", "Jim", "Hodapp", { admin: true })], relationships: [] });
     expect(countLine()).toHaveTextContent("Acme · 1 person");
+  });
+});
+
+describe("MembersList, folded rows below md", () => {
+  it("folds All people rows into lead and activity", async () => {
+    renderList();
+    await showAllPeople();
+    expect(foldedLine(rowCells("Jim Hodapp")[0])).toHaveTextContent("Admin · Active now");
+    expect(foldedLine(rowCells("Mark Richardson")[0])).toHaveTextContent("Admin · 3 hours ago");
+    expect(foldedLine(rowCells("Sarah Kim")[0])).toHaveTextContent(/^Coached by Jim \+3 · /);
+    expect(foldedLine(rowCells("Tess Moreau")[0])).toHaveTextContent("No coach · Never logged in");
+    expect(foldedLine(rowCells("Tess Moreau")[0])).toHaveClass("md:hidden");
+  });
+
+  it("folds By relationship top rows into role, activity and the short summary", () => {
+    renderList();
+    const jim = screen.getByRole("list", { name: "Members by relationship" }).firstElementChild as HTMLElement;
+    expect(foldedLine(jim)).toHaveTextContent("Admin · Active now · Coaches 3");
+  });
+
+  it("folds By relationship child rows into the link and activity", () => {
+    renderList();
+    const marks = within(screen.getByRole("list", { name: "People Jim works with" }))
+      .getAllByRole("listitem")
+      .find((li) => li.querySelector("span.truncate")!.textContent === "Mark Richardson")!;
+    expect(foldedLine(marks)).toHaveTextContent("Colleague · 3 hours ago");
+  });
+
+  it("leaves activity out of the folded line when it failed, and shows a bar while it loads", async () => {
+    vi.mocked(useMemberActivity).mockReturnValue({ kind: "failed", retry: vi.fn() });
+    const { unmount } = renderList();
+    await showAllPeople();
+    expect(foldedLine(rowCells("Mark Richardson")[0]).textContent).toBe("Admin");
+    unmount();
+
+    vi.mocked(useMemberActivity).mockReturnValue({ kind: "loading" });
+    renderList();
+    expect(foldedLine(rowCells("Mark Richardson")[0]).querySelector(".animate-pulse")).not.toBeNull();
+  });
+
+  it("hides the email below md and shortens the expired pill", async () => {
+    renderList();
+    await showAllPeople();
+    expect(within(rowCells("Tess Moreau")[0]).getByText("tess@harbor.org")).toHaveClass("hidden", "md:block");
+    expect(within(rowCells("Tess Moreau")[0]).getByText("Expired")).toHaveClass("md:hidden");
+  });
+});
+
+describe("MembersList on phones", () => {
+  beforeEach(() => stubWidth(390));
+
+  it("shortens Add member to Add and uses 44px controls", () => {
+    renderList();
+    expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Add Member" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Search members" })).toHaveClass("h-11", "w-11");
+    expect(screen.getByRole("button", { name: "Role" })).toHaveClass("h-11", "w-11");
+    expect(screen.getByRole("radiogroup", { name: "View" })).toHaveClass("w-full");
+  });
+
+  it("closes the search on blur, keeps the text, and marks the button", async () => {
+    renderList();
+    await search("sarah");
+    fireEvent.blur(screen.getByRole("searchbox", { name: "Find a person" }), { relatedTarget: null });
+    expect(screen.queryByRole("searchbox")).toBeNull();
+    expect(screen.getByRole("button", { name: "Search members" }).querySelector("[data-query-dot]")).not.toBeNull();
+    expect(countLine()).toHaveTextContent("Acme · 1 of 9 people · 2 invited");
+  });
+
+  it("keeps the wide header from sm up", () => {
+    stubWidth(700);
+    renderList();
+    expect(screen.getByRole("button", { name: "Add Member" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Search members" })).not.toHaveClass("h-11");
   });
 });
 

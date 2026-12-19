@@ -95,11 +95,11 @@ interface ColumnHeaderProps {
   accessible: boolean;
 }
 
-// Pinned under the 56px app header; no ancestor may set overflow, or it stops pinning.
+// Pinned under the 56px app header; no ancestor may set overflow, or it stops pinning. Folded rows need none.
 function ColumnHeader({ view, accessible }: ColumnHeaderProps) {
   const { columns, grid } = MEMBER_COLUMNS[view];
   return (
-    <div role={accessible ? "rowgroup" : undefined} aria-hidden={accessible ? undefined : true} className="sticky top-14 z-10 bg-card">
+    <div role={accessible ? "rowgroup" : undefined} aria-hidden={accessible ? undefined : true} className="sticky top-14 z-10 hidden bg-card md:block">
       <div
         role={accessible ? "row" : undefined}
         className={cn("grid pb-2 text-label font-medium text-muted-foreground", grid, MEMBER_GRID_SPACING)}

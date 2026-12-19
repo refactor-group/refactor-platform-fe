@@ -4,6 +4,7 @@ import { useMemo, type ReactNode } from "react";
 import {
   ArrowLeftRight,
   MoreHorizontal,
+  Send,
   ShieldCheck,
   ShieldOff,
   Trash2,
@@ -52,12 +53,17 @@ export function RowMenu({ entry, viewerRole, actions, onIntent }: RowMenuProps) 
           variant="ghost"
           size="icon-sm"
           aria-label={`Actions for ${entry.fullName}`}
-          className="text-faint hover:text-ink-2 [&_svg]:size-[18px]"
+          className="text-faint hover:text-ink-2 max-md:h-11 max-md:w-11 [&_svg]:size-[18px]"
         >
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-[264px] p-1.5">
+        {entry.invite === "expired" && (
+          <RowMenuItem icon={Send} onSelect={() => void actions.resendInvite(entry)}>
+            Resend invitation
+          </RowMenuItem>
+        )}
         <RowMenuItem icon={UserPlus} onSelect={intent(MemberIntentKind.Pair)}>
           Pair with…
         </RowMenuItem>

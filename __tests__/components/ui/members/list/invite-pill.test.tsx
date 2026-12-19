@@ -10,7 +10,13 @@ describe("InvitePill", () => {
 
   it("reads Invitation expired on the warning pair once expired", () => {
     render(<InvitePill invite="expired" />);
-    expect(screen.getByText("Invitation expired")).toHaveClass("bg-on-hold-fill", "text-on-hold-text");
+    expect(screen.getByText("Invitation expired")).toHaveClass("hidden", "md:inline");
+    expect(screen.getByText("Invitation expired").parentElement).toHaveClass("bg-on-hold-fill", "text-on-hold-text");
+  });
+
+  it("shortens to Expired below md", () => {
+    render(<InvitePill invite="expired" />);
+    expect(screen.getByText("Expired")).toHaveClass("md:hidden");
   });
 
   it("shows nothing once accepted", () => {

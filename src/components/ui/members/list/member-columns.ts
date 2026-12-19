@@ -31,7 +31,7 @@ export const columnVisibility = (column: MemberColumn): string => COLUMN_SPECS[c
 
 export interface MemberColumnSet {
   columns: readonly MemberColumn[];
-  /** One grid template per breakpoint, shared by the column header and every row. */
+  /** One grid template per breakpoint, shared by the column header and every row; Person outweighs the last column. */
   grid: string;
 }
 
@@ -45,7 +45,7 @@ export const MEMBER_COLUMNS: Record<MembersView, MemberColumnSet> = {
       MemberColumn.CoachedBy,
       MemberColumn.Actions,
     ],
-    grid: "grid-cols-[minmax(0,1fr)_44px] md:grid-cols-[minmax(0,1fr)_110px_150px_minmax(0,1fr)_44px] lg:grid-cols-[minmax(0,1fr)_110px_150px_130px_minmax(0,1fr)_44px]",
+    grid: "grid-cols-[minmax(0,1fr)_44px] md:grid-cols-[minmax(0,1.6fr)_110px_150px_minmax(0,1fr)_44px] lg:grid-cols-[minmax(0,1.6fr)_110px_150px_130px_minmax(0,1fr)_44px]",
   },
   [MembersView.Relationship]: {
     columns: [
@@ -55,7 +55,7 @@ export const MEMBER_COLUMNS: Record<MembersView, MemberColumnSet> = {
       MemberColumn.Relationship,
       MemberColumn.Actions,
     ],
-    grid: "grid-cols-[minmax(0,1fr)_86px] md:grid-cols-[minmax(0,1fr)_110px_150px_minmax(0,1fr)_86px]",
+    grid: "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.6fr)_110px_150px_minmax(0,1fr)_86px]",
   },
 };
 

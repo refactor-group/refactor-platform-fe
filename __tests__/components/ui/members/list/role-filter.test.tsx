@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
+import { FilterTriggerSize } from "@/components/ui/filter-trigger";
 import { RoleFilter } from "@/components/ui/members/list/role-filter";
 import { RoleFilter as RoleChoice } from "@/lib/members-list/filter";
 
@@ -8,7 +9,7 @@ const COUNTS = { all: 7, admins: 2, members: 5 };
 
 function renderFilter(role: RoleChoice) {
   const onRoleChange = vi.fn();
-  render(<RoleFilter role={role} counts={COUNTS} onRoleChange={onRoleChange} />);
+  render(<RoleFilter role={role} counts={COUNTS} onRoleChange={onRoleChange} size={FilterTriggerSize.Default} />);
   return { onRoleChange, trigger: screen.getByRole("button", { name: "Role" }) };
 }
 

@@ -145,4 +145,19 @@ describe("RowMenu", () => {
     await user.click(item("Pair with…")!);
     expect(onIntent).toHaveBeenCalledWith({ kind: MemberIntentKind.Pair, personId: "ada" });
   });
+
+  it("leads with Resend invitation on an expired invitation", async () => {
+    const { actions, entry } = renderMenu({ subject: person("ada", "Ada", "Lovelace", { invite: "expired" }) });
+    const user = await openMenu();
+    const items = screen.getAllByRole("menuitem");
+    expect(items[0]).toHaveTextContent("Resend invitation");
+    await user.click(items[0]);
+    expect(actions.resendInvite).toHaveBeenCalledWith(entry);
+  });
+
+  it.each(["pending", "active"] as const)("offers no Resend invitation when the invitation is %s", async (invite) => {
+    renderMenu({ subject: person("ada", "Ada", "Lovelace", { invite }) });
+    await openMenu();
+    expect(item("Resend invitation")).toBeNull();
+  });
 });

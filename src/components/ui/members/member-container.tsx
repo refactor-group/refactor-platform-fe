@@ -79,6 +79,7 @@ export function MemberContainer({
             organizationMembers={displayUsers}
             relationships={relationships}
             canAddExistingMembers={canAddExistingMembers(userSession.roles)}
+            label="Add Member"
           />
         )}
       </div>

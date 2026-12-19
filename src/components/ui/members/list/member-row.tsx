@@ -47,9 +47,10 @@ export function MemberRow({ view, size, semantics, dimmed, children }: MemberRow
   return table ? <div className="border-t border-hairline">{row}</div> : row;
 }
 
-/** Hover-revealed row controls: shown on hover or keyboard focus where the device can hover, always on touch. */
+/** Hover-revealed row controls: from md, shown on hover or keyboard focus where the device can hover; always below md and on touch. */
 export const ROW_ACTIONS = cn(
-  "[@media(hover:hover)]:opacity-0 [@media(hover:hover)]:transition-opacity",
-  "[@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-has-[:focus-visible]:opacity-100",
+  "[@media(hover:hover)_and_(min-width:768px)]:opacity-0 [@media(hover:hover)_and_(min-width:768px)]:transition-opacity",
+  "[@media(hover:hover)_and_(min-width:768px)]:group-hover:opacity-100",
+  "[@media(hover:hover)_and_(min-width:768px)]:group-has-[:focus-visible]:opacity-100",
   "[&:has([data-state=open])]:opacity-100"
 );

@@ -76,21 +76,39 @@ function ActivityValue({ state, column }: ActivityCellProps) {
   }
 }
 
-function LastActive({ summary }: { summary: ActivitySummary }) {
+/** Last active, in words; the cell and the folded line share it. */
+export function lastActiveLabel(summary: ActivitySummary): string {
   switch (summary.kind) {
     case "neverLoggedIn":
-      return <span className="text-muted-foreground">Never logged in</span>;
+      return "Never logged in";
     case "notSeen":
-      return <span className="text-muted-foreground">No activity yet</span>;
+      return "No activity yet";
+    case "activeNow":
+      return "Active now";
+    case "lastActive":
+      return summary.when;
+    default: {
+      const _exhaustive: never = summary;
+      throw new Error(`Unhandled activity summary: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+function LastActive({ summary }: { summary: ActivitySummary }) {
+  const label = lastActiveLabel(summary);
+  switch (summary.kind) {
+    case "neverLoggedIn":
+    case "notSeen":
+      return <span className="text-muted-foreground">{label}</span>;
     case "activeNow":
       return (
         <span className="flex items-center gap-1.5 font-medium text-positive">
           <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-positive-solid" />
-          Active now
+          {label}
         </span>
       );
     case "lastActive":
-      return <span>{summary.when}</span>;
+      return <span>{label}</span>;
     default: {
       const _exhaustive: never = summary;
       throw new Error(`Unhandled activity summary: ${JSON.stringify(_exhaustive)}`);

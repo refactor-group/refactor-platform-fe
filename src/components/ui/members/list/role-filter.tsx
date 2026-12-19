@@ -10,7 +10,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { FilterTrigger, FilterTriggerSize } from "@/components/ui/filter-trigger";
+import { FilterTrigger, type FilterTriggerSize } from "@/components/ui/filter-trigger";
 import { RoleFilter as RoleChoice, type RoleCounts } from "@/lib/members-list/filter";
 
 const CHOICES: readonly { role: RoleChoice; label: string; count: (counts: RoleCounts) => number }[] = [
@@ -26,13 +26,14 @@ interface RoleFilterProps {
   role: RoleChoice;
   counts: RoleCounts;
   onRoleChange: (role: RoleChoice) => void;
+  size: FilterTriggerSize;
 }
 
-export function RoleFilter({ role, counts, onRoleChange }: RoleFilterProps) {
+export function RoleFilter({ role, counts, onRoleChange, size }: RoleFilterProps) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <FilterTrigger label="Role" active={role !== RoleChoice.All} size={FilterTriggerSize.Default} />
+        <FilterTrigger label="Role" active={role !== RoleChoice.All} size={size} />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6} className="w-[220px] p-1.5">
         <DropdownMenuLabel className="px-2.5 pb-1 pt-1.5 text-tiny font-normal text-muted-foreground">

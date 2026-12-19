@@ -1,6 +1,7 @@
 import type { CSSProperties } from "react";
 import type { MemberRowContext } from "@/components/ui/members/list/all-people-view";
 import { RowSize } from "@/components/ui/members/list/member-row";
+import { AVATAR_SIZE } from "@/components/ui/members/list/person-cell";
 import { RelationshipRow } from "@/components/ui/members/list/relationship-row";
 import type { FilteredNode } from "@/lib/members-list/filter";
 import type { MemberEntry } from "@/lib/members-list/people";
@@ -16,9 +17,11 @@ interface RelationshipChildrenProps extends MemberRowContext {
   hidden: boolean;
 }
 
-// Row padding (12px) plus the indent, less the gap between the line and the child avatar.
-const connectorAt = (depth: number) =>
-  ({ "--member-connector": `calc(12px + var(--member-indent) * ${depth} - var(--member-connector-gap))` }) as CSSProperties;
+// On the parent's avatar center: row padding (12px), the parent's indent, half its avatar.
+const connectorAt = (depth: number) => {
+  const parentRadius = AVATAR_SIZE[depth === 1 ? RowSize.Top : RowSize.Child] / 2;
+  return { "--member-connector": `calc(12px + var(--member-indent) * ${depth - 1} + ${parentRadius}px)` } as CSSProperties;
+};
 
 /** One level of the tree under a person, on a 1px connector line. */
 export function RelationshipChildren({ id, parent, nodes, depth, hidden, ...context }: RelationshipChildrenProps) {

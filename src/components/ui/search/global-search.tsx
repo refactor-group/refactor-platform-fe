@@ -28,6 +28,7 @@ import {
 import { SearchResultRow } from "@/components/ui/search/search-result-row";
 import {
   SearchField,
+  SearchButtonSize,
   SearchFieldPlace,
   type SearchFieldHandle,
 } from "@/components/ui/search/search-field";
@@ -339,6 +340,7 @@ export function GlobalSearch({ className = "" }: GlobalSearchProps) {
       onInputFocus={() => setResultsOpen(true)}
       onBlurOutside={(closeResults) => closeResults && setResultsOpen(false)}
       queryDot={false}
+      buttonSize={SearchButtonSize.Default}
       className={className}
     />
   );

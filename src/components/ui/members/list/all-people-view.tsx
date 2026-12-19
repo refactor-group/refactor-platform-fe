@@ -10,10 +10,11 @@ import { PersonCell } from "@/components/ui/members/list/person-cell";
 import { RoleCell } from "@/components/ui/members/list/role-cell";
 import { RowMenu } from "@/components/ui/members/list/row-menu";
 import type { MemberActions } from "@/components/ui/members/list/use-member-actions";
-import type { MemberEntry } from "@/lib/members-list/people";
+import { personPhoneLead } from "@/lib/members-list/copy";
+import { isAdminMembership, type MemberEntry } from "@/lib/members-list/people";
 import type { Id } from "@/types/general";
-import { None, Some } from "@/types/option";
-import { isAdminOrSuperAdmin, type UserRoleState } from "@/types/user";
+import { None } from "@/types/option";
+import type { UserRoleState } from "@/types/user";
 
 export interface MemberRowContext {
   entries: ReadonlyMap<Id, MemberEntry>;
@@ -41,14 +42,18 @@ export function AllPeopleView({ rows, ...context }: AllPeopleViewProps) {
 
 function AllPeopleRow({ entry, entries, activityOf, viewerRole, actions, onIntent }: MemberRowContext & { entry: MemberEntry }) {
   const activity = activityOf(entry);
-  const canResend = isAdminOrSuperAdmin(viewerRole);
+  const coachFirstNames = entry.coaches.map((id) => entries.get(id)!.firstName);
   return (
     <MemberRow view={MembersView.AllPeople} size={RowSize.Top} semantics={RowSemantics.Table} dimmed={false}>
       <PersonCell
         entry={entry}
         size={RowSize.Top}
         depth={0}
-        resend={canResend ? Some(() => void actions.resendInvite(entry)) : None}
+        folded={{
+          lead: personPhoneLead(isAdminMembership(entry.membership), coachFirstNames),
+          activity,
+          trail: None,
+        }}
       />
       <RoleCell entry={entry} />
       <ActivityCell state={activity} column={ActivityColumn.LastActive} />
