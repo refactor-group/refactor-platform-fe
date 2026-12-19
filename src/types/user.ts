@@ -250,6 +250,16 @@ export function canAddExistingMembers(roles: UserRole[]): boolean {
   return roles.some((r) => r.role === Role.Admin && r.organization_id != null);
 }
 
+/** Name order everywhere: case and accents ignored. */
+export const nameCollator = new Intl.Collator("en", { sensitivity: "base" });
+
+export function compareByFullName(
+  a: Pick<User, "first_name" | "last_name">,
+  b: Pick<User, "first_name" | "last_name">
+): number {
+  return nameCollator.compare(`${a.first_name} ${a.last_name}`, `${b.first_name} ${b.last_name}`);
+}
+
 /**
  * Sorts users alphabetically by name, with the option to place a specific user first.
  *
@@ -263,10 +273,6 @@ export function sortUsersAlphabetically(users: User[], currentUserId?: Id): User
       if (a.id === currentUserId) return -1;
       if (b.id === currentUserId) return 1;
     }
-
-    // Alphabetize by full name
-    const nameA = `${a.first_name} ${a.last_name}`.toLowerCase();
-    const nameB = `${b.first_name} ${b.last_name}`.toLowerCase();
-    return nameA.localeCompare(nameB);
+    return compareByFullName(a, b);
   });
 }

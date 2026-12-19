@@ -1,21 +1,38 @@
 import type { ActivitySummary } from "@/lib/member-activity-copy";
+import { None, type Option } from "@/types/option";
 
 interface MemberActivityLineProps {
   summary: ActivitySummary;
 }
 
 export function MemberActivityLine({ summary }: MemberActivityLineProps) {
+  const lastLogin = lastLoginOf(summary);
   return (
     <p className="flex flex-wrap items-center gap-x-1.5 text-sm tabular-nums text-muted-foreground">
       <ActivityLead summary={summary} />
-      {(summary.kind === "activeNow" || summary.kind === "lastActive") && summary.lastLogin.some && (
+      {lastLogin.some && (
         <span className="whitespace-nowrap">
           <span aria-hidden>· </span>
-          <span>{summary.lastLogin.val}</span>
+          <span>{`Last login ${lastLogin.val}`}</span>
         </span>
       )}
     </p>
   );
+}
+
+function lastLoginOf(summary: ActivitySummary): Option<string> {
+  switch (summary.kind) {
+    case "neverLoggedIn":
+      return None;
+    case "notSeen":
+    case "activeNow":
+    case "lastActive":
+      return summary.lastLogin;
+    default: {
+      const _exhaustive: never = summary;
+      throw new Error(`Unhandled activity summary: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
 }
 
 function ActivityLead({ summary }: MemberActivityLineProps) {
@@ -32,7 +49,7 @@ function ActivityLead({ summary }: MemberActivityLineProps) {
         </span>
       );
     case "lastActive":
-      return <span>{summary.when}</span>;
+      return <span>{`Last active ${summary.when}`}</span>;
     default: {
       const _exhaustive: never = summary;
       throw new Error(`Unhandled activity summary: ${JSON.stringify(_exhaustive)}`);
