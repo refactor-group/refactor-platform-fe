@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, createContext, useState, useContext } from "react";
+import { type ReactNode, createContext, useCallback, useContext, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 
 import {
@@ -30,9 +30,7 @@ export const UiPreferencesStoreProvider = ({
   );
 };
 
-export const useUiPreferencesStore = <T,>(
-  selector: (store: UiPreferencesStore) => T
-): T => {
+const useUiPreferencesStoreApi = (): UiPreferencesStoreApi => {
   const ctx = useContext(UiPreferencesStoreContext);
 
   if (!ctx) {
@@ -41,5 +39,23 @@ export const useUiPreferencesStore = <T,>(
     );
   }
 
-  return useStore(ctx, selector);
+  return ctx;
+};
+
+export const useUiPreferencesStore = <T,>(
+  selector: (store: UiPreferencesStore) => T
+): T => useStore(useUiPreferencesStoreApi(), selector);
+
+const noopUnsubscribe = () => {};
+
+/** Whether the stored preferences have loaded; false on the server and during hydration. */
+export const useUiPreferencesHydrated = (): boolean => {
+  const store = useUiPreferencesStoreApi();
+  // Without storage (blocked site data) zustand's persist leaves no persist API: nothing to load.
+  const persist: UiPreferencesStoreApi["persist"] | undefined = store.persist;
+  const subscribe = useCallback(
+    (onChange: () => void) => (persist ? persist.onFinishHydration(onChange) : noopUnsubscribe),
+    [persist]
+  );
+  return useSyncExternalStore(subscribe, () => (persist ? persist.hasHydrated() : true), () => false);
 };

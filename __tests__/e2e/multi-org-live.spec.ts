@@ -31,7 +31,7 @@ async function pickCoach(page: Page, name: string) {
 
 async function openAddMember(page: Page, organizationId: string) {
   await page.goto(`/organizations/${organizationId}/members`);
-  await page.click('button:has-text("Add Member")');
+  await page.click('button:has-text("Add member")');
   await expect(page.getByRole("heading", { name: "Add member", exact: true })).toBeVisible();
 }
 

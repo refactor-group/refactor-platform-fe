@@ -59,6 +59,17 @@ const PLACE_CLASSES: Record<
   },
 };
 
+/** The collapsed button: 36px, or a 44px tap target on phones. */
+export enum SearchButtonSize {
+  Default = "default",
+  Phone = "phone",
+}
+
+const BUTTON_SIZE_CLASSES: Record<SearchButtonSize, { root: string; button: string }> = {
+  [SearchButtonSize.Default]: { root: "w-9", button: "" },
+  [SearchButtonSize.Phone]: { root: "w-11", button: "h-11 w-11" },
+};
+
 export interface SearchRootProps {
   className: string;
   onKeyDown: KeyboardEventHandler;
@@ -97,6 +108,7 @@ export interface SearchFieldProps {
   onBlurOutside: (closeResults: boolean) => void;
   /** Marks the collapsed button when it hides a query. */
   queryDot: boolean;
+  buttonSize: SearchButtonSize;
   className: string;
 }
 
@@ -141,6 +153,7 @@ export const SearchField = forwardRef<SearchFieldHandle, SearchFieldProps>(funct
     onInputFocus,
     onBlurOutside,
     queryDot,
+    buttonSize,
     className,
   },
   ref
@@ -193,7 +206,8 @@ export const SearchField = forwardRef<SearchFieldHandle, SearchFieldProps>(funct
     <div
       ref={rootRef}
       className={cn(
-        "flex w-9 shrink-0 justify-end transition-[width] duration-200 motion-reduce:transition-none md:relative",
+        "flex shrink-0 justify-end transition-[width] duration-200 motion-reduce:transition-none md:relative",
+        BUTTON_SIZE_CLASSES[buttonSize].root,
         // The pill gives up width before the rest of its row overflows.
         expanded && classes.width,
         // ease-spring front-loads the shrink so much that collapsing reads as a snap.
@@ -265,6 +279,7 @@ export const SearchField = forwardRef<SearchFieldHandle, SearchFieldProps>(funct
           label={buttonLabel}
           tooltip={tooltip}
           dot={queryDot && query !== ""}
+          className={BUTTON_SIZE_CLASSES[buttonSize].button}
           onClick={() => onStateChange(openField)}
         />
       )}
@@ -276,11 +291,12 @@ interface OpenSearchButtonProps {
   label: string;
   tooltip: ReactNode;
   dot: boolean;
+  className: string;
   onClick: () => void;
 }
 
 const OpenSearchButton = forwardRef<HTMLButtonElement, OpenSearchButtonProps>(
-  function OpenSearchButton({ label, tooltip, dot, onClick }, ref) {
+  function OpenSearchButton({ label, tooltip, dot, className, onClick }, ref) {
     return (
       <TooltipProvider>
         <Tooltip>
@@ -292,7 +308,7 @@ const OpenSearchButton = forwardRef<HTMLButtonElement, OpenSearchButtonProps>(
               size="icon-sm"
               aria-label={label}
               onClick={onClick}
-              className={cn(dot && "relative")}
+              className={cn(dot && "relative", className)}
             >
               <Search />
               {dot && (

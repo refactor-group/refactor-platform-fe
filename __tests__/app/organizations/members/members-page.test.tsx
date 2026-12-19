@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { isAdminOrSuperAdmin, Role } from '@/types/user';
 import type { UserRoleState } from '@/types/user';
 import { shouldDenyMembersPageAccess } from '@/app/organizations/[id]/members/access-control';
@@ -53,13 +53,12 @@ vi.mock('@/lib/providers/auth-store-provider', () => ({
   useAuthStore: vi.fn(),
   AuthStoreProvider: ({ children }: { children: ReactNode }) => children,
 }));
-// The success path renders MemberContainer; stub it so these tests stay focused
-// on the page-level error branches (it is never reached in the 403/error cases).
-const containerProps = vi.hoisted(() => ({ last: undefined as Record<string, unknown> | undefined }));
-vi.mock('@/components/ui/members/member-container', () => ({
-  MemberContainer: (props: Record<string, unknown>) => {
-    containerProps.last = props;
-    return <div data-testid="member-container" />;
+// Stub MembersList so these tests see only the props the page hands it.
+const listProps = vi.hoisted(() => ({ last: undefined as Record<string, unknown> | undefined }));
+vi.mock('@/components/ui/members/list/members-list', () => ({
+  MembersList: (props: Record<string, unknown>) => {
+    listProps.last = props;
+    return <div data-testid="members-list" />;
   },
 }));
 
@@ -327,6 +326,8 @@ describe('MembersPage - page-level error rendering', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    listProps.last = undefined;
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as never);
     vi.mocked(useCurrentOrganization).mockReturnValue({
       currentOrganizationId: 'org-1',
       setCurrentOrganizationId: vi.fn(),
@@ -341,20 +342,45 @@ describe('MembersPage - page-level error rendering', () => {
     vi.mocked(usePathname).mockReturnValue('/organizations/org-1/members');
     vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as never);
     const view = render(<MembersPage params={resolvedParams('org-1')} />);
-    expect(containerProps.last?.openAddMemberDialog).toEqual(None);
+    expect(listProps.last?.openAddMemberDialog).toEqual(None);
+    expect(listProps.last?.loadFailed).toBe(false);
 
     vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams('addMember=existing') as never);
     view.rerender(<MembersPage params={resolvedParams('org-1')} />);
-    expect(containerProps.last?.openAddMemberDialog).toEqual(Some(AddMemberMode.Existing));
+    expect(listProps.last?.openAddMemberDialog).toEqual(Some(AddMemberMode.Existing));
 
-    (containerProps.last?.onAddMemberDialogClose as () => void)();
+    act(() => (listProps.last?.onAddMemberDialogClose as () => void)());
     expect(replace).toHaveBeenCalledWith('/organizations/org-1/members', { scroll: false });
+    expect(listProps.last?.openAddMemberDialog).toEqual(None);
+  });
+
+  it('opens Add member in create mode for ?addMember=true', () => {
+    mockLists(false, false);
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams('addMember=true') as never);
+    render(<MembersPage params={resolvedParams('org-1')} />);
+    expect(listProps.last?.openAddMemberDialog).toEqual(Some(AddMemberMode.Create));
+  });
+
+  it('ignores an unknown addMember value', () => {
+    mockLists(false, false);
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams('addMember=nope') as never);
+    render(<MembersPage params={resolvedParams('org-1')} />);
+    expect(listProps.last?.openAddMemberDialog).toEqual(None);
+  });
+
+  it('passes loading while either list loads', () => {
+    mockLists(false, false);
+    vi.mocked(useUserList).mockReturnValue({ users: [], isLoading: true, isError: false, refresh: vi.fn() } as never);
+    render(<MembersPage params={resolvedParams('org-1')} />);
+    expect(listProps.last?.isLoading).toBe(true);
   });
 
   it('renders ForbiddenError when the users fetch returns 403', () => {
     mockLists(false, forbiddenError());
 
     render(<MembersPage params={resolvedParams('org-1')} />);
+
+    expect(screen.queryByTestId('members-list')).not.toBeInTheDocument();
 
     expect(screen.getByText('Members Access Denied')).toBeInTheDocument();
     expect(
@@ -372,12 +398,12 @@ describe('MembersPage - page-level error rendering', () => {
     expect(screen.getByText('Members Access Denied')).toBeInTheDocument();
   });
 
-  it('renders the generic error state for a non-403 fetch failure', () => {
-    mockLists(false, new Error('boom'));
+  it('hands a non-403 fetch failure to the list as loadFailed', () => {
+    mockLists(new Error('boom'), false);
 
     render(<MembersPage params={resolvedParams('org-1')} />);
 
-    expect(screen.getByText('Error loading members')).toBeInTheDocument();
+    expect(listProps.last?.loadFailed).toBe(true);
     expect(screen.queryByText('Members Access Denied')).not.toBeInTheDocument();
   });
 });
@@ -456,7 +482,7 @@ describe('MembersPage - organization sync while signing out', () => {
     rerender(<MembersPage params={resolvedParams('org-1')} />);
 
     expect(container).toBeEmptyDOMElement();
-    expect(screen.queryByText('Stale')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('members-list')).not.toBeInTheDocument();
   });
 
   it('does not flash a 404 across several re-renders while signing out', () => {

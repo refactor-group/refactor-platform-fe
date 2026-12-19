@@ -74,7 +74,7 @@ describe("copy", () => {
     expect(stepTitle(AddMemberStep.With, Some(ADA), "Acme", JoinRelationship.Colleague)).toBe("Choose Ada's colleague");
   });
 
-  it("describes the coachee choice like Pair with…", () => {
+  it("describes the coachee choice like Pair with other member", () => {
     expect(relationshipDescription(JoinRelationship.Coachee, ADA)).toBe(
       "Ada is coached by the person you pair them with in the next step."
     );
