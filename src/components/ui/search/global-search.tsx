@@ -12,22 +12,15 @@ import {
 import { useRouter } from "next/navigation";
 import { Command as CommandPrimitive } from "cmdk";
 import {
-  Calendar,
-  CheckSquare,
   ChevronDown,
-  FileText,
-  Handshake,
-  MessageSquare,
   Search,
-  Sparkles,
-  Target,
   X,
 } from "lucide-react";
-import { DateTime } from "ts-luxon";
 
 import { cn } from "@/components/lib/utils";
 import { PersonAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
+import { Chip } from "@/components/ui/chip";
 import { CommandItem, CommandList } from "@/components/ui/command";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
@@ -43,100 +36,40 @@ import {
   keepEnterOnButton,
   resultCountLabel,
 } from "@/components/ui/search/search-people-strip";
-import { SearchSnippet } from "@/components/ui/search/search-snippet";
+import {
+  DIMMABLE_CLASSES,
+  DIMMABLE_ROW_CLASSES,
+  DIMMED_CLASSES,
+  DIMMED_ROW_CLASSES,
+  GROUP_HEADING_CLASSES,
+  SearchResultGroup,
+} from "@/components/ui/search/search-result-group";
+import { SearchResultRow } from "@/components/ui/search/search-result-row";
 import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
-import { useSearch, type SearchState } from "@/lib/api/search";
+import { useSearch, type SearchFilters, type SearchState } from "@/lib/api/search";
 import { otherParticipant } from "@/lib/people";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { useCoachingRelationshipStateStore } from "@/lib/providers/coaching-relationship-state-store-provider";
 import { useOrganizationStateStore } from "@/lib/providers/organization-state-store-provider";
 import { prefersReducedMotion } from "@/lib/utils/motion";
 import { searchHitHref } from "@/lib/utils/search-hit-href";
-import { formatTimestamp } from "@/lib/utils/transcript-format-timestamp";
 import {
   type CoachingRelationshipWithUserNames,
   getRelationshipsForUser,
 } from "@/types/coaching-relationship";
-import { actionStatusToString, type Id } from "@/types/general";
+import type { Id } from "@/types/general";
 import { type Option, Some, None } from "@/types/option";
 import {
+  DIRECTORY_TYPES,
   SearchHitType,
+  isContentHit,
+  isDirectoryHit,
   isSearchableQuery,
+  type ContentHit,
   type SearchError,
   type SearchHit,
 } from "@/types/search";
-
-const TYPE_LABELS: Record<SearchHitType, string> = {
-  [SearchHitType.CoachingSession]: "Session",
-  [SearchHitType.Goal]: "Goal",
-  [SearchHitType.Action]: "Action",
-  [SearchHitType.Agreement]: "Agreement",
-  [SearchHitType.Topic]: "Topic",
-  [SearchHitType.TranscriptSuggestion]: "Suggestion",
-  [SearchHitType.Transcript]: "Transcript",
-};
-
-function HitIcon({ type, className }: { type: SearchHitType; className?: string }) {
-  switch (type) {
-    case SearchHitType.CoachingSession:
-      return <Calendar className={className} aria-hidden />;
-    case SearchHitType.Goal:
-      return <Target className={className} aria-hidden />;
-    case SearchHitType.Action:
-      return <CheckSquare className={className} aria-hidden />;
-    case SearchHitType.Agreement:
-      return <Handshake className={className} aria-hidden />;
-    case SearchHitType.Topic:
-      return <MessageSquare className={className} aria-hidden />;
-    case SearchHitType.TranscriptSuggestion:
-      return <Sparkles className={className} aria-hidden />;
-    case SearchHitType.Transcript:
-      return <FileText className={className} aria-hidden />;
-    default: {
-      const _exhaustive: never = type;
-      throw new Error(`Unhandled search hit type: ${_exhaustive}`);
-    }
-  }
-}
-
-// Session dates arrive as naive ISO strings; read them as UTC so the calendar day is stable.
-const formatDate = (iso: string): string =>
-  DateTime.fromISO(iso, { zone: "utc" }).toFormat("MMM d, yyyy");
-
-/** The secondary line under a hit's title, or None when there is nothing worth showing. */
-function hitMeta(hit: SearchHit): Option<string> {
-  const parts: string[] = [];
-  switch (hit.type) {
-    case SearchHitType.CoachingSession:
-      parts.push(formatDate(hit.date));
-      break;
-    case SearchHitType.Goal:
-      parts.push(actionStatusToString(hit.status));
-      break;
-    case SearchHitType.Action:
-      parts.push(actionStatusToString(hit.status));
-      if (hit.session_title.some) parts.push(hit.session_title.val);
-      break;
-    case SearchHitType.Agreement:
-      if (hit.session_title.some) parts.push(hit.session_title.val);
-      if (hit.session_date.some) parts.push(formatDate(hit.session_date.val));
-      break;
-    case SearchHitType.Topic:
-      parts.push(hit.status);
-      break;
-    case SearchHitType.TranscriptSuggestion:
-      parts.push("Pending review", hit.session_title);
-      break;
-    case SearchHitType.Transcript:
-      parts.push(formatDate(hit.session_date), `${formatTimestamp(hit.start_ms)} in`);
-      break;
-    default: {
-      const _exhaustive: never = hit;
-      throw new Error(`Unhandled search hit type: ${_exhaustive}`);
-    }
-  }
-  return parts.length > 0 ? Some(parts.join(" · ")) : None;
-}
+import { canSearchPeople } from "@/types/user";
 
 function errorMessage(error: SearchError): string {
   switch (error.kind) {
@@ -171,6 +104,8 @@ export interface SearchHitGroup {
 }
 
 const GROUP_ORDER: ReadonlyArray<{ type: SearchHitType; heading: string }> = [
+  { type: SearchHitType.User, heading: "People" },
+  { type: SearchHitType.Organization, heading: "Organizations" },
   { type: SearchHitType.CoachingSession, heading: "Sessions" },
   { type: SearchHitType.Goal, heading: "Goals" },
   { type: SearchHitType.Action, heading: "Actions" },
@@ -181,7 +116,7 @@ const GROUP_ORDER: ReadonlyArray<{ type: SearchHitType; heading: string }> = [
 ];
 
 /** Segments of one session's transcript all open the same place, so only the first is kept. */
-export function firstTranscriptHitPerSession(hits: SearchHit[]): SearchHit[] {
+export function firstTranscriptHitPerSession(hits: ContentHit[]): ContentHit[] {
   const seen = new Set<Id>();
   return hits.filter((hit) => {
     if (hit.type !== SearchHitType.Transcript) return true;
@@ -191,7 +126,7 @@ export function firstTranscriptHitPerSession(hits: SearchHit[]): SearchHit[] {
   });
 }
 
-/** Groups hits by kind, Sessions first; empty kinds are omitted. */
+/** Groups hits by kind, People first; empty kinds are omitted. */
 export function groupSearchHits(hits: SearchHit[]): SearchHitGroup[] {
   return GROUP_ORDER.map(({ type, heading }) => ({
     type,
@@ -203,14 +138,14 @@ export function groupSearchHits(hits: SearchHit[]): SearchHitGroup[] {
 /** One person's hits, in the server's order. */
 export interface PersonHitGroup {
   person: MenuPerson;
-  hits: SearchHit[];
+  hits: ContentHit[];
 }
 
 export interface HitsByPerson {
   /** In order of each person's first hit, so the best hit's person leads. */
   people: PersonHitGroup[];
   /** Hits with no relationship, or one that isn't in the loaded list. */
-  other: SearchHit[];
+  other: ContentHit[];
 }
 
 /**
@@ -218,7 +153,7 @@ export interface HitsByPerson {
  * person, not relationship: two people who coach each other are one group.
  */
 export function groupSearchHitsByPerson(
-  hits: SearchHit[],
+  hits: ContentHit[],
   relationships: CoachingRelationshipWithUserNames[],
   userId: Id
 ): HitsByPerson {
@@ -227,7 +162,7 @@ export function groupSearchHitsByPerson(
     getRelationshipsForUser(userId, relationships).map((rel) => [rel.id, rel])
   );
   const groupsByPerson = new Map<Id, PersonHitGroup>();
-  const other: SearchHit[] = [];
+  const other: ContentHit[] = [];
   for (const hit of hits) {
     if (!hit.coaching_relationship_id.some) {
       other.push(hit);
@@ -245,6 +180,19 @@ export function groupSearchHitsByPerson(
   }
   return { people: [...groupsByPerson.values()], other };
 }
+
+/** What the field searches. Only admins can switch: the backend returns people to nobody else. */
+export enum SearchScope {
+  Content = "content",
+  People = "people",
+}
+
+const SCOPES: ReadonlyArray<{ scope: SearchScope; label: string }> = [
+  { scope: SearchScope.Content, label: "Content" },
+  { scope: SearchScope.People, label: "People" },
+];
+
+const DIRECTORY_FILTERS: SearchFilters = { types: [...DIRECTORY_TYPES] };
 
 /** Rows shown per person before the band's count becomes an expander. */
 export const PERSON_GROUP_ROW_CAP = 5;
@@ -283,8 +231,8 @@ interface GlobalSearchProps {
 /**
  * Header search: a magnifier that expands into a debounced keyword search
  * across sessions, goals, actions, agreements, topics, pending transcript
- * suggestions and transcripts, with grouped
- * results beneath. Cmd/Ctrl+K or "/" opens it from outside a text input.
+ * suggestions and transcripts, with grouped results beneath. Admins can
+ * switch it to search people and organizations instead. Cmd/Ctrl+K or "/" opens it from outside a text input.
  */
 export function GlobalSearch({ className }: GlobalSearchProps) {
   const router = useRouter();
@@ -296,7 +244,18 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const { state, loadMore } = useSearch(query);
+  const [pickedScope, setPickedScope] = useState(SearchScope.Content);
+  // Each opening starts on content, one that interrupts the collapse included.
+  if (field.kind !== "expanded" && pickedScope !== SearchScope.Content) {
+    setPickedScope(SearchScope.Content);
+  }
+  const roles = useAuthStore((store) => store.userSession?.roles);
+  const canPickScope = canSearchPeople(roles ?? []);
+  const scope = canPickScope ? pickedScope : SearchScope.Content;
+  const { state, loadMore } = useSearch(
+    query,
+    scope === SearchScope.People ? DIRECTORY_FILTERS : undefined
+  );
   const userId = useAuthStore((store) => store.userId);
   const currentOrganizationId = useOrganizationStateStore(
     (store) => store.currentOrganizationId
@@ -376,7 +335,10 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
 
   const handleSelect = useCallback(
     (hit: SearchHit) => {
-      const href = searchHitHref(hit);
+      const href = searchHitHref(
+        hit,
+        currentOrganizationId ? Some(currentOrganizationId) : None
+      );
       if (href.none) return;
       // The dashboard fallback for a goal only shows it under its own relationship.
       if (hit.type === SearchHitType.Goal && hit.coaching_relationship_id.some) {
@@ -386,10 +348,12 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
       setField(collapseTo(false));
       router.push(href.val);
     },
-    [router, setCurrentCoachingRelationshipId]
+    [router, setCurrentCoachingRelationshipId, currentOrganizationId]
   );
 
-  const showResults = expanded && field.resultsOpen && isSearchableQuery(query);
+  const searchable = isSearchableQuery(query);
+  // An admin picks the scope before typing, so their dropdown opens with the field.
+  const showDropdown = expanded && field.resultsOpen && (searchable || canPickScope);
 
   return (
     <div
@@ -438,7 +402,7 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
               onFocus={() => setResultsOpen(true)}
               onClick={() => collapsing && setField(EXPANDED)}
               tabIndex={collapsing ? -1 : undefined}
-              placeholder="Search"
+              placeholder={scope === SearchScope.People ? "Search people" : "Search"}
               className={cn(
                 "h-9 w-full min-w-0 rounded-full border-0 bg-fill pl-9 text-item transition-colors duration-150 hover:bg-fill-hover focus:bg-card",
                 "placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border",
@@ -455,6 +419,7 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
                 // close the overlay before this click lands.
                 onMouseDown={(event) => event.preventDefault()}
                 onClick={clearQuery}
+                onKeyDown={keepEnterOnButton}
                 className="absolute right-1 h-7 w-7 rounded-full text-muted-foreground/60 hover:bg-fill-hover hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
@@ -462,14 +427,37 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
             )}
           </div>
 
-          {showResults && (
+          {showDropdown && (
             <div
               className="absolute left-4 right-4 top-full z-50 mt-2 rounded-popover border bg-popover p-1.5 text-popover-foreground shadow-popover md:left-auto md:right-0 md:w-[420px] md:max-w-[calc(100vw-32px)]"
               // Keep focus in the input: otherwise mousedown blurs it and the
               // dropdown unmounts before the click reaches the item.
               onMouseDown={(event) => event.preventDefault()}
             >
+              {canPickScope && (
+                <div
+                  role="group"
+                  aria-label="Search in"
+                  className={cn(
+                    "flex items-center gap-1.5 p-1",
+                    searchable && "border-b border-hairline pb-2"
+                  )}
+                  onKeyDown={keepEnterOnButton}
+                >
+                  {SCOPES.map((option) => (
+                    <Chip
+                      key={option.scope}
+                      selected={scope === option.scope}
+                      onClick={() => setPickedScope(option.scope)}
+                    >
+                      {option.label}
+                    </Chip>
+                  ))}
+                </div>
+              )}
               <SearchResults
+                // A person spotlit in one scope must not dim the other's rows.
+                key={scope}
                 state={state}
                 relationships={relationships}
                 userId={userId}
@@ -563,20 +551,6 @@ function SearchResults({ state, relationships, userId, onSelect, onLoadMore }: S
   }
 }
 
-const GROUP_HEADING_CLASSES =
-  "[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground";
-
-// A group dims piece by piece, not as a whole: opacity on the group would also fade the
-// highlighted row, and a child can't undo a parent's opacity.
-const DIMMABLE_CLASSES = "transition-opacity duration-150 motion-reduce:transition-none";
-const DIMMED_CLASSES = "opacity-[0.32]";
-const DIMMABLE_ROW_CLASSES =
-  "[&_[cmdk-item]]:transition-opacity [&_[cmdk-item]]:duration-150 motion-reduce:[&_[cmdk-item]]:transition-none";
-const DIMMED_ROW_CLASSES = "[&_[cmdk-item]:not([data-selected=true])]:opacity-[0.32]";
-const DIMMABLE_HEADING_CLASSES =
-  "[&_[cmdk-group-heading]]:transition-opacity [&_[cmdk-group-heading]]:duration-150 motion-reduce:[&_[cmdk-group-heading]]:transition-none";
-const DIMMED_HEADING_CLASSES = "[&_[cmdk-group-heading]]:opacity-[0.32]";
-
 interface LoadedResultsProps extends Omit<SearchResultsProps, "state"> {
   state: Extract<SearchState, { kind: "loaded" }>;
 }
@@ -586,14 +560,19 @@ function LoadedResults({ state, relationships, userId, onSelect, onLoadMore }: L
   const [expanded, setExpanded] = useState<ReadonlySet<Id>>(new Set());
   const listRef = useRef<HTMLDivElement>(null);
 
-  const hits = useMemo(() => firstTranscriptHitPerSession(state.hits), [state.hits]);
+  const hits = useMemo(
+    () => firstTranscriptHitPerSession(state.hits.filter(isContentHit)),
+    [state.hits]
+  );
+  const directoryHits = useMemo(() => state.hits.filter(isDirectoryHit), [state.hits]);
   const { people, other } = useMemo(
     () => groupSearchHitsByPerson(hits, relationships, userId),
     [hits, relationships, userId]
   );
   // Bands whenever "who" needs saying: several people, or one person beside unattributed hits.
-  const banded = people.length > 1 || (people.length === 1 && other.length > 0);
-  const soloPerson = people.length === 1 && other.length === 0 ? Some(people[0].person) : None;
+  const unattributed = other.length + directoryHits.length;
+  const banded = people.length > 1 || (people.length === 1 && unattributed > 0);
+  const soloPerson = people.length === 1 && unattributed === 0 ? Some(people[0].person) : None;
 
   const pickPerson = (personId: Id) => {
     if (spotlight.some && spotlight.val === personId) {
@@ -646,6 +625,15 @@ function LoadedResults({ state, relationships, userId, onSelect, onLoadMore }: L
         </div>
       )}
       <CommandList ref={listRef} className="max-h-[min(24rem,60vh)]">
+        {groupSearchHits(directoryHits).map((group) => (
+          <SearchResultGroup
+            key={group.type}
+            heading={group.heading}
+            hits={group.hits}
+            dimmed={isDimmed(None)}
+            onSelect={onSelect}
+          />
+        ))}
         {banded ? (
           <>
             {people.map((group) => (
@@ -659,21 +647,13 @@ function LoadedResults({ state, relationships, userId, onSelect, onLoadMore }: L
               />
             ))}
             {other.length > 0 && (
-              <CommandPrimitive.Group
+              <SearchResultGroup
                 heading="Other results"
-                data-dimmed={isDimmed(None)}
-                className={cn(
-                  GROUP_HEADING_CLASSES,
-                  DIMMABLE_HEADING_CLASSES,
-                  DIMMABLE_ROW_CLASSES,
-                  "pt-2",
-                  isDimmed(None) && [DIMMED_HEADING_CLASSES, DIMMED_ROW_CLASSES]
-                )}
-              >
-                {other.map((hit) => (
-                  <SearchResultRow key={`${hit.type}:${hit.id}`} hit={hit} onSelect={onSelect} />
-                ))}
-              </CommandPrimitive.Group>
+                hits={other}
+                dimmed={isDimmed(None)}
+                onSelect={onSelect}
+                className="pt-2"
+              />
             )}
           </>
         ) : (
@@ -803,40 +783,5 @@ function SearchResultsSkeleton() {
         </div>
       ))}
     </div>
-  );
-}
-
-interface SearchResultRowProps {
-  hit: SearchHit;
-  onSelect: (hit: SearchHit) => void;
-}
-
-function SearchResultRow({ hit, onSelect }: SearchResultRowProps) {
-  const href = searchHitHref(hit);
-  const meta = hitMeta(hit);
-  return (
-    <CommandItem
-      value={`${hit.type}:${hit.id}`}
-      onSelect={() => onSelect(hit)}
-      disabled={href.none}
-      className="cursor-pointer items-start gap-3 px-2 py-2"
-    >
-      <HitIcon type={hit.type} className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60" />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium text-foreground">{hit.title}</div>
-        {hit.snippet.some && (
-          <SearchSnippet
-            snippet={hit.snippet.val}
-            className="mt-0.5 line-clamp-2 text-xs text-muted-foreground"
-          />
-        )}
-        {meta.some && (
-          <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
-            {meta.val}
-          </div>
-        )}
-      </div>
-      <span className="ml-auto shrink-0 text-tiny text-faint">{TYPE_LABELS[hit.type]}</span>
-    </CommandItem>
   );
 }

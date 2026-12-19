@@ -104,4 +104,50 @@ describe("searchHitHref", () => {
     };
     expect(searchHitHref(hit)).toEqual(Some("/coaching-sessions/sess-1?transcript=1&segment=seg-9"));
   });
+
+  describe("people and organizations", () => {
+    const directoryBase = {
+      id: "dir-1",
+      score: 0.95,
+      title: "t",
+      snippet: None,
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    };
+    const person = (organization_ids: string[]): SearchHit => ({
+      ...directoryBase,
+      type: SearchHitType.User,
+      email: "jane@example.com",
+      organization_ids,
+    });
+
+    it("links an organization to its member list", () => {
+      const hit: SearchHit = {
+        ...directoryBase,
+        id: "org-7",
+        type: SearchHitType.Organization,
+        slug: "acme",
+      };
+      expect(searchHitHref(hit)).toEqual(Some("/organizations/org-7/members"));
+    });
+
+    it("links a person to the current organization's member list when they are in it", () => {
+      expect(searchHitHref(person(["org-1", "org-2"]), Some("org-2"))).toEqual(
+        Some("/organizations/org-2/members")
+      );
+    });
+
+    it("links a person to their first organization otherwise", () => {
+      expect(searchHitHref(person(["org-1", "org-2"]), Some("org-9"))).toEqual(
+        Some("/organizations/org-1/members")
+      );
+      expect(searchHitHref(person(["org-1", "org-2"]))).toEqual(
+        Some("/organizations/org-1/members")
+      );
+    });
+
+    it("has nowhere to send a person in no organization", () => {
+      expect(searchHitHref(person([]), Some("org-1")).none).toBe(true);
+    });
+  });
 });

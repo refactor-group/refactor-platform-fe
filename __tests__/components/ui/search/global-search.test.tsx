@@ -10,11 +10,18 @@ import {
 } from "@/components/ui/search/global-search";
 import { chipsThatFit } from "@/components/ui/search/search-people-strip";
 import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
-import { useSearch, type SearchState } from "@/lib/api/search";
+import { useSearch, type SearchFilters, type SearchState } from "@/lib/api/search";
 import { TestProviders } from "@/test-utils/providers";
 import { Some, None } from "@/types/option";
 import { ItemStatus } from "@/types/general";
-import { SearchHitType, TranscriptSuggestionTarget, type SearchHit } from "@/types/search";
+import {
+  SearchHitType,
+  SearchableType,
+  TranscriptSuggestionTarget,
+  type ContentHit,
+  type SearchHit,
+} from "@/types/search";
+import { Role } from "@/types/user";
 import { TopicStatus } from "@/types/coaching-session-topic";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import { createMockRelationship } from "../../../test-utils";
@@ -38,7 +45,7 @@ function mockRelationships(relationships: CoachingRelationshipWithUserNames[]) {
   } as unknown as ReturnType<typeof useCoachingRelationshipList>);
 }
 
-const goalHit: SearchHit = {
+const goalHit: ContentHit = {
   type: SearchHitType.Goal,
   id: "goal-1",
   score: 0.6,
@@ -52,7 +59,7 @@ const goalHit: SearchHit = {
   created_in_session_id: Some("sess-1"),
 };
 
-const actionHit: SearchHit = {
+const actionHit: ContentHit = {
   type: SearchHitType.Action,
   id: "action-1",
   score: 0.3,
@@ -70,7 +77,7 @@ const actionHit: SearchHit = {
   session_title: Some("Weekly sync"),
 };
 
-const sessionHit: SearchHit = {
+const sessionHit: ContentHit = {
   type: SearchHitType.CoachingSession,
   id: "sess-9",
   score: 0.9,
@@ -83,7 +90,7 @@ const sessionHit: SearchHit = {
   date: "2026-09-03T10:00:00",
 };
 
-const agreementHit: SearchHit = {
+const agreementHit: ContentHit = {
   type: SearchHitType.Agreement,
   id: "agr-1",
   score: 0.4,
@@ -98,7 +105,7 @@ const agreementHit: SearchHit = {
   session_title: None,
 };
 
-const topicHit: SearchHit = {
+const topicHit: ContentHit = {
   type: SearchHitType.Topic,
   id: "topic-1",
   score: 0.2,
@@ -112,9 +119,9 @@ const topicHit: SearchHit = {
   status: TopicStatus.Open,
 };
 
-const secondActionHit: SearchHit = { ...actionHit, id: "action-2", title: "Book the weekly slot" };
+const secondActionHit: ContentHit = { ...actionHit, id: "action-2", title: "Book the weekly slot" };
 
-const suggestionHit: SearchHit = {
+const suggestionHit: ContentHit = {
   type: SearchHitType.TranscriptSuggestion,
   id: "sugg-1",
   score: 0.2,
@@ -130,7 +137,7 @@ const suggestionHit: SearchHit = {
   session_title: "Weekly sync",
 };
 
-const transcriptHit: SearchHit = {
+const transcriptHit: ContentHit = {
   type: SearchHitType.Transcript,
   id: "seg-9",
   score: 0.1,
@@ -239,7 +246,7 @@ describe("GlobalSearch", () => {
   });
 
   it("shows one row for several matching lines of the same transcript", async () => {
-    const later: SearchHit = { ...transcriptHit, id: "seg-10", start_ms: 180000 };
+    const later: ContentHit = { ...transcriptHit, id: "seg-10", start_ms: 180000 };
     mockSearch(loaded([transcriptHit, later]));
     render(<GlobalSearch />, { wrapper: TestProviders });
     await typeQuery("weekly");
@@ -446,6 +453,18 @@ describe("GlobalSearch", () => {
     expect(pressed).toBe(false);
   });
 
+  it("clears the query on Enter from the focused Clear button instead of opening a result", async () => {
+    mockSearch(loaded([actionHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    const input = await typeQuery("weekly");
+
+    screen.getByRole("button", { name: "Clear search" }).focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(push).not.toHaveBeenCalled();
+    expect(input).toHaveValue("");
+  });
+
   it("collapses after a hit is selected", async () => {
     mockSearch(loaded([actionHit]));
     render(<GlobalSearch />, { wrapper: TestProviders });
@@ -531,7 +550,7 @@ describe("GlobalSearch", () => {
 });
 
 describe("firstTranscriptHitPerSession", () => {
-  const segment = (id: string, sessionId: string): SearchHit => ({
+  const segment = (id: string, sessionId: string): ContentHit => ({
     ...transcriptHit,
     id,
     coaching_session_id: sessionId,
@@ -609,7 +628,7 @@ const EHAB_COACHES_ME = createMockRelationship(
   { coach: seat("Ehab", "Bandar"), coachee: JIM }
 );
 
-const hitFor = (relationshipId: string | null, id: string): SearchHit => ({
+const hitFor = (relationshipId: string | null, id: string): ContentHit => ({
   ...goalHit,
   id,
   title: `Goal ${id}`,
@@ -1019,5 +1038,289 @@ describe("GlobalSearch results by person", () => {
 
     expect(caleb).toHaveAttribute("aria-pressed", "true");
     expect(push).not.toHaveBeenCalled();
+  });
+});
+
+describe("GlobalSearch people and organizations", () => {
+  const push = vi.fn();
+
+  const janeHit: SearchHit = {
+    type: SearchHitType.User,
+    id: "jane",
+    score: 0.95,
+    title: "Jane Doe",
+    snippet: None,
+    created_at: "2026-08-14T09:12:00Z",
+    updated_at: "2026-09-02T16:40:00Z",
+    email: "jane@example.com",
+    organization_ids: ["org-1", "org-2"],
+  };
+  const acmeHit: SearchHit = {
+    type: SearchHitType.Organization,
+    id: "org-7",
+    score: 1,
+    title: "Acme",
+    snippet: None,
+    created_at: "2026-08-14T09:12:00Z",
+    updated_at: "2026-09-02T16:40:00Z",
+    slug: "acme",
+  };
+
+  const role = (role: Role, organization_id: string | null) => ({
+    id: `role-${role}`,
+    user_id: ME,
+    role,
+    organization_id,
+    created_at: "2026-01-01T00:00:00Z",
+    updated_at: "2026-01-01T00:00:00Z",
+  });
+
+  const signInAs = (roles: ReturnType<typeof role>[]) =>
+    localStorage.setItem(
+      "auth-store",
+      JSON.stringify({ state: { userId: ME, userSession: { roles } }, version: 2 })
+    );
+
+  const PEOPLE_FILTERS: SearchFilters = {
+    types: [SearchableType.Users, SearchableType.Organizations],
+  };
+  const isPeopleSearch = (filters?: SearchFilters) =>
+    filters?.types?.includes(SearchableType.Users) ?? false;
+
+  /** Answers by scope: `content` for the default search, `people` once the scope is switched. */
+  function mockScopes(content: SearchState, people: SearchState, loadMore = vi.fn()) {
+    vi.mocked(useSearch).mockImplementation((query, filters) => ({
+      state: !query ? { kind: "idle" } : isPeopleSearch(filters) ? people : content,
+      loadMore,
+    }));
+    return loadMore;
+  }
+
+  const scopeChip = (name: string) =>
+    within(screen.getByRole("group", { name: "Search in" })).getByRole("button", { name });
+  const searchPeople = () => userEvent.click(scopeChip("People"));
+  const headings = () =>
+    Array.from(document.querySelectorAll("[cmdk-group-heading]")).map((el) => el.textContent);
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockRelationships([]);
+    signInAs([role(Role.Admin, "org-1")]);
+    vi.mocked(useRouter).mockReturnValue({
+      push,
+      replace: vi.fn(),
+      back: vi.fn(),
+      forward: vi.fn(),
+      refresh: vi.fn(),
+      prefetch: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    localStorage.removeItem("auth-store");
+    localStorage.removeItem("organization-state-store");
+  });
+
+  it("offers no scope to someone who administers nothing, and never searches people", async () => {
+    signInAs([role(Role.User, "org-1")]);
+    mockScopes(loaded([goalHit]), loaded([janeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("ja");
+
+    expect(screen.queryByRole("group", { name: "Search in" })).not.toBeInTheDocument();
+    expect(vi.mocked(useSearch).mock.calls.some(([, filters]) => isPeopleSearch(filters))).toBe(
+      false
+    );
+  });
+
+  it("offers an admin the scope as soon as the field opens, on Content", async () => {
+    mockScopes(loaded([goalHit]), loaded([janeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await expand();
+
+    expect(scopeChip("Content")).toHaveAttribute("aria-pressed", "true");
+    expect(scopeChip("People")).toHaveAttribute("aria-pressed", "false");
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+  });
+
+  it("offers a super admin the scope too", async () => {
+    signInAs([role(Role.SuperAdmin, null)]);
+    mockScopes(loaded([]), loaded([janeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await expand();
+
+    expect(scopeChip("People")).toBeInTheDocument();
+  });
+
+  it("searches content alone until People is picked, then people alone", async () => {
+    mockScopes(loaded([goalHit]), loaded([janeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    const input = await typeQuery("ja");
+
+    expect(vi.mocked(useSearch).mock.calls.some(([, filters]) => isPeopleSearch(filters))).toBe(
+      false
+    );
+    expect(screen.getByText("Weekly planning habit")).toBeInTheDocument();
+
+    await searchPeople();
+
+    expect(useSearch).toHaveBeenLastCalledWith("ja", PEOPLE_FILTERS);
+    expect(scopeChip("People")).toHaveAttribute("aria-pressed", "true");
+    expect(input).toHaveAttribute("placeholder", "Search people");
+    expect(screen.getByText("Jane Doe")).toBeInTheDocument();
+    expect(screen.queryByText("Weekly planning habit")).not.toBeInTheDocument();
+  });
+
+  it("goes back to content when Content is picked", async () => {
+    mockScopes(loaded([goalHit]), loaded([janeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("ja");
+    await searchPeople();
+
+    await userEvent.click(scopeChip("Content"));
+
+    expect(useSearch).toHaveBeenLastCalledWith("ja", undefined);
+    expect(screen.getByText("Weekly planning habit")).toBeInTheDocument();
+  });
+
+  it("lists people, then organizations, with the email and the slug beneath", async () => {
+    mockScopes(loaded([]), loaded([acmeHit, janeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("ja");
+    await searchPeople();
+
+    expect(headings()).toEqual(["People", "Organizations"]);
+    expect(screen.getByText("jane@example.com")).toBeInTheDocument();
+    expect(screen.getByText("acme")).toBeInTheDocument();
+    expect(screen.getByText("Person")).toBeInTheDocument();
+    expect(screen.getByText("Organization")).toBeInTheDocument();
+  });
+
+  it("doesn't repeat the email under a person whose title is their email", async () => {
+    mockScopes(loaded([]), loaded([{ ...janeHit, title: "jane@example.com" }]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("ja");
+    await searchPeople();
+
+    expect(screen.getAllByText("jane@example.com")).toHaveLength(1);
+  });
+
+  it("shows the empty state and errors of the people search like any other", async () => {
+    mockScopes(loaded([goalHit]), loaded([]));
+    const { unmount } = render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("weekly");
+    await searchPeople();
+    expect(screen.getByText("No results for “weekly”")).toBeInTheDocument();
+    unmount();
+
+    mockScopes(loaded([goalHit]), {
+      kind: "error",
+      query: "weekly",
+      error: { kind: "rate_limited" },
+    });
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("weekly");
+    await searchPeople();
+    expect(screen.getByRole("alert")).toHaveTextContent("Too many searches at once");
+  });
+
+  it("loads more people when a cursor is pending", async () => {
+    const loadMore = mockScopes(loaded([]), loaded([janeHit], Some("cursor-1")));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("ja");
+    await searchPeople();
+
+    await userEvent.click(screen.getByText("Show more results"));
+    expect(loadMore).toHaveBeenCalled();
+  });
+
+  it("opens an organization's member list", async () => {
+    mockScopes(loaded([]), loaded([acmeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("ac");
+    await searchPeople();
+
+    await userEvent.click(screen.getByText("Acme"));
+    expect(push).toHaveBeenCalledWith("/organizations/org-7/members");
+  });
+
+  it("opens a person in the current organization's member list when they belong to it", async () => {
+    localStorage.setItem(
+      "organization-state-store",
+      JSON.stringify({ state: { currentOrganizationId: "org-2" }, version: 2 })
+    );
+    mockScopes(loaded([]), loaded([janeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("ja");
+    await searchPeople();
+
+    await userEvent.click(screen.getByText("Jane Doe"));
+    expect(push).toHaveBeenCalledWith("/organizations/org-2/members");
+  });
+
+  it("shows a person in no organization as a row that opens nothing", async () => {
+    mockScopes(loaded([]), loaded([{ ...janeHit, organization_ids: [] }]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("ja");
+    await searchPeople();
+
+    expect(screen.getByRole("option", { name: /Jane Doe/ })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("switches scope on Enter from a focused chip instead of opening a result", async () => {
+    mockScopes(loaded([goalHit]), loaded([janeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("ja");
+
+    scopeChip("People").focus();
+    await userEvent.keyboard("{Enter}");
+
+    expect(push).not.toHaveBeenCalled();
+    expect(scopeChip("People")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("starts on Content again the next time the field opens", async () => {
+    mockScopes(loaded([goalHit]), loaded([janeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("ja");
+    await searchPeople();
+
+    await userEvent.click(screen.getByText("Jane Doe"));
+    await expand();
+
+    expect(scopeChip("Content")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("starts on Content when the field is reopened before its collapse finishes", async () => {
+    mockMedia({ wide: true, reducedMotion: false });
+    mockScopes(loaded([goalHit]), loaded([janeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    const input = await expand();
+    await searchPeople();
+    input.focus();
+
+    // The width transition never ends here, so the field stays mid-collapse.
+    await userEvent.keyboard("{Escape}");
+    await userEvent.click(screen.getByRole("combobox", { name: "Search" }));
+
+    expect(scopeChip("Content")).toHaveAttribute("aria-pressed", "true");
+    delete (window as { matchMedia?: unknown }).matchMedia;
+  });
+
+  it("drops a spotlit person's dimming when the scope changes", async () => {
+    Element.prototype.scrollTo = vi.fn();
+    mockRelationships([EHAB, CALEB]);
+    mockScopes(loaded([hitFor("rel-ehab", "e1"), hitFor("rel-caleb", "c1")]), loaded([janeHit]));
+    render(<GlobalSearch />, { wrapper: TestProviders });
+    await typeQuery("ja");
+    await userEvent.click(screen.getByRole("button", { name: /^Ehab Bandar,/ }));
+
+    await searchPeople();
+
+    expect(document.querySelector("[cmdk-group-heading]")?.parentElement).toHaveAttribute(
+      "data-dimmed",
+      "false"
+    );
+    delete (Element.prototype as { scrollTo?: unknown }).scrollTo;
   });
 });

@@ -15,7 +15,7 @@ import {
   SearchErrorCode,
   isSearchableQuery,
   parseSearchResponse,
-  PARSEABLE_TYPES,
+  CONTENT_TYPES,
   SEARCH_MAX_QUERY_LENGTH,
   type SearchError,
   type SearchHit,
@@ -29,12 +29,12 @@ const SEARCH_BASEURL: string = `${siteConfig.env.backendServiceURL}/search`;
 /** Matches the backend's sizing guidance for its per-IP rate limit. */
 export const SEARCH_DEBOUNCE_MS = 250;
 
-/** Serializes params to the wire format; drops undefined fields, and asks for every parseable type when none are given. */
+/** Serializes params to the wire format; drops undefined fields, and asks for every parseable content type when none are given. */
 export function buildSearchQuery(params: SearchParams): URLSearchParams {
   const qs = new URLSearchParams();
   qs.set("q", params.q.slice(0, SEARCH_MAX_QUERY_LENGTH));
   // Left out, the backend searches every type it has; hits this client can't parse would be dropped.
-  const types = params.types?.length ? params.types : PARSEABLE_TYPES;
+  const types = params.types?.length ? params.types : CONTENT_TYPES;
   qs.set("types", types.join(","));
   const scalar: Array<[string, string | number | undefined]> = [
     ["organization_id", params.organization_id],
@@ -111,7 +111,7 @@ export const SearchApi = {
     ),
 };
 
-/** Filters applied to every page of a search; excludes `q`, `cursor`, `limit`. */
+/** Filters applied to every page of a search; excludes `q` and `cursor`. */
 export type SearchFilters = Omit<SearchParams, "q" | "cursor">;
 
 export type SearchState =
