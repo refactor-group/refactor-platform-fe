@@ -33,9 +33,9 @@ export function matchesQuery(entry: MemberEntry, query: string): boolean {
   const needle = fold(query.trim());
   if (needle === "") return true;
   const { first_name, last_name, display_name } = entry.user;
-  return [first_name, last_name, entry.fullName, display_name, entry.email].some((field) =>
-    fold(field).includes(needle)
-  );
+  // The backend sends absent names as null, whatever User's type says.
+  const fields: unknown[] = [first_name, last_name, entry.fullName, display_name, entry.email];
+  return fields.some((field) => typeof field === "string" && fold(field).includes(needle));
 }
 
 export function matchesRole(entry: MemberEntry, role: RoleFilter): boolean {

@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import type { User } from "@/types/user";
 import {
   countMatches,
   filterHierarchy,
@@ -41,6 +42,13 @@ describe("matchesQuery", () => {
     const entry = memberEntries([u], [], ORG, "x").get("e")!;
     expect(matchesQuery(entry, "emile")).toBe(true);
     expect(matchesQuery(entry, "mimi")).toBe(true);
+  });
+
+  it("searches people the backend sends without a display name", () => {
+    const u = { ...person("n", "Nora", "Lee"), display_name: null } as unknown as User;
+    const entry = memberEntries([u], [], ORG, "x").get("n")!;
+    expect(matchesQuery(entry, "nora")).toBe(true);
+    expect(matchesQuery(entry, "zed")).toBe(false);
   });
 });
 
