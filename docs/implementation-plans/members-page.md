@@ -241,7 +241,7 @@ The column header is `sticky top-14` (the 56px app header). No ancestor of the p
 
 1. **Controls, no visible change.** `SearchField` and its state module, `GlobalSearch` on it; `SegmentedControl`, `AppearanceRow` on its classes; `FilterTrigger`, `WeekFilter` on it.
 2. **Model** (stacks on PR 1, D17). `members-list/`, `name-range-pages.ts`, `ActivitySummary` reshape (the shipped line adapts until PR 3), `useMemberActivity` union. Frozen tests.
-3. **The page.** Phases: 3a `useMemberActions`, `MemberDialogs`, `DeleteAccountDialog`, built and tested standalone (the card is left alone until 3e deletes it); 3b header, controls, panel, states, All people; 3c By relationship; 3d row menu restyle, pills, phones; 3e deletions, e2e, test plan, design system.
+3. **The page.** Phases: 3a `useMemberActions`, `MemberDialogs`, `DeleteAccountDialog`, built and tested standalone (the card is left alone until 3e deletes it); 3b header, controls, panel, states, All people, row menu, invite pills; 3c By relationship, link pills, and `page.tsx` switches to the new list; 3d phones (folded rows below `md`, phone title row below `sm`, search overlay and dot); 3e deletions, e2e, test plan, design system.
 4. **Paging.** `MembersPager` over `namePages`.
 
 PR 1 branches from main; 2, 3 and 4 stack in order (D17). Stacked PRs get no CI, so the workflow is dispatched by hand on them.
