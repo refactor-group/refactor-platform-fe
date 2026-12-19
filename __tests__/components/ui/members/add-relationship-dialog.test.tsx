@@ -184,13 +184,47 @@ describe("AddRelationshipDialog", () => {
     expect(pat).toHaveTextContent("Already Cara's coach");
   });
 
-  it("stays open with an error toast when the create fails", async () => {
-    createNested.mockRejectedValue(new Error("Request failed"));
-    const { onClose } = renderDialog();
+  const refusal = (status: number, data: unknown = {}) =>
+    new EntityApiError(
+      "POST",
+      "/organizations/org-1/coaching_relationships",
+      Object.assign(new Error("Request failed"), { isAxiosError: true, response: { status, data } })
+    );
+
+  const addPatAsCoach = () => {
     fireEvent.click(screen.getByRole("radio", { name: "Coachee" }));
     next();
     fireEvent.click(screen.getByRole("button", { name: /Pat Coach/ }));
     fireEvent.click(confirm());
+  };
+
+  it("shows our archived copy, not the backend message, when the org is archived", async () => {
+    createNested.mockRejectedValue(
+      refusal(409, {
+        error: "organization_archived",
+        message: "This organization is archived and cannot accept new changes.",
+      })
+    );
+    renderDialog();
+    addPatAsCoach();
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith("This organization is archived · It can't be changed")
+    );
+  });
+
+  it("shows the permission-denied toast on a 403", async () => {
+    createNested.mockRejectedValue(refusal(403));
+    renderDialog();
+    addPatAsCoach();
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("You don't have permission to do that"));
+  });
+
+  it("stays open with an error toast when the create fails", async () => {
+    createNested.mockRejectedValue(new Error("Request failed"));
+    const { onClose } = renderDialog();
+    addPatAsCoach();
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Couldn't add the relationship"));
     expect(onClose).not.toHaveBeenCalled();

@@ -102,11 +102,7 @@ async function mockMemberRoutes(
 
 async function openPairWith(page: Page, name: string): Promise<void> {
   await page.goto(`/organizations/${ORG_ID}/members`)
-  await page
-    .locator('div.flex.items-center.p-4')
-    .filter({ hasText: name })
-    .getByRole('button', { name: `Actions for ${name}` })
-    .click()
+  await page.getByRole('button', { name: `Actions for ${name}` }).first().click()
   await page.getByRole('menuitem', { name: 'Pair with…' }).click()
   await expect(page.getByRole('dialog', { name: `Pair ${name}` })).toBeVisible()
 }

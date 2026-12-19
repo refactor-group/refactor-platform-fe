@@ -1,7 +1,8 @@
 import { useId } from "react";
+import { cn } from "@/components/lib/utils";
 import type { MemberRowContext } from "@/components/ui/members/list/all-people-view";
 import { RelationshipChildren } from "@/components/ui/members/list/relationship-children";
-import { RowSize } from "@/components/ui/members/list/member-row";
+import { ROW_RULE, RowSize } from "@/components/ui/members/list/member-row";
 import { RelationshipRow } from "@/components/ui/members/list/relationship-row";
 import type { FilteredGroup } from "@/lib/members-list/filter";
 import { None, Some } from "@/types/option";
@@ -25,7 +26,7 @@ export function RelationshipGroup({ group, toggle, onToggle, ...context }: Relat
   const entry = context.entries.get(group.head)!;
   const hasChildren = group.children.length > 0;
   return (
-    <li className="border-t border-hairline py-1">
+    <li className={cn(ROW_RULE, "py-1")}>
       <RelationshipRow
         entry={entry}
         size={RowSize.Top}

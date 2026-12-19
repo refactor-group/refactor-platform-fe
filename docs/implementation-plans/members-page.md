@@ -12,7 +12,7 @@ The build runs with the overseer-handoff workflow: one overseer owns this plan, 
 | --- | --- | --- |
 | 1 | `SearchField` lifted out of `GlobalSearch`, `SegmentedControl`, `FilterTrigger`; no visible change | Planned |
 | 2 | The members list model and name-range paging, pure, with frozen tests; activity reshaped | Planned |
-| 3 | The page: header, controls, both views, row menu, dialogs host, delete dialog, states, phones | Planned |
+| 3 | The page: header, controls, both views, row menu, dialogs host, delete dialog, states, phones | Built |
 | 4 | All people paged by name | Planned |
 
 ## Decisions
@@ -39,6 +39,7 @@ The build runs with the overseer-handoff workflow: one overseer owns this plan, 
 | D18 | Below `md`, closing the page search with text keeps the filter and shows a 6px `bg-brand` dot on the search button, like the role filter's dot (Fable review S7). |
 | D19 | The view body waits for `ui-preferences-store` to hydrate (skeleton until then), so a stored All people never flashes By relationship. |
 | D20 | Self as a top row with no coachees or colleagues reads "Coached by {first}" (or "+{n}") in the last column and shows no chevron. |
+| D21 | Resend lives only in the ⋯ menu at every width; no link beside the pill (Jim, 2026-12-19, to reduce clutter). |
 
 ## 1. The model (`src/lib/members-list/`, pure, no React)
 
@@ -171,8 +172,8 @@ Radix `RadioGroup` (installed): `role="radiogroup"`, arrow keys move the selecti
 | `AllPeopleView` | Rows and, from PR 4, `MembersPager` |
 | `MemberRow` | One row, `RowSize.Top` or `RowSize.Child`; slots for the cells |
 | `PersonCell`, `ActivityCell`, `RelationshipCell`, `CoachedByCell` | Cells, one file each. `ActivityCell` shows the skeleton bar, a faint dash, or the summary |
-| `InvitePill`, `LinkPill` | Invited / Invitation expired / Expired; Coaching / Colleague |
-| `RowMenu` | The ⋯ system menu; emits `MemberIntent`s and role changes. `pendingRole` moves from per-card to the shared hook, keyed by user id |
+| `InvitePill`, `LinkPill` | Invited / Invitation expired / Expired, with no Resend link beside it (D21); Coaching / Colleague |
+| `RowMenu` | The ⋯ system menu; emits `MemberIntent`s and role changes, and leads with Resend invitation on an expired invite, the only place Resend lives (D21). `pendingRole` moves from per-card to the shared hook, keyed by user id |
 | `MemberDialogs` | Host for `AddRelationshipDialog`, `ChangeRelationshipDialog`, `RemoveMemberDialog`, `DeleteAccountDialog` (D2) |
 | `RemoveMemberDialog` | The shipped remove `AlertDialog`, moved out of the card unchanged |
 | `DeleteAccountDialog` | New (section 6) |
@@ -210,7 +211,7 @@ Also updated in PR 3: `__tests__/app/organizations/members/members-page.test.tsx
 | --- | --- |
 | `lg` (1024) and up | All columns |
 | `md` to `lg` | Last login dropped; last column truncates |
-| Below `md` | Folded rows (D13): second line per row, ⋯ always shown with a 44px hit area, Resend in the ⋯ menu, "Expired", indent 17px, Last login dropped |
+| Below `md` | Folded rows (D13): second line per row, ⋯ always shown with a 44px hit area, "Expired", indent 28px, Last login dropped; a top row's chevron ends the name line so the second line runs beneath it; the second line wraps to at most two lines |
 | Below `sm` | Also the phone title row: "Members" 26px, 44px search and filter icons, "+ Add", count under the title, view switch full width at 44px |
 
 Below `md` the open search lays over the title row (`relative` on that row), 44px tall, 16px text, and blur closes it; text stays and the button shows a dot (D18).
@@ -221,7 +222,7 @@ The column header is `sticky top-14` (the 56px app header). No ancestor of the p
 
 - All people: `role="table"` with `rowgroup`, `row`, `columnheader`, `cell` on the CSS grid. A real `<table>` fights the pinned header, the hover radius and the phone fold. Folded cells keep `role="cell"`.
 - By relationship: nested lists. `<ul aria-label="Members by relationship">`; each group an `<li>` holding the top row and `<ul aria-label="People {name} works with">`. The column header row is `aria-hidden`; cells carry `sr-only` labels ("Role", "Last active"). A treegrid would need a full roving-focus model for little gain on a page of buttons.
-- Focus order follows reading order: name, Resend, Pair with someone, collapse, ⋯. Hover-revealed controls show on `focus-visible` and on `[@media(hover:none)]`.
+- Focus order follows reading order: name, Pair with someone, collapse, ⋯. Hover-revealed controls show on `focus-visible` and on `[@media(hover:none)]`.
 - Collapse button: "Collapse {name}'s people" / "Expand {name}'s people", `aria-expanded`, `aria-controls`. ⋯ keeps "Actions for {name}".
 - Count line: `aria-live="polite"`. Dimmed rows stay in the tree, never `aria-hidden`.
 

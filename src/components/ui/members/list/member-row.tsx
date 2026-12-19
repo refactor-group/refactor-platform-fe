@@ -44,8 +44,11 @@ export function MemberRow({ view, size, semantics, dimmed, children }: MemberRow
       <RowSemanticsContext.Provider value={semantics}>{children}</RowSemanticsContext.Provider>
     </div>
   );
-  return table ? <div className="border-t border-hairline">{row}</div> : row;
+  return table ? <div className={ROW_RULE}>{row}</div> : row;
 }
+
+/** The hairline above a row or group; below md no column header sits above the first, so it has none. */
+export const ROW_RULE = "border-t border-hairline max-md:first:border-t-0";
 
 /** Hover-revealed row controls: from md, shown on hover or keyboard focus where the device can hover; always below md and on touch. */
 export const ROW_ACTIONS = cn(

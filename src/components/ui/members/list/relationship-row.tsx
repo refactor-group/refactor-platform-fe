@@ -44,11 +44,12 @@ export function RelationshipRow(props: RelationshipRowProps) {
         size={size}
         depth={depth}
         folded={foldedLine(entry, entries, relationship, activity)}
+        chevronBeside={collapse.some}
       />
       <RoleCell entry={entry} />
       <ActivityCell state={activity} column={ActivityColumn.LastActive} />
       <RelationshipCell content={relationship} />
-      <MemberCell column={MemberColumn.Actions} className={cn("items-center justify-end gap-3.5", ROW_ACTIONS)}>
+      <MemberCell column={MemberColumn.Actions} className={cn("items-center justify-end gap-3.5 max-md:relative", ROW_ACTIONS)}>
         {collapse.some && <CollapseButton name={entry.fullName} {...collapse.val} />}
         <RowMenu entry={entry} viewerRole={viewerRole} actions={actions} onIntent={onIntent} />
       </MemberCell>
@@ -88,7 +89,7 @@ function CollapseButton({ name, open, controls, onToggle }: CollapseControl & { 
       aria-expanded={open}
       aria-controls={controls}
       onClick={onToggle}
-      className="text-faint hover:text-ink-2 [&_svg]:size-[18px]"
+      className="text-faint hover:text-ink-2 max-md:absolute max-md:right-full max-md:top-0 [&_svg]:size-[18px]"
     >
       {open ? <ChevronUp /> : <ChevronDown />}
     </Button>

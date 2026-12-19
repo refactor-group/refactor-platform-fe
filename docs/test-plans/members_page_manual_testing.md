@@ -1,0 +1,105 @@
+# Test Plan: Manually Testing the Members Page
+
+This plan checks the Members page against a real backend: the header and its controls, the By relationship and All people views, search and the role filter, the ⋯ menu and its dialogs, loading and failure states, and the phone layout. Activity columns have their own plan, `member_activity_manual_testing.md`; role changes in depth live in `member_role_change_manual_testing.md`.
+
+Each part names the PR that delivers it. Parts for later PRs are placeholders until those PRs add them.
+
+Results go in the PR, not in this plan.
+
+## 1. Prerequisites
+
+1. **Backend:** `main` on `:4000`, started with `ALLOWED_ORIGINS` including the frontend's origin, email off (`RESEND_API_KEY=` and `SESSION_REMINDER_EMAIL_TEMPLATE_ID=` blank). Use a scratch database for Part 8's deletes; never delete on the shared dev database.
+2. **Frontend:** the branch under test, `npm run dev` on `:3000`.
+3. **Logins** (`PW_*_LOGIN_*` in `.env.local`; never paste values here). Clear cookies and localStorage between logins.
+   - **Admin:** `PW_ORG_ADMIN_LOGIN_*`, an admin of the target organization.
+   - **Member:** `PW_USER_LOGIN_*`, a plain member of the same organization who coaches someone.
+   - **Super admin:** `PW_SUPER_ADMIN_LOGIN_*`, for the last-admin refusal.
+4. **Fixture.** The target organization needs:
+
+   | Shape | Example |
+   | --- | --- |
+   | A person with two coaches | C coached by both the admin and A |
+   | A coaching chain | The admin coaches C, C coaches D |
+   | Colleagues | A and B are colleagues |
+   | A coach with six or more coachees | For the long second line in Part 7 |
+   | A pending invite | P invited, not yet accepted |
+   | An expired invite | X invited, link expired |
+   | Someone with no relationship | U |
+   | The organization's only admin besides the viewer | For Part 8, or none for the last-admin case |
+
+5. **Widths:** 360, 390 (phone), 768 (tablet), 1024 and 1440 (desktop), 900 tall. Light and Dark.
+
+## 2. Part 1: Header and views (PR 3)
+
+At 1440, as the admin, open Members from the user menu.
+
+**Pass:**
+- Title "Members"; under it "{Organization} · N people · K invited", K counting pending and expired invites.
+- Controls on the right: the **By relationship / All people** switch, the role filter, the search button, then **Add member**.
+- By relationship is chosen the first time. Choose All people and reload: All people is still chosen, with no flash of By relationship. Sign in as the member on the same browser: their own choice, not the admin's.
+- While the list loads, five gray skeleton rows sit inside the panel; header and controls are already there.
+
+## 3. Part 2: By relationship (PR 3)
+
+**Pass:**
+- Top rows are the people with no coach who are in a relationship. You come first, then by name.
+- Each top row: avatar, name ("You" beside your own), email, Role, Last active, and a summary ("Coaches 3 people · 1 colleague", or "Coached by {first}" when you have only a coach).
+- Beneath, on a thin line from the avatar: coachees with a gray **Coaching** pill, then colleagues with an outlined **Colleague** pill, each by name.
+- The chain: D nests under C, under the admin, with "Coached by C" beside D's pill.
+- C appears under both coaches; under one it reads "Also coached by {other first}".
+- A and B each list the other with a **Colleague** pill.
+- Last, "No relationships yet · N" lists U, P and X. P reads **Invited**, X **Invitation expired**. Admins see **Pair with someone** in the last column; the member doesn't.
+- The chevron collapses a group ("Collapse {name}'s people") and expands it again. Collapsed groups stay collapsed while you switch views and come back.
+- Hover a row: its background tints, and the chevron and ⋯ appear. Tab to them: they show on keyboard focus too.
+
+## 4. Part 3: All people (PR 3)
+
+**Pass:**
+- One row per person, you pinned first, then by name. Columns: Person, Role, Last active, Last login, Coached by.
+- Coached by: "No coach", one or two full names, or "Name, Name +N".
+- Scroll down: the column header pins under the app header and stays aligned with the columns.
+
+## 5. Part 4: Search and the role filter (PR 3)
+
+**Pass:**
+- Search "D": D shows, with C and the admin above it dimmed. The count reads "{Org} · 1 of N people · K invited". Chevrons hide while searching. Search by an email: it matches.
+- Clear the search: every group returns, collapsed ones still collapsed.
+- Role filter **Admins** (its menu shows counts): only admins and the people above them (dimmed); an "Admins" chip beside the count, with an × that clears it. Below 1024 the filter icon carries a dot.
+- Admins plus a search that matches no admin: "No admins match “…”.", "Check the spelling, or try another role.", **Clear search and filter** resets both.
+- A search alone with no match: "No one matches “…”." and **Clear search**.
+
+## 6. Part 5: The ⋯ menu and dialogs (PR 3)
+
+As the admin.
+
+**Pass:**
+- On X (expired): **Resend invitation**, **Pair with…**, **Grant organization admin access**, a divider, **Remove from organization**, **Delete account…** in red. Each item is on one line at every width.
+- On someone with a relationship, **Change relationship…** follows Pair with….
+- On your own row: only Pair with… and Change relationship… .
+- The member sees no ⋯ at all.
+- **Resend invitation** on X: toast "Invitation resent to {email}". No resend link sits beside the pill at any width; Resend lives only in the menu.
+- **Pair with…** opens the pairing dialog; pair U with A as colleagues: U leaves "No relationships yet" and appears under A with a Colleague pill.
+- **Grant** on a member, then **Revoke**: toasts name the new role; the Role column updates.
+- As the super admin, **Revoke** on the organization's only admin: toast "They're this organization's only admin · Make someone else an admin first". Nothing appears inline on the row.
+- **Remove from organization** on someone with coaching history: the remove dialog names the organization; confirming removes them from the list.
+- **Delete account…** on someone with coaching history: the dialog reads "Delete {Name}'s account" and "This deletes {Name}'s account in every organization and it can't be undone." **Cancel** closes it with no request. Confirming is refused with "{Name} has coaching history · Remove them from this organization instead", whose **Remove from organization** opens the remove dialog.
+- **Delete account…** on P (no history), on the scratch database: the row disappears and the count drops.
+
+## 7. Part 6: States (PR 3)
+
+**Pass:**
+- Block `GET /organizations/{id}/users` (DevTools request blocking) and reload: header and controls render; the panel shows "Members did not load." with **Try again**. Unblock and press it: the list fills.
+- Block `user_activity`: covered by `member_activity_manual_testing.md` 2.11.
+
+## 8. Part 7: Widths and phones (PR 3)
+
+**Pass:**
+- **1024:** all columns. **768–1023:** Last login drops; the last column truncates with the full text on hover.
+- **Below 768:** each row folds into a second line under the name: top rows "Admin · 3 hours ago · Coaches 6"; child rows "Coaching · Active now"; All people "Coached by {first} · …" or "No coach · …". The invite pill reads **Expired**. The ⋯ is always visible with a 44px target. No hairline above the first row. On a top row the chevron sits at the end of the name line and the second line runs beneath it and wraps to a second line rather than cutting off; check the coach with six or more coachees at 390 and 360.
+- **Below 640:** "Members" at 26px with icon buttons for search and filter and **+ Add** on the same row; the count under the title; the view switch full width at 44px.
+- Phone search: the field lays over the title row, 44px tall with 16px text, and focusing it doesn't zoom the page. Type, then tap elsewhere: the field closes, the text stays applied, and the search button shows a dot. Reopen: the text is still there.
+- Dark at 390: pills, dimmed rows and connector lines stay legible.
+
+## 9. Part 8: Paging (PR 4)
+
+All people pages by name in organizations over 100 people.

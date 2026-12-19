@@ -18,7 +18,7 @@ export function FoldedLine({ lead, activity, trail }: FoldedLineContent) {
     ...(trail.some ? [{ key: "trail", node: trail.val }] : []),
   ];
   return (
-    <div data-folded-line className="mt-0.5 truncate text-xs tabular-nums text-muted-foreground md:hidden">
+    <div data-folded-line className="mt-0.5 text-xs tabular-nums text-muted-foreground max-md:line-clamp-2 md:hidden">
       {parts.map(({ key, node }, index) => (
         <Fragment key={key}>
           {index > 0 && " · "}

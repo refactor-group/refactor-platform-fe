@@ -22,7 +22,7 @@ function renderButton(request: Option<AddMemberMode>) {
     organizationMembers: [],
     relationships: [],
     canAddExistingMembers: true,
-    label: "Add Member",
+    label: "Add member",
   };
   const view = render(<AddMemberButton {...props} openAddMemberDialog={request} />);
   const rerender = (next: Option<AddMemberMode>) =>
@@ -54,7 +54,7 @@ describe("AddMemberButton", () => {
 
   it("opens in create mode from the button", () => {
     renderButton(None);
-    fireEvent.click(screen.getByRole("button", { name: /Add Member/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Add member/ }));
     expect(screen.getByRole("dialog", { name: "Add member create" })).toBeInTheDocument();
   });
 });

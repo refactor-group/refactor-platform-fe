@@ -54,6 +54,7 @@ function AllPeopleRow({ entry, entries, activityOf, viewerRole, actions, onInten
           activity,
           trail: None,
         }}
+        chevronBeside={false}
       />
       <RoleCell entry={entry} />
       <ActivityCell state={activity} column={ActivityColumn.LastActive} />

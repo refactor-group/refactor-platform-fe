@@ -1,4 +1,4 @@
-import { test, expect, type Page, type Locator } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import {
   setupAuthentication,
   mockCommonApiRoutes,
@@ -7,7 +7,7 @@ import {
 
 // e2e coverage for the member role change in the row's ⋯ menu: the real Radix
 // menu interaction, the exact PUT payload it sends, the self-row omission, and
-// the last-admin 409 landing inline on the row instead of in a toast.
+// the last-admin 409 toast.
 
 const ORG_ID = 'org-1'
 const OTHER_MEMBER_ID = 'member-2'
@@ -122,19 +122,9 @@ async function mockMemberRoutes(
   return roleRequests
 }
 
-/**
- * The member row that owns `name`. Member rows repeat and share their inner
- * markup, so every row assertion below is scoped through this rather than the
- * page. The menu content itself is portalled outside the row.
- */
-function memberRow(page: Page, name: string): Locator {
-  return page.locator('div.flex.items-center.p-4').filter({ hasText: name })
-}
-
+// A person can appear more than once in By relationship; every ⋯ opens the same menu.
 async function openRowMenu(page: Page, name: string): Promise<void> {
-  await memberRow(page, name)
-    .getByRole('button', { name: `Actions for ${name}` })
-    .click()
+  await page.getByRole('button', { name: `Actions for ${name}` }).first().click()
   await expect(page.getByRole('menu')).toBeVisible()
 }
 
@@ -181,7 +171,7 @@ test.describe('Organization members — role change from the row menu (e2e)', ()
     await expect(page.getByRole('menuitem', { name: DEMOTE })).toHaveCount(0)
   })
 
-  test('a last_organization_admin 409 lands on the row', async ({ page }) => {
+  test('a last_organization_admin 409 shows our copy in a toast', async ({ page }) => {
     // Raised only when demoting the final administrator, so this must act on an
     // Admin's row via the revoke action. Driving it from a promotion would let
     // the test pass without ever exercising the path it claims to protect.
@@ -199,9 +189,8 @@ test.describe('Organization members — role change from the row menu (e2e)', ()
     await openRowMenu(page, ADMIN_NAME)
     await page.getByRole('menuitem', { name: DEMOTE }).click()
 
-    await expect(memberRow(page, ADMIN_NAME).getByRole('alert')).toHaveText(
-      LAST_ADMIN_COPY
-    )
+    await expect(page.getByText(LAST_ADMIN_COPY)).toBeVisible()
+    await expect(page.getByText(LAST_ADMIN_MESSAGE)).toHaveCount(0)
     // Proves the refusal came from a real demotion, not an arbitrary request.
     expect(roleRequests[0].body).toEqual({ role: 'User' })
     expect(roleRequests[0].url).toContain(

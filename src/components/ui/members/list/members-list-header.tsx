@@ -98,7 +98,7 @@ function WideHeader(props: HeaderLayoutProps) {
           <RoleControl {...props} phone={false} />
           <PageSearch {...props} phone={false} />
         </div>
-        {props.addMember.some && props.addMember.val("Add Member")}
+        {props.addMember.some && props.addMember.val("Add member")}
       </div>
     </div>
   );

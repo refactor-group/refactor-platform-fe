@@ -455,20 +455,20 @@ describe("MembersList menu and access", () => {
 
   it("shows Add member to admins", () => {
     renderList();
-    expect(screen.getByRole("button", { name: "Add Member" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add member" })).toBeInTheDocument();
   });
 
   it("shows Add member to a coach who isn't an admin", () => {
     auth.isACoach = true;
     vi.mocked(useCurrentUserRole).mockReturnValue(member);
     renderList();
-    expect(screen.getByRole("button", { name: "Add Member" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add member" })).toBeInTheDocument();
   });
 
   it("hides Add member from a member who coaches no one", () => {
     vi.mocked(useCurrentUserRole).mockReturnValue(member);
     renderList();
-    expect(screen.queryByRole("button", { name: "Add Member" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add member" })).toBeNull();
   });
 
   it("records whether the viewer coaches anyone", () => {
@@ -534,7 +534,7 @@ describe("MembersList on phones", () => {
   it("shortens Add member to Add and uses 44px controls", () => {
     renderList();
     expect(screen.getByRole("button", { name: "Add" })).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Add Member" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Add member" })).toBeNull();
     expect(screen.getByRole("button", { name: "Search members" })).toHaveClass("h-11", "w-11");
     expect(screen.getByRole("button", { name: "Role" })).toHaveClass("h-11", "w-11");
     expect(screen.getByRole("radiogroup", { name: "View" })).toHaveClass("w-full");
@@ -552,7 +552,7 @@ describe("MembersList on phones", () => {
   it("keeps the wide header from sm up", () => {
     stubWidth(700);
     renderList();
-    expect(screen.getByRole("button", { name: "Add Member" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add member" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Search members" })).not.toHaveClass("h-11");
   });
 });

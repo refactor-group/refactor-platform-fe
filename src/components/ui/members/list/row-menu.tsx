@@ -58,7 +58,7 @@ export function RowMenu({ entry, viewerRole, actions, onIntent }: RowMenuProps) 
           <MoreHorizontal />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-[264px] p-1.5">
+      <DropdownMenuContent align="end" className="w-[288px] p-1.5">
         {entry.invite === "expired" && (
           <RowMenuItem icon={Send} onSelect={() => void actions.resendInvite(entry)}>
             Resend invitation

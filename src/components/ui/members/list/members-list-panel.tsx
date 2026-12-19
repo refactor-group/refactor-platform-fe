@@ -9,6 +9,7 @@ import {
   MEMBER_COLUMNS,
   MEMBER_GRID_SPACING,
 } from "@/components/ui/members/list/member-columns";
+import { ROW_RULE } from "@/components/ui/members/list/member-row";
 import { MembersView } from "@/lib/members-list/view";
 import type { NoMatchCopy } from "@/lib/members-list/copy";
 import { Some } from "@/types/option";
@@ -122,7 +123,7 @@ function LoadingRows() {
   return (
     <div role="status" aria-label="Loading members">
       {[0, 1, 2, 3, 4].map((n) => (
-        <div key={n} className={cn("flex min-h-[60px] items-center border-t border-hairline", MEMBER_GRID_SPACING)}>
+        <div key={n} className={cn("flex min-h-[60px] items-center", ROW_RULE, MEMBER_GRID_SPACING)}>
           <Skeleton className="h-9 w-9 shrink-0 rounded-full" />
           <div className="min-w-0 flex-1">
             <Skeleton className="h-3 w-[100px] rounded-full" />

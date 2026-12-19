@@ -200,7 +200,7 @@ is baked into the large sizes.
 
 | Class | Size / line height | Tracking | Weight in use | Where |
 |---|---|---|---|---|
-| `text-page-title` | 32px / 1.2 | -0.01em | n/a | Defined, unused |
+| `text-page-title` | 32px / 1.2 | -0.01em | 400 | Members page title, from `sm` |
 | `text-headline` | 28px / 1.2 | -0.01em | 400 | Stepped modal step title (desktop, `leading-[1.15]`) |
 | `text-section` | 26px / 1.25 | -0.01em | 400 | "This week" heading, stepped modal step title (phone) |
 | `text-subhead` | 22px / 1.2 | -0.01em | 400 | Next session card headline (`leading-[1.12]`) |
@@ -491,6 +491,51 @@ zone field focused. While the browser's zone differs, the row and a second line 
 `rounded-lg bg-well` block: "You are in {city}" in `text-xs text-muted-foreground`, aligned
 under the label, and an underlined `text-xs` "Change in profile" link to the same page.
 
+### Members page
+
+`src/components/ui/members/list/`.
+
+One flat panel, `rounded-card border bg-card px-3 pb-1.5 pt-4`, holding a column header and
+the chosen view. Above it the title (`text-page-title`), a `text-sm tabular-nums
+text-muted-foreground` count line ("Acme · 12 of 40 people · 3 invited", a polite live region)
+with a `FilterChip` for the role, and the controls: the view's segmented control, the role
+`FilterTrigger`, a `Page` search field and Add member.
+
+- **Columns.** Each view defines its columns once (`MEMBER_COLUMNS`) as a CSS grid template
+  shared by the header and every row, with `gap-x-3.5 px-3`. All people: Person, Role, Last
+  active, Last login, Coached by, ⋯. By relationship: Person, Role, Last active,
+  Relationship, then the chevron and ⋯. Below `lg` Last login drops; below `md` only Person
+  and the actions remain. The header is `text-label font-medium text-muted-foreground`,
+  `sticky top-14` under the app header, so no ancestor may set `overflow`. All people is an
+  ARIA table on the grid; By relationship is nested lists with a hidden header and `sr-only`
+  cell labels.
+- **Rows.** Top rows are 60px with a 36px avatar, name in `text-sm font-medium` and the email
+  under it in `text-xs text-muted-foreground`; child rows are 48px with a 28px avatar and the
+  name in `text-item`. A `border-hairline` rule sits above each top row or group, none above
+  the first below `md`. Hover tints the row `bg-well` on `rounded-lg`. A row kept only for a
+  match beneath it is dimmed to 45% opacity and stays in the tree.
+- **Nesting.** Children indent 28px per level (30px from `md`) and hang on a 1px `bg-border`
+  line through the parent avatar's center. Coachees come first, then colleagues, each by name;
+  a note beside the pill reads "Also coached by Mark +2" or "Coached by Ehab".
+- **Pills.** `Pill` color pairs: **Coaching** and **Invited** `bg-fill text-ink-2`;
+  **Colleague** outlined, `border bg-card text-ink-2` with a 12px `ArrowLeftRight`;
+  **Invitation expired** (**Expired** below `md`) `bg-on-hold-fill text-on-hold-text`.
+- **Hover reveal.** The chevron and ⋯ (`text-faint`, `text-ink-2` on hover, 18px icons) show
+  on row hover or keyboard focus where the device can hover, from `md` up; below `md` and on
+  touch they always show, the ⋯ at 44px.
+- **States.** Loading: five skeleton rows shaped like top rows. List failed: `CardError`
+  "Members did not load." with Try again. No match: a centered title, a muted hint and a
+  `secondary` clear button. Activity cells: a short skeleton bar, a `text-faint` dash when
+  activity failed, or the words, "Active now" in `text-positive` with an 8px
+  `bg-positive-solid` dot.
+- **Phone fold.** Below `md` each row folds its hidden columns into a `text-xs
+  text-muted-foreground` second line under the name: "Admin · 3 hours ago · Coaches 6",
+  "Coaching · Active now", wrapping to at most two lines. A top row's chevron moves to the end of the name line so the
+  second line runs beneath it. Below `sm` the title is 26px, search and filter are 44px icon
+  buttons beside "+ Add", the count sits under the title and the view switch spans the width
+  at 44px.
+- **Paging.** All people pages by name in organizations over 100 people.
+
 ---
 
 ## Surfaces
@@ -544,6 +589,10 @@ limits it to one per screen.
   the grid's minimum height, below the first row of days; `text-sm text-foreground` message and a
   `link` button, the only part that takes clicks. On phones it sits in the agenda's flow as a
   `rounded-xl bg-well` box, flat.
+- **Row menu** (`members/list/row-menu.tsx`): a 288px DropdownMenu with `p-1.5`. Rows are
+  36px, `rounded-input px-2.5 text-item`, a 16px `text-muted-foreground` icon then the label,
+  focus `bg-well`. A `bg-hairline` separator sets off the destructive rows; Delete account is
+  `text-destructive` with a `bg-destructive/10` focus.
 - **Inverse tooltips** (hand-built): the session-dot tooltip
   (`open-session/session-dot-strip.tsx`, `rounded-full bg-inverse px-2.5 py-1 text-pill`) and
   the month-grid tooltip (`new-session/month-grid.tsx`, `rounded-[10px] bg-inverse
@@ -716,7 +765,7 @@ Recorded so the next change can settle each one; the code is current.
 - The avatar menu is 268px (`user-menu.tsx`); the Phase 1 plan says 260.
 - Error toasts use `destructive`, as the Phase 1 plan decided, not the `error` token.
 - Defined but unused: `brand-month`, `error-border`, `chart-1` to `chart-5`,
-  `text-page-title`, `font-sans` (`--font-sans` undefined).
+  `font-sans` (`--font-sans` undefined).
 - The Phase 1 plan had the avatar palette function return the neutral pair in dark mode;
   the code always returns the tone and the CSS remaps it.
 - The plan merged ghost into tertiary; the code keeps both (tertiary bare, ghost
@@ -765,9 +814,8 @@ proposal, not the authority; where it differs from the code, the code is what sh
   with a 4px dot.
 - **Dashboard:** the Today's Briefing panel ships with the next session and goals cards;
   Your tasks, Prep this week, Member updates and the Work-through modal are not built.
-- **Session glance** (read-only stepped modal from a past card), **session requests** and
-  the **Members page** redesign: not built.
+- **Session glance** (read-only stepped modal from a past card) and **session requests**:
+  not built.
 - **Search grouped by person:** code groups by kind, Sessions first.
 - **`brand-month` dots** for the selected month in the session scrubber: token exists,
   unused.
-- **`text-page-title`** for page titles: defined, unused.
