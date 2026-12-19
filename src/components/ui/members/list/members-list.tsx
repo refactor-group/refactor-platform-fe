@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AddMemberButton } from "@/components/ui/members/add-member-button";
+import { AddMemberButton, AddMemberDialogHost, useAddMemberDialog } from "@/components/ui/members/add-member-button";
 import { activityCellState } from "@/components/ui/members/list/activity-cell";
 import { AllPeopleView, type MemberRowContext } from "@/components/ui/members/list/all-people-view";
 import { MemberDialogs } from "@/components/ui/members/list/member-dialogs";
@@ -77,6 +77,8 @@ export function MembersList({
   const [intent, setIntent] = useState<Option<MemberIntent>>(None);
   const [collapsed, setCollapsed] = useState<ReadonlySet<Id>>(new Set());
 
+  const canAddMembers = isACoach || isAdminOrSuperAdmin(viewerRole);
+  const addMemberDialog = useAddMemberDialog(openAddMemberDialog, onAddMemberDialogClose);
   const actions = useMemberActions(currentOrganizationId, onRefresh, (next) => setIntent(Some(next)));
   useActivityFailureToast(activity);
 
@@ -145,19 +147,9 @@ export function MembersList({
         query={query}
         onQueryChange={setQuery}
         addMember={
-          isACoach || isAdminOrSuperAdmin(viewerRole)
+          canAddMembers
             ? Some((label: string, narrowLabel: Option<string>) => (
-                <AddMemberButton
-                  label={label}
-                  narrowLabel={narrowLabel}
-                  onMemberAdded={onRefresh}
-                  openAddMemberDialog={openAddMemberDialog}
-                  onDialogClose={onAddMemberDialogClose}
-                  currentUserRoleState={viewerRole}
-                  organizationMembers={sortUsersAlphabetically(users, userSession.id)}
-                  relationships={relationships}
-                  canAddExistingMembers={canAddExistingMembers(userSession.roles)}
-                />
+                <AddMemberButton label={label} narrowLabel={narrowLabel} onClick={addMemberDialog.openFromButton} />
               ))
             : None
         }
@@ -186,6 +178,16 @@ export function MembersList({
         actions={actions}
         onRefresh={onRefresh}
       />
+      {canAddMembers && (
+        <AddMemberDialogHost
+          state={addMemberDialog}
+          onMemberAdded={onRefresh}
+          currentUserRoleState={viewerRole}
+          organizationMembers={sortUsersAlphabetically(users, userSession.id)}
+          relationships={relationships}
+          canAddExistingMembers={canAddExistingMembers(userSession.roles)}
+        />
+      )}
     </div>
   );
 }

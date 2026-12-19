@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import type { ReactNode } from 'react';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { isAdminOrSuperAdmin, Role } from '@/types/user';
 import type { UserRoleState } from '@/types/user';
 import { shouldDenyMembersPageAccess } from '@/app/organizations/[id]/members/access-control';
@@ -349,8 +349,9 @@ describe('MembersPage - page-level error rendering', () => {
     view.rerender(<MembersPage params={resolvedParams('org-1')} />);
     expect(listProps.last?.openAddMemberDialog).toEqual(Some(AddMemberMode.Existing));
 
-    (listProps.last?.onAddMemberDialogClose as () => void)();
+    act(() => (listProps.last?.onAddMemberDialogClose as () => void)());
     expect(replace).toHaveBeenCalledWith('/organizations/org-1/members', { scroll: false });
+    expect(listProps.last?.openAddMemberDialog).toEqual(None);
   });
 
   it('opens Add member in create mode for ?addMember=true', () => {

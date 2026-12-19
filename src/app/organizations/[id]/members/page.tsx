@@ -40,8 +40,9 @@ export default function MembersPage({
     const mode = addMemberModeOf(addMemberParam);
     if (mode.some) setOpenAddMemberDialog(mode);
   }
-  // Drop the query once the dialog closes, so the same link opens it again.
+  // Drop the request and the query once the dialog closes, so only a new link opens it again.
   const handleAddMemberDialogClose = () => {
+    setOpenAddMemberDialog(None);
     if (addMemberParam) router.replace(pathname, { scroll: false });
   };
 

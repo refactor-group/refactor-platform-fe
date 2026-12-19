@@ -46,12 +46,16 @@ export const useUiPreferencesStore = <T,>(
   selector: (store: UiPreferencesStore) => T
 ): T => useStore(useUiPreferencesStoreApi(), selector);
 
+const noopUnsubscribe = () => {};
+
 /** Whether the stored preferences have loaded; false on the server and during hydration. */
 export const useUiPreferencesHydrated = (): boolean => {
   const store = useUiPreferencesStoreApi();
+  // Without storage (blocked site data) zustand's persist leaves no persist API: nothing to load.
+  const persist: UiPreferencesStoreApi["persist"] | undefined = store.persist;
   const subscribe = useCallback(
-    (onChange: () => void) => store.persist.onFinishHydration(onChange),
-    [store]
+    (onChange: () => void) => (persist ? persist.onFinishHydration(onChange) : noopUnsubscribe),
+    [persist]
   );
-  return useSyncExternalStore(subscribe, () => store.persist.hasHydrated(), () => false);
+  return useSyncExternalStore(subscribe, () => (persist ? persist.hasHydrated() : true), () => false);
 };

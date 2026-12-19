@@ -1,6 +1,10 @@
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
-import { AddMemberButton } from "@/components/ui/members/add-member-button";
+import {
+  AddMemberButton,
+  AddMemberDialogHost,
+  useAddMemberDialog,
+} from "@/components/ui/members/add-member-button";
 import { AddMemberMode } from "@/lib/add-member-dialog-model";
 import { None, Some, type Option } from "@/types/option";
 import { Role } from "@/types/user";
@@ -13,21 +17,28 @@ vi.mock("@/components/ui/members/add-member-dialog", () => ({
   ),
 }));
 
+function AddMember({ request, onDialogClose }: { request: Option<AddMemberMode>; onDialogClose: () => void }) {
+  const state = useAddMemberDialog(request, onDialogClose);
+  return (
+    <>
+      <AddMemberButton label="Add member" narrowLabel={None} onClick={state.openFromButton} />
+      <AddMemberDialogHost
+        state={state}
+        onMemberAdded={vi.fn()}
+        currentUserRoleState={{ status: "success", role: Role.Admin, hasAccess: true }}
+        organizationMembers={[]}
+        relationships={[]}
+        canAddExistingMembers
+      />
+    </>
+  );
+}
+
 function renderButton(request: Option<AddMemberMode>) {
   const onDialogClose = vi.fn();
-  const props = {
-    onMemberAdded: vi.fn(),
-    onDialogClose,
-    currentUserRoleState: { status: "success", role: Role.Admin, hasAccess: true } as const,
-    organizationMembers: [],
-    relationships: [],
-    canAddExistingMembers: true,
-    label: "Add member",
-    narrowLabel: None,
-  };
-  const view = render(<AddMemberButton {...props} openAddMemberDialog={request} />);
+  const view = render(<AddMember request={request} onDialogClose={onDialogClose} />);
   const rerender = (next: Option<AddMemberMode>) =>
-    view.rerender(<AddMemberButton {...props} openAddMemberDialog={next} />);
+    view.rerender(<AddMember request={next} onDialogClose={onDialogClose} />);
   return { onDialogClose, rerender };
 }
 
@@ -60,18 +71,7 @@ describe("AddMemberButton", () => {
   });
 
   it("turns into a 44px plus named by the narrow label below 380px", () => {
-    render(
-      <AddMemberButton
-        onMemberAdded={vi.fn()}
-        openAddMemberDialog={None}
-        onDialogClose={vi.fn()}
-        currentUserRoleState={{ status: "success", role: Role.Admin, hasAccess: true }}
-        relationships={[]}
-        canAddExistingMembers
-        label="Add"
-        narrowLabel={Some("Add member")}
-      />
-    );
+    render(<AddMemberButton label="Add" narrowLabel={Some("Add member")} onClick={vi.fn()} />);
     expect(screen.getByText("Add")).toHaveClass("max-[379px]:hidden");
     expect(screen.getByText("Add member")).toHaveClass("sr-only", "hidden", "max-[379px]:inline");
     expect(screen.getByRole("button")).toHaveClass("max-[379px]:h-11", "max-[379px]:w-11");
