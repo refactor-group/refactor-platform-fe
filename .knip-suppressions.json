@@ -648,11 +648,6 @@
         "ACTIVE_NOW_WITHIN": {}
       }
     },
-    "src/lib/members-list/filter.ts": {
-      "types": {
-        "FilteredGroup": {}
-      }
-    },
     "src/lib/person-activity.ts": {
       "exports": {
         "ACTIVE_DAYS": {}
@@ -685,14 +680,6 @@
       },
       "types": {
         "OrganizationStateStoreApi": {}
-      }
-    },
-    "src/lib/providers/ui-preferences-state-store-provider.tsx": {
-      "exports": {
-        "UiPreferencesStoreContext": {}
-      },
-      "types": {
-        "UiPreferencesStoreApi": {}
       }
     },
     "src/lib/providers/your-tasks-dialog-store-provider.tsx": {
@@ -772,11 +759,6 @@
       "exports": {
         "PAST_SESSION_THRESHOLD_MINUTES": {},
         "UNDERWAY_THRESHOLD_MINUTES": {}
-      }
-    },
-    "src/lib/utils/user-roles.ts": {
-      "types": {
-        "DisplayRole": {}
       }
     },
     "src/lib/your-tasks-dialog-model.ts": {
