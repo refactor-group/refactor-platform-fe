@@ -1,35 +1,16 @@
 "use client";
 
-import {
-  forwardRef,
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type FocusEvent,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Command as CommandPrimitive } from "cmdk";
-import {
-  ChevronDown,
-  Search,
-  X,
-} from "lucide-react";
+import { ChevronDown } from "lucide-react";
 
 import { cn } from "@/components/lib/utils";
 import { PersonAvatar } from "@/components/ui/avatar";
-import { Button } from "@/components/ui/button";
 import { Chip } from "@/components/ui/chip";
 import { CommandItem, CommandList } from "@/components/ui/command";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Spinner } from "@/components/ui/spinner";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
 import type { MenuPerson } from "@/components/ui/open-session/types";
 import {
   SearchPeopleStrip,
@@ -45,12 +26,23 @@ import {
   SearchResultGroup,
 } from "@/components/ui/search/search-result-group";
 import { SearchResultRow } from "@/components/ui/search/search-result-row";
+import {
+  SearchField,
+  SearchFieldPlace,
+  type SearchFieldHandle,
+} from "@/components/ui/search/search-field";
 import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
 import { useSearch, type SearchFilters, type SearchState } from "@/lib/api/search";
 import { otherParticipant } from "@/lib/people";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { useCoachingRelationshipStateStore } from "@/lib/providers/coaching-relationship-state-store-provider";
 import { useOrganizationStateStore } from "@/lib/providers/organization-state-store-provider";
+import {
+  COLLAPSED,
+  collapseTo,
+  openField,
+  type SearchFieldState,
+} from "@/lib/search-field-state";
 import { prefersReducedMotion } from "@/lib/utils/motion";
 import { searchHitHref } from "@/lib/utils/search-hit-href";
 import {
@@ -197,33 +189,6 @@ const DIRECTORY_FILTERS: SearchFilters = { types: [...DIRECTORY_TYPES] };
 /** Rows shown per person before the band's count becomes an expander. */
 export const PERSON_GROUP_ROW_CAP = 5;
 
-type FieldState =
-  | { kind: "collapsed"; returnFocus: boolean }
-  | { kind: "collapsing"; returnFocus: boolean }
-  | { kind: "expanded"; resultsOpen: boolean };
-
-const COLLAPSED: FieldState = { kind: "collapsed", returnFocus: false };
-const EXPANDED: FieldState = { kind: "expanded", resultsOpen: true };
-
-// Slightly longer than the width transition, in case transitionend never fires.
-const COLLAPSE_FALLBACK_MS = 260;
-
-// From md up the field is an inline pill; below it, an overlay across the header.
-const isInlineField = (): boolean =>
-  typeof window.matchMedia === "function" && window.matchMedia("(min-width: 768px)").matches;
-
-// The width animation only runs on the inline pill, and not under reduced motion.
-const canAnimateCollapse = (): boolean =>
-  isInlineField() && !prefersReducedMotion();
-
-const collapseTo = (returnFocus: boolean): FieldState => ({
-  kind: canAnimateCollapse() ? "collapsing" : "collapsed",
-  returnFocus,
-});
-
-const finishCollapse = (current: FieldState): FieldState =>
-  current.kind === "collapsing" ? { kind: "collapsed", returnFocus: current.returnFocus } : current;
-
 interface GlobalSearchProps {
   className?: string;
 }
@@ -234,21 +199,20 @@ interface GlobalSearchProps {
  * suggestions and transcripts, with grouped results beneath. Admins can
  * switch it to search people and organizations instead. Cmd/Ctrl+K or "/" opens it from outside a text input.
  */
-export function GlobalSearch({ className }: GlobalSearchProps) {
+export function GlobalSearch({ className = "" }: GlobalSearchProps) {
   const router = useRouter();
   const setCurrentCoachingRelationshipId = useCoachingRelationshipStateStore(
     (state) => state.setCurrentCoachingRelationshipId
   );
   const [query, setQuery] = useState("");
-  const [field, setField] = useState<FieldState>(COLLAPSED);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-  const rootRef = useRef<HTMLDivElement>(null);
+  const [field, setField] = useState<SearchFieldState>(COLLAPSED);
+  const [resultsOpen, setResultsOpen] = useState(true);
+  const fieldRef = useRef<SearchFieldHandle>(null);
+  const expanded = field.kind === "expanded";
   const [pickedScope, setPickedScope] = useState(SearchScope.Content);
-  // Each opening starts on content, one that interrupts the collapse included.
-  if (field.kind !== "expanded" && pickedScope !== SearchScope.Content) {
-    setPickedScope(SearchScope.Content);
-  }
+  // Each opening starts on content with results open, one that interrupts the collapse included.
+  if (!expanded && pickedScope !== SearchScope.Content) setPickedScope(SearchScope.Content);
+  if (!expanded && !resultsOpen) setResultsOpen(true);
   const roles = useAuthStore((store) => store.userSession?.roles);
   const canPickScope = canSearchPeople(roles ?? []);
   const scope = canPickScope ? pickedScope : SearchScope.Content;
@@ -265,73 +229,18 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
     field.kind === "collapsed" ? null : currentOrganizationId
   );
 
-  const expanded = field.kind === "expanded";
-  const collapsing = field.kind === "collapsing";
-
-  useEffect(() => {
-    if (expanded) inputRef.current?.focus();
-  }, [expanded]);
-
-  useEffect(() => {
-    if (field.kind === "collapsed" && field.returnFocus) buttonRef.current?.focus();
-  }, [field]);
-
-  useEffect(() => {
-    if (!collapsing) return;
-    const timer = setTimeout(() => setField(finishCollapse), COLLAPSE_FALLBACK_MS);
-    return () => clearTimeout(timer);
-  }, [collapsing]);
-
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const isShortcut =
         (event.key === "k" && (event.metaKey || event.ctrlKey)) || event.key === "/";
       if (!isShortcut || isTypingTarget(event.target)) return;
       event.preventDefault();
-      setField((current) => (current.kind === "expanded" ? current : EXPANDED));
-      inputRef.current?.focus();
+      setField((current) => (current.kind === "expanded" ? current : openField()));
+      fieldRef.current?.focus();
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, []);
-
-  const setResultsOpen = (resultsOpen: boolean) =>
-    setField({ kind: "expanded", resultsOpen });
-
-  const clearQuery = () => {
-    setQuery("");
-    inputRef.current?.focus();
-  };
-
-  const handleEscape = () => {
-    if (query) clearQuery();
-    else setField(collapseTo(true));
-  };
-
-  const handleBlur = useCallback(
-    (event: FocusEvent<HTMLDivElement>) => {
-      if (rootRef.current?.contains(event.relatedTarget)) return;
-      setField((current) => {
-        switch (current.kind) {
-          case "collapsed":
-            return current;
-          // Focus went elsewhere, so don't pull it back when the collapse finishes.
-          case "collapsing":
-            return { ...current, returnFocus: false };
-          // The inline pill keeps showing the query; the overlay would hide the header.
-          case "expanded":
-            return query && isInlineField()
-              ? { kind: "expanded", resultsOpen: false }
-              : collapseTo(false);
-          default: {
-            const _exhaustive: never = current;
-            throw new Error(`Unhandled search field state: ${_exhaustive}`);
-          }
-        }
-      });
-    },
-    [query]
-  );
 
   const handleSelect = useCallback(
     (hit: SearchHit) => {
@@ -353,79 +262,36 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
 
   const searchable = isSearchableQuery(query);
   // An admin picks the scope before typing, so their dropdown opens with the field.
-  const showDropdown = expanded && field.resultsOpen && (searchable || canPickScope);
+  const showDropdown = expanded && resultsOpen && (searchable || canPickScope);
 
   return (
-    <div
-      ref={rootRef}
-      className={cn(
-        "flex w-9 shrink-0 justify-end transition-[width] duration-200 motion-reduce:transition-none md:relative",
-        // The pill gives up width before the rest of the header row overflows.
-        expanded && "md:w-[340px] md:min-w-[160px] md:shrink",
-        // ease-spring front-loads the shrink so much that collapsing reads as a snap.
-        collapsing ? "overflow-hidden ease-in-out" : "ease-spring",
-        className
-      )}
-      onBlur={handleBlur}
-      onTransitionEnd={(event) => {
-        if (event.propertyName === "width" && event.target === event.currentTarget) {
-          setField(finishCollapse);
-        }
+    <SearchField
+      ref={fieldRef}
+      query={query}
+      onQueryChange={(value) => {
+        setQuery(value);
+        setResultsOpen(true);
       }}
-    >
-      {field.kind !== "collapsed" ? (
+      state={field}
+      onStateChange={setField}
+      buttonLabel="Open search"
+      tooltip={
+        <>
+          Search
+          <span className="text-tiny text-muted-foreground">⌘K</span>
+        </>
+      }
+      placeholder={scope === SearchScope.People ? "Search people" : "Search"}
+      place={SearchFieldPlace.Header}
+      renderRoot={({ className: rootClassName, onKeyDown, children }) => (
         <CommandPrimitive
           shouldFilter={false}
           loop
           label="Search"
-          // Below md the expanded field overlays the header row instead of squeezing it.
-          className="absolute inset-0 z-10 flex items-center bg-background px-4 md:static md:block md:w-full md:bg-transparent md:px-0"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              handleEscape();
-            }
-          }}
+          className={rootClassName}
+          onKeyDown={onKeyDown}
         >
-          <div className="relative flex w-full min-w-0 items-center">
-            <Search
-              className="pointer-events-none absolute left-3 h-4 w-4 text-muted-foreground/60"
-              aria-hidden
-            />
-            <CommandPrimitive.Input
-              ref={inputRef}
-              value={query}
-              onValueChange={(value) => {
-                setQuery(value);
-                setResultsOpen(true);
-              }}
-              onFocus={() => setResultsOpen(true)}
-              onClick={() => collapsing && setField(EXPANDED)}
-              tabIndex={collapsing ? -1 : undefined}
-              placeholder={scope === SearchScope.People ? "Search people" : "Search"}
-              className={cn(
-                "h-9 w-full min-w-0 rounded-full border-0 bg-fill pl-9 text-item transition-colors duration-150 hover:bg-fill-hover focus:bg-card",
-                "placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-border",
-                query ? "pr-9" : "pr-3"
-              )}
-            />
-            {query && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
-                aria-label="Clear search"
-                // Safari doesn't focus a tapped button, so the input's blur would
-                // close the overlay before this click lands.
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={clearQuery}
-                onKeyDown={keepEnterOnButton}
-                className="absolute right-1 h-7 w-7 rounded-full text-muted-foreground/60 hover:bg-fill-hover hover:text-foreground"
-              >
-                <X className="h-3.5 w-3.5" />
-              </Button>
-            )}
-          </div>
+          {children}
 
           {showDropdown && (
             <div
@@ -467,42 +333,16 @@ export function GlobalSearch({ className }: GlobalSearchProps) {
             </div>
           )}
         </CommandPrimitive>
-      ) : (
-        <OpenSearchButton
-          ref={buttonRef}
-          onClick={() => setField(EXPANDED)}
-        />
       )}
-    </div>
+      renderInput={(input) => <CommandPrimitive.Input {...input} />}
+      clearButtonKeyDown={Some(keepEnterOnButton)}
+      onInputFocus={() => setResultsOpen(true)}
+      onBlurOutside={(closeResults) => closeResults && setResultsOpen(false)}
+      queryDot={false}
+      className={className}
+    />
   );
 }
-
-const OpenSearchButton = forwardRef<HTMLButtonElement, { onClick: () => void }>(
-  function OpenSearchButton({ onClick }, ref) {
-    return (
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              ref={ref}
-              type="button"
-              variant="secondary"
-              size="icon-sm"
-              aria-label="Open search"
-              onClick={onClick}
-            >
-              <Search />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent className="flex items-center gap-2">
-            Search
-            <span className="text-tiny text-muted-foreground">⌘K</span>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-    );
-  }
-);
 
 interface SearchResultsProps {
   state: SearchState;
