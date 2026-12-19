@@ -70,11 +70,6 @@
         "@types/react-syntax-highlighter": {}
       }
     },
-    "src/components/hooks/use-mobile.tsx": {
-      "files": {
-        "src/components/hooks/use-mobile.tsx": {}
-      }
-    },
     "src/components/kibo/ui/field.tsx": {
       "exports": {
         "FieldSeparator": {}
@@ -127,11 +122,6 @@
     "src/components/ui/card.tsx": {
       "exports": {
         "CardFooter": {}
-      }
-    },
-    "src/components/ui/checkbox.tsx": {
-      "files": {
-        "src/components/ui/checkbox.tsx": {}
       }
     },
     "src/components/ui/coaching-sessions/action-card-compact.tsx": {
@@ -376,11 +366,6 @@
         "useHeadingState": {}
       }
     },
-    "src/components/ui/tiptap-ui/heading-button/index.tsx": {
-      "files": {
-        "src/components/ui/tiptap-ui/heading-button/index.tsx": {}
-      }
-    },
     "src/components/ui/tiptap-ui/heading-dropdown-menu/heading-dropdown-menu.tsx": {
       "duplicates": {
         "HeadingDropdownMenu|default": {}
@@ -439,11 +424,6 @@
     "src/components/ui/tiptap-ui/link-popover/use-link-positioning.ts": {
       "exports": {
         "getLinkPositionInEditor": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/list-button/index.tsx": {
-      "files": {
-        "src/components/ui/tiptap-ui/list-button/index.tsx": {}
       }
     },
     "src/components/ui/tiptap-ui/list-button/list-button.tsx": {
@@ -774,11 +754,6 @@
     "src/site.config.ts": {
       "types": {
         "SiteConfig": {}
-      }
-    },
-    "src/styles/styles.scss": {
-      "files": {
-        "src/styles/styles.scss": {}
       }
     },
     "src/types/action.ts": {
