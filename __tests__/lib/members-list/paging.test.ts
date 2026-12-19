@@ -27,6 +27,13 @@ describe("pageMembers", () => {
     expect(pageMembers(some, 240, 0).kind).toBe("all");
   });
 
+  it("shows everyone when only the pinned row takes a large result past 50", () => {
+    const some = rows("jim").slice(0, 51);
+    const result = pageMembers(some, 240, 0);
+    expect(result.kind).toBe("all");
+    expect(result.rows).toHaveLength(51);
+  });
+
   it("pins the signed-in person above page one, outside the name ranges", () => {
     const result = pageMembers(rows("jim"), 240, 0);
     if (result.kind !== "paged") throw new Error("expected pages");
