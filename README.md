@@ -85,6 +85,18 @@ npm run test:e2e:ui
 npm run test:all
 ```
 
+#### Dead Code
+
+CI runs [knip](https://knip.dev) for unused files, exports and dependencies. Issues that predate it are listed in `.knip-suppressions.json`; anything new fails the build.
+
+```bash
+# Check for new dead code
+npm run knip
+
+# After removing dead code that the baseline lists, drop its stale entries
+npm run knip:baseline
+```
+
 ### Running Tests Step-by-Step
 
 #### 1. Unit & Integration Tests (Fastest)
