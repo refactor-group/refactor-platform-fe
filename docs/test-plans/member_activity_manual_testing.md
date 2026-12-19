@@ -57,3 +57,6 @@ rows if the seed lacks them:
 | 2.10 | Sign in as the plain member and open Members if reachable | No activity lines, and no `user_activity` request in Network |
 | 2.11 | Stop the backend's activity route (or point at a backend without rs#593) and reload as admin | Members still load with no activity lines and no error toast |
 | 2.12 | Dark theme and a phone width (390 px) | The line stays readable and wraps under the email without overlapping the ⋯ menu |
+| 2.13 | With Members open, switch the display zone: answer the "You seem to be on …" prompt, or pick the other zone in Show times in | Every line stays exactly the same, and the page doesn't reload or flash |
+| 2.14 | At the same moment, open Members in a second browser whose OS zone is far away (for example Asia/Tokyo) | Its lines match the first browser's exactly |
+| 2.15 | Change your profile time zone in Settings, then go back to Members | The lines are unchanged |
