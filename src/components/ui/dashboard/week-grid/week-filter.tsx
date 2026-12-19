@@ -1,9 +1,9 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
-import { Check, ChevronDown, ListFilter } from "lucide-react";
+import { Check } from "lucide-react";
 import { cn } from "@/components/lib/utils";
-import { Button } from "@/components/ui/button";
+import { FilterTrigger, FilterTriggerSize } from "@/components/ui/filter-trigger";
 import { PersonSearchField, PersonSearchSize } from "@/components/ui/person-search";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -43,19 +43,7 @@ export function WeekFilter({ people, grouped, selected, onSelect, onClear, onOpe
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger asChild>
-        {/* Below lg an icon, with a dot when someone is picked; the label stays for screen readers. */}
-        <Button
-          variant="secondary"
-          size="sm"
-          className="relative w-9 max-w-[240px] px-0 text-[13px] lg:w-auto lg:px-3.5"
-        >
-          <ListFilter aria-hidden />
-          <span className="sr-only truncate lg:not-sr-only">{filterLabel(selected)}</span>
-          <ChevronDown aria-hidden className="hidden text-faint lg:block" />
-          {selected.some && (
-            <span aria-hidden className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-brand lg:hidden" />
-          )}
-        </Button>
+        <FilterTrigger label={filterLabel(selected)} active={selected.some} size={FilterTriggerSize.Default} />
       </PopoverTrigger>
       <PopoverContent align="start" sideOffset={6} className="w-[280px] p-1.5">
         <PersonSearchField query={query} onQueryChange={setQuery} size={PersonSearchSize.Compact} />

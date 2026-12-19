@@ -322,6 +322,11 @@ ring `ring-2 ring-ring ring-offset-2`, disabled `opacity-50`.
 The "Schedule session" button (`dashboard/week-grid/week-panel-header.tsx`) overrides its
 fill to `bg-brand`, so in dark mode it is `#7b7ff0` rather than the `primary` `#5b5fe8`.
 
+The week grid's person filter opens from **`FilterTrigger`** (`filter-trigger.tsx`): a
+`secondary` `sm` button with `ListFilter`, the label and a `text-faint` chevron from `lg` up;
+below `lg` a 36px icon with the label `sr-only` and an 8px `bg-brand` dot while a filter is
+set. `Phone` is a 44px icon with no chevron.
+
 ### Chips and pills
 
 `src/components/ui/chip.tsx`, `pill.tsx`, `count-pill.tsx`, `badge.tsx`,
@@ -342,6 +347,32 @@ fill to `bg-brand`, so in dark mode it is `#7b7ff0` rather than the `primary` `#
   shows. Resting `bg-fill hover:bg-fill-hover`; `bg-brand-tint text-brand-strong` while its
   menu is open or the device override is active. Below `modal` the hit area is 44px tall
   around the drawn chip.
+
+### Segmented control
+
+`src/components/ui/segmented-control.tsx`.
+
+A track `inline-flex rounded-full bg-fill p-0.5` of pill segments, `font-medium
+text-muted-foreground`, checked `bg-background text-foreground shadow-sm`, hover
+`text-foreground`, focus ring `ring-2 ring-ring`. `Xs` is 22px `px-2 text-pill`; `Sm` 32px
+`px-3.5 text-[13px]` for pages; `Lg` 44px `px-4 text-[13px]` for phones, where `fullWidth`
+stretches the track and splits it evenly. `SegmentedControl` is a Radix radiogroup: the
+arrow keys move the selection and wrap. The avatar menu's Appearance row shares the `Xs`
+classes (`segmentClasses`) but keeps menu radio items, so the menu's own arrow keys still work.
+
+### Search fields
+
+`src/components/ui/search/search-field.tsx`.
+
+One component for the header search and page searches. At rest a 36px `secondary` icon
+button. Open, from `md` up, it is a 36px `bg-fill` pill that turns `bg-card` with a 1px
+`ring-border` when focused; `Header` is 340px and `Page` 280px, both giving way to 160px
+before their row overflows. The width animates over 200ms with `ease-spring` (`ease-in-out`
+when collapsing), not at all under reduced motion. A query shows a clear button. Escape
+clears the query, then collapses the field and returns focus to the button. On blur an
+inline pill holding a query stays open; otherwise it collapses. Below `md` the field is an
+overlay across its row; `Page` is 44px with 16px text so iOS doesn't zoom. A field that hides
+a query when collapsed can mark its button with a 6px `bg-brand` dot.
 
 ### Time zone label
 
