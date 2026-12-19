@@ -444,6 +444,85 @@ describe("MembersList view", () => {
   });
 });
 
+/** Self ("Jim Hodapp") plus others: 50 each under A to D, then the rest under E. */
+function organizationOf(size: number): User[] {
+  const others = Array.from({ length: size - 1 }, (_, n) => {
+    const letter = "ABCDE"[Math.min(Math.floor(n / 50), 4)];
+    const id = `${letter}${String(n % 50).padStart(3, "0")}`;
+    return person(id, id, "Person");
+  });
+  return [person("jim", "Jim", "Hodapp", { admin: true }), ...others];
+}
+
+describe("MembersList, paged by name", () => {
+  const pages = () => screen.queryByRole("navigation", { name: "Pages" });
+  const range = (text: string) => within(pages()!).getByText(text);
+  const renderLarge = () => renderList({ users: organizationOf(240), relationships: [] });
+
+  async function toPageB() {
+    await user().click(screen.getByRole("button", { name: "Page B" }));
+    range("52–101 of 240 people");
+  }
+
+  it("pages All people only, with self pinned above page one", async () => {
+    renderLarge();
+    expect(pages()).toBeNull();
+    await showAllPeople();
+    range("1–51 of 240 people");
+    expect(rowNames()).toHaveLength(51);
+    expect(rowNames().slice(0, 2)).toEqual(["Jim Hodapp", "A000 Person"]);
+  });
+
+  it("shows the next name range", async () => {
+    renderLarge();
+    await showAllPeople();
+    await toPageB();
+    expect(rowNames()).toHaveLength(50);
+    expect(rowNames()[0]).toBe("B000 Person");
+  });
+
+  it("hides the pager when a search leaves 50 or fewer", async () => {
+    renderLarge();
+    await showAllPeople();
+    await search("B0");
+    expect(rowNames()).toHaveLength(50);
+    expect(pages()).toBeNull();
+  });
+
+  it("starts over on page one when the search changes", async () => {
+    renderLarge();
+    await showAllPeople();
+    await toPageB();
+    await search("Person");
+    range("1–50 of 239 people");
+  });
+
+  it("starts over on page one when the role changes", async () => {
+    renderLarge();
+    await showAllPeople();
+    await toPageB();
+    await chooseRole("Members");
+    range("1–50 of 239 people");
+  });
+
+  it("starts over on page one when the view changes", async () => {
+    renderLarge();
+    await showAllPeople();
+    await toPageB();
+    await user().click(screen.getByRole("radio", { name: "By relationship" }));
+    expect(pages()).toBeNull();
+    await showAllPeople();
+    range("1–51 of 240 people");
+  });
+
+  it("never pages an organization of 100", async () => {
+    renderList({ users: organizationOf(100), relationships: [] });
+    await showAllPeople();
+    expect(rowNames()).toHaveLength(100);
+    expect(pages()).toBeNull();
+  });
+});
+
 describe("MembersList menu and access", () => {
   it("opens the Remove and Delete dialogs from a row's menu", async () => {
     renderList();
