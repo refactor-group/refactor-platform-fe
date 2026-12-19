@@ -176,7 +176,7 @@ nowhere else.
 - **One component:** `InfoButton` in `components/ui/info-button.tsx`, used by `RadioCardItem` and
   by field labels.
 
-Examples: the role cards in Pair with…, Add member and Change relationship…; Time zone in Add member.
+Examples: the role cards in Pair with other member, Add member and Change relationship type; Time zone in Add member.
 
 ### Chips (Target)
 

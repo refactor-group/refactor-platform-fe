@@ -168,27 +168,6 @@ function hasRole(userId: Id, role: RelationshipRole) {
   };
 }
 
-/**
- * Checks if a user coaches anyone in the provided relationships. Describes the
- * relationships; for what the signed-in user may do, read `viewer`.
- */
-export function isUserCoach(userId: Id, relationships: CoachingRelationshipWithUserNames[]): boolean {
-  return relationships.some(hasRole(userId, RelationshipRole.Coach));
-}
-
-/** Checks if anyone coaches the user in the provided relationships. */
-export function isUserCoachee(userId: Id, relationships: CoachingRelationshipWithUserNames[]): boolean {
-  return relationships.some(hasRole(userId, RelationshipRole.Coachee));
-}
-
-/** The user's colleague relationships. */
-export function getColleagueRelationships(
-  userId: Id,
-  relationships: CoachingRelationshipWithUserNames[]
-): CoachingRelationshipWithUserNames[] {
-  return relationships.filter(hasRole(userId, RelationshipRole.Colleague));
-}
-
 export function getRelationshipsAsCoach(
   userId: Id,
   relationships: CoachingRelationshipWithUserNames[]

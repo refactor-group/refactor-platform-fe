@@ -32,7 +32,7 @@ async function login(page: Page, email: string, password = PASSWORD) {
 
 async function openMembers(page: Page, organizationId: string) {
   await page.goto(`/organizations/${organizationId}/members`);
-  await page.click('button:has-text("Add Member")');
+  await page.click('button:has-text("Add member")');
   await expect(page.getByRole("heading", { name: "Add member", exact: true })).toBeVisible();
 }
 
@@ -80,7 +80,7 @@ test("@single-org a plain member cannot reach the members page at all", async ({
   await page.goto(`/organizations/${ORG.refactorGroup}/members`);
 
   // Access control denies the page outright, so there is no dialog to gate.
-  await expect(page.getByRole("button", { name: "Add Member" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Add member" })).toHaveCount(0);
 });
 
 // ── Choice shown: super admin ───────────────────────────────────────────────────
