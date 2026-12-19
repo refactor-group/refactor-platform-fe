@@ -12,20 +12,10 @@ import {
 import { useRouter } from "next/navigation";
 import { Command as CommandPrimitive } from "cmdk";
 import {
-  Building2,
-  Calendar,
-  CheckSquare,
   ChevronDown,
-  FileText,
-  Handshake,
-  MessageSquare,
   Search,
-  Sparkles,
-  Target,
-  User,
   X,
 } from "lucide-react";
-import { DateTime } from "ts-luxon";
 
 import { cn } from "@/components/lib/utils";
 import { PersonAvatar } from "@/components/ui/avatar";
@@ -46,7 +36,15 @@ import {
   keepEnterOnButton,
   resultCountLabel,
 } from "@/components/ui/search/search-people-strip";
-import { SearchSnippet } from "@/components/ui/search/search-snippet";
+import {
+  DIMMABLE_CLASSES,
+  DIMMABLE_ROW_CLASSES,
+  DIMMED_CLASSES,
+  DIMMED_ROW_CLASSES,
+  GROUP_HEADING_CLASSES,
+  SearchResultGroup,
+} from "@/components/ui/search/search-result-group";
+import { SearchResultRow } from "@/components/ui/search/search-result-row";
 import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
 import { useSearch, type SearchFilters, type SearchState } from "@/lib/api/search";
 import { otherParticipant } from "@/lib/people";
@@ -55,12 +53,11 @@ import { useCoachingRelationshipStateStore } from "@/lib/providers/coaching-rela
 import { useOrganizationStateStore } from "@/lib/providers/organization-state-store-provider";
 import { prefersReducedMotion } from "@/lib/utils/motion";
 import { searchHitHref } from "@/lib/utils/search-hit-href";
-import { formatTimestamp } from "@/lib/utils/transcript-format-timestamp";
 import {
   type CoachingRelationshipWithUserNames,
   getRelationshipsForUser,
 } from "@/types/coaching-relationship";
-import { actionStatusToString, type Id } from "@/types/general";
+import type { Id } from "@/types/general";
 import { type Option, Some, None } from "@/types/option";
 import {
   DIRECTORY_TYPES,
@@ -73,91 +70,6 @@ import {
   type SearchHit,
 } from "@/types/search";
 import { canSearchPeople } from "@/types/user";
-
-const TYPE_LABELS: Record<SearchHitType, string> = {
-  [SearchHitType.CoachingSession]: "Session",
-  [SearchHitType.Goal]: "Goal",
-  [SearchHitType.Action]: "Action",
-  [SearchHitType.Agreement]: "Agreement",
-  [SearchHitType.Topic]: "Topic",
-  [SearchHitType.TranscriptSuggestion]: "Suggestion",
-  [SearchHitType.Transcript]: "Transcript",
-  [SearchHitType.User]: "Person",
-  [SearchHitType.Organization]: "Organization",
-};
-
-function HitIcon({ type, className }: { type: SearchHitType; className?: string }) {
-  switch (type) {
-    case SearchHitType.CoachingSession:
-      return <Calendar className={className} aria-hidden />;
-    case SearchHitType.Goal:
-      return <Target className={className} aria-hidden />;
-    case SearchHitType.Action:
-      return <CheckSquare className={className} aria-hidden />;
-    case SearchHitType.Agreement:
-      return <Handshake className={className} aria-hidden />;
-    case SearchHitType.Topic:
-      return <MessageSquare className={className} aria-hidden />;
-    case SearchHitType.TranscriptSuggestion:
-      return <Sparkles className={className} aria-hidden />;
-    case SearchHitType.Transcript:
-      return <FileText className={className} aria-hidden />;
-    case SearchHitType.User:
-      return <User className={className} aria-hidden />;
-    case SearchHitType.Organization:
-      return <Building2 className={className} aria-hidden />;
-    default: {
-      const _exhaustive: never = type;
-      throw new Error(`Unhandled search hit type: ${_exhaustive}`);
-    }
-  }
-}
-
-// Session dates arrive as naive ISO strings; read them as UTC so the calendar day is stable.
-const formatDate = (iso: string): string =>
-  DateTime.fromISO(iso, { zone: "utc" }).toFormat("MMM d, yyyy");
-
-/** The secondary line under a hit's title, or None when there is nothing worth showing. */
-function hitMeta(hit: SearchHit): Option<string> {
-  const parts: string[] = [];
-  switch (hit.type) {
-    case SearchHitType.CoachingSession:
-      parts.push(formatDate(hit.date));
-      break;
-    case SearchHitType.Goal:
-      parts.push(actionStatusToString(hit.status));
-      break;
-    case SearchHitType.Action:
-      parts.push(actionStatusToString(hit.status));
-      if (hit.session_title.some) parts.push(hit.session_title.val);
-      break;
-    case SearchHitType.Agreement:
-      if (hit.session_title.some) parts.push(hit.session_title.val);
-      if (hit.session_date.some) parts.push(formatDate(hit.session_date.val));
-      break;
-    case SearchHitType.Topic:
-      parts.push(hit.status);
-      break;
-    case SearchHitType.TranscriptSuggestion:
-      parts.push("Pending review", hit.session_title);
-      break;
-    case SearchHitType.Transcript:
-      parts.push(formatDate(hit.session_date), `${formatTimestamp(hit.start_ms)} in`);
-      break;
-    case SearchHitType.User:
-      // The title falls back to the email for a person with no name.
-      if (hit.email !== hit.title) parts.push(hit.email);
-      break;
-    case SearchHitType.Organization:
-      parts.push(hit.slug);
-      break;
-    default: {
-      const _exhaustive: never = hit;
-      throw new Error(`Unhandled search hit type: ${_exhaustive}`);
-    }
-  }
-  return parts.length > 0 ? Some(parts.join(" · ")) : None;
-}
 
 function errorMessage(error: SearchError): string {
   switch (error.kind) {
@@ -639,20 +551,6 @@ function SearchResults({ state, relationships, userId, onSelect, onLoadMore }: S
   }
 }
 
-const GROUP_HEADING_CLASSES =
-  "[&_[cmdk-group-heading]]:px-2.5 [&_[cmdk-group-heading]]:pb-1 [&_[cmdk-group-heading]]:pt-1.5 [&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-medium [&_[cmdk-group-heading]]:text-muted-foreground";
-
-// A group dims piece by piece, not as a whole: opacity on the group would also fade the
-// highlighted row, and a child can't undo a parent's opacity.
-const DIMMABLE_CLASSES = "transition-opacity duration-150 motion-reduce:transition-none";
-const DIMMED_CLASSES = "opacity-[0.32]";
-const DIMMABLE_ROW_CLASSES =
-  "[&_[cmdk-item]]:transition-opacity [&_[cmdk-item]]:duration-150 motion-reduce:[&_[cmdk-item]]:transition-none";
-const DIMMED_ROW_CLASSES = "[&_[cmdk-item]:not([data-selected=true])]:opacity-[0.32]";
-const DIMMABLE_HEADING_CLASSES =
-  "[&_[cmdk-group-heading]]:transition-opacity [&_[cmdk-group-heading]]:duration-150 motion-reduce:[&_[cmdk-group-heading]]:transition-none";
-const DIMMED_HEADING_CLASSES = "[&_[cmdk-group-heading]]:opacity-[0.32]";
-
 interface LoadedResultsProps extends Omit<SearchResultsProps, "state"> {
   state: Extract<SearchState, { kind: "loaded" }>;
 }
@@ -728,7 +626,7 @@ function LoadedResults({ state, relationships, userId, onSelect, onLoadMore }: L
       )}
       <CommandList ref={listRef} className="max-h-[min(24rem,60vh)]">
         {groupSearchHits(directoryHits).map((group) => (
-          <UnattributedResultGroup
+          <SearchResultGroup
             key={group.type}
             heading={group.heading}
             hits={group.hits}
@@ -749,7 +647,7 @@ function LoadedResults({ state, relationships, userId, onSelect, onLoadMore }: L
               />
             ))}
             {other.length > 0 && (
-              <UnattributedResultGroup
+              <SearchResultGroup
                 heading="Other results"
                 hits={other}
                 dimmed={isDimmed(None)}
@@ -797,41 +695,6 @@ function LoadedResults({ state, relationships, userId, onSelect, onLoadMore }: L
         )}
       </CommandList>
     </>
-  );
-}
-
-interface UnattributedResultGroupProps {
-  heading: string;
-  hits: SearchHit[];
-  dimmed: boolean;
-  onSelect: (hit: SearchHit) => void;
-  className?: string;
-}
-
-/** A headed group that belongs to no person band, so it dims whenever one is spotlit. */
-function UnattributedResultGroup({
-  heading,
-  hits,
-  dimmed,
-  onSelect,
-  className,
-}: UnattributedResultGroupProps) {
-  return (
-    <CommandPrimitive.Group
-      heading={heading}
-      data-dimmed={dimmed}
-      className={cn(
-        GROUP_HEADING_CLASSES,
-        DIMMABLE_HEADING_CLASSES,
-        DIMMABLE_ROW_CLASSES,
-        className,
-        dimmed && [DIMMED_HEADING_CLASSES, DIMMED_ROW_CLASSES]
-      )}
-    >
-      {hits.map((hit) => (
-        <SearchResultRow key={`${hit.type}:${hit.id}`} hit={hit} onSelect={onSelect} />
-      ))}
-    </CommandPrimitive.Group>
   );
 }
 
@@ -920,40 +783,5 @@ function SearchResultsSkeleton() {
         </div>
       ))}
     </div>
-  );
-}
-
-interface SearchResultRowProps {
-  hit: SearchHit;
-  onSelect: (hit: SearchHit) => void;
-}
-
-function SearchResultRow({ hit, onSelect }: SearchResultRowProps) {
-  const href = searchHitHref(hit);
-  const meta = hitMeta(hit);
-  return (
-    <CommandItem
-      value={`${hit.type}:${hit.id}`}
-      onSelect={() => onSelect(hit)}
-      disabled={href.none}
-      className="cursor-pointer items-start gap-3 px-2 py-2"
-    >
-      <HitIcon type={hit.type} className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground/60" />
-      <div className="min-w-0 flex-1">
-        <div className="truncate text-[13px] font-medium text-foreground">{hit.title}</div>
-        {hit.snippet.some && (
-          <SearchSnippet
-            snippet={hit.snippet.val}
-            className="mt-0.5 line-clamp-2 text-xs text-muted-foreground"
-          />
-        )}
-        {meta.some && (
-          <div className="mt-0.5 truncate text-xs text-muted-foreground tabular-nums">
-            {meta.val}
-          </div>
-        )}
-      </div>
-      <span className="ml-auto shrink-0 text-tiny text-faint">{TYPE_LABELS[hit.type]}</span>
-    </CommandItem>
   );
 }
