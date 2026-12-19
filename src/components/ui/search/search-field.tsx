@@ -106,9 +106,14 @@ export const plainRoot = ({ className, onKeyDown, children }: SearchRootProps): 
   </div>
 );
 
-export const plainInput = ({ onValueChange, placeholder, ...input }: SearchInputProps): ReactNode => (
+// The native cancel button would sit beside our own clear button.
+export const plainInput = ({ onValueChange, placeholder, className, ...input }: SearchInputProps): ReactNode => (
   <input
     {...input}
+    className={cn(
+      className,
+      "[&::-webkit-search-cancel-button]:appearance-none [&::-webkit-search-decoration]:appearance-none"
+    )}
     type="search"
     placeholder={placeholder}
     aria-label={placeholder}
