@@ -13,7 +13,7 @@ The build runs with the overseer-handoff workflow: one overseer owns this plan, 
 | 1 | `SearchField` lifted out of `GlobalSearch`, `SegmentedControl`, `FilterTrigger`; no visible change | Planned |
 | 2 | The members list model and name-range paging, pure, with frozen tests; activity reshaped | Planned |
 | 3 | The page: header, controls, both views, row menu, dialogs host, delete dialog, states, phones | Built |
-| 4 | All people paged by name | Planned |
+| 4 | All people paged by name | Built |
 
 ## Decisions
 
@@ -170,7 +170,7 @@ Radix `RadioGroup` (installed): `role="radiogroup"`, arrow keys move the selecti
 | `MembersListPanel` | Panel chrome, pinned column header, and the state body: skeleton, `CardError`, no match, or a view |
 | `MemberColumns` | `MEMBER_COLUMNS[view]`: header labels and the grid template per breakpoint (D4) |
 | `RelationshipView` | Groups, child rows, connectors, collapse; the "No relationships yet" section |
-| `AllPeopleView` | Rows and, from PR 4, `MembersPager` |
+| `AllPeopleView` | Rows; `MembersPager` sits in the panel's footer, outside the table |
 | `MemberRow` | One row, `RowSize.Top` or `RowSize.Child`; slots for the cells |
 | `PersonCell`, `ActivityCell`, `RelationshipCell`, `CoachedByCell` | Cells, one file each. `ActivityCell` shows the skeleton bar, a faint dash, or the summary |
 | `InvitePill`, `LinkPill` | Invited / Invitation expired / Expired, with no Resend link beside it (D21); Coaching / Colleague |
