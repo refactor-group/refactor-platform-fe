@@ -28,6 +28,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { optionsMessage } from "@/components/ui/organization-switcher-parts";
+import { SegmentSize, segmentClasses, segmentedTrackClasses } from "@/components/ui/segmented-control";
 import { useOrganizationList } from "@/lib/api/organizations";
 import { useCloseWithoutRefocus } from "@/lib/hooks/use-close-without-refocus";
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
@@ -223,7 +224,7 @@ function AppearanceRow() {
       <DropdownMenuRadioGroup
         value={theme}
         onValueChange={setTheme}
-        className="ml-auto inline-flex rounded-full bg-fill p-0.5"
+        className={cn("ml-auto", segmentedTrackClasses)}
       >
         {THEMES.map(({ value, label }) => (
           <DropdownMenuRadioItem
@@ -231,7 +232,10 @@ function AppearanceRow() {
             value={value}
             // Keeps the menu open so the change is visible in place.
             onSelect={(event) => event.preventDefault()}
-            className="h-[22px] rounded-full px-2 py-0 text-pill font-medium text-muted-foreground focus:bg-fill-hover focus:text-foreground data-[state=checked]:bg-background data-[state=checked]:text-foreground data-[state=checked]:shadow-sm [&>span:first-child]:hidden"
+            className={cn(
+              segmentClasses(SegmentSize.Xs),
+              "focus:bg-fill-hover focus:text-foreground [&>span:first-child]:hidden"
+            )}
           >
             {label}
           </DropdownMenuRadioItem>
