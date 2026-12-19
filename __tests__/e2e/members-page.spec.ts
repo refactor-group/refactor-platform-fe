@@ -70,7 +70,7 @@ test.describe('Members page', () => {
 
     await page.getByRole('radio', { name: 'All people' }).click()
     const table = page.getByRole('table', { name: 'Members' })
-    await expect(table.getByRole('columnheader')).toHaveText(['Person', 'Role', 'Last active', 'Last login', 'Coached by', ''])
+    await expect(table.getByRole('columnheader')).toHaveText(['Person', 'Org role', 'Last active', 'Last login', 'Coached by', ''])
     // You first, then by name.
     await expect(table.getByRole('row').filter({ has: page.getByRole('cell') }).getByRole('cell').first()).toContainText('Test User')
 
@@ -100,8 +100,8 @@ test.describe('Members page', () => {
     await expect(page.getByRole('heading', { name: 'No relationships yet · 2' })).toBeVisible()
     const unpaired = page.getByRole('list', { name: 'No relationships yet' })
     await expect(unpaired.locator(':scope > li')).toHaveText([/Drew Pending/, /Fay Expired/])
-    await expect(unpaired.getByText('Invited', { exact: true })).toBeVisible()
-    await expect(unpaired.getByText('Invitation expired', { exact: true })).toBeVisible()
+    await expect(unpaired.getByText('Invited', { exact: true }).filter({ visible: true })).toHaveCount(1)
+    await expect(unpaired.getByText('Invitation expired', { exact: true }).filter({ visible: true })).toHaveCount(1)
   })
 
   test('collapses and expands a group', async ({ page }) => {
@@ -171,7 +171,7 @@ test.describe('Members page', () => {
     await actionsFor(page, 'Fay Expired').click()
     await expect(page.getByRole('menuitem')).toHaveText([
       'Resend invitation',
-      'Pair with…',
+      'Pair with other member',
       'Grant organization admin access',
       'Remove from organization',
       'Delete account…',
@@ -180,8 +180,8 @@ test.describe('Members page', () => {
 
     await actionsFor(page, 'Cara Test').click()
     await expect(page.getByRole('menuitem')).toHaveText([
-      'Pair with…',
-      'Change relationship…',
+      'Pair with other member',
+      'Change relationship type',
       'Grant organization admin access',
       'Remove from organization',
       'Delete account…',
@@ -189,7 +189,7 @@ test.describe('Members page', () => {
     await page.keyboard.press('Escape')
 
     await actionsFor(page, 'Test User').click()
-    await expect(page.getByRole('menuitem')).toHaveText(['Pair with…', 'Change relationship…'])
+    await expect(page.getByRole('menuitem')).toHaveText(['Pair with other member', 'Change relationship type'])
   })
 
   test('Delete account asks first, then deletes the account and refreshes', async ({ page }) => {
@@ -269,6 +269,32 @@ test.describe('Members page', () => {
   })
 })
 
+test.describe('Members page on a narrow phone', { tag: '@phone' }, () => {
+  test.use({ viewport: { width: 360, height: 780 } })
+
+  const DANA = member('dana', 'Dana Inactive', 'User', 'expired')
+
+  test('a child keeps its full name with the pill on line 2, and the title stays on one line', async ({ page, context }) => {
+    await signInAsAdmin(page, context, [...RELATIONSHIPS, pairing('rel-self-dana', SELF, DANA)])
+    await openMembers(page, [...MEMBERS, DANA])
+    const child = peopleOf(page, 'Test').locator(':scope > li').filter({ hasText: 'Dana Inactive' })
+    const name = child.getByText('Dana Inactive', { exact: true })
+    expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    await expect(child.locator('[data-folded-line]').getByText('Expired', { exact: true })).toBeVisible()
+    await expect(child.getByText('Expired', { exact: true }).filter({ visible: true })).toHaveCount(1)
+
+    const title = page.getByRole('heading', { name: 'Members', level: 1 })
+    expect(
+      await title.evaluate((el) => el.scrollWidth <= el.clientWidth && el.clientHeight < 2 * parseFloat(getComputedStyle(el).lineHeight))
+    ).toBe(true)
+    const add = (await page.getByRole('button', { name: 'Add member' }).boundingBox())!
+    expect([add.width, add.height]).toEqual([44, 44])
+    const menu = (await actionsFor(page, 'Dana Inactive').boundingBox())!
+    expect([menu.width, menu.height]).toEqual([44, 44])
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0)
+  })
+})
+
 test.describe('Members page on a phone', { tag: '@phone' }, () => {
   test.use({ viewport: { width: 390, height: 844 } })
 
@@ -279,7 +305,7 @@ test.describe('Members page on a phone', { tag: '@phone' }, () => {
 
   test('rows fold their columns into a second line', async ({ page }) => {
     const folded = (name: string) => rowOf(page, name).locator('[data-folded-line]')
-    await expect(folded('Test User')).toHaveText('Admin · No activity yet · Coaches 1')
+    await expect(folded('Test User')).toHaveText('You · Admin · No activity yet · Coaches 1')
     // Too long for one line beside the ⋯ at 390, so it wraps rather than clips.
     const clip = await folded('Test User').evaluate((el) => ({
       lines: Math.round(el.clientHeight / parseFloat(getComputedStyle(el).lineHeight)),
@@ -287,9 +313,19 @@ test.describe('Members page on a phone', { tag: '@phone' }, () => {
     }))
     expect(clip).toEqual({ lines: 2, clipped: false })
     await expect(folded('Cara Test')).toHaveText('Coaching · No activity yet')
-    await expect(folded('Fay Expired')).toHaveText('Member · Never logged in')
-    await expect(rowOf(page, 'Fay Expired').getByText('Expired', { exact: true })).toBeVisible()
-    await expect(page.getByText('Invitation expired')).toBeHidden()
+    // Children skip the chevron's slot, so the name fits; their line hangs from the chevron's center.
+    const name = peopleOf(page, 'Test').getByText('Cara Test', { exact: true }).first()
+    expect(await name.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true)
+    const chevron = (await page.getByRole('button', { name: "Collapse Test User's people" }).boundingBox())!
+    const line = await peopleOf(page, 'Test').evaluate(
+      (el) => el.getBoundingClientRect().left + parseFloat(getComputedStyle(el, '::before').left)
+    )
+    expect(line).toBeCloseTo(chevron.x + chevron.width / 2, 0)
+    // Below sm the pill leads the folded line.
+    await expect(folded('Fay Expired')).toHaveText(/Member · Never logged in$/)
+    await expect(folded('Fay Expired').getByText('Expired', { exact: true })).toBeVisible()
+    await expect(rowOf(page, 'Fay Expired').getByText('Expired', { exact: true }).filter({ visible: true })).toHaveCount(1)
+    await expect(page.getByText('Invitation expired').filter({ visible: true })).toHaveCount(0)
     await expect(actionsFor(page, 'Fay Expired')).toBeVisible()
     // No column header above the first group, so no hairline either.
     await expect(tree(page).locator(':scope > li').first()).toHaveCSS('border-top-width', '0px')

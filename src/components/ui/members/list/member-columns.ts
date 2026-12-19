@@ -18,7 +18,7 @@ interface MemberColumnSpec {
 
 const COLUMN_SPECS: Record<MemberColumn, MemberColumnSpec> = {
   [MemberColumn.Person]: { label: "Person", visibility: "flex" },
-  [MemberColumn.Role]: { label: "Role", visibility: "hidden md:flex" },
+  [MemberColumn.Role]: { label: "Org role", visibility: "hidden md:flex" },
   [MemberColumn.LastActive]: { label: "Last active", visibility: "hidden md:flex" },
   [MemberColumn.LastLogin]: { label: "Last login", visibility: "hidden lg:flex" },
   [MemberColumn.Relationship]: { label: "Relationship", visibility: "hidden md:flex" },
@@ -33,6 +33,8 @@ export interface MemberColumnSet {
   columns: readonly MemberColumn[];
   /** One grid template per breakpoint, shared by the column header and every row; Person outweighs the last column. */
   grid: string;
+  /** Puts the Person header over the names: avatar and gap, plus By relationship's chevron lead. */
+  personHeaderInset: string;
 }
 
 export const MEMBER_COLUMNS: Record<MembersView, MemberColumnSet> = {
@@ -45,7 +47,8 @@ export const MEMBER_COLUMNS: Record<MembersView, MemberColumnSet> = {
       MemberColumn.CoachedBy,
       MemberColumn.Actions,
     ],
-    grid: "grid-cols-[minmax(0,1fr)_44px] md:grid-cols-[minmax(0,1.6fr)_110px_150px_minmax(0,1fr)_44px] lg:grid-cols-[minmax(0,1.6fr)_110px_150px_130px_minmax(0,1fr)_44px]",
+    grid: "grid-cols-[minmax(0,1fr)_32px] sm:grid-cols-[minmax(0,1fr)_44px] md:grid-cols-[minmax(0,1.6fr)_110px_150px_minmax(0,1fr)_44px] lg:grid-cols-[minmax(0,1.6fr)_110px_150px_130px_minmax(0,1fr)_44px]",
+    personHeaderInset: "pl-[50px]",
   },
   [MembersView.Relationship]: {
     columns: [
@@ -55,9 +58,10 @@ export const MEMBER_COLUMNS: Record<MembersView, MemberColumnSet> = {
       MemberColumn.Relationship,
       MemberColumn.Actions,
     ],
-    grid: "grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(0,1.6fr)_110px_150px_minmax(0,1fr)_86px]",
+    grid: "grid-cols-[minmax(0,1fr)_32px] sm:grid-cols-[minmax(0,1fr)_44px] md:grid-cols-[minmax(0,1.6fr)_110px_150px_minmax(0,1fr)_44px]",
+    personHeaderInset: "pl-[84px]",
   },
 };
 
-/** Column gap and side padding, shared by the column header and every row. */
-export const MEMBER_GRID_SPACING = "gap-x-3.5 px-3";
+/** Column gap and side padding, shared by the column header and every row; below sm the ⋯ overhangs the padding. */
+export const MEMBER_GRID_SPACING = "gap-x-2 px-3 sm:gap-x-3.5";

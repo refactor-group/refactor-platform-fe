@@ -43,19 +43,19 @@ At 1440, as the admin, open Members from the user menu.
 
 **Pass:**
 - Top rows are the people with no coach who are in a relationship. You come first, then by name.
-- Each top row: avatar, name ("You" beside your own), email, Role, Last active, and a summary ("Coaches 3 people · 1 colleague", or "Coached by {first}" when you have only a coach).
+- Each top row: avatar, name ("You" beside your own), email, Org role, Last active, and a summary ("Coaches 3 people · 1 colleague", or "Coached by {first}" when you have only a coach).
 - Beneath, on a thin line from the avatar: coachees with a gray **Coaching** pill, then colleagues with an outlined **Colleague** pill, each by name.
 - The chain: D nests under C, under the admin, with "Coached by C" beside D's pill.
 - C appears under both coaches; under one it reads "Also coached by {other first}".
 - A and B each list the other with a **Colleague** pill.
 - Last, "No relationships yet · N" lists U, P and X. P reads **Invited**, X **Invitation expired**. Admins see **Pair with someone** in the last column; the member doesn't.
-- The chevron collapses a group ("Collapse {name}'s people") and expands it again. Collapsed groups stay collapsed while you switch views and come back.
-- Hover a row: its background tints, and the chevron and ⋯ appear. Tab to them: they show on keyboard focus too.
+- Every top row starts with a chevron slot, so all top avatars line up; rows with people under them show a chevron there. The chevron collapses a group ("Collapse {name}'s people") and expands it again. Collapsed groups stay collapsed while you switch views and come back.
+- Hover a row: its background tints and ⋯ appears; the chevron always shows. Tab to them: they show on keyboard focus too.
 
 ## 4. Part 3: All people (PR 3)
 
 **Pass:**
-- One row per person, you pinned first, then by name. Columns: Person, Role, Last active, Last login, Coached by.
+- One row per person, you pinned first, then by name. Columns: Person, Org role, Last active, Last login, Coached by.
 - Coached by: "No coach", one or two full names, or "Name, Name +N".
 - Scroll down: the column header pins under the app header and stays aligned with the columns.
 
@@ -73,13 +73,13 @@ At 1440, as the admin, open Members from the user menu.
 As the admin.
 
 **Pass:**
-- On X (expired): **Resend invitation**, **Pair with…**, **Grant organization admin access**, a divider, **Remove from organization**, **Delete account…** in red. Each item is on one line at every width.
-- On someone with a relationship, **Change relationship…** follows Pair with….
-- On your own row: only Pair with… and Change relationship… .
+- On X (expired): **Resend invitation**, **Pair with other member**, **Grant organization admin access**, a divider, **Remove from organization**, **Delete account…** in red. Each item is on one line at every width.
+- On someone with a relationship, **Change relationship type** follows Pair with other member.
+- On your own row: only Pair with other member and Change relationship type.
 - The member sees no ⋯ at all.
 - **Resend invitation** on X: toast "Invitation resent to {email}". No resend link sits beside the pill at any width; Resend lives only in the menu.
-- **Pair with…** opens the pairing dialog; pair U with A as colleagues: U leaves "No relationships yet" and appears under A with a Colleague pill.
-- **Grant** on a member, then **Revoke**: toasts name the new role; the Role column updates.
+- **Pair with other member** opens the pairing dialog; pair U with A as colleagues: U leaves "No relationships yet" and appears under A with a Colleague pill.
+- **Grant** on a member, then **Revoke**: toasts name the new role; the Org role column updates.
 - As the super admin, **Revoke** on the organization's only admin: toast "They're this organization's only admin · Make someone else an admin first". Nothing appears inline on the row.
 - **Remove from organization** on someone with coaching history: the remove dialog names the organization; confirming removes them from the list.
 - **Delete account…** on someone with coaching history: the dialog reads "Delete {Name}'s account" and "This deletes {Name}'s account in every organization and it can't be undone." **Cancel** closes it with no request. Confirming is refused with "{Name} has coaching history · Remove them from this organization instead", whose **Remove from organization** opens the remove dialog.
@@ -95,8 +95,8 @@ As the admin.
 
 **Pass:**
 - **1024:** all columns. **768–1023:** Last login drops; the last column truncates with the full text on hover.
-- **Below 768:** each row folds into a second line under the name: top rows "Admin · 3 hours ago · Coaches 6"; child rows "Coaching · Active now"; All people "Coached by {first} · …" or "No coach · …". The invite pill reads **Expired**. The ⋯ is always visible with a 44px target. No hairline above the first row. On a top row the chevron sits at the end of the name line and the second line runs beneath it and wraps to a second line rather than cutting off; check the coach with six or more coachees at 390 and 360.
-- **Below 640:** "Members" at 26px with icon buttons for search and filter and **+ Add** on the same row; the count under the title; the view switch full width at 44px.
+- **Below 768:** each row folds into a second line under the name: top rows "Admin · 3 hours ago · Coaches 6"; child rows "Coaching · Active now"; All people "Coached by {first} · …" or "No coach · …". The invite pill reads **Expired**. The ⋯ is always visible with a 44px target. No hairline above the first row. The chevron stays at the far left of a top row, and the line to its people runs down from the chevron's center; the second line wraps to a second line rather than cutting off; check the coach with six or more coachees at 390 and 360.
+- **Below 640:** "Members" at 26px on one line with icon buttons for search and filter and **+ Add** on the same row (at 360, Add is a 44px **+**, named "Add member"); the count under the title; the view switch full width at 44px. In both views the name line holds only the name: an invite pill (**Expired**, **Invited**) starts the second line, and your row's second line starts "You · ". At 390 and 360 every name shows in full, the ⋯ keeps a 44px target, and nothing scrolls sideways.
 - Phone search: the field lays over the title row, 44px tall with 16px text, and focusing it doesn't zoom the page. Type, then tap elsewhere: the field closes, the text stays applied, and the search button shows a dot. Reopen: the text is still there.
 - Dark at 390: pills, dimmed rows and connector lines stay legible.
 

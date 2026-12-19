@@ -23,6 +23,7 @@ function renderButton(request: Option<AddMemberMode>) {
     relationships: [],
     canAddExistingMembers: true,
     label: "Add member",
+    narrowLabel: None,
   };
   const view = render(<AddMemberButton {...props} openAddMemberDialog={request} />);
   const rerender = (next: Option<AddMemberMode>) =>
@@ -56,5 +57,23 @@ describe("AddMemberButton", () => {
     renderButton(None);
     fireEvent.click(screen.getByRole("button", { name: /Add member/ }));
     expect(screen.getByRole("dialog", { name: "Add member create" })).toBeInTheDocument();
+  });
+
+  it("turns into a 44px plus named by the narrow label below 380px", () => {
+    render(
+      <AddMemberButton
+        onMemberAdded={vi.fn()}
+        openAddMemberDialog={None}
+        onDialogClose={vi.fn()}
+        currentUserRoleState={{ status: "success", role: Role.Admin, hasAccess: true }}
+        relationships={[]}
+        canAddExistingMembers
+        label="Add"
+        narrowLabel={Some("Add member")}
+      />
+    );
+    expect(screen.getByText("Add")).toHaveClass("max-[379px]:hidden");
+    expect(screen.getByText("Add member")).toHaveClass("sr-only", "hidden", "max-[379px]:inline");
+    expect(screen.getByRole("button")).toHaveClass("max-[379px]:h-11", "max-[379px]:w-11");
   });
 });

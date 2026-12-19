@@ -17,10 +17,14 @@ interface RelationshipChildrenProps extends MemberRowContext {
   hidden: boolean;
 }
 
-// On the parent's avatar center: row padding (12px), the parent's indent, half its avatar.
+// After the row padding (12px): under a top row, the view's --member-top-line; deeper, the parent avatar's center.
 const connectorAt = (depth: number) => {
-  const parentRadius = AVATAR_SIZE[depth === 1 ? RowSize.Top : RowSize.Child] / 2;
-  return { "--member-connector": `calc(12px + var(--member-indent) * ${depth - 1} + ${parentRadius}px)` } as CSSProperties;
+  const parentRadius = AVATAR_SIZE[RowSize.Child] / 2;
+  const line =
+    depth === 1
+      ? "var(--member-top-line)"
+      : `var(--member-lead) + var(--member-indent) * ${depth - 1} + ${parentRadius}px`;
+  return { "--member-connector": `calc(12px + ${line})` } as CSSProperties;
 };
 
 /** One level of the tree under a person, on a 1px connector line. */

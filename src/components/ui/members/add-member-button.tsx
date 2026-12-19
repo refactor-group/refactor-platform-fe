@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Plus } from "lucide-react";
 import { AddMemberDialog } from "./add-member-dialog";
@@ -23,6 +24,8 @@ interface AddMemberButtonProps {
   canAddExistingMembers: boolean;
   /// The button's text, shorter on phones
   label: string;
+  /// Below 380px, the button turns into a 44px "+" with this name
+  narrowLabel: Option<string>;
 }
 
 export function AddMemberButton({
@@ -34,6 +37,7 @@ export function AddMemberButton({
   relationships,
   canAddExistingMembers,
   label,
+  narrowLabel,
 }: AddMemberButtonProps) {
   const [open, setOpen] = useState(false);
   // The link's mode applies to the dialog it opens; the button always starts on Create.
@@ -56,9 +60,19 @@ export function AddMemberButton({
 
   return (
     <>
-      <Button onClick={openFromButton}>
-        <Plus className="mr-2 h-4 w-4" />
-        {label}
+      <Button
+        onClick={openFromButton}
+        className={cn(narrowLabel.some && "max-[379px]:w-11 max-[379px]:px-0 max-[379px]:h-11")}
+      >
+        <Plus className={cn("mr-2 h-4 w-4", narrowLabel.some && "max-[379px]:mr-0")} />
+        {narrowLabel.some ? (
+          <>
+            <span className="max-[379px]:hidden">{label}</span>
+            <span className="sr-only hidden max-[379px]:inline">{narrowLabel.val}</span>
+          </>
+        ) : (
+          label
+        )}
       </Button>
       {open && (
         <AddMemberDialog

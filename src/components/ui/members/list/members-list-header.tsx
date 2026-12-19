@@ -53,8 +53,8 @@ interface MembersListHeaderProps {
   onRoleChange: (role: RoleChoice) => void;
   query: string;
   onQueryChange: (query: string) => void;
-  /** Add member with the given label, for those who may add. */
-  addMember: Option<(label: string) => ReactNode>;
+  /** Add member with the given label, for those who may add; with a narrow label it turns icon-only below 380px. */
+  addMember: Option<(label: string, narrowLabel: Option<string>) => ReactNode>;
 }
 
 interface HeaderLayoutProps extends MembersListHeaderProps {
@@ -79,7 +79,7 @@ function PhoneHeader(props: HeaderLayoutProps) {
         <Title />
         <PageSearch {...props} phone />
         <RoleControl {...props} phone />
-        {props.addMember.some && props.addMember.val("Add")}
+        {props.addMember.some && props.addMember.val("Add", Some("Add member"))}
       </div>
       <CountRow {...props} />
       <ViewSwitch {...props} phone />
@@ -98,7 +98,7 @@ function WideHeader(props: HeaderLayoutProps) {
           <RoleControl {...props} phone={false} />
           <PageSearch {...props} phone={false} />
         </div>
-        {props.addMember.some && props.addMember.val("Add member")}
+        {props.addMember.some && props.addMember.val("Add member", None)}
       </div>
     </div>
   );
@@ -132,7 +132,7 @@ function RoleControl({ role, roleCounts, onRoleChange, phone }: Sized<MembersLis
 }
 
 function Title() {
-  return <h1 className="min-w-0 flex-1 text-[26px] font-normal text-foreground sm:text-page-title">Members</h1>;
+  return <h1 className="min-w-0 flex-1 whitespace-nowrap text-[26px] font-normal text-foreground sm:text-page-title">Members</h1>;
 }
 
 function TitleBlock(props: MembersListHeaderProps) {

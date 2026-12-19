@@ -6,7 +6,7 @@ import {
   mockRelationship,
 } from './helpers'
 
-// The member row's "Pair with…" dialog: the real StepDialog flow, the
+// The member row's "Pair with other member" dialog: the real StepDialog flow, the
 // exact POST it sends, and an existing coach shown but not pickable.
 
 const ORG_ID = 'org-1'
@@ -103,7 +103,7 @@ async function mockMemberRoutes(
 async function openPairWith(page: Page, name: string): Promise<void> {
   await page.goto(`/organizations/${ORG_ID}/members`)
   await page.getByRole('button', { name: `Actions for ${name}` }).first().click()
-  await page.getByRole('menuitem', { name: 'Pair with…' }).click()
+  await page.getByRole('menuitem', { name: 'Pair with other member' }).click()
   await expect(page.getByRole('dialog', { name: `Pair ${name}` })).toBeVisible()
 }
 

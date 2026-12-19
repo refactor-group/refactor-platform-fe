@@ -23,8 +23,10 @@ export function RelationshipView({ hierarchy, collapsed, onToggle, filtering, ..
     if (filtering) return GroupToggle.Held;
     return collapsed.has(head) ? GroupToggle.Collapsed : GroupToggle.Open;
   };
+  // --member-lead: what children skip before their indent, the top rows' chevron slot and gap from md (none below).
+  // --member-top-line: where a top row's children hang, the chevron's center below md and the avatar's from md.
   return (
-    <div className="[--member-indent:28px] md:[--member-indent:30px]">
+    <div className="[--member-indent:28px] [--member-lead:0px] [--member-top-line:10px] md:[--member-indent:30px] md:[--member-lead:34px] md:[--member-top-line:52px]">
       {hierarchy.groups.length > 0 && (
         <ul aria-label="Members by relationship">
           {hierarchy.groups.map((group) => (

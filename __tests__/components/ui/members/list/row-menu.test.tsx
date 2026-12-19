@@ -12,7 +12,7 @@ import { ORG, coaching, person } from "../../../../lib/members-list/fixtures";
 
 const PROMOTE = "Grant organization admin access";
 const DEMOTE = "Revoke organization admin access";
-const CHANGE = "Change relationship…";
+const CHANGE = "Change relationship type";
 
 const admin: UserRoleState = { status: "success", role: Role.Admin, hasAccess: true };
 const member: UserRoleState = { status: "success", role: Role.User, hasAccess: true };
@@ -72,7 +72,7 @@ describe("RowMenu", () => {
   it("offers no role change, Remove or Delete on the viewer's own row", async () => {
     renderMenu({ selfId: "ada" });
     await openMenu();
-    expect(item("Pair with…")).toBeInTheDocument();
+    expect(item("Pair with other member")).toBeInTheDocument();
     expect(item(PROMOTE)).toBeNull();
     expect(item(DEMOTE)).toBeNull();
     expect(item("Remove from organization")).toBeNull();
@@ -142,7 +142,7 @@ describe("RowMenu", () => {
   it("asks for the pairing dialog", async () => {
     const { onIntent } = renderMenu();
     const user = await openMenu();
-    await user.click(item("Pair with…")!);
+    await user.click(item("Pair with other member")!);
     expect(onIntent).toHaveBeenCalledWith({ kind: MemberIntentKind.Pair, personId: "ada" });
   });
 

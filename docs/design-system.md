@@ -502,9 +502,9 @@ with a `FilterChip` for the role, and the controls: the view's segmented control
 `FilterTrigger`, a `Page` search field and Add member.
 
 - **Columns.** Each view defines its columns once (`MEMBER_COLUMNS`) as a CSS grid template
-  shared by the header and every row, with `gap-x-3.5 px-3`. All people: Person, Role, Last
-  active, Last login, Coached by, ⋯. By relationship: Person, Role, Last active,
-  Relationship, then the chevron and ⋯. Below `lg` Last login drops; below `md` only Person
+  shared by the header and every row, with `gap-x-3.5 px-3`. All people: Person, Org role,
+  Last active, Last login, Coached by, ⋯. By relationship: Person, Org role, Last active,
+  Relationship, ⋯. Below `lg` Last login drops; below `md` only Person
   and the actions remain. The header is `text-label font-medium text-muted-foreground`,
   `sticky top-14` under the app header, so no ancestor may set `overflow`. All people is an
   ARIA table on the grid; By relationship is nested lists with a hidden header and `sr-only`
@@ -514,15 +514,17 @@ with a `FilterChip` for the role, and the controls: the view's segmented control
   name in `text-item`. A `border-hairline` rule sits above each top row or group, none above
   the first below `md`. Hover tints the row `bg-well` on `rounded-lg`. A row kept only for a
   match beneath it is dimmed to 45% opacity and stays in the tree.
-- **Nesting.** Children indent 28px per level (30px from `md`) and hang on a 1px `bg-border`
-  line through the parent avatar's center. Coachees come first, then colleagues, each by name;
+- **Nesting.** Each top row starts with a 20px chevron slot, empty when it has no one under
+  it, so every top avatar lines up; child rows have none. Children indent 28px per level
+  (30px from `md`, past that slot and its gap) and hang on a 1px `bg-border` line through the
+  parent avatar's center; below `md` a top row's children hang from its chevron's center. Coachees come first, then colleagues, each by name;
   a note beside the pill reads "Also coached by Mark +2" or "Coached by Ehab".
 - **Pills.** `Pill` color pairs: **Coaching** and **Invited** `bg-fill text-ink-2`;
   **Colleague** outlined, `border bg-card text-ink-2` with a 12px `ArrowLeftRight`;
   **Invitation expired** (**Expired** below `md`) `bg-on-hold-fill text-on-hold-text`.
-- **Hover reveal.** The chevron and ⋯ (`text-faint`, `text-ink-2` on hover, 18px icons) show
-  on row hover or keyboard focus where the device can hover, from `md` up; below `md` and on
-  touch they always show, the ⋯ at 44px.
+- **Hover reveal.** The ⋯ (`text-faint`, `text-ink-2` on hover, 18px icon) shows on row hover
+  or keyboard focus where the device can hover, from `md` up; below `md` and on touch it always
+  shows, at 44px. The chevron, in the same colors, always shows.
 - **States.** Loading: five skeleton rows shaped like top rows. List failed: `CardError`
   "Members did not load." with Try again. No match: a centered title, a muted hint and a
   `secondary` clear button. Activity cells: a short skeleton bar, a `text-faint` dash when
@@ -530,10 +532,12 @@ with a `FilterChip` for the role, and the controls: the view's segmented control
   `bg-positive-solid` dot.
 - **Phone fold.** Below `md` each row folds its hidden columns into a `text-xs
   text-muted-foreground` second line under the name: "Admin · 3 hours ago · Coaches 6",
-  "Coaching · Active now", wrapping to at most two lines. A top row's chevron moves to the end of the name line so the
-  second line runs beneath it. Below `sm` the title is 26px, search and filter are 44px icon
-  buttons beside "+ Add", the count sits under the title and the view switch spans the width
-  at 44px.
+  "Coaching · Active now", wrapping to at most two lines. Below `sm` the name line holds only
+  the name: the invite pill and "You" lead the second line ("You · Admin · …"), the ⋯ column
+  is 32px with its 44px button overhanging the row padding, and the column gap is 8px. The
+  title is 26px and never wraps, search and filter are 44px icon buttons beside "+ Add" (a
+  44px "+" named Add member below 380px), the count sits under the title and the view switch
+  spans the width at 44px.
 - **Paging by name ranges.** All people pages only in an organization over 100 people, and
   only when the result has more than 50; By relationship never pages. Pages hold up to 50
   people, labeled by the letters they span ("A–C", "D", or "Sa–Sm" when one letter overflows

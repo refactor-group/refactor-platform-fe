@@ -103,7 +103,7 @@ interface ColumnHeaderProps {
 
 // Pinned under the 56px app header; no ancestor may set overflow, or it stops pinning. Folded rows need none.
 function ColumnHeader({ view, accessible }: ColumnHeaderProps) {
-  const { columns, grid } = MEMBER_COLUMNS[view];
+  const { columns, grid, personHeaderInset } = MEMBER_COLUMNS[view];
   return (
     <div role={accessible ? "rowgroup" : undefined} aria-hidden={accessible ? undefined : true} className="sticky top-14 z-10 hidden bg-card md:block">
       <div
@@ -114,7 +114,7 @@ function ColumnHeader({ view, accessible }: ColumnHeaderProps) {
           <span
             key={column}
             role={accessible ? "columnheader" : undefined}
-            className={cn(columnVisibility(column), "min-w-0", index === 0 && "pl-[50px]")}
+            className={cn(columnVisibility(column), "min-w-0", index === 0 && personHeaderInset)}
           >
             {columnLabel(column)}
           </span>
