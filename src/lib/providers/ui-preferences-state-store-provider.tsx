@@ -1,6 +1,6 @@
 "use client";
 
-import { type ReactNode, createContext, useState, useContext } from "react";
+import { type ReactNode, createContext, useCallback, useContext, useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 
 import {
@@ -30,9 +30,7 @@ export const UiPreferencesStoreProvider = ({
   );
 };
 
-export const useUiPreferencesStore = <T,>(
-  selector: (store: UiPreferencesStore) => T
-): T => {
+const useUiPreferencesStoreApi = (): UiPreferencesStoreApi => {
   const ctx = useContext(UiPreferencesStoreContext);
 
   if (!ctx) {
@@ -41,5 +39,19 @@ export const useUiPreferencesStore = <T,>(
     );
   }
 
-  return useStore(ctx, selector);
+  return ctx;
+};
+
+export const useUiPreferencesStore = <T,>(
+  selector: (store: UiPreferencesStore) => T
+): T => useStore(useUiPreferencesStoreApi(), selector);
+
+/** Whether the stored preferences have loaded; false on the server and during hydration. */
+export const useUiPreferencesHydrated = (): boolean => {
+  const store = useUiPreferencesStoreApi();
+  const subscribe = useCallback(
+    (onChange: () => void) => store.persist.onFinishHydration(onChange),
+    [store]
+  );
+  return useSyncExternalStore(subscribe, () => store.persist.hasHydrated(), () => false);
 };
