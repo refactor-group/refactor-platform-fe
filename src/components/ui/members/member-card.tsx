@@ -59,6 +59,9 @@ import { AddRelationshipDialog } from "@/components/ui/members/add-relationship-
 import { ChangeRelationshipDialog } from "@/components/ui/members/change-relationship-dialog";
 import { memberOf } from "@/lib/add-relationship-dialog-model";
 import { hasChangeableRelationship } from "@/lib/change-relationship-dialog-model";
+import type { ActivitySummary } from "@/lib/member-activity-copy";
+import type { Option } from "@/types/option";
+import { MemberActivityLine } from "@/components/ui/members/member-activity-line";
 
 interface MemberCardProps {
   user: User;
@@ -67,6 +70,7 @@ interface MemberCardProps {
   onRefresh: () => void;
   users: User[];
   currentUserRoleState: UserRoleState;
+  activity: Option<ActivitySummary>;
 }
 
 export function MemberCard({
@@ -76,6 +80,7 @@ export function MemberCard({
   onRefresh,
   users,
   currentUserRoleState,
+  activity,
 }: MemberCardProps) {
   const { currentOrganizationId, currentOrganization } =
     useCurrentOrganization();
@@ -251,6 +256,7 @@ export function MemberCard({
           )}
         </h3>
         {email && <p className="text-sm text-muted-foreground">{email}</p>}
+        {activity.some && <MemberActivityLine summary={activity.val} />}
         {displayRoles.length > 0 && (
           <p className="text-sm text-muted-foreground">
             <span className="font-medium">Roles:</span> {displayRoles.join(', ')}

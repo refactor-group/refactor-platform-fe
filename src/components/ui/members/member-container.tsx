@@ -14,6 +14,10 @@ import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { useCurrentUserRole } from "@/lib/hooks/use-current-user-role";
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { useEffect } from "react";
+import { useMemberActivity } from "@/lib/api/organizations/user-activity";
+import { useNow } from "@/lib/hooks/use-now";
+import { memberActivitySummary } from "@/lib/member-activity-copy";
+import { None, Some } from "@/types/option";
 
 interface MemberContainerProps {
   users: User[];
@@ -37,7 +41,10 @@ export function MemberContainer({
 }: MemberContainerProps) {
   const { setIsACoach, isACoach } = useAuthStore((state) => state);
   const currentUserRoleState = useCurrentUserRole();
-  const { currentOrganization } = useCurrentOrganization();
+  const { currentOrganization, currentOrganizationId } = useCurrentOrganization();
+  const isAdmin = isAdminOrSuperAdmin(currentUserRoleState);
+  const activityByUser = useMemberActivity(currentOrganizationId, isAdmin);
+  const now = useNow(60_000);
 
   // Check if current user is a coach in ANY relationship
   useEffect(() => {
@@ -82,6 +89,11 @@ export function MemberContainer({
         onRefresh={onRefresh}
         currentUserId={userSession.id}
         currentUserRoleState={currentUserRoleState}
+        activityOf={
+          activityByUser.some
+            ? Some((user: User) => memberActivitySummary(user, activityByUser.val, now))
+            : None
+        }
       />
     </div>
   );

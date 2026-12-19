@@ -4,6 +4,8 @@ import { User, UserRoleState } from "@/types/user";
 import { MemberCard } from "./member-card";
 import { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import { Id } from "@/types/general";
+import { None, Some, type Option } from "@/types/option";
+import type { ActivitySummary } from "@/lib/member-activity-copy";
 
 interface MemberListProps {
   users: User[];
@@ -11,6 +13,8 @@ interface MemberListProps {
   onRefresh: () => void;
   currentUserId: Id;
   currentUserRoleState: UserRoleState;
+  /** Admins only. */
+  activityOf: Option<(user: User) => ActivitySummary>;
 }
 
 export function MemberList({
@@ -19,6 +23,7 @@ export function MemberList({
   onRefresh,
   currentUserId,
   currentUserRoleState,
+  activityOf,
 }: MemberListProps) {
   // Each user's relationships; kept between renders so each card's own memos hold.
   const userRelationshipsMap = useMemo(
@@ -45,6 +50,7 @@ export function MemberList({
               onRefresh={onRefresh}
               users={users}
               currentUserRoleState={currentUserRoleState}
+              activity={activityOf.some ? Some(activityOf.val(user)) : None}
             />
           ))}
         </div>
