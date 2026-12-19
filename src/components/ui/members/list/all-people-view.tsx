@@ -1,14 +1,15 @@
 import { cn } from "@/components/lib/utils";
 import { ActivityCell, ActivityColumn, type ActivityCellState } from "@/components/ui/members/list/activity-cell";
 import { CoachedByCell } from "@/components/ui/members/list/coached-by-cell";
-import { columnVisibility, MemberColumn } from "@/components/ui/members/list/member-columns";
+import { MemberCell, RowSemantics } from "@/components/ui/members/list/member-cell";
+import { MemberColumn } from "@/components/ui/members/list/member-columns";
 import { MembersView } from "@/lib/members-list/view";
 import type { MemberIntent } from "@/components/ui/members/list/member-intent";
 import { MemberRow, ROW_ACTIONS, RowSize } from "@/components/ui/members/list/member-row";
 import { PersonCell } from "@/components/ui/members/list/person-cell";
+import { RoleCell } from "@/components/ui/members/list/role-cell";
 import { RowMenu } from "@/components/ui/members/list/row-menu";
 import type { MemberActions } from "@/components/ui/members/list/use-member-actions";
-import { roleLabel } from "@/lib/members-list/copy";
 import type { MemberEntry } from "@/lib/members-list/people";
 import type { Id } from "@/types/general";
 import { None, Some } from "@/types/option";
@@ -42,17 +43,20 @@ function AllPeopleRow({ entry, entries, activityOf, viewerRole, actions, onInten
   const activity = activityOf(entry);
   const canResend = isAdminOrSuperAdmin(viewerRole);
   return (
-    <MemberRow view={MembersView.AllPeople} size={RowSize.Top}>
-      <PersonCell entry={entry} resend={canResend ? Some(() => void actions.resendInvite(entry)) : None} />
-      <div role="cell" className={cn(columnVisibility(MemberColumn.Role), "items-center text-sm text-ink-2")}>
-        {roleLabel(entry.membership)}
-      </div>
+    <MemberRow view={MembersView.AllPeople} size={RowSize.Top} semantics={RowSemantics.Table} dimmed={false}>
+      <PersonCell
+        entry={entry}
+        size={RowSize.Top}
+        depth={0}
+        resend={canResend ? Some(() => void actions.resendInvite(entry)) : None}
+      />
+      <RoleCell entry={entry} />
       <ActivityCell state={activity} column={ActivityColumn.LastActive} />
       <ActivityCell state={activity} column={ActivityColumn.LastLogin} />
       <CoachedByCell coachFullNames={entry.coaches.map((id) => entries.get(id)!.fullName)} />
-      <div role="cell" className={cn(columnVisibility(MemberColumn.Actions), "items-center justify-end", ROW_ACTIONS)}>
+      <MemberCell column={MemberColumn.Actions} className={cn("items-center justify-end", ROW_ACTIONS)}>
         <RowMenu entry={entry} viewerRole={viewerRole} actions={actions} onIntent={onIntent} />
-      </div>
+      </MemberCell>
     </MemberRow>
   );
 }

@@ -1,10 +1,10 @@
 import type { DateTime } from "ts-luxon";
-import { cn } from "@/components/lib/utils";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { MemberActivityState } from "@/lib/api/organizations/user-activity";
 import { memberActivitySummary, type ActivitySummary } from "@/lib/member-activity-copy";
 import type { User } from "@/types/user";
-import { columnVisibility, MemberColumn } from "@/components/ui/members/list/member-columns";
+import { MemberCell } from "@/components/ui/members/list/member-cell";
+import { MemberColumn } from "@/components/ui/members/list/member-columns";
 
 export type ActivityCellState =
   | { kind: "loading" }
@@ -44,15 +44,12 @@ interface ActivityCellProps {
 /** One cell renders both activity columns, so their states never drift apart. */
 export function ActivityCell({ state, column }: ActivityCellProps) {
   return (
-    <div
-      role="cell"
-      className={cn(
-        columnVisibility(MEMBER_COLUMN[column]),
-        "min-w-0 items-center whitespace-nowrap text-sm tabular-nums text-ink-2"
-      )}
+    <MemberCell
+      column={MEMBER_COLUMN[column]}
+      className="min-w-0 items-center whitespace-nowrap text-sm tabular-nums text-ink-2"
     >
       <ActivityValue state={state} column={column} />
-    </div>
+    </MemberCell>
   );
 }
 

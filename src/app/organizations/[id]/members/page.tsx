@@ -3,7 +3,6 @@
 import { use, useEffect, useState } from "react";
 import { useWasEverTrue } from "@/lib/hooks/use-was-ever-true";
 import { useSearchParams, usePathname, useRouter, notFound } from "next/navigation";
-import { Card, CardContent } from "@/components/ui/card";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
 import { useUserList } from "@/lib/api/organizations/users";
@@ -11,7 +10,7 @@ import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { useCurrentUserRole } from "@/lib/hooks/use-current-user-role";
 import { Id, isForbiddenError, viewPermissionDeniedMessage } from "@/types/general";
 import { ForbiddenError } from "@/components/ui/errors/forbidden-error";
-import { MemberContainer } from "@/components/ui/members/member-container";
+import { MembersList } from "@/components/ui/members/list/members-list";
 import { PageContainer } from "@/components/ui/page-container";
 import { shouldDenyMembersPageAccess } from "./access-control";
 import { AddMemberMode } from "@/lib/add-member-dialog-model";
@@ -118,28 +117,15 @@ export default function MembersPage({
     );
   }
 
-  if (isRelationshipsError || isUsersError) {
-    return (
-      <div className="container mx-auto p-4">
-        <Card className="w-full">
-          <CardContent className="p-6">
-            <div className="text-center text-red-500">
-              Error loading members
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
   return (
     <PageContainer>
-      <MemberContainer
+      <MembersList
         users={users}
         relationships={relationships}
         userSession={userSession}
         onRefresh={handleRefresh}
         isLoading={isRelationshipsLoading || isUsersLoading}
+        loadFailed={Boolean(isRelationshipsError || isUsersError)}
         openAddMemberDialog={openAddMemberDialog}
         onAddMemberDialogClose={handleAddMemberDialogClose}
       />

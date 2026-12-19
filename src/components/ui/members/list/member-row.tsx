@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cn } from "@/components/lib/utils";
+import { RowSemantics, RowSemanticsContext } from "@/components/ui/members/list/member-cell";
 import {
   MEMBER_COLUMNS,
   MEMBER_GRID_SPACING,
@@ -19,26 +20,31 @@ const ROW_HEIGHT: Record<RowSize, string> = {
 interface MemberRowProps {
   view: MembersView;
   size: RowSize;
+  semantics: RowSemantics;
+  /** Kept only for someone beneath it who matches a search or filter. */
+  dimmed: boolean;
   /** The row's cells, in the view's column order. */
   children: ReactNode;
 }
 
-export function MemberRow({ view, size, children }: MemberRowProps) {
-  return (
-    <div className="border-t border-hairline">
-      <div
-        role="row"
-        className={cn(
-          "group grid items-center rounded-lg transition-colors duration-150 hover:bg-well motion-reduce:transition-none",
-          MEMBER_COLUMNS[view].grid,
-          MEMBER_GRID_SPACING,
-          ROW_HEIGHT[size]
-        )}
-      >
-        {children}
-      </div>
+/** Table rows draw their own hairline; plain rows leave separators to their list. */
+export function MemberRow({ view, size, semantics, dimmed, children }: MemberRowProps) {
+  const table = semantics === RowSemantics.Table;
+  const row = (
+    <div
+      role={table ? "row" : undefined}
+      className={cn(
+        "group grid items-center rounded-lg transition-[background-color,opacity] duration-150 hover:bg-well motion-reduce:transition-none",
+        MEMBER_COLUMNS[view].grid,
+        MEMBER_GRID_SPACING,
+        ROW_HEIGHT[size],
+        dimmed && "opacity-[0.45]"
+      )}
+    >
+      <RowSemanticsContext.Provider value={semantics}>{children}</RowSemanticsContext.Provider>
     </div>
   );
+  return table ? <div className="border-t border-hairline">{row}</div> : row;
 }
 
 /** Hover-revealed row controls: shown on hover or keyboard focus where the device can hover, always on touch. */

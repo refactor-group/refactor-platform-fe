@@ -3,11 +3,12 @@
 import { useEffect, useMemo, useState } from "react";
 import { AddMemberButton } from "@/components/ui/members/add-member-button";
 import { activityCellState } from "@/components/ui/members/list/activity-cell";
-import { AllPeopleView } from "@/components/ui/members/list/all-people-view";
+import { AllPeopleView, type MemberRowContext } from "@/components/ui/members/list/all-people-view";
 import { MemberDialogs } from "@/components/ui/members/list/member-dialogs";
 import type { MemberIntent } from "@/components/ui/members/list/member-intent";
 import { MembersListHeader } from "@/components/ui/members/list/members-list-header";
 import { MembersListPanel, type MembersPanelState } from "@/components/ui/members/list/members-list-panel";
+import { RelationshipView } from "@/components/ui/members/list/relationship-view";
 import { useMemberActions } from "@/components/ui/members/list/use-member-actions";
 import { useMembersView } from "@/components/ui/members/list/use-members-view";
 import type { AddMemberMode } from "@/lib/add-member-dialog-model";
@@ -18,12 +19,14 @@ import { useNow } from "@/lib/hooks/use-now";
 import { countLine, noMatchCopy } from "@/lib/members-list/copy";
 import {
   countMatches,
+  filterHierarchy,
   filterPeople,
   isFiltering,
   memberMatcher,
   roleCounts,
   RoleFilter,
 } from "@/lib/members-list/filter";
+import { buildHierarchy } from "@/lib/members-list/hierarchy";
 import { entriesInOrder, memberEntries, type MemberEntry } from "@/lib/members-list/people";
 import { MembersView } from "@/lib/members-list/view";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
@@ -36,6 +39,7 @@ import {
   sortUsersAlphabetically,
   type User,
 } from "@/types/user";
+import type { Id } from "@/types/general";
 import type { UserSession } from "@/types/user-session";
 
 interface MembersListProps {
@@ -71,6 +75,7 @@ export function MembersList({
   const [query, setQuery] = useState("");
   const [role, setRole] = useState(RoleFilter.All);
   const [intent, setIntent] = useState<Option<MemberIntent>>(None);
+  const [collapsed, setCollapsed] = useState<ReadonlySet<Id>>(new Set());
 
   const actions = useMemberActions(currentOrganizationId, onRefresh, (next) => setIntent(Some(next)));
   useActivityFailureToast(activity);
@@ -84,9 +89,25 @@ export function MembersList({
     [users, relationships, currentOrganizationId, userSession.id]
   );
   const counts = useMemo(() => roleCounts(entries), [entries]);
+  const hierarchy = useMemo(() => buildHierarchy(entries, userSession.id), [entries, userSession.id]);
   const match = memberMatcher(query, role);
   const filtering = isFiltering(query, role);
   const matches = countMatches(entries, match);
+
+  const toggleGroup = (head: Id) =>
+    setCollapsed((current) => {
+      const next = new Set(current);
+      if (!next.delete(head)) next.add(head);
+      return next;
+    });
+
+  const rowContext: MemberRowContext = {
+    entries,
+    activityOf: (entry: MemberEntry) => activityCellState(activity, entry.user, now),
+    viewerRole,
+    actions,
+    onIntent: (next) => setIntent(Some(next)),
+  };
 
   const clearFilters = () => {
     setQuery("");
@@ -138,15 +159,17 @@ export function MembersList({
         }
       />
       <MembersListPanel state={panelState} view={view} onRetry={onRefresh} onClearFilters={clearFilters}>
-        {view === MembersView.AllPeople && (
-          <AllPeopleView
-            rows={filterPeople(entriesInOrder(entries), match)}
-            entries={entries}
-            activityOf={(entry: MemberEntry) => activityCellState(activity, entry.user, now)}
-            viewerRole={viewerRole}
-            actions={actions}
-            onIntent={(next) => setIntent(Some(next))}
+        {view === MembersView.Relationship && (
+          <RelationshipView
+            hierarchy={filterHierarchy(hierarchy, entries, match)}
+            collapsed={collapsed}
+            onToggle={toggleGroup}
+            filtering={filtering}
+            {...rowContext}
           />
+        )}
+        {view === MembersView.AllPeople && (
+          <AllPeopleView rows={filterPeople(entriesInOrder(entries), match)} {...rowContext} />
         )}
       </MembersListPanel>
       <MemberDialogs

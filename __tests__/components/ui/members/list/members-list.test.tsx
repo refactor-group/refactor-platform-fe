@@ -304,6 +304,68 @@ describe("MembersList, All people", () => {
   });
 });
 
+describe("MembersList, By relationship", () => {
+  const tree = () => screen.getByRole("list", { name: "Members by relationship" });
+  const groups = () => within(tree()).getAllByRole("listitem").filter((li) => li.parentElement === tree());
+  const nameOf = (item: HTMLElement) => item.querySelector("span.truncate")!.textContent;
+  const isDimmed = (item: HTMLElement) => item.firstElementChild!.classList.contains("opacity-[0.45]");
+  const childNames = (label: string) =>
+    within(screen.getByRole("list", { name: label }))
+      .getAllByRole("listitem")
+      .filter((li) => li.parentElement?.getAttribute("aria-label") === label)
+      .map(nameOf);
+
+  it("is the default view", () => {
+    renderList();
+    expect(groups().map(nameOf)).toEqual(["Jim Hodapp", "Mark Richardson", "Nina Park", "Omar Haddad"]);
+  });
+
+  it("dims a parent that doesn't match and keeps the match under every parent", async () => {
+    renderList();
+    await search("sarah");
+    expect(groups().map(nameOf)).toEqual(["Jim Hodapp", "Mark Richardson", "Nina Park", "Omar Haddad"]);
+    expect(groups().every(isDimmed)).toBe(true);
+    for (const first of ["Jim", "Mark", "Nina", "Omar"]) {
+      expect(childNames(`People ${first} works with`)).toEqual(["Sarah Kim"]);
+    }
+    expect(screen.queryByRole("list", { name: "No relationships yet" })).toBeNull();
+  });
+
+  it("holds every group open without chevrons while filtering, and restores a collapsed group after", async () => {
+    renderList();
+    const u = user();
+    const marks = screen.getByRole("list", { name: "People Mark works with" });
+    await u.click(screen.getByRole("button", { name: "Collapse Mark Richardson's people" }));
+    expect(marks).not.toBeVisible();
+
+    await search("sarah");
+    expect(screen.getByRole("list", { name: "People Mark works with" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: /^(Collapse|Expand) / })).toBeNull();
+
+    await u.click(screen.getByRole("button", { name: "Clear search" }));
+    expect(screen.getByRole("button", { name: "Expand Mark Richardson's people" })).toBeInTheDocument();
+    expect(marks).not.toBeVisible();
+    expect(screen.getByRole("button", { name: "Collapse Jim Hodapp's people" })).toBeInTheDocument();
+  });
+
+  it("narrows the tree by role", async () => {
+    renderList();
+    await chooseRole("Admins");
+    expect(groups().map(nameOf)).toEqual(["Jim Hodapp", "Mark Richardson"]);
+    expect(groups().some(isDimmed)).toBe(false);
+    expect(childNames("People Jim works with")).toEqual(["Mark Richardson"]);
+    expect(childNames("People Mark works with")).toEqual(["Jim Hodapp"]);
+    expect(screen.queryByRole("list", { name: "No relationships yet" })).toBeNull();
+  });
+
+  it("says no one matches", async () => {
+    renderList();
+    await search("zed");
+    expect(screen.getByText("No one matches “zed”.")).toBeInTheDocument();
+    expect(screen.queryByRole("list", { name: "Members by relationship" })).toBeNull();
+  });
+});
+
 describe("MembersList view", () => {
   it("opens on By relationship", () => {
     renderList();
