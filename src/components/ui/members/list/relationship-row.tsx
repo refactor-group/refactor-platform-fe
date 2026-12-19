@@ -17,7 +17,7 @@ import { MembersView } from "@/lib/members-list/view";
 import type { Id } from "@/types/general";
 import { None, type Option, Some } from "@/types/option";
 
-export interface CollapseControl {
+interface CollapseControl {
   open: boolean;
   controls: string;
   onToggle: () => void;
