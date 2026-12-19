@@ -38,7 +38,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
+          fetch-depth: 2  # knip compares against the merge commit's base parent
 
       - name: Install bats
         run: sudo apt-get update && sudo apt-get install -y bats
@@ -59,17 +59,15 @@ jobs:
       - name: Run ESLint
         run: npm run lint
 
-      # Fails on unused files, exports and dependencies the baseline doesn't list, and on a
-      # PR that grows the baseline: the second run uses the base branch's copy of it.
+      # Fails on unused files, exports and dependencies the baseline doesn't list. On a PR it
+      # runs again with the base side's baseline (the merge commit's first parent), so a PR
+      # can't pass by growing the baseline.
       - name: Check for dead code (knip)
-        env:
-          BASE_REF: ${{ github.base_ref || 'main' }}
         run: |
           set -e
           npm run knip
-          git fetch --depth=1 origin "$BASE_REF"
-          git restore --source=FETCH_HEAD -- .knip-suppressions.json || exit 0
-          test -f .knip-suppressions.json || exit 0
+          [ "$GITHUB_EVENT_NAME" = pull_request ] || exit 0
+          git restore --source=HEAD^1 -- .knip-suppressions.json 2>/dev/null || exit 0
           npx --no-install knip --no-progress
 
   # === UNIT TEST JOB ===
