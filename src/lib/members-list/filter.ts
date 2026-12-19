@@ -33,7 +33,7 @@ export function matchesQuery(entry: MemberEntry, query: string): boolean {
   const needle = fold(query.trim());
   if (needle === "") return true;
   const { first_name, last_name, display_name } = entry.user;
-  // The backend sends absent names as null, whatever User's type says.
+  // display_name arrives as null when unset, whatever User's type says.
   const fields: unknown[] = [first_name, last_name, entry.fullName, display_name, entry.email];
   return fields.some((field) => typeof field === "string" && fold(field).includes(needle));
 }

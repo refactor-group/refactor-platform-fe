@@ -31,6 +31,8 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
 }));
 vi.mock("@/components/ui/members/add-member-button", () => ({
   AddMemberButton: ({ label }: { label: string }) => <button type="button">{label}</button>,
+  AddMemberDialogHost: () => null,
+  useAddMemberDialog: () => ({ mode: { some: false, none: true }, openFromButton: vi.fn(), close: vi.fn() }),
 }));
 vi.mock("@/lib/api/organizations/users", () => ({
   UserApi: { resendInvite: vi.fn() },
