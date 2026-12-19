@@ -1,7 +1,13 @@
 import { DateTime } from "ts-luxon";
+import { zoneCity } from "@/lib/timezone-names";
+
+export interface TimezoneOption {
+  value: string;
+  label: string;
+}
 
 // Memoized timezone list to avoid recomputing on every call
-let cachedTimezones: Array<{ value: string; label: string }> | null = null;
+let cachedTimezones: TimezoneOption[] | null = null;
 
 /**
  * Get region prefix from a timezone (e.g., "America" from "America/New_York")
@@ -10,10 +16,25 @@ function getTimezoneRegion(timezone: string): string {
   return timezone.split('/')[0];
 }
 
+const byValue = (a: TimezoneOption, b: TimezoneOption) => (a.value < b.value ? -1 : a.value > b.value ? 1 : 0);
+
 /**
- * Get intelligently filtered timezones based on user's browser region
+ * The browser region's zones and a few major ones, plus the browser zone and `including`, one per label.
+ * Where zones share a label (Asia/Calcutta, Asia/Kolkata), `including` wins, then the browser zone.
  */
-export function getTimezones(): Array<{ value: string; label: string }> {
+export function getTimezones(including: readonly string[] = []): TimezoneOption[] {
+  const kept = [...new Set([...including, getBrowserTimezone()])];
+  const now = DateTime.now();
+  const byLabel = new Map<string, TimezoneOption>();
+  const add = (tz: TimezoneOption) => {
+    if (!byLabel.has(tz.label)) byLabel.set(tz.label, tz);
+  };
+  for (const value of kept) add({ value, label: formatTimezoneLabel(value, now) });
+  for (const tz of getBaseTimezones()) if (!kept.includes(tz.value)) add(tz);
+  return [...byLabel.values()].sort(byValue);
+}
+
+function getBaseTimezones(): TimezoneOption[] {
   // Return cached result if already computed
   if (cachedTimezones) {
     return cachedTimezones;
@@ -76,87 +97,10 @@ export function getTimezones(): Array<{ value: string; label: string }> {
 function formatTimezoneLabel(timezone: string, baseTime?: DateTime): string {
   try {
     const now = baseTime ? baseTime.setZone(timezone) : DateTime.now().setZone(timezone);
-    const offset = now.toFormat('ZZ');
-    const city = timezone.split('/').pop()?.replace(/_/g, ' ') || timezone;
-    return `${city} (${offset})`;
+    if (!now.isValid) return timezone;
+    return `${zoneCity(timezone)} (${now.toFormat('ZZ')})`;
   } catch {
     return timezone;
-  }
-}
-
-/**
- * Format a date string in the user's timezone with a shorter format
- */
-export function formatDateInUserTimezoneShort(
-  dateString: string,
-  timezone: string
-): string {
-  try {
-    // Parse as UTC first, then convert to user timezone
-    const dt = DateTime.fromISO(dateString, { zone: 'utc' });
-    if (!dt.isValid) {
-      // Try parsing as a generic date and assume UTC
-      const fallbackDt = DateTime.fromJSDate(new Date(dateString)).toUTC();
-      if (!fallbackDt.isValid) {
-        return dateString;
-      }
-      return fallbackDt.setZone(timezone).toFormat("MMM d, yyyy h:mm a");
-    }
-    
-    return dt.setZone(timezone).toFormat("MMM d, yyyy h:mm a");
-  } catch (error) {
-    console.warn(`Failed to format date ${dateString} in timezone ${timezone}:`, error);
-    return dateString;
-  }
-}
-
-/**
- * Format a date string in the user's timezone with timezone abbreviation
- */
-export function formatDateInUserTimezoneWithTZ(
-  dateString: string,
-  timezone: string
-): string {
-  try {
-    // Parse as UTC first, then convert to user timezone
-    const dt = DateTime.fromISO(dateString, { zone: 'utc' });
-    if (!dt.isValid) {
-      // Try parsing as a generic date and assume UTC
-      const fallbackDt = DateTime.fromJSDate(new Date(dateString)).toUTC();
-      if (!fallbackDt.isValid) {
-        return dateString;
-      }
-      return fallbackDt.setZone(timezone).toFormat("MMM d, yyyy h:mm a ZZZZ");
-    }
-    
-    return dt.setZone(timezone).toFormat("MMM d, yyyy h:mm a ZZZZ");
-  } catch (error) {
-    console.warn(`Failed to format date ${dateString} in timezone ${timezone}:`, error);
-    return dateString;
-  }
-}
-
-/**
- * Format a date string in the user's timezone with medium format
- */
-export function formatDateInUserTimezoneMedium(
-  dateString: string,
-  timezone: string
-): string {
-  try {
-    const dt = DateTime.fromISO(dateString, { zone: 'utc' });
-    if (!dt.isValid) {
-      const fallbackDt = DateTime.fromJSDate(new Date(dateString)).toUTC();
-      if (!fallbackDt.isValid) {
-        return dateString;
-      }
-      return fallbackDt.setZone(timezone).toLocaleString(DateTime.DATETIME_MED);
-    }
-    
-    return dt.setZone(timezone).toLocaleString(DateTime.DATETIME_MED);
-  } catch (error) {
-    console.warn(`Failed to format date ${dateString} in timezone ${timezone}:`, error);
-    return dateString;
   }
 }
 
@@ -176,12 +120,7 @@ export function getBrowserTimezone(): string {
  * Validate if a timezone string is valid
  */
 export function isValidTimezone(timezone: string): boolean {
-  try {
-    DateTime.now().setZone(timezone);
-    return true;
-  } catch {
-    return false;
-  }
+  return DateTime.now().setZone(timezone).isValid;
 }
 
 // Calendars work in plain days: midnight in the browser's timezone. These map

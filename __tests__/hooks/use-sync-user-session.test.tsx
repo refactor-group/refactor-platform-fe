@@ -1,8 +1,8 @@
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { http, HttpResponse } from "msw";
-import { SWRConfig } from "swr";
+import { SWRConfig, useSWRConfig } from "swr";
 import { server } from "@/test-utils/msw-server";
 import { useSyncUserSession } from "@/lib/hooks/use-sync-user-session";
 import { useUser } from "@/lib/api/users";
@@ -45,11 +45,13 @@ function setStore(state: {
   isLoggedIn: boolean;
   userId: string;
   roles: UserRole[];
+  timezone?: string;
 }) {
+  const { isLoggedIn, userId, ...profile } = state;
   mockAuthStore.mockReturnValue({
-    isLoggedIn: state.isLoggedIn,
-    userId: state.userId,
-    userSession: createMockUser({ id: state.userId, roles: state.roles }),
+    isLoggedIn,
+    userId,
+    userSession: createMockUser({ id: userId, ...profile }),
     syncUserSession,
   });
 }
@@ -131,6 +133,69 @@ describe("useSyncUserSession", () => {
 
     await waitFor(() => expect(calls).toHaveLength(1));
     await waitFor(() => expect(syncUserSession).not.toHaveBeenCalled());
+  });
+
+  it("syncs when the roles match but the time zone differs", async () => {
+    const roles = [roleIn("org-1", Role.Admin)];
+    setStore({ isLoggedIn: true, userId: "user-1", roles, timezone: "America/Chicago" });
+    const fetched = createMockUser({ id: "user-1", roles, timezone: "Europe/Lisbon" });
+    serveUser(fetched);
+
+    renderHook(() => useSyncUserSession(), { wrapper });
+
+    await waitFor(() => expect(syncUserSession).toHaveBeenCalledTimes(1));
+    expect(syncUserSession).toHaveBeenCalledWith("user-1", fetched);
+  });
+
+  it("leaves a zone saved locally alone until a new payload arrives", async () => {
+    const roles = [roleIn("org-1", Role.Admin)];
+    const store = (timezone: string) => setStore({ isLoggedIn: true, userId: "user-1", roles, timezone });
+    const payload = (timezone: string) => serveUser(createMockUser({ id: "user-1", roles, timezone }));
+    store("America/Chicago");
+    const first = payload("America/Chicago");
+
+    const { result, rerender } = renderHook(
+      () => {
+        useSyncUserSession();
+        return useSWRConfig().mutate;
+      },
+      { wrapper }
+    );
+    await waitFor(() => expect(first).toHaveLength(1));
+
+    // The profile page's setTimezone, before the cached payload catches up.
+    store("Europe/Lisbon");
+    rerender();
+    expect(syncUserSession).not.toHaveBeenCalled();
+
+    const lisbon = payload("Europe/Lisbon");
+    await act(() => result.current(() => true));
+    expect(lisbon).toHaveLength(1);
+    expect(syncUserSession).not.toHaveBeenCalled();
+
+    const tokyo = payload("Asia/Tokyo");
+    await act(() => result.current(() => true));
+    expect(tokyo).toHaveLength(1);
+    await waitFor(() => expect(syncUserSession).toHaveBeenCalledTimes(1));
+    expect(syncUserSession.mock.calls[0][1]).toMatchObject({ timezone: "Asia/Tokyo" });
+  });
+
+  it("examines the cached payload again after a logout and login", async () => {
+    const admin = [roleIn("org-1", Role.Admin)];
+    setStore({ isLoggedIn: true, userId: "user-1", roles: admin });
+    const calls = serveUser(createMockUser({ id: "user-1", roles: admin }));
+
+    const { rerender } = renderHook(() => useSyncUserSession(), { wrapper });
+    await waitFor(() => expect(calls).toHaveLength(1));
+    expect(syncUserSession).not.toHaveBeenCalled();
+
+    setStore({ isLoggedIn: false, userId: "user-1", roles: admin });
+    rerender();
+    // The login's session carries other roles than the cached payload.
+    setStore({ isLoggedIn: true, userId: "user-1", roles: [roleIn("org-1", Role.User)] });
+    rerender();
+
+    await waitFor(() => expect(syncUserSession).toHaveBeenCalledTimes(1));
   });
 
   it("never syncs the placeholder user returned before the fetch resolves", async () => {

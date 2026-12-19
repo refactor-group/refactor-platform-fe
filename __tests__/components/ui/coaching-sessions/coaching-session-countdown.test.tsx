@@ -26,6 +26,8 @@ vi.mock("@/lib/contexts/coaching-session-cancelled-context", () => ({
   useIsCoachingSessionCancelled: () => cancelled,
 }));
 
+vi.mock("@/lib/hooks/use-media-query", () => ({ useMediaQuery: () => Some(true) }));
+
 vi.mock("@/lib/toast", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn() }) }));
 
 vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
@@ -84,8 +86,8 @@ vi.mock("@/components/ui/coaching-sessions/editor-cache-context", () => ({
 }));
 
 vi.mock("@/lib/providers/auth-store-provider", () => ({
-  useAuthStore: vi.fn((selector: (state: { userSession: { timezone: string } }) => unknown) =>
-    selector({ userSession: { timezone: "America/Chicago" } })
+  useAuthStore: vi.fn((selector: (state: { userSession: { id: string; timezone: string } }) => unknown) =>
+    selector({ userSession: { id: "coach-1", timezone: "America/Chicago" } })
   ),
 }));
 
@@ -93,10 +95,19 @@ const RUNNING: CountdownState = { kind: "running", minutesLeft: 30, elapsed: 0.5
 const OVER: CountdownState = { kind: "over", minutes: 5 };
 const UPCOMING: CountdownState = { kind: "upcoming", minutes: 10 };
 const IDLE: CountdownState = { kind: "idle" };
+const ENDED_EARLY: CountdownState = { kind: "endedEarly", minutes: 10, elapsed: 0.8 };
+const ENDED_OVER: CountdownState = { kind: "endedOver", minutes: 12 };
+const HELD: CountdownState = { kind: "held" };
 
+
+/** The date and time on the meta line; the clock time and its chip are one piece inside it. */
+const timingRow = () => screen.getByText(/^at 9:00 AM/).parentElement as HTMLElement;
 describe("CoachingSessionCountdown", () => {
-  it("renders nothing when idle", () => {
-    const { container } = render(<CoachingSessionCountdown state={IDLE} />);
+  it.each([
+    ["idle", IDLE],
+    ["held", HELD],
+  ])("renders nothing when %s", (_, state) => {
+    const { container } = render(<CoachingSessionCountdown state={state} />);
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -104,6 +115,8 @@ describe("CoachingSessionCountdown", () => {
     ["upcoming", UPCOMING, "Starts in 10 min"],
     ["running", RUNNING, "30 min left"],
     ["over", OVER, "5 min over"],
+    ["ended early", ENDED_EARLY, "Ended 10 min early"],
+    ["ended over", ENDED_OVER, "Ended 12 min over"],
   ])("labels %s as a quiet timer", (_, state, label) => {
     render(<CoachingSessionCountdown state={state} />);
     const timer = screen.getByRole("timer");
@@ -123,17 +136,23 @@ describe("CoachingSessionCountdown", () => {
     }
   });
 
-  it("has no live dot before the start", () => {
-    const { container } = render(<CoachingSessionCountdown state={UPCOMING} />);
+  it.each([
+    ["before the start", UPCOMING],
+    ["once the call ended early", ENDED_EARLY],
+    ["once the call ended over", ENDED_OVER],
+  ])("has no live dot %s", (_, state) => {
+    const { container } = render(<CoachingSessionCountdown state={state} />);
     expect(container.querySelector(".animate-live-pulse")).toBeNull();
   });
 
-  it("uses the warning color only in overtime", () => {
-    const { unmount } = render(<CoachingSessionCountdown state={OVER} />);
-    expect(screen.getByRole("timer")).toHaveClass("text-warning-text");
-    unmount();
-    render(<CoachingSessionCountdown state={RUNNING} />);
-    expect(screen.getByRole("timer")).not.toHaveClass("text-warning-text");
+  it.each([
+    [OVER, true],
+    [ENDED_OVER, true],
+    [RUNNING, false],
+    [ENDED_EARLY, false],
+  ])("uses the warning color only for overtime: %o", (state, warns) => {
+    render(<CoachingSessionCountdown state={state} />);
+    expect(screen.getByRole("timer").classList.contains("text-warning-text")).toBe(warns);
   });
 });
 
@@ -141,7 +160,7 @@ describe("CoachingSessionProgressLine", () => {
   const fillOf = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-countdown-fill]");
 
   it("always draws the divider", () => {
-    for (const state of [IDLE, UPCOMING, RUNNING, OVER]) {
+    for (const state of [IDLE, UPCOMING, RUNNING, OVER, ENDED_EARLY, ENDED_OVER, HELD]) {
       const { container, unmount } = render(<CoachingSessionProgressLine state={state} />);
       expect(container.querySelector('[data-orientation="horizontal"]')).not.toBeNull();
       unmount();
@@ -151,21 +170,28 @@ describe("CoachingSessionProgressLine", () => {
   it.each([
     ["idle", IDLE],
     ["upcoming", UPCOMING],
+    ["held", HELD],
   ])("has no fill when %s", (_, state) => {
     const { container } = render(<CoachingSessionProgressLine state={state} />);
     expect(fillOf(container)).toBeNull();
   });
 
-  it("fills to the elapsed share in the accent color while running", () => {
-    const { container } = render(<CoachingSessionProgressLine state={RUNNING} />);
+  it.each([
+    ["while running", RUNNING, "50%"],
+    ["frozen at an early end", ENDED_EARLY, "80%"],
+  ])("fills to the elapsed share in the accent color %s", (_, state, width) => {
+    const { container } = render(<CoachingSessionProgressLine state={state} />);
     const fill = fillOf(container);
     expect(fill).toHaveClass("bg-brand");
     expect(fill).toHaveAttribute("aria-hidden", "true");
-    expect(fill?.style.width).toBe("50%");
+    expect(fill?.style.width).toBe(width);
   });
 
-  it("fills the full width in the warning color in overtime", () => {
-    const { container } = render(<CoachingSessionProgressLine state={OVER} />);
+  it.each([
+    ["in overtime", OVER],
+    ["frozen after overtime", ENDED_OVER],
+  ])("fills the full width in the warning color %s", (_, state) => {
+    const { container } = render(<CoachingSessionProgressLine state={state} />);
     const fill = fillOf(container);
     expect(fill).toHaveClass("bg-warning");
     expect(fill?.style.width).toBe("100%");
@@ -184,42 +210,42 @@ describe("CoachingSessionTitle meta line", () => {
     sessionLoaded = true;
   });
 
-  it("says Scheduled for, with no countdown, long before the start", () => {
+  it("says Today, with no countdown, long before the start", () => {
     show(IDLE, "2026-12-03T12:00:00");
-    expect(metaLine()).toHaveTextContent(/Scheduled for Dec 3, 2026/);
+    expect(metaLine()).toHaveTextContent(/Today, Dec 3 at 9:00 AM/);
     expect(screen.queryByRole("timer")).toBeNull();
   });
 
-  it("keeps Scheduled for beside the countdown to the start", () => {
+  it("keeps Today beside the countdown to the start", () => {
     show(UPCOMING, "2026-12-03T14:50:00");
-    expect(metaLine()).toHaveTextContent(/Scheduled for Dec 3, 2026/);
+    expect(metaLine()).toHaveTextContent(/Today, Dec 3 at 9:00 AM/);
     expect(screen.getByRole("timer")).toHaveTextContent("Starts in 10 min");
   });
 
-  it("drops the prefix but keeps the date while running", () => {
+  it("keeps Today and the date while running", () => {
     show(RUNNING, "2026-12-03T15:30:00");
-    expect(metaLine()).toHaveTextContent(/Dec 3, 2026/);
-    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held on/);
+    expect(timingRow()).toHaveTextContent(/^Today, Dec 3 at 9:00 AM/);
+    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.getByRole("timer")).toHaveTextContent("30 min left");
   });
 
-  it("drops the prefix in overtime", () => {
+  it("keeps Today and the date in overtime", () => {
     show(OVER, "2026-12-03T16:05:00");
-    expect(metaLine()).toHaveTextContent(/Dec 3, 2026/);
-    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held on/);
+    expect(timingRow()).toHaveTextContent(/^Today, Dec 3 at 9:00 AM/);
+    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.getByRole("timer")).toHaveTextContent("5 min over");
   });
 
-  it("says Held on, with no countdown, after the end", () => {
+  it("says Held, with no countdown, after the end", () => {
     show(IDLE, "2026-12-03T16:05:00");
-    expect(metaLine()).toHaveTextContent(/Held on Dec 3, 2026/);
+    expect(metaLine()).toHaveTextContent(/Held Dec 3 at 9:00 AM/);
     expect(screen.queryByRole("timer")).toBeNull();
   });
 
-  it("has no prefix and no countdown inside the window when idle (a canceled session)", () => {
+  it("reads Today, with no countdown, when idle inside the window", () => {
     show(IDLE, "2026-12-03T15:30:00");
-    expect(metaLine()).toHaveTextContent(/Dec 3, 2026/);
-    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held on/);
+    expect(timingRow()).toHaveTextContent(/^Today, Dec 3 at 9:00 AM/);
+    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held/);
     expect(screen.queryByRole("timer")).toBeNull();
   });
 
@@ -235,7 +261,7 @@ describe("CoachingSessionTitle meta line", () => {
 
   it("puts the date and the countdown on their own lines on phones", () => {
     show(RUNNING, "2026-12-03T15:30:00");
-    const date = screen.getByText(/Dec 3, 2026/);
+    const date = timingRow();
     expect(date).toHaveClass("basis-full", "sm:basis-auto");
     expect(screen.getByRole("timer").parentElement).toHaveClass("basis-full", "sm:basis-auto");
   });
@@ -245,8 +271,36 @@ describe("CoachingSessionTitle meta line", () => {
     show(IDLE, "2026-12-03T12:00:00");
     expect(metaLine()).toHaveTextContent(/Jordan Smith/);
     expect(metaLine()).toHaveTextContent(/Alex Chen/);
-    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Dec 3, 2026|·/);
+    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Today|Dec 3 at 9:00 AM|·/);
     expect(screen.queryByRole("timer")).toBeNull();
+  });
+});
+
+describe("CoachingSessionTitle meta line timing row on phones", () => {
+  const metaLine = () => screen.getByText("Jordan Smith").closest("p") as HTMLElement;
+  const placeholder = () => metaLine().querySelector("[data-session-timing-placeholder]");
+
+  beforeEach(() => {
+    countdown = { state: IDLE, now: at("2026-12-03T12:00:00") };
+  });
+
+  afterEach(() => {
+    sessionLoaded = true;
+  });
+
+  it("holds the row below sm while the session loads, then swaps in the real row", () => {
+    sessionLoaded = false;
+    const { rerender } = render(<CoachingSessionTitle />);
+    expect(placeholder()).toHaveClass("min-h-11", "basis-full", "sm:hidden");
+    expect(placeholder()).toHaveAttribute("aria-hidden", "true");
+    expect(placeholder()).toBeEmptyDOMElement();
+    expect(metaLine()).not.toHaveTextContent("·");
+
+    sessionLoaded = true;
+    rerender(<CoachingSessionTitle />);
+    expect(placeholder()).toBeNull();
+    expect(timingRow()).toHaveClass("basis-full", "sm:basis-auto");
+    expect(Array.from(metaLine().querySelectorAll("span")).filter((s) => s.textContent === "·")).toHaveLength(1);
   });
 });
 
@@ -268,7 +322,7 @@ describe("CoachingSessionTitle meta line for a canceled session", () => {
   ])("shows the bare date %s", (_, nowIso) => {
     countdown = { state: IDLE, now: at(nowIso) };
     render(<CoachingSessionTitle />);
-    expect(metaLine()).toHaveTextContent(/Dec 3, 2026/);
-    expect(metaLine()).not.toHaveTextContent(/Scheduled for|Held on/);
+    expect(metaLine()).toHaveTextContent(/Dec 3 at 9:00 AM/);
+    expect(metaLine()).not.toHaveTextContent(/Today|Scheduled for|Held/);
   });
 });

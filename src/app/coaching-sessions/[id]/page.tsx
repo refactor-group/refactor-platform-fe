@@ -1,8 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { useProfileTimezone } from "@/lib/hooks/use-user-timezone";
 import { useAddFromNotes } from "@/lib/hooks/use-add-from-notes";
 
 import { CoachingSessionTitle } from "@/components/ui/coaching-sessions/coaching-session-title";
@@ -25,6 +25,7 @@ import { useTranscription } from "@/lib/api/transcriptions";
 import { useTranscriptionToasts } from "@/lib/hooks/use-transcription-toasts";
 import { useUiPreferencesStore } from "@/lib/providers/ui-preferences-state-store-provider";
 import { TranscriptionStatus } from "@/types/transcription";
+import { meetingEndedAt } from "@/types/meeting-recording";
 import { EditorCacheProvider } from "@/components/ui/coaching-sessions/editor-cache-context";
 import { CancelledSessionBanner } from "@/components/ui/coaching-sessions/cancelled-session-banner";
 import { CancelledSessionPage } from "@/components/ui/coaching-sessions/cancelled-session-page";
@@ -76,7 +77,7 @@ const FLEX_COL = "minmax(0,1fr)";
 
 /**
  * After-session lock scopes by concern, gated on whether the session has ended
- * (end-of-day in the viewer's timezone). The panel resolves each scope against
+ * (end of day in the viewer's profile zone, wherever they are). The panel resolves each scope against
  * the viewer's role:
  *  - Agreements lock for the coachee (the coach edits retroactively),
  *  - the new-topic affordance locks for both (a concluded session takes no new
@@ -175,7 +176,7 @@ export default function CoachingSessionsPage() {
     });
   }, [searchParams, reviewLink, replaceSearchParams]);
 
-  const timezone = useUserTimezone();
+  const timezone = useProfileTimezone();
 
   // Get current coaching session from URL
   const { currentCoachingSession, currentCoachingSessionId, loadedCoachingSession, isError } =
@@ -229,6 +230,7 @@ export default function CoachingSessionsPage() {
   // TranscriptPanel calls the same hooks internally; SWR deduplicates the requests.
   const { recording } = useMeetingRecording(currentCoachingSessionId ?? null);
   const { transcription } = useTranscription(currentCoachingSessionId ?? null);
+  const callEndedAt = useMemo(() => meetingEndedAt(recording), [recording]);
   const baseIndicatorStatus = deriveIndicatorStatus({
     recordingStatus: recording?.status,
     transcriptionStatus: transcription?.status,
@@ -376,7 +378,11 @@ export default function CoachingSessionsPage() {
     <div className="max-w-screen-2xl flex-1 flex flex-col min-h-0 md:overflow-hidden">
       <CoachingSessionCancelledContext.Provider value={isCancelled}>
       <EditorCacheProvider sessionId={currentCoachingSessionId || ""}>
-        <CoachingSessionCountdownProvider session={loadedCoachingSession} isCancelled={isCancelled}>
+        <CoachingSessionCountdownProvider
+          session={loadedCoachingSession}
+          isCancelled={isCancelled}
+          callEndedAt={callEndedAt}
+        >
           <div className="flex-col pl-4 md:flex">
             <div className="flex flex-col items-start justify-between space-y-2 py-5 px-4 sm:flex-row sm:items-center sm:space-y-0 md:min-h-16">
               <CoachingSessionTitle />

@@ -11,10 +11,13 @@ type Fill = { width: string; color: string };
 function fillFor(state: CountdownState): Option<Fill> {
   switch (state.kind) {
     case "running":
+    case "endedEarly":
       return Some({ width: `${state.elapsed * 100}%`, color: "bg-brand" });
     case "over":
+    case "endedOver":
       return Some({ width: "100%", color: "bg-warning" });
     case "upcoming":
+    case "held":
     case "idle":
       return None;
     default: {

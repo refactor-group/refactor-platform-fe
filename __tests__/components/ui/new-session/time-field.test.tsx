@@ -1,12 +1,22 @@
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { TimeField } from "@/components/ui/new-session/time-field";
+import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
 import { None, Some } from "@/types/option";
+import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
 import { at } from "./fixtures";
+
+const h = vi.hoisted(() => ({ display: {} as TimezoneDisplayContextValue }));
+
+vi.mock("@/lib/hooks/use-timezone-display", () => ({ useTimezoneDisplay: () => h.display }));
 
 const SUGGESTIONS = [at("2026-08-18T09:00"), at("2026-08-18T13:00"), at("2026-08-18T15:30")];
 
 describe("TimeField", () => {
+  beforeEach(() => {
+    h.display = mockTimezoneDisplay();
+  });
+
   it("lists the suggestions as chips", () => {
     render(<TimeField suggestions={SUGGESTIONS} value={None} onChange={vi.fn()} />);
     expect(screen.getByText("Time")).toBeInTheDocument();
@@ -42,6 +52,21 @@ describe("TimeField", () => {
     render(<TimeField suggestions={SUGGESTIONS} value={Some("09:00")} onChange={onChange} />);
     fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "" } });
     expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["while the override is active", { overrideActive: true, displayZone: "Europe/Lisbon" }, "Lisbon time"],
+    ["on the profile zone", {}, "Your time zone"],
+  ])("joins the zone shown to the Time line %s", (_, display, label) => {
+    h.display = mockTimezoneDisplay(display);
+    render(<TimeField suggestions={[]} value={None} onChange={vi.fn()} />);
+    expect(screen.getByText("Time")).toContainElement(screen.getByText(label));
+  });
+
+  it("names no zone while the browser's matches the profile's", () => {
+    h.display = mockTimezoneDisplay({ browserZone: Some("America/Chicago"), differ: false });
+    render(<TimeField suggestions={[]} value={None} onChange={vi.fn()} />);
+    expect(screen.getByText("Time")).toHaveTextContent(/^Time$/);
   });
 
   it("still offers the input with no suggestions", () => {

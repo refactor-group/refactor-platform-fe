@@ -5,6 +5,7 @@ import type { ScheduleData } from "@/lib/hooks/use-schedule-data";
 import { moveStart } from "@/lib/move-draft";
 import type { PersonEntry } from "@/lib/people";
 import {
+  type OccurrenceInput,
   type Resolution,
   lastOccurrence,
   lastSessionText,
@@ -24,7 +25,7 @@ import {
   type UsualSlot,
   type WorkingHours,
 } from "@/lib/scheduling";
-import { currentlyLine, overlapsNewLine, overlapsNewLines, resolveSubline } from "@/lib/scheduling-copy";
+import { currentlyLine, overlapsNewLine, overlapsNewLines, resolveSubline, theirTimeLine } from "@/lib/scheduling-copy";
 import { sessionStartIn } from "@/lib/session-window";
 import type { NewSessionRequest } from "@/lib/stores/new-session-dialog-store";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
@@ -65,6 +66,8 @@ export interface WhenModel {
   clash: Option<BusyClash>;
   suggestions: DateTime[];
   time: Option<string>;
+  /** The picked start on the other person's clock, when it reads differently. */
+  theirTime: Option<string>;
   minutes: number;
   tooltips: boolean;
   onSelectDay: (day: DateTime) => void;
@@ -97,6 +100,8 @@ export interface RepeatModel {
   error: Option<string>;
   /** When a counted series' last session falls, as text. */
   lastSession: Option<string>;
+  /** The zone the repeat keeps its clock time in; None when editing a series kept in another zone, which the backend may keep. */
+  keepsTimeIn: Option<string>;
   onRepeatChange: (cadence: Option<Cadence>) => void;
   onWeekdaysChange: (days: Weekday[]) => void;
   onEndChange: (end: RecurrenceEnd) => void;
@@ -199,6 +204,11 @@ export function entryFor(data: ScheduleData, personId: Option<Id>): Option<Perso
   return entry ? Some(entry) : None;
 }
 
+export function theirTimeFor(entry: Option<PersonEntry>, start: Option<DateTime>): Option<string> {
+  if (entry.none || start.none || entry.val.timezone.none) return None;
+  return theirTimeLine(start.val, entry.val.timezone.val, entry.val.person.firstName);
+}
+
 export function usualOf(data: ScheduleData, entry: Option<PersonEntry>): Option<UsualSlot> {
   return entry.some ? usualFor(entry.val.relationshipIds, data.known, data.now, data.timezone) : None;
 }
@@ -225,18 +235,37 @@ export function seriesCadenceOf(repeat: Option<Cadence>): Option<Cadence> {
   return STANDARD_CADENCES.some((c) => sameCadence(c, repeat.val)) ? None : Some({ frequency, interval });
 }
 
-export function createsCount(repeat: RepeatChoice, start: Option<DateTime>, byWeekdays: Weekday[]): number {
-  if (repeat.kind === "none") return 1;
-  if (repeat.end.kind === "count") return repeat.end.count;
-  return start.some
-    ? occurrenceCount({ start: start.val, frequency: repeat.frequency, interval: repeat.interval, byWeekdays, end: repeat.end })
-    : 1;
+function occurrenceInput(
+  { frequency, interval, end }: Extract<RepeatChoice, { kind: "repeat" }>,
+  start: DateTime,
+  byWeekdays: Weekday[],
+  displayZone: string
+): OccurrenceInput {
+  return { start, frequency, interval, byWeekdays, end, untilZone: displayZone };
 }
 
-export function lastSessionOf(repeat: RepeatChoice, start: Option<DateTime>, byWeekdays: Weekday[]): Option<string> {
+/** `start` and `byWeekdays` as the rule's zone has them; an end date is a day of `displayZone`. */
+export function createsCount(
+  repeat: RepeatChoice,
+  start: Option<DateTime>,
+  byWeekdays: Weekday[],
+  displayZone: string
+): number {
+  if (repeat.kind === "none") return 1;
+  if (repeat.end.kind === "count") return repeat.end.count;
+  return start.some ? occurrenceCount(occurrenceInput(repeat, start.val, byWeekdays, displayZone)) : 1;
+}
+
+/** `start` and `byWeekdays` as the rule's zone has them; the date is shown in `displayZone`. */
+export function lastSessionOf(
+  repeat: RepeatChoice,
+  start: Option<DateTime>,
+  byWeekdays: Weekday[],
+  displayZone: string
+): Option<string> {
   if (repeat.kind === "none" || start.none) return None;
-  const last = lastOccurrence({ start: start.val, frequency: repeat.frequency, interval: repeat.interval, byWeekdays, end: repeat.end });
-  return last.some ? Some(lastSessionText(last.val, start.val)) : None;
+  const last = lastOccurrence(occurrenceInput(repeat, start.val, byWeekdays, displayZone));
+  return last.some ? Some(lastSessionText(last.val.setZone(displayZone), start.val.setZone(displayZone))) : None;
 }
 
 export function summaryOf(entry: PersonEntry, count: number, meeting: MeetingLink): SummaryModel {

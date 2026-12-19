@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState, type Ref } from "react";
 import {
   Select,
   SelectContent,
@@ -12,7 +12,10 @@ import { getTimezones } from "@/lib/timezone-utils";
 
 interface TimezoneSelectorProps {
   id?: string;
+  ref?: Ref<HTMLButtonElement>;
   value?: string;
+  /** A zone to keep listed whatever the field starts on, such as the saved one. */
+  keepListed?: string;
   onValueChange: (value: string) => void;
   placeholder?: string;
   className?: string;
@@ -20,18 +23,23 @@ interface TimezoneSelectorProps {
 
 export function TimezoneSelector({
   id,
+  ref,
   value,
+  keepListed,
   onValueChange,
   placeholder = "Select time zone",
   className,
 }: TimezoneSelectorProps) {
-  // Memoize the timezones so they're only computed once per component lifecycle
-  const timezones = useMemo(() => getTimezones(), []);
+  const [initialValue] = useState(value);
+  const timezones = useMemo(
+    () => getTimezones([keepListed, initialValue, value].filter((tz): tz is string => !!tz)),
+    [keepListed, initialValue, value]
+  );
   const isLoading = timezones.length === 0;
 
   return (
     <Select value={value} onValueChange={onValueChange}>
-      <SelectTrigger id={id} className={className}>
+      <SelectTrigger id={id} ref={ref} className={className}>
         <SelectValue
           placeholder={isLoading ? "Loading timezones..." : placeholder}
         />

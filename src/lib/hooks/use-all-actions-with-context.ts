@@ -2,7 +2,7 @@ import { useEffect, useMemo } from "react";
 import type { SWRConfiguration } from "swr";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { useActionsFetch } from "@/lib/hooks/use-actions-fetch";
-import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { useProfileTimezone } from "@/lib/hooks/use-user-timezone";
 import { useSessionContextFetch } from "@/lib/hooks/use-session-context-fetch";
 import { AssignmentFilter, ActionsViewMode } from "@/types/assigned-actions";
 import type { AssignedActionWithContext } from "@/types/assigned-actions";
@@ -68,7 +68,7 @@ export function useAllActionsWithContext(
     userSession: state.userSession,
   }));
   const userId = userSession?.id ?? null;
-  const timezone = useUserTimezone();
+  const profileZone = useProfileTimezone();
 
   const {
     actions,
@@ -99,9 +99,9 @@ export function useAllActionsWithContext(
         actions,
         lookupMaps.sessionMap,
         lookupMaps.nextSessionByRelationship,
-        timezone
+        profileZone
       ),
-    [actions, lookupMaps, timezone]
+    [actions, lookupMaps, profileZone]
   );
 
   const isLoading = !userId || actionsLoading || sessionsLoading;

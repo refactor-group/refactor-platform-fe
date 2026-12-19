@@ -33,7 +33,10 @@ vi.mock("@/lib/api/coaching-sessions", () => ({
   }),
 }));
 
-vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => TZ }));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({
+  useUserTimezone: () => TZ,
+  useProfileTimezone: () => TZ,
+}));
 
 vi.mock("@/lib/api/actions", () => ({
   useActionMutation: () => ({

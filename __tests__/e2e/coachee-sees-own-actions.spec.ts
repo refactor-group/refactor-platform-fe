@@ -102,7 +102,7 @@ async function setupAsCoachee(page: Page, context: BrowserContext) {
 }
 
 test.describe('Coachee viewing /actions', () => {
-  test('sends batch request with no `assignee` param and renders returned actions', { tag: '@chromium-only' }, async ({
+  test('sends batch request with no `assignee` param and renders returned actions', async ({
     page,
     context,
   }) => {

@@ -68,7 +68,10 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
 vi.mock("@/lib/hooks/use-current-organization", () => ({
   useCurrentOrganization: () => ({ currentOrganizationId: h.orgId }),
 }));
-vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO }));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({
+  useUserTimezone: () => CHICAGO,
+  useProfileTimezone: () => CHICAGO,
+}));
 
 const TODAY = session("t", "2026-11-19T14:00:00");
 const FRIDAY = session("f", "2026-11-20T10:00:00", "rel-2");

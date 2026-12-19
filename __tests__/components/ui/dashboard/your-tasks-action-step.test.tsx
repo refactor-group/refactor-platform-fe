@@ -29,7 +29,10 @@ vi.mock("@/lib/api/coaching-sessions", async (importOriginal) => ({
     return h.source;
   },
 }));
-vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => CHICAGO }));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({
+  useUserTimezone: () => CHICAGO,
+  useProfileTimezone: () => CHICAGO,
+}));
 
 function renderStep(action: Action = dueAction(), done = false) {
   const onAssigneesChange = vi.fn();

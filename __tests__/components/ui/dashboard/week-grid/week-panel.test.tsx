@@ -10,9 +10,12 @@ import { WeekGridStoreProvider, useWeekGridStore } from "@/lib/providers/week-gr
 import type { WeekEdges } from "@/lib/week-grid/week";
 import { PersonGroup, type FilterPerson } from "@/lib/week-grid/filter";
 import { None, Some, type Option } from "@/types/option";
+import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
 import { createMockEnrichedSession } from "../../../../test-utils";
+import { mockTimezoneDisplay } from "../../../../test-utils/timezone-display";
 
 const TZ = "America/Chicago";
+const LISBON = "Europe/Lisbon";
 // Tuesday, August 18, 1:45 PM in Chicago.
 const NOW = new Date("2026-08-18T18:45:00Z");
 
@@ -27,6 +30,7 @@ const NEXT_WEEK = session("next-week", "2026-08-25T15:00:00");
 interface WeekSessionsResult {
   sessions: EnrichedCoachingSession[];
   isLoading: boolean;
+  refetching?: boolean;
   isError: boolean;
   refresh: () => void;
 }
@@ -90,7 +94,10 @@ vi.mock("@/lib/hooks/use-media-query", () => ({
 
 const toast = vi.fn();
 vi.mock("@/lib/toast", () => ({ toast: (...args: unknown[]) => toast(...args) }));
-vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => TZ }));
+let zone = TZ;
+vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => zone, useProfileTimezone: () => TZ }));
+let display: TimezoneDisplayContextValue;
+vi.mock("@/lib/hooks/use-timezone-display", () => ({ useTimezoneDisplay: () => display }));
 
 let actionsInput: Record<string, unknown> = {};
 const run = vi.fn();
@@ -110,12 +117,12 @@ vi.mock("@/lib/providers/your-tasks-dialog-store-provider", () => ({
 const onReschedule = vi.fn();
 const onSeriesMutated = vi.fn();
 const onSchedule = vi.fn();
-const renderPanel = () =>
-  render(
-    <WeekGridStoreProvider>
-      <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />
-    </WeekGridStoreProvider>
-  );
+const panelTree = () => (
+  <WeekGridStoreProvider>
+    <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />
+  </WeekGridStoreProvider>
+);
+const renderPanel = () => render(panelTree());
 const day = (label: string) => screen.getByRole("group", { name: label });
 
 beforeEach(() => {
@@ -132,6 +139,8 @@ beforeEach(() => {
   selectedPerson = None;
   wide = true;
   widthKnown = true;
+  zone = TZ;
+  display = mockTimezoneDisplay({ browserZone: None, differ: false });
   result = {
     sessions: [LATE_TODAY, THURSDAY, EARLY_TODAY, NEXT_WEEK],
     isLoading: false,
@@ -970,5 +979,52 @@ describe("WeekPanel now line", () => {
     expect(nowLine()).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Thursday, August 20" }));
     expect(screen.queryByRole("separator", { name: /^Now,/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("WeekPanel time zones", () => {
+  // A Tuesday evening in Chicago is already Wednesday in Lisbon.
+  const TUESDAY_EVENING = session("tuesday-evening", "2026-08-19T01:30:00");
+  const region = () => screen.getByRole("region", { name: "This week" });
+
+  /** The display zone moves to Lisbon, and the week refetches with Chicago's sessions kept up. */
+  function switchToLisbonWhileLoading(rerender: (ui: ReturnType<typeof panelTree>) => void) {
+    zone = LISBON;
+    display = mockTimezoneDisplay({ displayZone: LISBON, overrideActive: true });
+    result = { ...result, isLoading: true, refetching: true };
+    rerender(panelTree());
+  }
+
+  beforeEach(() => {
+    display = mockTimezoneDisplay();
+    result = { ...result, sessions: [TUESDAY_EVENING, THURSDAY] };
+  });
+
+  it("names the display zone in the week's header while the zones differ", () => {
+    renderPanel();
+    const header = region().firstElementChild as HTMLElement;
+    const chip = within(header).getByRole("button", { name: "Time zone: showing Chicago time" });
+    expect(chip).toHaveTextContent("Showing Chicago time");
+    expect(chip).toHaveClass("self-start", "lg:self-center");
+  });
+
+  it("keeps the cards up, and the panel not busy, while the new zone's week loads", () => {
+    const { rerender } = renderPanel();
+    expect(screen.getByTestId("session-card-tuesday-evening")).toBeInTheDocument();
+    switchToLisbonWhileLoading(rerender);
+    expect(screen.getByTestId("session-card-tuesday-evening")).toBeInTheDocument();
+    expect(screen.getByTestId("session-card-thursday")).toBeInTheDocument();
+    expect(region()).toHaveAttribute("aria-busy", "false");
+    expect(screen.getByTestId("week-days").className).not.toMatch(/animate-week-enter/);
+  });
+
+  it("keeps an empty week up, without a loading state", () => {
+    result = { ...result, sessions: [] };
+    const { rerender } = renderPanel();
+    expect(region()).toHaveTextContent("0 sessions");
+    switchToLisbonWhileLoading(rerender);
+    expect(region()).toHaveAttribute("aria-busy", "false");
+    expect(region()).toHaveTextContent("0 sessions");
+    expect(screen.getByText("No sessions today")).toBeInTheDocument();
   });
 });

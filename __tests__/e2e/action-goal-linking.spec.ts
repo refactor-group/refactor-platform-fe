@@ -222,7 +222,7 @@ async function dismissDevErrorOverlay(page: Page) {
 // Tests
 // ---------------------------------------------------------------------------
 
-test.describe('Action goal linking: goal pill display and goal picker', { tag: '@desktop' }, () => {
+test.describe('Action goal linking: goal pill display and goal picker', () => {
   test.beforeEach(async ({ page, context }) => {
     await setupAuthentication(page, context)
     await setupCoachingSessionPage(page)

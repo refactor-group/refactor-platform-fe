@@ -105,7 +105,7 @@ async function dismissDevErrorOverlay(page: Page) {
   }
 }
 
-test.describe('Add from notes selection: panel add-flows', { tag: '@desktop' }, () => {
+test.describe('Add from notes selection: panel add-flows', () => {
   test.beforeEach(async ({ page, context }) => {
     await setupAuthentication(page, context)
     await setupCoachingSessionPage(page)

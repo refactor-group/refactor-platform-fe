@@ -4,6 +4,7 @@ import { initialDraft } from "@/lib/new-session-dialog-model";
 import { peopleFor } from "@/lib/people";
 import { type BusySession, MoveScope, StepKind } from "@/lib/scheduling";
 import { None, Some } from "@/types/option";
+import type { Participants } from "@/types/participant";
 import { E_18, ME, P_18, RELATIONSHIPS, ZONE, at, session } from "./roster";
 
 const EHAB = { id: "ehab", first: "Ehab", last: "Badawi" };
@@ -26,6 +27,14 @@ describe("movePerson", () => {
       initials: "PR",
       email: "priya@example.com",
     });
+  });
+
+  it("keeps the zone of the session's other participant", () => {
+    const participants = P_18.participants.some
+      ? Some(P_18.participants.val.map((p) => ({ ...p, timezone: Some("Europe/London") })) as Participants)
+      : None;
+    const entry = movePerson({ ...P_18, participants }, ME, []);
+    expect(entry.some && entry.val.timezone).toEqual(Some("Europe/London"));
   });
 
   it("uses the coach when I'm the coachee", () => {

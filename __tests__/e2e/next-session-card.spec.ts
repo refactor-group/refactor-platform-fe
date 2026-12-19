@@ -215,7 +215,7 @@ async function contrast(page: Page, fg: Locator, bg: Locator): Promise<number> {
   }, handles)
 }
 
-test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
+test.describe('Next session card on a desktop', () => {
   test('(2.1) the briefing shows its title and date, with no Welcome or Add New', async ({ page, context }) => {
     await open(page, context, { sessions: ALL })
     await expect(page.getByRole('heading', { name: "Today's Briefing" })).toBeVisible()
@@ -224,7 +224,7 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     await expect(page.getByText(/^Welcome/)).toHaveCount(0)
   })
 
-  test('(2.2) four across at xl, two by two at md, and stacked below md', async ({ page, context }) => {
+  test('(2.2) four across at xl, two by two at md, and stacked below md', { tag: '@cross-browser' }, async ({ page, context }) => {
     await page.setViewportSize({ width: 1440, height: 900 })
     await open(page, context, { sessions: ALL })
     await expect(headline(page)).toBeVisible()
@@ -273,17 +273,18 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     await open(page, context, { sessions: ALL, clock: { mode: ClockMode.Running, at: NOW } })
     await expect(headline(page)).toHaveText('Today with Jane at 2:30 PM')
     // A session is past a minute after it ends, then the next 30s tick picks it up.
-    await page.clock.runFor((30 + 50 + 1) * 60_000 + 31_000)
+    await page.clock.setSystemTime(new Date(Date.parse(NOW) + (30 + 50 + 1) * 60_000))
+    await page.clock.runFor(31_000)
     await expect(headline(page)).toHaveText('Tomorrow with Sam at 10:00 AM')
   })
 
-  test('(3.3) later this week: tomorrow, then a weekday', { tag: '@chromium-only' }, async ({ page, context }) => {
+  test('(3.3) later this week: tomorrow, then a weekday', async ({ page, context }) => {
     await open(page, context, { sessions: [SAM_TOMORROW, SAM_SATURDAY, SAM_NEXT_MONDAY] })
     await expect(headline(page)).toHaveText('Tomorrow with Sam at 10:00 AM')
     await expect(nextCard(page).getByText('Fri, Nov 20')).toBeVisible()
   })
 
-  test('(3.3) with tomorrow gone too, the weekday reads by name', { tag: '@chromium-only' }, async ({ page, context }) => {
+  test('(3.3) with tomorrow gone too, the weekday reads by name', async ({ page, context }) => {
     await open(page, context, { sessions: [SAM_SATURDAY, SAM_NEXT_MONDAY] })
     await expect(headline(page)).toHaveText('Saturday with Sam at 11:00 AM')
   })
@@ -294,13 +295,13 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     await expect(nextCard(page).getByText('Check back on Monday.')).toBeVisible()
   })
 
-  test("(3.4b) on Sunday, Monday's session shows as tomorrow", { tag: '@chromium-only' }, async ({ page, context }) => {
+  test("(3.4b) on Sunday, Monday's session shows as tomorrow", async ({ page, context }) => {
     await open(page, context, { sessions: [SAM_NEXT_MONDAY], clock: { mode: ClockMode.Fixed, at: SUNDAY_EVENING } })
     await expect(headline(page)).toHaveText('Tomorrow with Sam at 10:00 AM')
     await expect(nextCard(page).getByText('Mon, Nov 23')).toBeVisible()
   })
 
-  test("(3.4c) on Sunday, Tuesday's session isn't shown", { tag: '@chromium-only' }, async ({ page, context }) => {
+  test("(3.4c) on Sunday, Tuesday's session isn't shown", async ({ page, context }) => {
     await open(page, context, { sessions: [SAM_NEXT_TUESDAY], clock: { mode: ClockMode.Fixed, at: SUNDAY_EVENING } })
     await expect(nextCard(page).getByText('No more sessions this week.')).toBeVisible()
   })
@@ -325,7 +326,7 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     await expect(nextCard(page).getByText('Starts in 24 mins')).toBeVisible()
   })
 
-  test('(5.1) At a glance opens by default and folds from its header', async ({ page, context }) => {
+  test('(5.1) At a glance opens by default and folds from its header', { tag: '@cross-browser' }, async ({ page, context }) => {
     await open(page, context, { sessions: ALL })
     await expect(glanceButton(page)).toHaveAttribute('aria-expanded', 'true')
     const openSession = nextCard(page).getByRole('link', { name: 'Open session' })
@@ -345,7 +346,7 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     await expect(glanceButton(page)).toHaveAttribute('aria-expanded', 'true')
   })
 
-  test('(5.2 / 5.5) row values and links', { tag: '@chromium-only' }, async ({ page, context }) => {
+  test('(5.2 / 5.5) row values and links', async ({ page, context }) => {
     await open(page, context, { sessions: ALL })
     await expect(rowValue(page, 'Topics')).toHaveText('2')
     await expect(rowValue(page, 'Actions due')).toHaveText('1 overdue')
@@ -361,7 +362,7 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     )
   })
 
-  test('(7.1) empty as a coach offers Schedule a session', { tag: '@chromium-only' }, async ({ page, context }) => {
+  test('(7.1) empty as a coach offers Schedule a session', async ({ page, context }) => {
     await open(page, context, { sessions: [] })
     const schedule = nextCard(page).getByRole('button', { name: 'Schedule a session' })
     await expect(schedule).toBeVisible()
@@ -369,7 +370,7 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     await expect(page.getByRole('dialog', { name: 'New session' })).toBeVisible()
   })
 
-  test('(7.3) loading keeps the height and never pulses', async ({ page, context }) => {
+  test('(7.3) loading keeps the height and never pulses', { tag: '@cross-browser' }, async ({ page, context }) => {
     const loading = nextCard(page).getByText('Loading your next session')
     const sessions = gate()
     const opened = open(page, context, { sessions: ALL, hold: sessions.closed })
@@ -383,7 +384,7 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     expect(Math.abs(after - before)).toBeLessThanOrEqual(1)
   })
 
-  test('(7.3b) a first session keeps the card height', async ({ page, context }) => {
+  test('(7.3b) a first session keeps the card height', { tag: '@cross-browser' }, async ({ page, context }) => {
     const listed = page.waitForResponse(
       (res) => new URL(res.url()).pathname === '/coaching_sessions' && res.url().includes('coaching_relationship_id')
     )
@@ -398,7 +399,7 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     expect(Math.abs(after - before)).toBeLessThanOrEqual(1)
   })
 
-  test('(7.4) an error offers Try again, which loads the card', { tag: '@chromium-only' }, async ({ page, context }) => {
+  test('(7.4) an error offers Try again, which loads the card', async ({ page, context }) => {
     const failing = { value: true }
     await open(page, context, { sessions: ALL, failing })
     await expect(nextCard(page).getByText("Couldn't load your next session")).toBeVisible({ timeout: 15_000 })
@@ -407,7 +408,7 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     await expect(headline(page)).toHaveText('Today with Jane at 2:30 PM')
   })
 
-  test.describe('in Dark', () => {
+  test.describe('in Dark', { tag: '@cross-browser' }, () => {
     test.beforeEach(async ({ page }) => {
       await page.emulateMedia({ colorScheme: 'dark' })
     })
@@ -432,7 +433,7 @@ test.describe('Next session card on a desktop', { tag: '@desktop' }, () => {
     })
   })
 
-  test('(8.3) Tab walks the header, the rows, then Open session; Space folds', async ({ page, context }) => {
+  test('(8.3) Tab walks the header, the rows, then Open session; Space folds', { tag: '@cross-browser' }, async ({ page, context }) => {
     await open(page, context, { sessions: ALL })
     await expect(rowValue(page, 'Actions due')).toHaveText('1 overdue')
     await glanceButton(page).focus()

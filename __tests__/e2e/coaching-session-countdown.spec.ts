@@ -29,7 +29,7 @@ const SESSION = {
   updated_at: '2026-01-01T12:00:00Z',
 }
 
-const DATE_TEXT = 'Dec 3, 2026'
+const DATE_TEXT = 'Dec 3 at 9:00 AM'
 
 const json = (data: unknown) => ({
   status: 200,
@@ -38,6 +38,30 @@ const json = (data: unknown) => ({
 })
 
 type SessionResponder = (route: Route) => Promise<void>
+
+const recordingFor = (status: string, endedAt?: string, endReason?: string) => ({
+  id: 'recording-countdown-1',
+  coaching_session_id: SESSION_ID,
+  bot_id: 'bot-1',
+  status,
+  ended_at: endedAt,
+  end_reason: endReason ?? null,
+  created_at: '2026-12-03T15:00:00Z',
+  updated_at: '2026-12-03T15:00:00Z',
+})
+
+// The recording the page reads next; tests swap it to end the call.
+let recording: ReturnType<typeof recordingFor> = recordingFor('recording')
+test.beforeEach(() => {
+  recording = recordingFor('recording')
+})
+
+// SSE refetches the recording in the app; a focus event takes the same refetch path.
+async function refetchRecording(page: Page) {
+  const refetched = page.waitForResponse((response) => response.url().endsWith('/meeting_recording'))
+  await page.evaluate(() => window.dispatchEvent(new Event('focus')))
+  await refetched
+}
 
 const respondNow: SessionResponder = (route) => route.fulfill(json(SESSION))
 
@@ -51,6 +75,9 @@ async function mockBackend(page: Page, respond: SessionResponder = respondNow) {
   await mockCommonApiRoutes(page, { relationships: [AS_COACH], coachingSessions: [SESSION] })
   // Registered after the common routes so these win.
   await page.route('**/coaching_relationships/*', (route) => route.fulfill(json(AS_COACH)))
+  await page.route('**/coaching_sessions/*/meeting_recording', (route) =>
+    route.fulfill(json(recording))
+  )
   await page.route(
     (url) => url.pathname.endsWith(SESSION_PATH),
     (route) => (route.request().method() === 'GET' ? respond(route) : route.fallback())
@@ -83,7 +110,7 @@ test.describe('Coaching session countdown', () => {
     await openSessionAt(page, '2026-12-03T14:50:00Z')
 
     await expect(timer(page)).toHaveText('Starts in 10 min')
-    await expect(metaLine(page)).toContainText(`Scheduled for ${DATE_TEXT}`)
+    await expect(metaLine(page)).toContainText(`Today, ${DATE_TEXT}`)
     await expect(fill(page)).toHaveCount(0)
   })
 
@@ -101,7 +128,7 @@ test.describe('Coaching session countdown', () => {
     expect(percent).toBeGreaterThan(90)
     expect(percent).toBeLessThan(100)
     await expect(metaLine(page)).not.toContainText('Scheduled for')
-    await expect(metaLine(page)).not.toContainText('Held on')
+    await expect(metaLine(page)).not.toContainText('Held')
 
     await page.clock.runFor(45_000)
     await expect(timer(page)).toHaveText('1 min over')
@@ -109,7 +136,7 @@ test.describe('Coaching session countdown', () => {
     await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(1)
     await expect(fill(page)).toHaveClass(/\bbg-warning\b/)
     expect(await inlineWidth(fill(page))).toBe('100%')
-    await expect(metaLine(page)).not.toContainText('Held on')
+    await expect(metaLine(page)).not.toContainText('Held')
 
     await page.clock.runFor(2 * 60_000)
     await expect(timer(page)).toHaveText('2 min over')
@@ -124,9 +151,57 @@ test.describe('Coaching session countdown', () => {
 
     await page.reload()
 
-    await expect(metaLine(page)).toContainText(`Held on ${DATE_TEXT}`)
+    await expect(metaLine(page)).toContainText(`Held ${DATE_TEXT}`)
     await expect(timer(page)).toHaveCount(0)
     await expect(fill(page)).toHaveCount(0)
+  })
+
+  test('freezes the overtime when everyone leaves the call, then shows it held', async ({
+    page,
+  }) => {
+    await mockBackend(page)
+    await openSessionAt(page, '2026-12-03T15:59:30Z')
+    await page.clock.runFor(12 * 60_000 + 45_000)
+    await expect(timer(page)).toHaveText('12 min over')
+
+    recording = recordingFor('processing', '2026-12-03T16:12:00Z', 'everyone_left')
+    await refetchRecording(page)
+    await expect(timer(page)).toHaveText('Ended 12 min over')
+    await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(0)
+    await expect(fill(page)).toHaveClass(/\bbg-warning\b/)
+
+    await page.clock.runFor(10 * 60_000)
+    await expect(timer(page)).toHaveText('Ended 12 min over')
+    await expect(metaLine(page)).not.toContainText('Held')
+
+    await page.clock.runFor(20 * 60_000)
+    await expect(metaLine(page)).toContainText(`Held ${DATE_TEXT}`)
+    await expect(timer(page)).toHaveCount(0)
+    await expect(fill(page)).toHaveCount(0)
+  })
+
+  test('freezes the countdown when the call ends early', async ({ page }) => {
+    recording = recordingFor('completed', '2026-12-03T15:20:00Z', 'host_ended')
+    await mockBackend(page)
+    await openSessionAt(page, '2026-12-03T15:30:00Z')
+
+    await expect(timer(page)).toHaveText('Ended 40 min early')
+    await expect(timer(page)).not.toHaveClass(/\btext-warning-text\b/)
+    await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
+    expect(parseFloat(await inlineWidth(fill(page)))).toBeCloseTo(100 / 3, 1)
+  })
+
+  test('keeps counting when the bot is removed but the call goes on', async ({ page }) => {
+    await mockBackend(page)
+    await openSessionAt(page, '2026-12-03T15:59:30Z')
+    await page.clock.runFor(2 * 60_000 + 45_000)
+    await expect(timer(page)).toHaveText('2 min over')
+
+    recording = recordingFor('processing', '2026-12-03T16:02:00Z', 'removed_by_host')
+    await refetchRecording(page)
+    await page.clock.runFor(60_000)
+    await expect(timer(page)).toHaveText('3 min over')
+    await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(1)
   })
 
   test('shows nothing until the session loads', async ({ page }) => {
@@ -154,12 +229,12 @@ test.describe('Coaching session countdown', () => {
     await expect(timer(page)).toHaveText('30 min left')
   })
 
-  test('lines the countdown up with the date', async ({ page }) => {
+  test('lines the countdown up with the date', { tag: '@cross-browser' }, async ({ page }) => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:30:00Z')
     await expect(timer(page)).toHaveText('30 min left')
 
-    const date = metaLine(page).locator('span:not(:has(span))', { hasText: DATE_TEXT })
+    const date = metaLine(page).getByText(DATE_TEXT)
     const textCenter = (el: Element) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
       let node = walker.nextNode()
@@ -176,7 +251,7 @@ test.describe('Coaching session countdown', () => {
   })
 })
 
-test.describe('Coaching session countdown on a phone', () => {
+test.describe('Coaching session countdown on a phone', { tag: '@phone' }, () => {
   test.use({ viewport: PHONE })
 
   test.beforeEach(async ({ page, context }) => {

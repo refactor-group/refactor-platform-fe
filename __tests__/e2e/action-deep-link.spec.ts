@@ -187,7 +187,7 @@ async function dismissDevErrorOverlay(page: Page) {
 // Tests
 // ---------------------------------------------------------------------------
 
-test.describe('Action deep-link: email link loads session, switches panel, scrolls, and highlights', { tag: '@desktop' }, () => {
+test.describe('Action deep-link: email link loads session, switches panel, scrolls, and highlights', () => {
   test.beforeEach(async ({ page, context }) => {
     await setupAuthentication(page, context)
     await setupCoachingSessionPage(page)
@@ -215,7 +215,7 @@ test.describe('Action deep-link: email link loads session, switches panel, scrol
     })
   }
 
-  test('deep-link scrolls a below-the-fold action into viewport', async ({
+  test('deep-link scrolls a below-the-fold action into viewport', { tag: '@cross-browser' }, async ({
     page,
   }) => {
     // Create enough session actions that the last one is below the visible area

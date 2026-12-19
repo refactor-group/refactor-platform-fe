@@ -19,7 +19,7 @@ const COLLEAGUE = mockRelationship(
 )
 
 test.describe('Actions page views', () => {
-  test('offers a coach and colleague three views, and scopes Colleagues\' Actions', { tag: '@chromium-only' }, async ({
+  test('offers a coach and colleague three views, and scopes Colleagues\' Actions', async ({
     page,
     context,
   }) => {

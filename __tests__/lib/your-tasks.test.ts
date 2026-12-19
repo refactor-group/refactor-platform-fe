@@ -74,6 +74,7 @@ function input(
     viewerId: VIEWER,
     now: NOW,
     timezone: CHICAGO,
+    dueZone: CHICAGO,
     ...overrides,
   };
 }
@@ -126,7 +127,7 @@ describe("prepare", () => {
 
 describe("Due set", () => {
   const t = session("t", "2026-11-19T14:00:00");
-  const clock = { now: NOW, timezone: CHICAGO };
+  const clock = { now: NOW, timezone: CHICAGO, dueZone: CHICAGO };
   const today = (actions: Action[]) => tasksByWindow(input([t], actions))[TaskWindow.Today];
 
   it("makes every action a task, whoever it's assigned to and whatever its status", () => {
@@ -253,7 +254,7 @@ describe("order", () => {
 });
 
 describe("rows", () => {
-  const clock = { now: NOW, timezone: CHICAGO };
+  const clock = { now: NOW, timezone: CHICAGO, dueZone: CHICAGO };
   const t = session("t", "2026-11-19T14:00:00");
   const prepare = (preparation: { kind: PreparationKind.Set } | { kind: PreparationKind.Review; newCount: number }): Task => ({
     kind: TaskKind.Prepare,

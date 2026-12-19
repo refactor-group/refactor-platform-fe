@@ -269,7 +269,7 @@ async function assertTextareaScrollTrapped(page: Page) {
 // Tests
 // ---------------------------------------------------------------------------
 
-test.describe('Action edit textarea scroll trapping', { tag: '@desktop' }, () => {
+test.describe('Action edit textarea scroll trapping', { tag: '@cross-browser' }, () => {
   test.describe('Coaching session page', () => {
     test.beforeEach(async ({ page, context }) => {
       await setupAuthentication(page, context)

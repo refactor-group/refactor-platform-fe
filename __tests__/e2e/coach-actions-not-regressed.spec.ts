@@ -60,7 +60,7 @@ const ENRICHED_SESSION = {
 }
 
 test.describe('Coach viewing /actions (regression guard)', () => {
-  test('sends batch request with the coach\'s own id for default "My Actions" view', { tag: '@chromium-only' }, async ({
+  test('sends batch request with the coach\'s own id for default "My Actions" view', async ({
     page,
     context,
   }) => {

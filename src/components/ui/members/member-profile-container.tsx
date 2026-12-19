@@ -1,6 +1,7 @@
 "use client"
 
 import { useState } from "react"
+import { useSearchParams } from "next/navigation"
 import { useUser, useUserProfileMutation } from "@/lib/api/users"
 import { ProfileInfoUpdateForm } from "@/components/ui/members/profile-info-update-form"
 import { PasswordUpdateForm } from "@/components/ui/members/password-update-form"
@@ -13,6 +14,7 @@ import { NewUserPassword, UserProfileUpdate } from "@/types/user"
 import { useUserPasswordMutation } from "@/lib/api/users"
 import { useLogoutUser } from "@/lib/hooks/use-logout-user"
 import { isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general"
+import { FOCUS_PARAM, PROFILE_ZONE_FIELD } from "@/lib/timezone-menu"
 
 export function MemberProfileContainer({ userId }: { userId: Id }) {
     const { userId: currentUserId, setTimezone } = useAuthStore((state) => state)
@@ -20,6 +22,9 @@ export function MemberProfileContainer({ userId }: { userId: Id }) {
     const { update: updateProfile, isLoading: isUpdating } = useUserProfileMutation()
     const { update: updatePassword } = useUserPasswordMutation()
     const [activeTab, setActiveTab] = useState("profile")
+    // A time zone link followed from the Password tab opens the profile form it points at.
+    const asksForZone = useSearchParams().get(FOCUS_PARAM) === PROFILE_ZONE_FIELD
+    if (asksForZone && activeTab !== "profile") setActiveTab("profile")
     const logoutUser = useLogoutUser()
 
     const handleProfileUpdate = async (

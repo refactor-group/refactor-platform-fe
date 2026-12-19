@@ -78,7 +78,7 @@ function railFooter({ summary, moves }: NewSessionDialogModel) {
 }
 
 function MoverHeader({ currently, ...person }: MoverModel) {
-  return <PersonHeader {...person} detail={Some(currently)} />;
+  return <PersonHeader {...person} detail={Some(currently)} trailing={None} />;
 }
 
 function NewSessionDialogView({

@@ -10,7 +10,7 @@ import {
 // asserting is that single-relationship auto-selection STILL happens on
 // dashboard mount; NextSessionCard and GoalsOverviewCard depend on a
 // selected `currentCoachingRelationshipId` to render their populated state.
-test.describe('Dashboard relationship state', { tag: '@chromium-only' }, () => {
+test.describe('Dashboard relationship state', () => {
   test('the visible relationship selector is no longer present on the dashboard', async ({
     page,
     context,

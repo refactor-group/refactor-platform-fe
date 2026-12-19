@@ -12,12 +12,15 @@ import {
 } from "@/types/coaching-relationship";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
+import type { Option } from "@/types/option";
 import { SessionUrgency } from "@/types/session-display";
 
 /** A person and every relationship the user has with them (two when they coach each other). */
 export interface PersonEntry {
   person: MenuPerson;
   relationshipIds: Id[];
+  /** Their profile zone. */
+  timezone: Option<string>;
 }
 
 export function initialsOf(first: string, last: string): string {
@@ -60,10 +63,13 @@ export function peopleFor(
   );
   const byPerson = new Map<Id, PersonEntry>();
   for (const rel of sorted) {
-    const person = otherParticipant(rel, userId);
-    const entry = byPerson.get(person.userId);
+    const other = otherParticipantOf(rel, userId);
+    const entry = byPerson.get(other.id);
     if (entry) entry.relationshipIds.push(rel.id);
-    else byPerson.set(person.userId, { person, relationshipIds: [rel.id] });
+    else {
+      const person = menuPerson(other.id, other.first_name, other.last_name, other.email);
+      byPerson.set(other.id, { person, relationshipIds: [rel.id], timezone: other.timezone });
+    }
   }
   return [...byPerson.values()];
 }

@@ -58,7 +58,7 @@ async function dragTo(page: Page, from: Locator, overDay: Locator, to: () => Loc
 const day = (page: Page, name: string) => page.getByRole('group', { name })
 const slot = (page: Page, iso: string, time: string) => page.getByTestId(`drop-slot-${iso}-${time}`)
 
-test.describe('Week grid drag to move', () => {
+test.describe('Week grid drag to move', { tag: '@cross-browser' }, () => {
   test.beforeEach(async ({ page, context }) => {
     writes = []
     await page.clock.setFixedTime(NOW)

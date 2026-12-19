@@ -3,6 +3,7 @@ import {
   setupAuthentication,
   mockCommonApiRoutes,
 } from './helpers'
+import { widthTags } from './browser-tags'
 
 // ---------------------------------------------------------------------------
 // Mock data
@@ -44,7 +45,7 @@ test.describe('Coaching session page responsiveness', () => {
   })
 
   for (const viewport of VIEWPORTS) {
-    test(`no horizontal overflow at ${viewport.label}`, async ({ page }) => {
+    test(`no horizontal overflow at ${viewport.label}`, { tag: widthTags(viewport.width, '@cross-browser') }, async ({ page }) => {
       await page.setViewportSize({
         width: viewport.width,
         height: viewport.height,

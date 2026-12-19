@@ -103,14 +103,16 @@ vi.mock('@/lib/hooks/use-not-a-member-toast', () => ({
 vi.mock('@/lib/hooks/use-user-timezone', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/lib/hooks/use-user-timezone')>()
   const { getBrowserTimezone } = await import('@/lib/timezone-utils')
+  const orBrowserZone = (read: () => string) => () => {
+    try {
+      return read()
+    } catch {
+      return getBrowserTimezone()
+    }
+  }
   return {
-    useUserTimezone: () => {
-      try {
-        return real.useUserTimezone()
-      } catch {
-        return getBrowserTimezone()
-      }
-    },
+    useUserTimezone: orBrowserZone(real.useUserTimezone),
+    useProfileTimezone: orBrowserZone(real.useProfileTimezone),
   }
 })
 

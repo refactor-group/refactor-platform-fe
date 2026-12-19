@@ -1,5 +1,6 @@
 "use client";
 
+import { Globe } from "lucide-react";
 import { BusyNote } from "@/components/ui/new-session/busy-note";
 import { DurationField } from "@/components/ui/new-session/duration-field";
 import { MonthGrid } from "@/components/ui/new-session/month-grid";
@@ -30,7 +31,15 @@ export function WhenStep(props: WhenModel) {
         )}
       </div>
       <div className="flex flex-col gap-6">
-        <TimeField suggestions={props.suggestions} value={props.time} onChange={onTimeChange} />
+        <div className="flex flex-col gap-2">
+          <TimeField suggestions={props.suggestions} value={props.time} onChange={onTimeChange} />
+          {props.theirTime.some && (
+            <p className="flex items-start gap-1 text-xs tabular-nums text-muted-foreground">
+              <Globe aria-hidden className="mt-0.5 h-3 w-3 shrink-0" />
+              {props.theirTime.val}
+            </p>
+          )}
+        </div>
         <DurationField value={props.minutes} onChange={props.onMinutesChange} />
       </div>
     </div>

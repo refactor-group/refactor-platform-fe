@@ -1,9 +1,15 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
 import { None, Some, type Option } from "@/types/option";
 import type { BusyClash, BusySession } from "@/lib/scheduling";
 import { MoveSheet, type MoveSheetModel } from "@/components/ui/dashboard/week-grid/move-sheet";
+import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
+import { mockTimezoneDisplay } from "../../../../test-utils/timezone-display";
+
+const h = vi.hoisted(() => ({ display: {} as TimezoneDisplayContextValue }));
+
+vi.mock("@/lib/hooks/use-timezone-display", () => ({ useTimezoneDisplay: () => h.display }));
 
 const TZ = "America/Chicago";
 const at = (iso: string) => DateTime.fromISO(iso, { zone: TZ });
@@ -44,6 +50,25 @@ const dayButton = (name: string) => within(sheet()).getByRole("button", { name }
 const chip = (name: string) => within(sheet()).getByRole("button", { name });
 
 describe("MoveSheet", () => {
+  beforeEach(() => {
+    h.display = mockTimezoneDisplay();
+  });
+
+  it.each([
+    ["while the override is active", true, "Lisbon time"],
+    ["on the profile zone", false, "Your time zone"],
+  ])("labels the Time line with the zone shown %s", (_, overrideActive, label) => {
+    h.display = mockTimezoneDisplay({ overrideActive, displayZone: overrideActive ? "Europe/Lisbon" : TZ });
+    renderSheet();
+    expect(within(sheet()).getByText("Time")).toContainElement(within(sheet()).getByText(label));
+  });
+
+  it("names no zone on the Time line while the browser's matches the profile's", () => {
+    h.display = mockTimezoneDisplay({ browserZone: Some(TZ), differ: false });
+    renderSheet();
+    expect(within(sheet()).getByText("Time")).toHaveTextContent(/^Time$/);
+  });
+
   it("is closed without a model", () => {
     renderSheet(None);
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

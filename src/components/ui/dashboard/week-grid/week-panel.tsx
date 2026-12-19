@@ -6,6 +6,7 @@ import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { SessionActionDialogs } from "@/components/ui/dashboard/session-action-dialogs";
+import { TimezoneChip } from "@/components/ui/timezone/timezone-chip";
 import { useSessionActions } from "@/components/ui/dashboard/use-session-actions";
 import { WEEK_GRID_QUERY } from "@/lib/breakpoints";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
@@ -24,6 +25,7 @@ import { useWeekSlide, WeekSlide } from "@/lib/hooks/use-week-slide";
 import { useAdjacentWeekSessions, useWeekSessions } from "@/lib/hooks/use-week-sessions";
 import { useWorkingHours } from "@/lib/hooks/use-working-hours";
 import { SessionAction } from "@/lib/session-actions";
+import { TimezoneChipSize } from "@/lib/timezone-menu";
 import { MoveScope } from "@/lib/scheduling";
 import { firstNameOf } from "@/lib/scheduling-copy";
 import {
@@ -44,6 +46,7 @@ import {
   groupByDay,
   lastSessionLinkText,
   nowLineOn,
+  waiting,
   weekOffsetOf,
   weekRange,
   weekSubline,
@@ -59,7 +62,7 @@ import { CalloutPlacement, EmptyWeekCallout, type EmptyWeekCalloutModel } from "
 import { MoveSheet, type MoveSheetModel } from "./move-sheet";
 import type { SessionCardHandlers } from "./session-card";
 import { WeekGrid, type GridDrag } from "./week-grid";
-import { WeekPanelHeader, type WeekNavigation } from "./week-panel-header";
+import { WeekPanelHeader, ZONE_CHIP_PLACEMENT, type WeekNavigation } from "./week-panel-header";
 
 export interface WeekPanelProps {
   onReschedule: (session: EnrichedCoachingSession, scope?: MoveScope, target?: Option<DateTime>) => void;
@@ -97,7 +100,9 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
   const isCurrentWeek = weekOffset === CURRENT_WEEK;
   const isScheduler = useAuthStore((s) => s.canScheduleSessions);
   const navigation = useWeekNavigation(isCurrentWeek, week);
-  const { sessions, isLoading, isError, refresh } = useWeekSessions(week);
+  const weekSessions = useWeekSessions(week);
+  const { sessions, isError, refresh } = weekSessions;
+  const isLoading = waiting(weekSessions);
   const adjacent = useAdjacentWeekSessions(week);
   // SWR keeps the last sessions when a read fails, so they stay visible but can't be changed.
   const readOnly = isError;
@@ -209,6 +214,7 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
       : None,
     onSchedule: isScheduler ? Some(() => onSchedule(None)) : None,
     readOnly,
+    zoneChip: <TimezoneChip size={TimezoneChipSize.Week} className={ZONE_CHIP_PLACEMENT} />,
   };
   const scheduleDay = canSchedule ? Some((day: DateTime) => onSchedule(Some(day))) : None;
   const hasSessions = sessions.length > 0;

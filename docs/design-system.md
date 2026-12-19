@@ -324,7 +324,8 @@ fill to `bg-brand`, so in dark mode it is `#7b7ff0` rather than the `primary` `#
 
 ### Chips and pills
 
-`src/components/ui/chip.tsx`, `pill.tsx`, `count-pill.tsx`, `badge.tsx`.
+`src/components/ui/chip.tsx`, `pill.tsx`, `count-pill.tsx`, `badge.tsx`,
+`timezone/timezone-chip.tsx`.
 
 - **`Chip`**: toggle with `aria-pressed`. `sm` 24px `px-2.5 text-xs`; `md` 44px below 900px,
   36px from the `modal` breakpoint up, `px-4 text-[13px]`. Selected
@@ -334,6 +335,33 @@ fill to `bg-brand`, so in dark mode it is `#7b7ff0` rather than the `primary` `#
 - **`CountPill`**: counter, `bg-muted text-[11px] text-muted-foreground`.
 - **`Badge`**: shadcn shape kept: `rounded-full border px-2.5 py-0.5 text-xs
   font-semibold`, `default` is `bg-primary`.
+- **`TimezoneChip`**: a menu button, not a toggle: a `Globe`, the zone's label and a chevron
+  down, `rounded-full text-xs font-medium`. `Week` is 26px, `px-2.5`, 14px globe, 12px
+  chevron, reads "Showing Lisbon time" and shows only while the profile and browser zones
+  differ. `Inline` is 24px, `px-2`, 12px globe, 11px chevron, reads "Lisbon time" and always
+  shows. Resting `bg-fill hover:bg-fill-hover`; `bg-brand-tint text-brand-strong` while its
+  menu is open or the device override is active. Below `modal` the hit area is 44px tall
+  around the drawn chip.
+
+### Time zone label
+
+`src/components/ui/timezone/timezone-label.tsx`.
+
+**Rule:** while the device override is active, these say the zone they show: the Next session
+card's label line, the Your tasks dialog's rail header and person header, the **Time** line of
+the New session When step (every mode), the phone Move sheet's **Time** line, and the Repeat
+step's note. Each joined line ends in a middle dot (`text-faint`) and the label. Every other
+time follows the display zone without a label (week grid cards, where the chip already says
+it, task card rows, due dates).
+
+- **`TimezoneLabel`**: a label, not a control. A 12px `Globe` and the text, `inline-flex gap-1
+  font-normal text-muted-foreground` at the size of the line it joins, never wrapping inside.
+  `JoinedTimezoneLabel` puts a space and the dot before it, so the pair wraps as one piece and
+  a wrapped line starts flush.
+- **`useOverrideZoneLabel`**: "Lisbon time" while the override is active, else nothing. Every
+  surface reads it.
+- The Repeat step uses the same label under its frequency chips, "Keeps its time in Chicago
+  time" (the profile's zone), while a repeat is chosen under the override.
 
 ### Status chips
 
@@ -386,6 +414,9 @@ circle-alert `text-destructive`, loading spinner; neutral and info have none. A 
 duration and pauses on hover, focus or a hidden tab. Action and cancel are underlined
 `font-medium` text buttons. Sonner places it bottom-center, 24px offset (16px on mobile),
 three visible, Sonner swipe off; the pill handles click, swipe and Esc itself.
+An `icon` option replaces the kind's icon for a notice that is not a success, error or
+warning (the time zone prompt's globe). `onDismiss` runs once when the toast closes other than
+through `toast.dismiss` or a replacement: the person closes it (an action, a tap, a swipe, Esc) or its ring runs out.
 
 ### Today and the time indicator
 
@@ -423,6 +454,12 @@ target `border-dashed border-brand bg-brand-tint text-brand-strong`, hovered
 `bg-fill text-foreground`, else `text-ink-2 hover:bg-fill-hover`). The Actions count is a
 20px `bg-primary` badge. The avatar menu (`user-menu.tsx`) is 268px wide.
 
+The avatar menu's **Time zone** row sits under Appearance: a 15px `Globe`, "Time zone", the
+profile city in `text-ink-2` and a 13px `text-faint` chevron, linking to the profile with its
+zone field focused. While the browser's zone differs, the row and a second line share a
+`rounded-lg bg-well` block: "You are in {city}" in `text-xs text-muted-foreground`, aligned
+under the label, and an underlined `text-xs` "Change in profile" link to the same page.
+
 ---
 
 ## Surfaces
@@ -458,12 +495,19 @@ limits it to one per screen.
 ### Popovers, menus and tooltips
 
 `src/components/ui/popover.tsx`, `dropdown-menu.tsx`, `context-menu.tsx`, `select.tsx`,
-`tooltip.tsx`.
+`tooltip.tsx`, `timezone/timezone-menu.tsx`.
 
 - **Popover**: `w-72 rounded-popover border bg-popover p-4 shadow-popover`.
 - **DropdownMenu / ContextMenu / Select content**: `rounded-popover border bg-popover p-1
   shadow-popover`. Items are still shadcn: `rounded-sm px-2 py-1.5 text-sm focus:bg-accent`.
 - **Tooltip**: still shadcn: `rounded-md border bg-popover px-3 py-1.5 text-sm shadow-md`.
+- **Time zone menu** (`TimezoneMenu`): a 310px DropdownMenu with `p-1.5`, a "Show times in"
+  heading in `text-xs font-medium text-muted-foreground`, the zones as radio rows, a
+  `bg-hairline` separator, then a link row to the profile with a 13px `text-faint` chevron.
+  Rows are `rounded-[10px]`: title `text-[13.5px] font-medium`, detail
+  `text-xs text-muted-foreground tabular-nums`, hover or focus `bg-well`. The selected row is
+  `bg-brand-tint` with a 16px `text-brand` check. Below `modal` the same rows, at least 44px
+  tall, sit in a [bottom sheet](#bottom-sheet) titled with the heading.
 - **Empty-week callout** (`dashboard/week-grid/empty-week-callout.tsx`): the popover surface
   without a trigger, `rounded-popover border bg-popover shadow-popover px-4 py-3`, centred over
   the grid's minimum height, below the first row of days; `text-sm text-foreground` message and a
@@ -479,7 +523,7 @@ limits it to one per screen.
 `src/components/ui/step-dialog.tsx`.
 
 Desktop (900px and up, the `modal` screen): an 860px-wide dialog,
-`StepDialogHeight.Tall` 560px or `Standard` 520px, `rounded-card shadow-modal`, `dark:border`,
+`StepDialogHeight.Tall` 620px or `Standard` 520px, `rounded-card shadow-modal`, `dark:border`,
 over `bg-scrim`. Two columns:
 
 - **Rail** (300px): `bg-card`, `border-r border-rail-border`, title `text-card-title
@@ -561,6 +605,15 @@ pill, padded for the safe area. That is `MobileFooterLayout.Next`, the default: 
 shows only on the last step. `mobileFooter: MobileFooterLayout.Stepper` lays the footer out
 as the back arrow, the confirm (or hint) at full width, then a next arrow, so every step can
 be confirmed.
+
+### Bottom sheet
+
+`src/components/ui/bottom-sheet.tsx`.
+
+`BottomSheet` is the shell for a sheet that rises from the bottom edge: the shadcn `Sheet` at
+`side="bottom"`, `rounded-t-card`, at most 85vh tall, with a 40px by 4px `bg-border` handle.
+The caller renders its own `SheetTitle` and body. Used by the Move sheet and the time zone
+menu.
 
 ---
 
@@ -677,8 +730,6 @@ proposal, not the authority; where it differs from the code, the code is what sh
   `ring-2 ring-ring ring-offset-2`.
 - **Menu rows:** proposed 36 to 40px rows, 10px radius, hover `well`, focus `fill`,
   selected accent tint with a check; code rows are shadcn (see above).
-- **Bottom sheet** for phones (20px top radius, handle, at most 82% tall): not built; the
-  avatar menu is still a dropdown.
 - **Day strip:** proposed 56px pills, 12px radius, 5px dot; code is 44px `rounded-full`
   with a 4px dot.
 - **Dashboard:** the Today's Briefing panel ships with the next session and goals cards;

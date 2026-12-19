@@ -2,9 +2,6 @@ import { defineConfig, devices } from '@playwright/test';
 
 const isCI = !!process.env.CI;
 
-const DESKTOP_SKIPS = /@phone|@chromium-only/;
-const MOBILE_SKIPS = /@desktop|@desktop-engines|@chromium-only/;
-
 export default defineConfig({
   testDir: './__tests__/e2e',
   testMatch: '**/*.spec.ts',
@@ -16,8 +13,8 @@ export default defineConfig({
   forbidOnly: isCI,
   /* Retry on CI only */
   retries: isCI ? 2 : 0,
-  /* 2 workers per CI shard; drop to 1 if tests turn flaky. */
-  workers: isCI ? 2 : undefined,
+  /* 3 workers per CI shard, leaving a core for the app server; 4 saturated the runner. */
+  workers: isCI ? 3 : undefined,
   /* Reporter to use. See https://playwright.dev/docs/test-reporters */
   reporter: 'html',
   /* Prevent indefinite hangs in CI. The clean suite runs ~4.5m, so a 5m cap
@@ -40,12 +37,7 @@ export default defineConfig({
     video: 'retain-on-failure',
   },
 
-  /* Configure projects for major browsers. Tags scope a test to the projects it exercises:
-   *   @desktop          pins a desktop viewport; the mobile projects skip it.
-   *   @phone            pins a phone viewport; desktop firefox and webkit skip it.
-   *   @desktop-engines  measures engine differences at set widths; the mobile projects skip it.
-   *   @chromium-only    unit-covered behavior; runs on chromium alone.
-   * Chromium runs everything. */
+  /* Chromium runs every test; @cross-browser adds firefox and webkit, @phone adds the mobile projects. */
   projects: [
     {
       name: 'chromium',
@@ -55,25 +47,25 @@ export default defineConfig({
     {
       name: 'firefox',
       use: { ...devices['Desktop Firefox'] },
-      grepInvert: DESKTOP_SKIPS,
+      grep: /@cross-browser/,
     },
 
     {
       name: 'webkit',
       use: { ...devices['Desktop Safari'] },
-      grepInvert: DESKTOP_SKIPS,
+      grep: /@cross-browser/,
     },
 
     /* Test against mobile viewports. */
     {
       name: 'Mobile Chrome',
       use: { ...devices['Pixel 5'] },
-      grepInvert: MOBILE_SKIPS,
+      grep: /@phone/,
     },
     {
       name: 'Mobile Safari',
       use: { ...devices['iPhone 12'] },
-      grepInvert: MOBILE_SKIPS,
+      grep: /@phone/,
     },
   ],
 

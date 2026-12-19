@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ToastPill, type ToastKind } from "@/components/ui/toast-pill";
+import { ToastActionsLayout, ToastPill, type ToastKind } from "@/components/ui/toast-pill";
 import { type Option, None, Some } from "@/types/option";
 
 // jsdom has no PointerEvent, so fireEvent.pointer* would drop clientX/clientY.
@@ -21,6 +21,7 @@ interface RenderArgs {
   durationMs?: Option<number>;
   action?: Option<{ label: string; onClick: () => void; keepOpen?: boolean }>;
   cancel?: Option<{ label: string; onClick: () => void }>;
+  actionsLayout?: ToastActionsLayout;
 }
 
 function renderPill(args: RenderArgs = {}) {
@@ -29,9 +30,11 @@ function renderPill(args: RenderArgs = {}) {
     <ToastPill
       kind={args.kind ?? "neutral"}
       message={args.message ?? "Saved"}
+      icon={None}
       durationMs={args.durationMs ?? Some(6000)}
       action={args.action ?? None}
       cancel={args.cancel ?? None}
+      actionsLayout={args.actionsLayout ?? ToastActionsLayout.Inline}
       onDismiss={onDismiss}
     />
   );
@@ -213,9 +216,11 @@ describe("ToastPill", () => {
         <ToastPill
           kind="neutral"
           message="Saved"
+          icon={None}
           durationMs={None}
           action={None}
           cancel={None}
+          actionsLayout={ToastActionsLayout.Inline}
           onDismiss={vi.fn()}
         />
       </div>
