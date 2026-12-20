@@ -15,6 +15,13 @@ import { useUserPasswordMutation } from "@/lib/api/users"
 import { useLogoutUser } from "@/lib/hooks/use-logout-user"
 import { isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general"
 import { FOCUS_PARAM, PROFILE_ZONE_FIELD } from "@/lib/timezone-menu"
+import { passwordPolicyMessage } from "@/lib/password-policy"
+import { unwrapOr } from "@/types/option"
+
+function passwordUpdateFailure(error: unknown): string {
+    if (isForbiddenError(error)) return PERMISSION_DENIED_MESSAGE
+    return unwrapOr(passwordPolicyMessage(error), "Couldn't update your password")
+}
 
 export function MemberProfileContainer({ userId }: { userId: Id }) {
     const { userId: currentUserId, setTimezone } = useAuthStore((state) => state)
@@ -53,7 +60,7 @@ export function MemberProfileContainer({ userId }: { userId: Id }) {
             // Logout the user when the password is updated
             logoutUser()
         } catch (error) {
-            toast(isForbiddenError(error) ? PERMISSION_DENIED_MESSAGE : "Couldn't update your password")
+            toast(passwordUpdateFailure(error))
             console.error("Error updating password:", error)
         }
     }

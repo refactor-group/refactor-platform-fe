@@ -94,9 +94,8 @@ export function isPasswordResetRateLimitedError(
 }
 
 /**
- * Type guard: error is a 422 validation_error from /complete. In v1 only
- * triggered by password !== confirm_password — FE blocks this client-side,
- * so server-side hits indicate a tampered or malformed request.
+ * Type guard: error is a 422 validation_error, the password policy refusal
+ * from password reset, account setup and password change.
  */
 export function isPasswordResetValidationError(
   err: unknown

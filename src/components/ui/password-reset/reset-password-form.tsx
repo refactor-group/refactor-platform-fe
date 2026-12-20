@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ChangeEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { newPasswordError } from "@/lib/password-policy"
 
 interface ResetPasswordFormProps {
     onSubmit: (password: string, confirmPassword: string) => Promise<void>
@@ -34,15 +35,8 @@ export function ResetPasswordForm({ onSubmit, isSubmitting, error }: ResetPasswo
     const validateForm = () => {
         const newErrors: Record<string, string> = {}
 
-        // Mirrors server-side policy: 12 ≤ length ≤ 128, no complexity rules.
-        // See password_policy decision on the coordination board.
-        if (!formData.password.trim()) {
-            newErrors.password = "Password cannot be empty or whitespace"
-        } else if ([...formData.password].length < 12) {
-            newErrors.password = "Password must be at least 12 characters"
-        } else if ([...formData.password].length > 128) {
-            newErrors.password = "Password must be at most 128 characters"
-        }
+        const passwordError = newPasswordError(formData.password)
+        if (passwordError.some) newErrors.password = passwordError.val
 
         if (!formData.confirm_password.trim()) {
             newErrors.confirm_password = "Please confirm your password"
