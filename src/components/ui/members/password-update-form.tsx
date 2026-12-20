@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ChangeEvent } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { newPasswordError } from "@/lib/password-policy"
 import { NewUserPassword } from "@/types/user"
 
 interface PasswordUpdateFormProps {
@@ -40,11 +41,8 @@ export function PasswordUpdateForm({ onSubmit, isSubmitting }: PasswordUpdateFor
             newErrors.current_password = "Current password is required"
         }
 
-        if (!formData.new_password.trim()) {
-            newErrors.new_password = "New password is required"
-        } else if (formData.new_password.length < 8) {
-            newErrors.new_password = "Password must be at least 8 characters long"
-        }
+        const passwordError = newPasswordError(formData.new_password)
+        if (passwordError.some) newErrors.new_password = passwordError.val
 
         if (!formData.confirm_password.trim()) {
             newErrors.confirm_password = "Please confirm your new password"

@@ -10,6 +10,7 @@ import { Icons } from "@/components/ui/icons"
 import { ResetPasswordForm } from "@/components/ui/password-reset/reset-password-form"
 import { PasswordResetApi } from "@/lib/api/password-reset"
 import { useLogoutUser } from "@/lib/hooks/use-logout-user"
+import { passwordPolicyMessage } from "@/lib/password-policy"
 import { siteConfig } from "@/site.config"
 import {
     isInvalidOrExpiredTokenError,
@@ -40,13 +41,9 @@ function getCompleteErrorMessage(error: unknown): string {
     if (isInvalidOrExpiredTokenError(error)) {
         return INVALID_OR_EXPIRED_MESSAGE
     }
+    const policyMessage = passwordPolicyMessage(error)
+    if (policyMessage.some) return policyMessage.val
     if (isPasswordResetValidationError(error)) {
-        // BE returns a per-rule message (e.g. "Password must be at least 12
-        // characters") — surface it verbatim so the user sees the exact policy.
-        const message = (error.data as { message?: unknown })?.message
-        if (typeof message === "string" && message.length > 0) {
-            return message
-        }
         return "Your password does not meet requirements. Please try again."
     }
     return getValidateErrorMessage(error)
