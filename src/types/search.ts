@@ -64,7 +64,7 @@ export enum TranscriptSuggestionTarget {
   Action = "action",
 }
 
-export enum SearchMode {
+enum SearchMode {
   Keyword = "keyword",
   Semantic = "semantic",
   Hybrid = "hybrid",
@@ -82,7 +82,7 @@ export enum SearchErrorCode {
 }
 
 /** Backend enforces this after trimming; mirrored client-side to skip the round trip. */
-export const SEARCH_MIN_QUERY_LENGTH = 2;
+const SEARCH_MIN_QUERY_LENGTH = 2;
 /** Backend silently truncates longer queries. */
 export const SEARCH_MAX_QUERY_LENGTH = 256;
 
@@ -103,18 +103,18 @@ interface EditableHitBase extends ContentHitBase {
   updated_at: string;
 }
 
-export interface CoachingSessionHit extends EditableHitBase {
+interface CoachingSessionHit extends EditableHitBase {
   type: SearchHitType.CoachingSession;
   date: string;
 }
 
-export interface GoalHit extends EditableHitBase {
+interface GoalHit extends EditableHitBase {
   type: SearchHitType.Goal;
   status: ItemStatus;
   created_in_session_id: Option<Id>;
 }
 
-export interface ActionHit extends EditableHitBase {
+interface ActionHit extends EditableHitBase {
   type: SearchHitType.Action;
   coaching_session_id: Option<Id>;
   goal_id: Option<Id>;
@@ -124,21 +124,21 @@ export interface ActionHit extends EditableHitBase {
   session_title: Option<string>;
 }
 
-export interface AgreementHit extends EditableHitBase {
+interface AgreementHit extends EditableHitBase {
   type: SearchHitType.Agreement;
   coaching_session_id: Option<Id>;
   session_date: Option<string>;
   session_title: Option<string>;
 }
 
-export interface TopicHit extends EditableHitBase {
+interface TopicHit extends EditableHitBase {
   type: SearchHitType.Topic;
   coaching_session_id: Option<Id>;
   status: TopicStatus;
 }
 
 /** Always pending: there is no `status`, since accepted and dismissed suggestions never match. */
-export interface TranscriptSuggestionHit extends EditableHitBase {
+interface TranscriptSuggestionHit extends EditableHitBase {
   type: SearchHitType.TranscriptSuggestion;
   target: TranscriptSuggestionTarget;
   coaching_session_id: Option<Id>;
@@ -147,7 +147,7 @@ export interface TranscriptSuggestionHit extends EditableHitBase {
 }
 
 /** One segment of a session's transcript. `title` names the session: its title, else its first topic or goal. Segments are never edited, so there is no `updated_at`. */
-export interface TranscriptHit extends ContentHitBase {
+interface TranscriptHit extends ContentHitBase {
   type: SearchHitType.Transcript;
   coaching_session_id: Id;
   session_date: string;
@@ -156,7 +156,7 @@ export interface TranscriptHit extends ContentHitBase {
 }
 
 /** `title` is the display name, else first and last name, else the email. The name fields behind it are not modeled: nothing reads them. */
-export interface UserHit extends SearchHitBase {
+interface UserHit extends SearchHitBase {
   type: SearchHitType.User;
   updated_at: string;
   email: string;
@@ -165,7 +165,7 @@ export interface UserHit extends SearchHitBase {
 }
 
 /** `title` is the organization's name. */
-export interface OrganizationHit extends SearchHitBase {
+interface OrganizationHit extends SearchHitBase {
   type: SearchHitType.Organization;
   updated_at: string;
   slug: string;

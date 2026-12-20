@@ -24,7 +24,7 @@ import { RelationshipRole } from './relationship-role';
  */
 
 // Presence status type for discriminated union
-export type PresenceStatus = 'connected' | 'disconnected';
+type PresenceStatus = 'connected' | 'disconnected';
 
 /**
  * TipTap Awareness Data - Transport Layer

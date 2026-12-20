@@ -8,7 +8,7 @@ export type ApiSortOrder = 'asc' | 'desc';
 /**
  * Standard entity audit fields available for sorting across all entities
  */
-export type EntitySortField = 'created_at' | 'updated_at';
+type EntitySortField = 'created_at' | 'updated_at';
 
 /**
  * Entity-specific sort fields (matches backend enums exactly)

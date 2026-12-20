@@ -23,12 +23,6 @@ export function defaultUserSession(): UserSession {
   return defaultUser();
 }
 
-export function userSessionToString(
-  user_session: UserSession | undefined
-): string {
-  return JSON.stringify(user_session);
-}
-
 // Given first and last name strings, return the first letters of each as a new string
 // e.g. "John" "Smith" => "JS"
 export function userSessionFirstLastLettersToString(

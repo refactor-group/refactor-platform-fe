@@ -15,7 +15,7 @@ interface BaseSSEEvent<T extends string, D> {
 
 // ==================== ACTION EVENTS (session-scoped) ====================
 
-export type ActionCreatedEvent = BaseSSEEvent<
+type ActionCreatedEvent = BaseSSEEvent<
   'action_created',
   {
     coaching_session_id: Id;
@@ -23,7 +23,7 @@ export type ActionCreatedEvent = BaseSSEEvent<
   }
 >;
 
-export type ActionUpdatedEvent = BaseSSEEvent<
+type ActionUpdatedEvent = BaseSSEEvent<
   'action_updated',
   {
     coaching_session_id: Id;
@@ -31,7 +31,7 @@ export type ActionUpdatedEvent = BaseSSEEvent<
   }
 >;
 
-export type ActionDeletedEvent = BaseSSEEvent<
+type ActionDeletedEvent = BaseSSEEvent<
   'action_deleted',
   {
     coaching_session_id: Id;
@@ -41,7 +41,7 @@ export type ActionDeletedEvent = BaseSSEEvent<
 
 // ==================== AGREEMENT EVENTS (session-scoped) ====================
 
-export type AgreementCreatedEvent = BaseSSEEvent<
+type AgreementCreatedEvent = BaseSSEEvent<
   'agreement_created',
   {
     coaching_session_id: Id;
@@ -49,7 +49,7 @@ export type AgreementCreatedEvent = BaseSSEEvent<
   }
 >;
 
-export type AgreementUpdatedEvent = BaseSSEEvent<
+type AgreementUpdatedEvent = BaseSSEEvent<
   'agreement_updated',
   {
     coaching_session_id: Id;
@@ -57,7 +57,7 @@ export type AgreementUpdatedEvent = BaseSSEEvent<
   }
 >;
 
-export type AgreementDeletedEvent = BaseSSEEvent<
+type AgreementDeletedEvent = BaseSSEEvent<
   'agreement_deleted',
   {
     coaching_session_id: Id;
@@ -67,7 +67,7 @@ export type AgreementDeletedEvent = BaseSSEEvent<
 
 // ==================== GOAL EVENTS (relationship-scoped) ====================
 
-export type GoalCreatedEvent = BaseSSEEvent<
+type GoalCreatedEvent = BaseSSEEvent<
   'goal_created',
   {
     coaching_relationship_id: Id;
@@ -75,7 +75,7 @@ export type GoalCreatedEvent = BaseSSEEvent<
   }
 >;
 
-export type GoalUpdatedEvent = BaseSSEEvent<
+type GoalUpdatedEvent = BaseSSEEvent<
   'goal_updated',
   {
     coaching_relationship_id: Id;
@@ -83,7 +83,7 @@ export type GoalUpdatedEvent = BaseSSEEvent<
   }
 >;
 
-export type GoalDeletedEvent = BaseSSEEvent<
+type GoalDeletedEvent = BaseSSEEvent<
   'goal_deleted',
   {
     coaching_relationship_id: Id;
@@ -93,7 +93,7 @@ export type GoalDeletedEvent = BaseSSEEvent<
 
 // ==================== COACHING SESSION GOAL EVENTS (join table, relationship-scoped) ====================
 
-export type CoachingSessionGoalCreatedEvent = BaseSSEEvent<
+type CoachingSessionGoalCreatedEvent = BaseSSEEvent<
   'coaching_session_goal_created',
   {
     coaching_relationship_id: Id;
@@ -102,7 +102,7 @@ export type CoachingSessionGoalCreatedEvent = BaseSSEEvent<
   }
 >;
 
-export type CoachingSessionGoalDeletedEvent = BaseSSEEvent<
+type CoachingSessionGoalDeletedEvent = BaseSSEEvent<
   'coaching_session_goal_deleted',
   {
     coaching_relationship_id: Id;
@@ -115,7 +115,7 @@ export type CoachingSessionGoalDeletedEvent = BaseSSEEvent<
 
 // An admin switched the kind or who coaches; a reversal keeps from === to.
 // Roles, capabilities and action visibility all follow, so refetch broadly.
-export type CoachingRelationshipKindChangedEvent = BaseSSEEvent<
+type CoachingRelationshipKindChangedEvent = BaseSSEEvent<
   'coaching_relationship_kind_changed',
   {
     coaching_relationship_id: Id;
@@ -127,7 +127,7 @@ export type CoachingRelationshipKindChangedEvent = BaseSSEEvent<
 
 // ==================== SYSTEM EVENTS ====================
 
-export type ForceLogoutEvent = BaseSSEEvent<
+type ForceLogoutEvent = BaseSSEEvent<
   'force_logout',
   {
     reason: string;
@@ -136,7 +136,7 @@ export type ForceLogoutEvent = BaseSSEEvent<
 
 // ==================== MEETING RECORDING EVENTS (session-scoped) ====================
 
-export type MeetingRecordingUpdatedEvent = BaseSSEEvent<
+type MeetingRecordingUpdatedEvent = BaseSSEEvent<
   'meeting_recording_updated',
   {
     coaching_session_id: Id;
@@ -145,7 +145,7 @@ export type MeetingRecordingUpdatedEvent = BaseSSEEvent<
 
 // ==================== TRANSCRIPTION EVENTS (session-scoped) ====================
 
-export type TranscriptionUpdatedEvent = BaseSSEEvent<
+type TranscriptionUpdatedEvent = BaseSSEEvent<
   'transcription_updated',
   {
     coaching_session_id: Id;
@@ -157,7 +157,7 @@ export type TranscriptionUpdatedEvent = BaseSSEEvent<
 // Coarse, like topics_changed: carries only the session id. Fires on a title
 // PATCH by either participant. On receipt, refetch the session (single read and
 // the enriched list reads that surface display_title).
-export type CoachingSessionTitleUpdatedEvent = BaseSSEEvent<
+type CoachingSessionTitleUpdatedEvent = BaseSSEEvent<
   'coaching_session_title_updated',
   {
     coaching_session_id: Id;
@@ -168,7 +168,7 @@ export type CoachingSessionTitleUpdatedEvent = BaseSSEEvent<
 
 // Coarse: a session or series was scheduled, moved or cancelled. The id lists are
 // always present, possibly empty. On receipt, refetch; the status tells moved from gone.
-export type CoachingSessionsChangedEvent = BaseSSEEvent<
+type CoachingSessionsChangedEvent = BaseSSEEvent<
   'coaching_sessions_changed',
   {
     coaching_relationship_id: Id;
@@ -182,7 +182,7 @@ export type CoachingSessionsChangedEvent = BaseSSEEvent<
 // Coarse, like meeting_recording/transcription: carries only the session id.
 // Fires on ANY topic mutation (add/edit/delete/reorder/status) and on
 // the server-side carry-over copy. On receipt, refetch that session's topics.
-export type TopicsChangedEvent = BaseSSEEvent<
+type TopicsChangedEvent = BaseSSEEvent<
   'topics_changed',
   {
     coaching_session_id: Id;
@@ -193,7 +193,7 @@ export type TopicsChangedEvent = BaseSSEEvent<
 
 // Coarse, like topics_changed: carries the session id and the suggestion
 // target (`action` today). On receipt, refetch that session's suggestions.
-export type TranscriptSuggestionsChangedEvent = BaseSSEEvent<
+type TranscriptSuggestionsChangedEvent = BaseSSEEvent<
   'transcript_suggestions_changed',
   {
     coaching_session_id: Id;

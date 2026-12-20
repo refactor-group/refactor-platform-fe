@@ -26,29 +26,12 @@ export interface SelectOption {
   label: string;
 }
 
-
 export enum ItemStatus {
   NotStarted = "NotStarted",
   InProgress = "InProgress",
   OnHold = "OnHold",
   Completed = "Completed",
   WontDo = "WontDo",
-}
-
-export function stringToActionStatus(statusString: string): ItemStatus {
-  const status = statusString.trim();
-
-  if (status == "InProgress") {
-    return ItemStatus.InProgress;
-  } else if (status == "OnHold") {
-    return ItemStatus.OnHold;
-  } else if (status == "Completed") {
-    return ItemStatus.Completed;
-  } else if (status == "WontDo") {
-    return ItemStatus.WontDo;
-  } else {
-    return ItemStatus.NotStarted;
-  }
 }
 
 export function actionStatusToString(status: ItemStatus): string {

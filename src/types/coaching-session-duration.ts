@@ -2,8 +2,8 @@ import { Result, ok, err } from "neverthrow";
 import { EntityApiError } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
-export const MIN_DURATION_MINUTES = 1;
-export const MAX_DURATION_MINUTES = 480;
+const MIN_DURATION_MINUTES = 1;
+const MAX_DURATION_MINUTES = 480;
 export const FALLBACK_DURATION_MINUTES = 60;
 
 export const DURATION_PRESETS = [15, 30, 45, 60, 90, 120] as const;

@@ -50,7 +50,7 @@ export function viewerOf(relationship: CoachingRelationship): Option<Relationshi
   return relationship.viewer ? Some(relationship.viewer) : None;
 }
 
-export function canScheduleSessionsIn(relationship: CoachingRelationship): boolean {
+function canScheduleSessionsIn(relationship: CoachingRelationship): boolean {
   const viewer = viewerOf(relationship);
   return viewer.some && viewer.val.can_schedule_sessions;
 }
