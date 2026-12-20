@@ -1,5 +1,8 @@
 import * as React from "react"
 import { type Editor, useCurrentEditor } from "@tiptap/react"
+import { getMarkRange, type Range } from "@tiptap/core"
+import type { Transaction } from "@tiptap/pm/state"
+import { type Option, None, Some } from "@/types/option"
 import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus"
 
 // --- Icons ---
@@ -30,6 +33,29 @@ export interface LinkBubbleMenuProps {
   editor?: Editor | null
 }
 
+interface SelectedLink {
+  range: Range
+  href: string
+}
+
+const selectedLink = (editor: Editor): Option<SelectedLink> => {
+  if (!editor.isActive("link")) return None
+  const { $from, from, to } = editor.state.selection
+  const range = getMarkRange($from, editor.schema.marks.link) ?? { from, to }
+  return Some({ range, href: editor.getAttributes("link").href || "" })
+}
+
+/**
+ * A selection-only change keeps the link only if the selection stays on it, which tells
+ * apart two links with the same href. An edit compares hrefs: collaboration applies a
+ * remote edit by replacing the whole document, so positions can't be followed through it.
+ */
+const sameLink = (a: Option<SelectedLink>, b: Option<SelectedLink>, docChanged: boolean) => {
+  if (!a.some || !b.some) return a.some === b.some
+  if (docChanged) return a.val.href === b.val.href
+  return a.val.range.from < b.val.range.to && b.val.range.from < a.val.range.to
+}
+
 /**
  * The URL being edited, reset to the selected link's href only when that link changes.
  * Other transactions (the menu repositions on every keystroke, collaborators type)
@@ -42,14 +68,12 @@ export function useLinkDraftUrl(editor: Editor | null) {
   React.useEffect(() => {
     if (!editor) return
 
-    let selectedLink = ""
-    const followSelectedLink = () => {
-      const onLink = editor.isActive("link")
-      const href = onLink ? editor.getAttributes("link").href || "" : ""
-      const next = onLink ? `link:${href}` : "none"
-      if (next === selectedLink) return
-      selectedLink = next
-      setUrl(href)
+    let current: Option<SelectedLink> = None
+    const followSelectedLink = ({ transaction }: { transaction?: Transaction } = {}) => {
+      const previous = current
+      current = selectedLink(editor)
+      if (sameLink(previous, current, transaction?.docChanged ?? true)) return
+      setUrl(current.some ? current.val.href : "")
     }
 
     followSelectedLink()
