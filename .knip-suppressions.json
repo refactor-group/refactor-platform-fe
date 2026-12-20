@@ -44,60 +44,6 @@
         "generateDateRelativeActions": {}
       }
     },
-    "src/components/kibo/ui/field.tsx": {
-      "exports": {
-        "FieldSeparator": {}
-      }
-    },
-    "src/components/kibo/ui/pill/index.tsx": {
-      "exports": {
-        "PillAvatar": {},
-        "PillAvatarGroup": {},
-        "PillButton": {},
-        "PillDelta": {},
-        "PillIcon": {},
-        "PillIndicator": {},
-        "PillStatus": {}
-      },
-      "types": {
-        "PillAvatarGroupProps": {},
-        "PillAvatarProps": {},
-        "PillButtonProps": {},
-        "PillDeltaProps": {},
-        "PillIconProps": {},
-        "PillIndicatorProps": {},
-        "PillStatusProps": {}
-      }
-    },
-    "src/components/ui/alert-dialog.tsx": {
-      "exports": {
-        "AlertDialogOverlay": {},
-        "AlertDialogPortal": {}
-      }
-    },
-    "src/components/ui/badge.tsx": {
-      "exports": {
-        "badgeVariants": {}
-      },
-      "types": {
-        "BadgeProps": {}
-      }
-    },
-    "src/components/ui/button.tsx": {
-      "types": {
-        "ButtonProps": {}
-      }
-    },
-    "src/components/ui/calendar.tsx": {
-      "types": {
-        "CalendarProps": {}
-      }
-    },
-    "src/components/ui/card.tsx": {
-      "exports": {
-        "CardFooter": {}
-      }
-    },
     "src/components/ui/coaching-sessions/action-card-compact.tsx": {
       "exports": {
         "MarkdownToolbarButton": {}
@@ -135,17 +81,6 @@
         "SplitButtonOption": {}
       }
     },
-    "src/components/ui/command.tsx": {
-      "exports": {
-        "Command": {},
-        "CommandDialog": {},
-        "CommandEmpty": {},
-        "CommandGroup": {},
-        "CommandInput": {},
-        "CommandSeparator": {},
-        "CommandShortcut": {}
-      }
-    },
     "src/components/ui/dashboard/week-grid/empty-day.tsx": {
       "exports": {
         "ScheduleDayButton": {}
@@ -157,25 +92,6 @@
     "src/components/ui/dashboard/week-grid/empty-week-callout.tsx": {
       "types": {
         "WeekJump": {}
-      }
-    },
-    "src/components/ui/dialog.tsx": {
-      "exports": {
-        "DialogClose": {},
-        "DialogOverlay": {},
-        "DialogPortal": {},
-        "DialogTrigger": {}
-      }
-    },
-    "src/components/ui/dropdown-menu.tsx": {
-      "exports": {
-        "DropdownMenuCheckboxItem": {},
-        "DropdownMenuGroup": {},
-        "DropdownMenuPortal": {},
-        "DropdownMenuShortcut": {},
-        "DropdownMenuSub": {},
-        "DropdownMenuSubContent": {},
-        "DropdownMenuSubTrigger": {}
       }
     },
     "src/components/ui/open-session/person-carousel.tsx": {
@@ -205,185 +121,9 @@
         "SegmentOption": {}
       }
     },
-    "src/components/ui/select.tsx": {
-      "exports": {
-        "SelectGroup": {},
-        "SelectLabel": {},
-        "SelectScrollDownButton": {},
-        "SelectScrollUpButton": {},
-        "SelectSeparator": {}
-      }
-    },
     "src/components/ui/share-session-link.tsx": {
       "exports": {
         "copyCoachingSessionLink": {}
-      }
-    },
-    "src/components/ui/sheet.tsx": {
-      "exports": {
-        "SheetClose": {},
-        "SheetFooter": {},
-        "SheetOverlay": {},
-        "SheetPortal": {}
-      }
-    },
-    "src/components/ui/textarea.tsx": {
-      "types": {
-        "TextareaProps": {}
-      }
-    },
-    "src/components/ui/tiptap-ui-primitive/button/button.tsx": {
-      "exports": {
-        "MAC_SYMBOLS": {},
-        "ShortcutDisplay": {},
-        "formatShortcutKey": {},
-        "parseShortcutKeys": {}
-      }
-    },
-    "src/components/ui/tiptap-ui-primitive/dropdown-menu/dropdown-menu.tsx": {
-      "exports": {
-        "DropdownMenuSeparator": {}
-      }
-    },
-    "src/components/ui/tiptap-ui-primitive/index.tsx": {
-      "exports": {
-        "Button": {},
-        "Separator": {},
-        "Spacer": {}
-      }
-    },
-    "src/components/ui/tiptap-ui-primitive/popover/popover.tsx": {
-      "exports": {
-        "PopoverBoundary": {},
-        "PopoverRootBoundary": {}
-      }
-    },
-    "src/components/ui/tiptap-ui-primitive/spacer/spacer.tsx": {
-      "exports": {
-        "Spacer": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/blockquote-button/blockquote-button.tsx": {
-      "exports": {
-        "canToggleBlockquote": {},
-        "isBlockquoteActive": {},
-        "isBlockquoteButtonDisabled": {},
-        "shouldShowBlockquoteButton": {},
-        "toggleBlockquote": {},
-        "useBlockquoteState": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/code-block-button/code-block-button.tsx": {
-      "exports": {
-        "canToggleCodeBlock": {},
-        "isCodeBlockActive": {},
-        "isCodeBlockButtonDisabled": {},
-        "shouldShowCodeBlockButton": {},
-        "toggleCodeBlock": {},
-        "useCodeBlockState": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/heading-button/heading-button.tsx": {
-      "exports": {
-        "canToggleHeading": {},
-        "headingShortcutKeys": {},
-        "isHeadingActive": {},
-        "isHeadingButtonDisabled": {},
-        "shouldShowHeadingButton": {},
-        "toggleHeading": {},
-        "useHeadingState": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/horizontal-rule-button/horizontal-rule-button.tsx": {
-      "exports": {
-        "canInsertHorizontalRule": {},
-        "insertHorizontalRule": {},
-        "isHorizontalRuleButtonDisabled": {},
-        "shouldShowHorizontalRuleButton": {},
-        "useHorizontalRuleState": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/horizontal-rule-button/index.tsx": {
-      "types": {
-        "HorizontalRuleButtonProps": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/image-upload-button/image-upload-button.tsx": {
-      "exports": {
-        "useImageUploadState": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/index.tsx": {
-      "exports": {
-        "LinkBubbleMenu": {},
-        "LinkPopover": {},
-        "SelectionBubbleMenu": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/link-popover/link-popover.tsx": {
-      "exports": {
-        "LinkContent": {}
-      },
-      "types": {
-        "LinkButtonProps": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/link-popover/use-link-handler.ts": {
-      "exports": {
-        "isCursorInsideLink": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/link-popover/use-link-positioning.ts": {
-      "exports": {
-        "getLinkPositionInEditor": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/list-button/list-button.tsx": {
-      "exports": {
-        "getListOption": {},
-        "listShortcutKeys": {},
-        "shouldShowListButton": {},
-        "toggleList": {},
-        "useListState": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/list-dropdown-menu/list-dropdown-menu.tsx": {
-      "exports": {
-        "canToggleAnyList": {},
-        "getFilteredListOptions": {},
-        "isAnyListActive": {},
-        "shouldShowListDropdown": {},
-        "useActiveListIcon": {},
-        "useListDropdownState": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/mark-button/mark-button.tsx": {
-      "exports": {
-        "canToggleMark": {},
-        "getFormattedMarkName": {},
-        "isMarkActive": {},
-        "isMarkButtonDisabled": {},
-        "markIcons": {},
-        "markShortcutKeys": {},
-        "shouldShowMarkButton": {},
-        "toggleMark": {},
-        "useMarkState": {}
-      }
-    },
-    "src/components/ui/tiptap-ui/undo-redo-button/undo-redo-button.tsx": {
-      "exports": {
-        "canExecuteHistoryAction": {},
-        "executeHistoryAction": {},
-        "historyActionLabels": {},
-        "historyIcons": {},
-        "historyShortcutKeys": {},
-        "isHistoryActionDisabled": {},
-        "useHistoryAction": {}
-      }
-    },
-    "src/components/ui/toggle.tsx": {
-      "exports": {
-        "Toggle": {}
       }
     },
     "src/lib/add-relationship-dialog-model.ts": {

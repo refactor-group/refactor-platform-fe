@@ -1,5 +1,10 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": ["scripts/*.{mjs,ts}"],
-  "ignoreDependencies": ["@floating-ui/dom"]
+  "ignoreDependencies": ["@floating-ui/dom"],
+  "ignoreIssues": {
+    "src/components/ui/{alert-dialog,badge,button,calendar,card,command,dialog,dropdown-menu,select,sheet,textarea,toggle}.tsx": ["exports", "types"],
+    "src/components/ui/tiptap-ui*/**": ["exports", "types"],
+    "src/components/kibo/**": ["exports", "types"]
+  }
 }
