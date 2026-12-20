@@ -57,11 +57,12 @@ describe("password change", () => {
         })
       )
     );
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
     vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as ReturnType<typeof useSearchParams>);
     render(<MemberProfileContainer userId="user-1" />);
     await userEvent.setup().click(screen.getByRole("tab", { name: "Password" }));
     fill("a".repeat(12));
     await waitFor(() => expect(toast).toHaveBeenCalledWith(message));
+    expect(logged).toHaveBeenCalledWith("Error updating password:", 422);
   });
 });

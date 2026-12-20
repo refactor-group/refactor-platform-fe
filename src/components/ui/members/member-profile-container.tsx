@@ -13,7 +13,7 @@ import { Id } from "@/types/general"
 import { NewUserPassword, UserProfileUpdate } from "@/types/user"
 import { useUserPasswordMutation } from "@/lib/api/users"
 import { useLogoutUser } from "@/lib/hooks/use-logout-user"
-import { isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general"
+import { EntityApiError, isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general"
 import { FOCUS_PARAM, PROFILE_ZONE_FIELD } from "@/lib/timezone-menu"
 import { passwordPolicyMessage } from "@/lib/password-policy"
 import { unwrapOr } from "@/types/option"
@@ -61,7 +61,8 @@ export function MemberProfileContainer({ userId }: { userId: Id }) {
             logoutUser()
         } catch (error) {
             toast(passwordUpdateFailure(error))
-            console.error("Error updating password:", error)
+            // The error holds the request body, so log only its status.
+            console.error("Error updating password:", error instanceof EntityApiError ? error.status : "unknown")
         }
     }
 
