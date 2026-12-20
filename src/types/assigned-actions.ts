@@ -134,22 +134,3 @@ export interface AssignedActionWithContext {
   nextSession: SessionContext | null;
   isOverdue: boolean;
 }
-
-/**
- * Actions grouped by goal within a relationship
- */
-export interface GoalGroupedActions {
-  goal: GoalContext;
-  actions: AssignedActionWithContext[];
-}
-
-/**
- * Actions grouped by coaching relationship
- */
-export interface RelationshipGroupedActions {
-  relationship: CoachingRelationshipWithUserNames;
-  nextSession: SessionContext | null;
-  goalGroups: GoalGroupedActions[];
-  totalActions: number;
-  overdueCount: number;
-}

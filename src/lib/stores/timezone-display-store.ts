@@ -108,5 +108,3 @@ export const createTimezoneDisplayStore = () => {
     )
   );
 };
-
-export type TimezoneDisplayStoreApi = ReturnType<typeof createTimezoneDisplayStore>;

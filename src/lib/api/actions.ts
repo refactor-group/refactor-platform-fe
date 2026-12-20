@@ -6,7 +6,7 @@ import { useSWRConfig } from "swr";
 import { siteConfig } from "@/site.config";
 import { refetchEndpointCaches, revalidateEndpointCaches } from "@/lib/hooks/use-sse-cache-invalidation";
 import { Id } from "@/types/general";
-import { Action, defaultAction, serializeAction, type ActionWire } from "@/types/action";
+import { Action, serializeAction, type ActionWire } from "@/types/action";
 import { EntityApi } from "./entity-api";
 
 const ACTIONS_BASEURL: string = `${siteConfig.env.backendServiceURL}/actions`;
@@ -17,7 +17,7 @@ const ACTIONS_BASEURL: string = `${siteConfig.env.backendServiceURL}/actions`;
  * This object provides functions for creating, reading, updating, and deleting actions.
  * For fetching lists of actions, use UserActionsApi from user-actions.ts instead.
  */
-export const ActionApi = {
+const ActionApi = {
   /**
    * Fetches a single action by its ID.
    *
@@ -69,37 +69,6 @@ export const ActionApi = {
   deleteNested: async (_entityId: Id, _actionId: Id): Promise<Action> => {
     throw new Error("Delete nested operation not implemented");
   },
-};
-
-/**
- * A custom React hook that fetches a single action by its ID.
- * This hook uses SWR to efficiently fetch and cache action data.
- * It does not automatically revalidate the data on window focus, reconnect, or when data becomes stale.
- *
- * @param id The ID of the action to fetch. If null or undefined, no fetch will occur.
- * @returns An object containing:
- *
- * * action: The fetched Action object, or a default action if not yet loaded
- * * isLoading: Boolean indicating if the data is currently being fetched
- * * isError: Error object if the fetch operation failed, undefined otherwise
- * * refresh: Function to manually trigger a refresh of the data
- */
-export const useAction = (id: Id) => {
-  const url = id ? `${ACTIONS_BASEURL}/${id}` : null;
-  const fetcher = () => ActionApi.get(id);
-
-  const { entity, isLoading, isError, refresh } = EntityApi.useEntity<Action>(
-    url,
-    fetcher,
-    defaultAction()
-  );
-
-  return {
-    action: entity,
-    isLoading,
-    isError,
-    refresh,
-  };
 };
 
 /**

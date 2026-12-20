@@ -19,7 +19,7 @@ export const ORGANIZATIONS_BASEURL: string = `${siteConfig.env.backendServiceURL
  * This object provides a collection of functions for interacting with the organization endpoints
  * on the backend service. It handles the HTTP requests and response parsing for all CRUD operations.
  */
-export const OrganizationApi = {
+const OrganizationApi = {
   /*
    * Fetches a list of organizations associated with a specific user.
    *

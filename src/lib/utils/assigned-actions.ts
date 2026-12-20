@@ -14,8 +14,6 @@ import {
   type AssignedActionWithContext,
   type GoalContext,
   type SessionContext,
-  type GoalGroupedActions,
-  type RelationshipGroupedActions,
 } from "@/types/assigned-actions";
 import {
   findNextSessionsByRelationship,
@@ -43,7 +41,7 @@ export interface SessionLookupMaps {
  * Builds a lookup map from session ID to enriched coaching session.
  * Enables O(1) session lookups when processing actions.
  */
-export function buildSessionMap(sessions: EnrichedCoachingSession[]) {
+function buildSessionMap(sessions: EnrichedCoachingSession[]) {
   const map = new Map<Id, EnrichedCoachingSession>();
   sessions.forEach((s) => map.set(s.id, s));
   return map;
@@ -215,7 +213,7 @@ export function buildGoalContext(
  * @param session - Enriched coaching session
  * @returns SessionContext object with session ID and parsed date
  */
-export function buildSessionContext(session: EnrichedCoachingSession): SessionContext {
+function buildSessionContext(session: EnrichedCoachingSession): SessionContext {
   return {
     coachingSessionId: session.id,
     sessionDate: DateTime.fromISO(session.date, { zone: "utc" }),
@@ -283,170 +281,4 @@ export function addContextToActions(
       addContextToAction(action, sessionMap, nextSessionByRelationship, timezone)
     )
     .filter((a): a is AssignedActionWithContext => a !== null);
-}
-
-// ============================================================================
-// Grouping Logic
-// ============================================================================
-
-/**
- * Sorts actions by due date with overdue actions appearing first.
- * Within each category (overdue/not overdue), sorts by ascending due date.
- *
- * @param actions - Array of actions with context to sort
- * @returns New sorted array (does not mutate original)
- */
-export function sortActionsByDueDate(
-  actions: AssignedActionWithContext[]
-): AssignedActionWithContext[] {
-  return [...actions].sort((a, b) => {
-    // Overdue actions first
-    if (a.isOverdue && !b.isOverdue) return -1;
-    if (!a.isOverdue && b.isOverdue) return 1;
-    // Then by due date; undated actions sort last.
-    const aMillis = a.action.due_by.some ? a.action.due_by.val.toMillis() : null;
-    const bMillis = b.action.due_by.some ? b.action.due_by.val.toMillis() : null;
-    if (aMillis === null || bMillis === null) {
-      if (aMillis === bMillis) return 0;
-      return aMillis === null ? 1 : -1;
-    }
-    return aMillis - bMillis;
-  });
-}
-
-/**
- * Groups actions by their goal.
- * Actions within each goal group are sorted by due date.
- *
- * @param actions - Array of actions with context to group
- * @returns Array of goal groups, each containing sorted actions
- */
-export function groupActionsByGoal(
-  actions: AssignedActionWithContext[]
-): GoalGroupedActions[] {
-  const goalGroups = new Map<Id, AssignedActionWithContext[]>();
-
-  actions.forEach((action) => {
-    const goalId = action.goal.goalId;
-    const existing = goalGroups.get(goalId) || [];
-    goalGroups.set(goalId, [...existing, action]);
-  });
-
-  const result: GoalGroupedActions[] = [];
-  goalGroups.forEach((goalActions) => {
-    const sorted = sortActionsByDueDate(goalActions);
-    result.push({
-      goal: sorted[0].goal,
-      actions: sorted,
-    });
-  });
-
-  return result;
-}
-
-/**
- * Groups actions by coaching relationship, then by goal within each relationship.
- * Results are sorted by next session date (soonest first).
- * Actions without a next session appear at the end.
- *
- * @param actions - Array of actions with context to group
- * @returns Array of relationship groups sorted by next session date
- */
-export function groupActionsByRelationship(
-  actions: AssignedActionWithContext[]
-): RelationshipGroupedActions[] {
-  const relationshipGroups = new Map<Id, AssignedActionWithContext[]>();
-
-  actions.forEach((action) => {
-    const relId = action.relationship.id;
-    const existing = relationshipGroups.get(relId) || [];
-    relationshipGroups.set(relId, [...existing, action]);
-  });
-
-  const result: RelationshipGroupedActions[] = [];
-
-  relationshipGroups.forEach((relActions) => {
-    const firstAction = relActions[0];
-    const overdueCount = relActions.filter((a) => a.isOverdue).length;
-
-    result.push({
-      relationship: firstAction.relationship,
-      nextSession: firstAction.nextSession,
-      goalGroups: groupActionsByGoal(relActions),
-      totalActions: relActions.length,
-      overdueCount,
-    });
-  });
-
-  // Sort by next session date
-  return result.sort((a, b) => {
-    if (!a.nextSession && !b.nextSession) return 0;
-    if (!a.nextSession) return 1;
-    if (!b.nextSession) return -1;
-    return (
-      a.nextSession.sessionDate.toMillis() -
-      b.nextSession.sessionDate.toMillis()
-    );
-  });
-}
-
-// ============================================================================
-// Action Processing Pipeline
-// ============================================================================
-
-/** Result of processing actions through the full pipeline */
-export interface ProcessedActions {
-  groupedActions: RelationshipGroupedActions[];
-  flatActions: AssignedActionWithContext[];
-  totalCount: number;
-  overdueCount: number;
-}
-
-/**
- * Processes raw actions through the complete pipeline:
- * filter → add context → group by relationship.
- *
- * @param rawActions - Raw actions from the API
- * @param filter - Filter type to apply
- * @param userId - User ID for filtering (null skips user assignment check)
- * @param lookupMaps - Session lookup maps for context enrichment
- * @param timezone - The user's profile zone, whose calendar days decide overdue
- */
-export function processActions(
-  rawActions: Action[],
-  filter: AssignedActionsFilter,
-  userId: Id | null,
-  lookupMaps: SessionLookupMaps,
-  timezone: string
-): ProcessedActions {
-  const { sessionMap, nextSessionByRelationship, lastSessionByRelationship } =
-    lookupMaps;
-
-  // Step 1: Filter actions by status
-  const filteredActions = filterActionsByStatus(
-    rawActions,
-    filter,
-    userId,
-    sessionMap,
-    nextSessionByRelationship,
-    lastSessionByRelationship
-  );
-
-  // Step 2: Add context (relationship, goal, session info)
-  const actionsWithContext = addContextToActions(
-    filteredActions,
-    sessionMap,
-    nextSessionByRelationship,
-    timezone
-  );
-
-  // Step 3: Group by relationship
-  const groupedActions = groupActionsByRelationship(actionsWithContext);
-
-  return {
-    groupedActions,
-    flatActions: actionsWithContext,
-    totalCount: actionsWithContext.length,
-    overdueCount: actionsWithContext.filter((a) => a.isOverdue).length,
-  };
 }

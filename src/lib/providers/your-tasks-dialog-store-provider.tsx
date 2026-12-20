@@ -7,9 +7,9 @@ import {
   createYourTasksDialogStore,
 } from "@/lib/stores/your-tasks-dialog-store";
 
-export type YourTasksDialogStoreApi = ReturnType<typeof createYourTasksDialogStore>;
+type YourTasksDialogStoreApi = ReturnType<typeof createYourTasksDialogStore>;
 
-export const YourTasksDialogStoreContext = createContext<YourTasksDialogStoreApi | undefined>(undefined);
+const YourTasksDialogStoreContext = createContext<YourTasksDialogStoreApi | undefined>(undefined);
 
 export const YourTasksDialogStoreProvider = ({ children }: { children: ReactNode }) => {
   const [store] = useState(() => createYourTasksDialogStore());

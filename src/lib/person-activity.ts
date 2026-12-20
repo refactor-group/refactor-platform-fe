@@ -4,7 +4,7 @@ import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
 /** People with no upcoming session stay active this many days after their last one. */
-export const ACTIVE_DAYS = 30;
+const ACTIVE_DAYS = 30;
 
 const WEEK_DAYS = 7;
 

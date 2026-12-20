@@ -16,7 +16,7 @@ const COACHING_SESSIONS_BASEURL = `${siteConfig.env.backendServiceURL}/coaching_
 // the create/delete endpoints always return a recording. All three are
 // validated through `parseMeetingRecording` so an unknown backend status
 // surfaces as an SWR error instead of silently masquerading as a known one.
-export const MeetingRecordingApi = {
+const MeetingRecordingApi = {
   get: async (sessionId: Id): Promise<MeetingRecording | null> => {
     const raw = await EntityApi.getFn<unknown>(
       `${COACHING_SESSIONS_BASEURL}/${sessionId}/meeting_recording`
@@ -43,7 +43,7 @@ export const MeetingRecordingApi = {
 };
 
 /** One bot per session: the other participant may have started it first. */
-export type RecordingStart =
+type RecordingStart =
   | { kind: "started"; recording: MeetingRecording }
   | { kind: "already_active" };
 

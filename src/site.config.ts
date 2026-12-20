@@ -32,5 +32,3 @@ export const siteConfig = {
     docsCollabUrl: process.env.NEXT_PUBLIC_DOCS_COLLAB_URL,
   },
 };
-
-export type SiteConfig = typeof siteConfig;

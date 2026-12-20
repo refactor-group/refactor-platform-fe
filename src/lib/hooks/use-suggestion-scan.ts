@@ -5,7 +5,7 @@ import { toast } from "@/lib/toast";
 import { TranscriptSuggestionApi, type ScanFailure } from "@/lib/api/transcript-suggestions";
 import type { Id } from "@/types/general";
 
-export function scanFailureMessage(f: ScanFailure): string {
+function scanFailureMessage(f: ScanFailure): string {
   switch (f.kind) {
     case "refused":
       return "Couldn't start the scan";

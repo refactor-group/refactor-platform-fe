@@ -52,7 +52,7 @@ function transcriptionUrl(sessionId: Id, transcriptionId: Id): string {
 }
 
 /** A transcript file as fetched, ready to hand to the browser. */
-export interface TranscriptFile {
+interface TranscriptFile {
   blob: Blob;
   filename: string;
 }

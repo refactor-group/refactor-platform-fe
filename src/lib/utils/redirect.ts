@@ -7,7 +7,7 @@
  * Validates if a URL is safe for redirecting using native URL constructor
  * Prevents open redirect attacks by ensuring URL is internal to the application
  */
-export function validateRedirectUrl(
+function validateRedirectUrl(
   url: string,
   baseUrl: string = "http://localhost:3000"
 ): boolean {

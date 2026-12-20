@@ -7,9 +7,9 @@ import {
   createNewSessionDialogStore,
 } from "@/lib/stores/new-session-dialog-store";
 
-export type NewSessionDialogStoreApi = ReturnType<typeof createNewSessionDialogStore>;
+type NewSessionDialogStoreApi = ReturnType<typeof createNewSessionDialogStore>;
 
-export const NewSessionDialogStoreContext = createContext<NewSessionDialogStoreApi | undefined>(undefined);
+const NewSessionDialogStoreContext = createContext<NewSessionDialogStoreApi | undefined>(undefined);
 
 export const NewSessionDialogStoreProvider = ({ children }: { children: ReactNode }) => {
   const [store] = useState(() => createNewSessionDialogStore());

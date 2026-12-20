@@ -15,7 +15,7 @@ const USER_SESSIONS_LOGOUTURL: string = `${siteConfig.env.backendServiceURL}/del
  * This object provides a collection of functions for interacting with the user session endpoints
  * on the backend service. It handles the HTTP requests and response parsing for all CRUD operations.
  */
-export const UserSessionApi = {
+const UserSessionApi = {
   /**
    * Unimplemented
    */

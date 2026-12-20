@@ -36,7 +36,7 @@ export enum UploadFailureKind {
   Unknown = "unknown",
 }
 
-export interface UploadFailure {
+interface UploadFailure {
   kind: UploadFailureKind;
   status: Option<number>;
 }

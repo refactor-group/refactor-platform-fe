@@ -12,13 +12,13 @@ import { RelationshipRole } from "@/types/relationship-role";
  */
 
 /** Threshold in minutes for considering a session as past (allows for execution timing) */
-export const PAST_SESSION_THRESHOLD_MINUTES = -1;
+const PAST_SESSION_THRESHOLD_MINUTES = -1;
 
 /** Threshold in minutes for imminent sessions (starting very soon) */
 export const IMMINENT_SESSION_THRESHOLD_MINUTES = 30;
 
 /** Minutes after session start before showing "Under way" instead of "Starting now!" */
-export const UNDERWAY_THRESHOLD_MINUTES = 5;
+const UNDERWAY_THRESHOLD_MINUTES = 5;
 
 /** Threshold in minutes for sessions starting soon */
 export const SOON_SESSION_THRESHOLD_MINUTES = 120;

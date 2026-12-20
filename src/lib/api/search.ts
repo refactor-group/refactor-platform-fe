@@ -5,7 +5,6 @@
 // rather than going through SWR's single-key cache.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import axios from "axios";
 import { ResultAsync } from "neverthrow";
 import { siteConfig } from "@/site.config";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
@@ -27,7 +26,7 @@ import { type Option, Some, None } from "@/types/option";
 const SEARCH_BASEURL: string = `${siteConfig.env.backendServiceURL}/search`;
 
 /** Matches the backend's sizing guidance for its per-IP rate limit. */
-export const SEARCH_DEBOUNCE_MS = 250;
+const SEARCH_DEBOUNCE_MS = 250;
 
 /** Serializes params to the wire format; drops undefined fields, and asks for every parseable content type when none are given. */
 export function buildSearchQuery(params: SearchParams): URLSearchParams {
@@ -85,12 +84,6 @@ export function toSearchError(error: unknown): SearchError {
     }
   }
   return { kind: "unknown", message: error.message };
-}
-
-/** True when the failure is an aborted request rather than a real error. */
-export function isCancelled(error: unknown): boolean {
-  if (axios.isCancel(error)) return true;
-  return error instanceof EntityApiError && axios.isCancel(error.originalError);
 }
 
 export const SearchApi = {

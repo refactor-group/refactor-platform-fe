@@ -27,14 +27,6 @@ export function registerSessionCleanup(handler: () => Promise<void>): void {
 }
 
 /**
- * Check if cleanup is currently in progress
- * Prevents multiple simultaneous cleanup attempts
- */
-export function isSessionCleanupInProgress(): boolean {
-  return isCleaningUp;
-}
-
-/**
  * Response interceptor that guards against invalid sessions
  * Automatically triggers cleanup when session becomes invalid (401)
  */

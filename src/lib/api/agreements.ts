@@ -2,7 +2,7 @@
 
 import { siteConfig } from "@/site.config";
 import { Id } from "@/types/general";
-import { Agreement, defaultAgreement } from "@/types/agreement";
+import { Agreement } from "@/types/agreement";
 import { transformEntityDates } from "@/types/general";
 import { ApiSortOrder, AgreementSortField } from "@/types/sorting";
 import { EntityApi } from "./entity-api";
@@ -15,7 +15,7 @@ const AGREEMENTS_BASEURL: string = `${siteConfig.env.backendServiceURL}/agreemen
  * This object provides a collection of functions for interacting with the agreement endpoints
  * on the backend service. It handles the HTTP requests and response parsing for all CRUD operations.
  */
-export const AgreementApi = {
+const AgreementApi = {
   /*
    * Fetches a list of agreements associated with a specific coaching session.
    *
@@ -138,59 +138,6 @@ export const useAgreementList = (
     agreements: entities,
     isLoading,
     isError,
-    refresh,
-  };
-};
-
-/**
- * A custom React hook that fetches a single agreement by its ID.
- * This hook uses SWR to efficiently fetch and cache agreement data.
- * It does not automatically revalidate the data on window focus, reconnect, or when data becomes stale.
- *
- * @param id The ID of the agreement to fetch. If null or undefined, no fetch will occur.
- * @returns An object containing:
- *
- * * agreement: The fetched Agreement object, or a default agreement if not yet loaded
- * * isLoading: Boolean indicating if the data is currently being fetched
- * * isError: Error object if the fetch operation failed, undefined otherwise
- * * refresh: Function to manually trigger a refresh of the data
- */
-export const useAgreement = (id: Id) => {
-  const url = id ? `${AGREEMENTS_BASEURL}/${id}` : null;
-  const fetcher = () => AgreementApi.get(id);
-
-  const { entity, isLoading, isError, refresh } =
-    EntityApi.useEntity<Agreement>(url, fetcher, defaultAgreement());
-
-  return {
-    agreement: entity,
-    isLoading,
-    isError,
-    refresh,
-  };
-};
-
-/**
- * A custom React hook that fetches a single agreement by coaching session ID.
- * This hook uses SWR to efficiently fetch and cache agreement data.
- * It does not automatically revalidate the data on window focus, reconnect, or when data becomes stale.
- *
- * @param coachingSessionId The coaching session ID of the agreement to fetch. If null or undefined, no fetch will occur.
- * @returns An object containing:
- *
- * * agreement: The fetched Agreement object, or a default agreement if not yet loaded
- * * isLoading: Boolean indicating if the data is currently being fetched
- * * isError: Error object if the fetch operation failed, undefined otherwise
- * * refresh: Function to manually trigger a refresh of the data
- */
-export const useAgreementBySession = (coachingSessionId: Id) => {
-  const { agreements, isLoading, isError, refresh } =
-    useAgreementList(coachingSessionId);
-
-  return {
-    agreement: agreements.length ? agreements[0] : defaultAgreement(),
-    isLoading,
-    isError: isError,
     refresh,
   };
 };

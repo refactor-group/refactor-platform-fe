@@ -37,7 +37,7 @@ export interface RelationshipActionsParams {
 }
 
 /** Builds the query string for relationship action endpoints. */
-export function relationshipQueryString(params: RelationshipActionsParams): string {
+function relationshipQueryString(params: RelationshipActionsParams): string {
   return buildQueryString({
     assignee: params.assignee,
     assignee_filter: params.assignee_filter,

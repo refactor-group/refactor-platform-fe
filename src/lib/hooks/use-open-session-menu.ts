@@ -69,7 +69,7 @@ interface SelectedPerson {
 }
 
 /** The coaching session page being viewed, once it has loaded. */
-export interface CurrentSession {
+interface CurrentSession {
   id: Id;
   relationshipId: Id;
   date: string;
@@ -112,12 +112,12 @@ export interface OpenSessionMenuModel {
 
 const SESSION_PATH = /^\/coaching-sessions\/([^/]+)/;
 
-export function sessionIdFromPath(pathname: string): Option<Id> {
+function sessionIdFromPath(pathname: string): Option<Id> {
   const match = SESSION_PATH.exec(pathname);
   return match ? Some(match[1]) : None;
 }
 
-export function toMenuSession(session: EnrichedCoachingSession, timezone: string): MenuSession {
+function toMenuSession(session: EnrichedCoachingSession, timezone: string): MenuSession {
   return {
     id: session.id,
     start: sessionStartIn(session.date, timezone),
@@ -159,13 +159,13 @@ function todayEntries(
 }
 
 /** The first of today's sessions that isn't over, else the last one. */
-export function todayAnchor<T extends CoachingSession>(todays: T[]): Option<T> {
+function todayAnchor<T extends CoachingSession>(todays: T[]): Option<T> {
   if (todays.length === 0) return None;
   const open = todays.find((s) => calculateSessionUrgency(s) !== SessionUrgency.Past);
   return Some(open ?? todays[todays.length - 1]);
 }
 
-export interface WindowQueryInput {
+interface WindowQueryInput {
   relationshipId: Id;
   today: Option<CoachingSession>;
   current: Option<CurrentSession>;
@@ -173,7 +173,7 @@ export interface WindowQueryInput {
 }
 
 /** Which `/nearest` window to request for the selected person. */
-export function windowQuery(input: WindowQueryInput): NearestWindow {
+function windowQuery(input: WindowQueryInput): NearestWindow {
   const { relationshipId, today, current, now } = input;
   if (today.some) {
     return { relationshipIds: [relationshipId], around: today.val.date, before: 2, after: 3 };

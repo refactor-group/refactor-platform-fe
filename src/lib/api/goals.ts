@@ -288,32 +288,6 @@ export const useGoal = (id: Id) => {
 };
 
 /**
- * A custom React hook that fetches the first goal for a coaching relationship.
- * This hook uses SWR to efficiently fetch and cache goal data.
- *
- * @param coachingRelationshipId The coaching relationship ID whose first goal should be fetched.
- * @returns An object containing:
- *
- * * goal: The fetched Goal object, or a default goal if not yet loaded
- * * isLoading: Boolean indicating if the data is currently being fetched
- * * isError: Error object if the fetch operation failed, undefined otherwise
- * * refresh: Function to manually trigger a refresh of the data
- */
-export const useGoalByRelationship = (coachingRelationshipId: Id | null) => {
-  const { goals, isLoading, isError, refresh } =
-    useGoalList(coachingRelationshipId);
-
-  return {
-    goal: goals.length
-      ? goals[0]
-      : defaultGoal(),
-    isLoading,
-    isError: isError,
-    refresh,
-  };
-};
-
-/**
  * A custom React hook that fetches goals linked to a specific coaching session
  * via the coaching_sessions_goals join table.
  *
