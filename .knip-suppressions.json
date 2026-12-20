@@ -44,19 +44,6 @@
         "generateDateRelativeActions": {}
       }
     },
-    "package.json": {
-      "dependencies": {
-        "@floating-ui/dom": {},
-        "@radix-ui/react-checkbox": {},
-        "@tiptap/extension-collaboration-cursor": {},
-        "react-syntax-highlighter": {},
-        "y-prosemirror": {},
-        "y-websocket": {}
-      },
-      "devDependencies": {
-        "@types/react-syntax-highlighter": {}
-      }
-    },
     "src/components/kibo/ui/field.tsx": {
       "exports": {
         "FieldSeparator": {}

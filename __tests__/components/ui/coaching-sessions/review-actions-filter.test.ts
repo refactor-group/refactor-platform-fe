@@ -3,14 +3,6 @@ import { DateTime } from "ts-luxon";
 import { ItemStatus } from "@/types/general";
 import { filterReviewActions } from "@/lib/actions-due";
 
-vi.mock("react-syntax-highlighter", () => ({
-  Prism: ({ children }: { children: string }) => children,
-}));
-
-vi.mock("react-syntax-highlighter/dist/esm/styles/prism", () => ({
-  oneLight: {},
-  oneDark: {},
-}));
 import {
   createMockAction,
   TEST_SESSION_IDS,

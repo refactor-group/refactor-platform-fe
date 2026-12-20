@@ -12,15 +12,6 @@ import { TestProviders } from "@/test-utils/providers";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { createMockRelationship } from "../../../test-utils";
 
-// Mock react-syntax-highlighter (used by SessionActionCard's markdown renderer)
-vi.mock("react-syntax-highlighter", () => ({
-  Prism: ({ children }: { children: string }) => children,
-}));
-
-vi.mock("react-syntax-highlighter/dist/esm/styles/prism", () => ({
-  oneDark: {},
-}));
-
 function Wrapper({ children }: { children: ReactNode }) {
   return (
     <TestProviders>

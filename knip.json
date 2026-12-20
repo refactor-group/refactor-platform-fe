@@ -1,4 +1,5 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
-  "entry": ["scripts/*.{mjs,ts}"]
+  "entry": ["scripts/*.{mjs,ts}"],
+  "ignoreDependencies": ["@floating-ui/dom"]
 }
