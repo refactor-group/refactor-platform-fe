@@ -233,13 +233,9 @@
       }
     },
     "src/components/ui/tiptap-ui-primitive/button/button.tsx": {
-      "duplicates": {
-        "Button|default": {}
-      },
       "exports": {
         "MAC_SYMBOLS": {},
         "ShortcutDisplay": {},
-        "default": {},
         "formatShortcutKey": {},
         "parseShortcutKeys": {}
       }
@@ -268,12 +264,8 @@
       }
     },
     "src/components/ui/tiptap-ui/blockquote-button/blockquote-button.tsx": {
-      "duplicates": {
-        "BlockquoteButton|default": {}
-      },
       "exports": {
         "canToggleBlockquote": {},
-        "default": {},
         "isBlockquoteActive": {},
         "isBlockquoteButtonDisabled": {},
         "shouldShowBlockquoteButton": {},
@@ -282,12 +274,8 @@
       }
     },
     "src/components/ui/tiptap-ui/code-block-button/code-block-button.tsx": {
-      "duplicates": {
-        "CodeBlockButton|default": {}
-      },
       "exports": {
         "canToggleCodeBlock": {},
-        "default": {},
         "isCodeBlockActive": {},
         "isCodeBlockButtonDisabled": {},
         "shouldShowCodeBlockButton": {},
@@ -296,12 +284,8 @@
       }
     },
     "src/components/ui/tiptap-ui/heading-button/heading-button.tsx": {
-      "duplicates": {
-        "HeadingButton|default": {}
-      },
       "exports": {
         "canToggleHeading": {},
-        "default": {},
         "headingShortcutKeys": {},
         "isHeadingActive": {},
         "isHeadingButtonDisabled": {},
@@ -310,21 +294,9 @@
         "useHeadingState": {}
       }
     },
-    "src/components/ui/tiptap-ui/heading-dropdown-menu/heading-dropdown-menu.tsx": {
-      "duplicates": {
-        "HeadingDropdownMenu|default": {}
-      },
-      "exports": {
-        "default": {}
-      }
-    },
     "src/components/ui/tiptap-ui/horizontal-rule-button/horizontal-rule-button.tsx": {
-      "duplicates": {
-        "HorizontalRuleButton|default": {}
-      },
       "exports": {
         "canInsertHorizontalRule": {},
-        "default": {},
         "insertHorizontalRule": {},
         "isHorizontalRuleButtonDisabled": {},
         "shouldShowHorizontalRuleButton": {},
@@ -337,11 +309,7 @@
       }
     },
     "src/components/ui/tiptap-ui/image-upload-button/image-upload-button.tsx": {
-      "duplicates": {
-        "ImageUploadButton|default": {}
-      },
       "exports": {
-        "default": {},
         "useImageUploadState": {}
       }
     },
@@ -371,11 +339,7 @@
       }
     },
     "src/components/ui/tiptap-ui/list-button/list-button.tsx": {
-      "duplicates": {
-        "ListButton|default": {}
-      },
       "exports": {
-        "default": {},
         "getListOption": {},
         "listShortcutKeys": {},
         "shouldShowListButton": {},
@@ -384,12 +348,8 @@
       }
     },
     "src/components/ui/tiptap-ui/list-dropdown-menu/list-dropdown-menu.tsx": {
-      "duplicates": {
-        "ListDropdownMenu|default": {}
-      },
       "exports": {
         "canToggleAnyList": {},
-        "default": {},
         "getFilteredListOptions": {},
         "isAnyListActive": {},
         "shouldShowListDropdown": {},
@@ -398,12 +358,8 @@
       }
     },
     "src/components/ui/tiptap-ui/mark-button/mark-button.tsx": {
-      "duplicates": {
-        "MarkButton|default": {}
-      },
       "exports": {
         "canToggleMark": {},
-        "default": {},
         "getFormattedMarkName": {},
         "isMarkActive": {},
         "isMarkButtonDisabled": {},
@@ -415,12 +371,8 @@
       }
     },
     "src/components/ui/tiptap-ui/undo-redo-button/undo-redo-button.tsx": {
-      "duplicates": {
-        "UndoRedoButton|default": {}
-      },
       "exports": {
         "canExecuteHistoryAction": {},
-        "default": {},
         "executeHistoryAction": {},
         "historyActionLabels": {},
         "historyIcons": {},
@@ -527,11 +479,7 @@
       }
     },
     "src/lib/auth/session-guard.ts": {
-      "duplicates": {
-        "sessionGuard|default": {}
-      },
       "exports": {
-        "default": {},
         "isSessionCleanupInProgress": {}
       }
     },

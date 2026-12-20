@@ -203,5 +203,3 @@ export const ImageUploadButton = forwardRef<
 )
 
 ImageUploadButton.displayName = "ImageUploadButton"
-
-export default ImageUploadButton

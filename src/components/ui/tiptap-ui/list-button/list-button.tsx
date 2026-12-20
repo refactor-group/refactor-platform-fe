@@ -232,5 +232,3 @@ export const ListButton = React.forwardRef<HTMLButtonElement, ListButtonProps>(
 )
 
 ListButton.displayName = "ListButton"
-
-export default ListButton
