@@ -7,7 +7,7 @@ import {
   pairKey,
   profileZoneOf,
   resolveTimezoneDisplay,
-  shouldPrompt,
+  promptZone,
   usableBrowserZone,
   zonesDiffer,
 } from "@/lib/timezone-display";
@@ -81,15 +81,15 @@ describe("the override", () => {
     ["stale when the stored zone shares the profile's offset", CHICAGO, Some(MEXICO_CITY), chose(MEXICO_CITY), false, true, CHICAGO, false],
     ["stale once the profile moves to the browser zone", LISBON, Some(LISBON), chose(LISBON), false, true, LISBON, false],
     ["stale once the profile moves to a third zone", NEW_YORK, Some(LISBON), chose(LISBON), false, true, NEW_YORK, true],
-  ] as const)("is %s", (_label, profile, browser, override, active, stale, displayZone, differ) => {
+  ] as const)("is %s", (_label, profile, browser, override, active, stale, displayZone, away) => {
     const given = inputs(profile, browser, override);
     expect(overrideActive(given)).toBe(active);
     expect(overrideIsStale(given)).toBe(stale);
-    expect(resolveTimezoneDisplay(given)).toMatchObject({ displayZone, differ, overrideActive: active });
+    expect(resolveTimezoneDisplay(given)).toMatchObject({ displayZone, awayZone: away ? browser : None, overrideActive: active });
   });
 });
 
-describe("shouldPrompt", () => {
+describe("promptZone", () => {
   const lisbonPair = pairKey(CHICAGO, LISBON);
   const stateFor = (browser: Option<string>, override: Option<string>) =>
     resolveTimezoneDisplay(inputs(CHICAGO, browser, override));
@@ -106,6 +106,6 @@ describe("shouldPrompt", () => {
     ["stays quiet when the zones do not differ", Some(CHICAGO), None, [], false],
     ["stays quiet when the browser zone is unknown", None, None, [], false],
   ])("%s", (_label, browser, override, answered, prompt) => {
-    expect(shouldPrompt(stateFor(browser, override), answered)).toBe(prompt);
+    expect(promptZone(stateFor(browser, override), answered)).toEqual(prompt ? browser : None);
   });
 });

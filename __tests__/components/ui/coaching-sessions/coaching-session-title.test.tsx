@@ -29,7 +29,7 @@ vi.mock("@/lib/hooks/use-user-timezone", () => ({
 }));
 
 vi.mock("@/lib/hooks/use-timezone-display", () => ({
-  useTimezoneDisplay: () => mockTimezoneDisplay({ displayZone, differ: zonesDiffer }),
+  useTimezoneDisplay: () => mockTimezoneDisplay({ displayZone, awayZone: zonesDiffer ? Some("Europe/Lisbon") : None }),
 }));
 
 vi.mock("@/lib/hooks/use-media-query", () => ({

@@ -49,8 +49,7 @@ describe("time zone hooks", () => {
     expect(zones.display).toMatchObject({
       displayZone: CHICAGO,
       profileZone: CHICAGO,
-      browserZone: None,
-      differ: false,
+      awayZone: None,
       overrideActive: false,
       answered: [],
     });

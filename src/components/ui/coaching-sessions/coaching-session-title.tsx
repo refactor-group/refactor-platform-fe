@@ -91,7 +91,7 @@ const SessionTiming: FC<{
 
 const CoachingSessionTitle: FC = () => {
   const timezone = useUserTimezone();
-  const { differ: chipShown } = useTimezoneDisplay();
+  const chipShown = useTimezoneDisplay().awayZone.some;
 
   const { currentCoachingSession, loadedCoachingSession, refresh } = useCurrentCoachingSession();
   const { currentCoachingRelationship } = useCurrentCoachingRelationship();

@@ -17,8 +17,7 @@ export function useTimezoneDisplay(): TimezoneDisplayContextValue {
     () => ({
       displayZone: profileZone,
       profileZone,
-      browserZone: None,
-      differ: false,
+      awayZone: None,
       overrideActive: false,
       answered: NO_ANSWERS,
       showBrowserZone: noop,

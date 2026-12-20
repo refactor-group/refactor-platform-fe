@@ -8,7 +8,7 @@ import {
   chipLabel,
   timezoneMenuModel,
 } from "@/lib/timezone-menu";
-import { Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 
 const CHICAGO = "America/Chicago";
 const LISBON = "Europe/Lisbon";
@@ -18,8 +18,7 @@ function state(overrideActive: boolean): TimezoneDisplayState {
   return {
     displayZone: overrideActive ? LISBON : CHICAGO,
     profileZone: CHICAGO,
-    browserZone: Some(LISBON),
-    differ: true,
+    awayZone: Some(LISBON),
     overrideActive,
   };
 }
@@ -45,7 +44,7 @@ describe("timezoneMenuModel", () => {
     ["the profile's", false, TimezoneChoice.Profile],
     ["the browser's, while the override is active", true, TimezoneChoice.Browser],
   ])("offers both zones while they differ, selecting %s", (_case, overrideActive, selected) => {
-    expect(timezoneMenuModel(state(overrideActive), LISBON, NOW, "u1")).toEqual({
+    expect(timezoneMenuModel(state(overrideActive), NOW, "u1")).toEqual(Some({
       heading: "Show times in",
       selected,
       choices: [
@@ -53,7 +52,11 @@ describe("timezoneMenuModel", () => {
         { ...BROWSER_ROW, selected: overrideActive },
       ],
       link: MOVE_LINK,
-    });
+    }));
+  });
+
+  it("offers no menu while the zones match", () => {
+    expect(timezoneMenuModel({ ...state(false), awayZone: None }, NOW, "u1")).toEqual(None);
   });
 });
 

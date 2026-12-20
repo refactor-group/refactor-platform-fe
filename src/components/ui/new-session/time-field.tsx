@@ -19,12 +19,12 @@ interface TimeFieldProps {
 const asValue = (time: DateTime): string => time.toFormat("HH:mm");
 
 export function TimeField({ suggestions, value, onChange }: TimeFieldProps) {
-  const { displayZone, profileZone, differ } = useTimezoneDisplay();
+  const { displayZone, profileZone, awayZone } = useTimezoneDisplay();
   return (
     <div className="flex flex-col gap-2.5">
       <span className="text-label font-medium text-muted-foreground">
         Time
-        {differ && (
+        {awayZone.some && (
           <JoinedTimezoneLabel text={displayZone === profileZone ? "Your time zone" : zoneLabel(displayZone)} />
         )}
       </span>

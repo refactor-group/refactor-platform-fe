@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 import { Globe } from "lucide-react";
 
 import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
-import { shouldPrompt } from "@/lib/timezone-display";
+import { promptZone } from "@/lib/timezone-display";
 import { zoneLabel } from "@/lib/timezone-names";
 import { errorToastShowing, subscribeToErrorToasts, toast, ToastActionsLayout } from "@/lib/toast";
 
@@ -53,16 +53,16 @@ function PromptToast({ browserZone, profileZone, onSwitch, onKeep }: PromptToast
 export function TimezonePrompt() {
   const display = useTimezoneDisplay();
   const pathname = usePathname();
-  const { profileZone, browserZone, answered, showBrowserZone, markAnswered } = display;
+  const zone = promptZone(display, display.answered);
 
-  if (!shouldPrompt(display, answered) || onSignInPage(pathname) || browserZone.none) return null;
+  if (zone.none || onSignInPage(pathname)) return null;
 
   return (
     <PromptToast
-      browserZone={browserZone.val}
-      profileZone={profileZone}
-      onSwitch={showBrowserZone}
-      onKeep={markAnswered}
+      browserZone={zone.val}
+      profileZone={display.profileZone}
+      onSwitch={display.showBrowserZone}
+      onKeep={display.markAnswered}
     />
   );
 }

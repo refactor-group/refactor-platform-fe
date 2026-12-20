@@ -3,6 +3,7 @@ import { timeOfDay } from "@/lib/session-window";
 import type { TimezoneDisplayState } from "@/lib/timezone-display";
 import { zoneCity, zoneLabel } from "@/lib/timezone-names";
 import type { Id } from "@/types/general";
+import { type Option, None, Some } from "@/types/option";
 
 export enum TimezoneChoice {
   Profile = "profile",
@@ -51,14 +52,10 @@ export function profileZoneHref(userId: Id, fill: ProfileZoneFill): string {
   return fill === ProfileZoneFill.Browser ? `${href}&${FILL_PARAM}=${fill}` : href;
 }
 
-/** The rows of the "Show times in" menu; `browserZone` differs from the profile's. */
-export function timezoneMenuModel(
-  state: TimezoneDisplayState,
-  browserZone: string,
-  now: DateTime,
-  userId: Id
-): TimezoneMenuModel {
-  const { profileZone, overrideActive } = state;
+/** The "Show times in" menu, offered only while the browser is in an away zone. */
+export function timezoneMenuModel(state: TimezoneDisplayState, now: DateTime, userId: Id): Option<TimezoneMenuModel> {
+  const { profileZone, awayZone, overrideActive } = state;
+  if (awayZone.none) return None;
   const selected = overrideActive ? TimezoneChoice.Browser : TimezoneChoice.Profile;
   const row = (choice: TimezoneChoice, zone: string, detail: (clock: string) => string): TimezoneChoiceRow => ({
     choice,
@@ -66,23 +63,23 @@ export function timezoneMenuModel(
     detail: detail(timeOfDay(now.setZone(zone))),
     selected: choice === selected,
   });
-  return {
+  return Some({
     heading: "Show times in",
     selected,
     choices: [
       row(TimezoneChoice.Profile, profileZone, (clock) => `Your time zone · ${clock} now`),
       row(
         TimezoneChoice.Browser,
-        browserZone,
+        awayZone.val,
         (clock) => `Where you are now · ${clock}. This device only, until you are back on ${zoneLabel(profileZone)}`
       ),
     ],
     link: {
-      title: `Change my time zone to ${zoneCity(browserZone)}`,
+      title: `Change my time zone to ${zoneCity(awayZone.val)}`,
       detail: "For a more permanent move. Also changes the times in your emails and reminders",
       href: profileZoneHref(userId, ProfileZoneFill.Browser),
     },
-  };
+  });
 }
 
 export function chipLabel(displayZone: string, size: TimezoneChipSize): string {

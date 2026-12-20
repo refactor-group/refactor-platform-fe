@@ -17,7 +17,7 @@ import {
   chipLabel,
   timezoneMenuModel,
 } from "@/lib/timezone-menu";
-import { None, unwrapOr } from "@/types/option";
+import { unwrapOr } from "@/types/option";
 
 interface TimezoneChipProps {
   size: TimezoneChipSize;
@@ -50,11 +50,11 @@ export function TimezoneChip({ size, className }: TimezoneChipProps) {
   const now = useNow(CLOCK_MS);
   const desktop = unwrapOr(useMediaQuery(MODAL_DESKTOP_QUERY), false);
   const [open, setOpen] = useState(false);
-  const away = display.differ ? display.browserZone : None;
+  const menu = timezoneMenuModel(display, now, userId);
   // A hidden chip forgets its menu, so it comes back closed.
-  if (away.none && open) setOpen(false);
+  if (menu.none && open) setOpen(false);
 
-  if (away.none) return null;
+  if (menu.none) return null;
 
   const { displayZone, overrideActive, showBrowserZone, showProfileZone } = display;
   const sizes = SIZE_CLASSES[size];
@@ -64,7 +64,7 @@ export function TimezoneChip({ size, className }: TimezoneChipProps) {
 
   return (
     <TimezoneMenu
-      model={timezoneMenuModel(display, away.val, now, userId)}
+      model={menu.val}
       open={open}
       onOpenChange={setOpen}
       onChoose={choose}

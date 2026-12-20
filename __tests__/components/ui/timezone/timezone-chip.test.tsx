@@ -5,10 +5,9 @@ import { DateTime, Settings } from "ts-luxon";
 import { TimezoneChip } from "@/components/ui/timezone/timezone-chip";
 import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
 import { TimezoneChipSize } from "@/lib/timezone-menu";
-import { Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
 
-const CHICAGO = "America/Chicago";
 const LISBON = "Europe/Lisbon";
 
 const h = vi.hoisted(() => ({
@@ -49,7 +48,7 @@ describe("TimezoneChip", () => {
   });
 
   it.each([TimezoneChipSize.Week, TimezoneChipSize.Inline])("renders nothing at %s size while the zones match", (size) => {
-    const { container } = renderChip(size, { differ: false, browserZone: Some(CHICAGO) });
+    const { container } = renderChip(size, { awayZone: None });
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -88,7 +87,7 @@ describe("TimezoneChip", () => {
     await user.click(chip("Chicago"));
     expect(await screen.findByRole("menu")).toBeInTheDocument();
 
-    h.display = mockTimezoneDisplay({ differ: false, browserZone: Some(CHICAGO) });
+    h.display = mockTimezoneDisplay({ awayZone: None });
     rerender(<TimezoneChip size={TimezoneChipSize.Week} />);
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
 
