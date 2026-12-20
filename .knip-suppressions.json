@@ -6,19 +6,6 @@
         "ZONE": {}
       }
     },
-    "__tests__/components/ui/tiptap-ui/link-popover.test.tsx": {
-      "unlisted": {
-        "@tiptap/extension-link": {}
-      }
-    },
-    "__tests__/components/ui/tiptap-ui/selection-bubble-menu.test.tsx": {
-      "unlisted": {
-        "@tiptap/extension-document": {},
-        "@tiptap/extension-link": {},
-        "@tiptap/extension-paragraph": {},
-        "@tiptap/extension-text": {}
-      }
-    },
     "__tests__/e2e/new-session-dialog-layout-helpers.ts": {
       "exports": {
         "EHAB_SERIES_ID": {},
@@ -139,36 +126,6 @@
         "TOOLBAR_HEIGHT_PX": {},
         "TOOLBAR_HIDE_THRESHOLD": {},
         "TOOLBAR_SHOW_THRESHOLD": {}
-      }
-    },
-    "src/components/ui/coaching-sessions/coaching-notes/extended-link-extension.tsx": {
-      "unlisted": {
-        "@tiptap/extension-link": {}
-      }
-    },
-    "src/components/ui/coaching-sessions/coaching-notes/extensions.tsx": {
-      "unlisted": {
-        "@tiptap/extension-blockquote": {},
-        "@tiptap/extension-bold": {},
-        "@tiptap/extension-bullet-list": {},
-        "@tiptap/extension-code": {},
-        "@tiptap/extension-document": {},
-        "@tiptap/extension-dropcursor": {},
-        "@tiptap/extension-gapcursor": {},
-        "@tiptap/extension-hard-break": {},
-        "@tiptap/extension-heading": {},
-        "@tiptap/extension-horizontal-rule": {},
-        "@tiptap/extension-italic": {},
-        "@tiptap/extension-list-item": {},
-        "@tiptap/extension-ordered-list": {},
-        "@tiptap/extension-paragraph": {},
-        "@tiptap/extension-strike": {},
-        "@tiptap/extension-text": {}
-      }
-    },
-    "src/components/ui/coaching-sessions/coaching-notes/markdown-table-extension.tsx": {
-      "unlisted": {
-        "marked": {}
       }
     },
     "src/components/ui/coaching-sessions/coaching-notes/note-image-extension.tsx": {
