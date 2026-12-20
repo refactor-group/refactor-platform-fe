@@ -30,36 +30,42 @@ export interface LinkBubbleMenuProps {
   editor?: Editor | null
 }
 
-export function LinkBubbleMenu({ editor: providedEditor }: LinkBubbleMenuProps) {
-  const { editor: contextEditor } = useCurrentEditor()
-  const editor = providedEditor || contextEditor
+/**
+ * The URL being edited, reset to the selected link's href only when that link changes.
+ * Other transactions (the menu repositions on every keystroke, collaborators type)
+ * must not wipe what the user is typing.
+ * Note: Zombie link cleanup is handled by LinkZombieCleanup extension
+ */
+export function useLinkDraftUrl(editor: Editor | null) {
   const [url, setUrl] = React.useState<string>("")
 
-  // Update URL when link becomes active
-  // Note: Zombie link cleanup is handled by LinkZombieCleanup extension
   React.useEffect(() => {
     if (!editor) return
 
-    const updateUrl = () => {
-      const isLinkActive = editor.isActive("link")
-
-      if (isLinkActive) {
-        const { href } = editor.getAttributes("link")
-        setUrl(href || "")
-      } else {
-        setUrl("")
-      }
+    let selectedLink = ""
+    const followSelectedLink = () => {
+      const onLink = editor.isActive("link")
+      const href = onLink ? editor.getAttributes("link").href || "" : ""
+      const next = onLink ? `link:${href}` : "none"
+      if (next === selectedLink) return
+      selectedLink = next
+      setUrl(href)
     }
 
-    updateUrl()
-    editor.on("selectionUpdate", updateUrl)
-    editor.on("transaction", updateUrl)
-
+    followSelectedLink()
+    editor.on("transaction", followSelectedLink)
     return () => {
-      editor.off("selectionUpdate", updateUrl)
-      editor.off("transaction", updateUrl)
+      editor.off("transaction", followSelectedLink)
     }
   }, [editor])
+
+  return [url, setUrl] as const
+}
+
+export function LinkBubbleMenu({ editor: providedEditor }: LinkBubbleMenuProps) {
+  const { editor: contextEditor } = useCurrentEditor()
+  const editor = providedEditor || contextEditor
+  const [url, setUrl] = useLinkDraftUrl(editor)
 
   const setLink = React.useCallback(() => {
     if (!url || !editor) return
@@ -76,7 +82,6 @@ export function LinkBubbleMenu({ editor: providedEditor }: LinkBubbleMenuProps) 
       .unsetLink()
       .setMeta("preventAutolink", true)
       .run()
-    setUrl("")
   }, [editor])
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
