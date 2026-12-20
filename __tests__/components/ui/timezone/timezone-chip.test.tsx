@@ -48,8 +48,8 @@ describe("TimezoneChip", () => {
     Settings.now = originalNow;
   });
 
-  it("renders nothing on the week grid while the zones match", () => {
-    const { container } = renderChip(TimezoneChipSize.Week, { differ: false, browserZone: Some(CHICAGO) });
+  it.each([TimezoneChipSize.Week, TimezoneChipSize.Inline])("renders nothing at %s size while the zones match", (size) => {
+    const { container } = renderChip(size, { differ: false, browserZone: Some(CHICAGO) });
     expect(container).toBeEmptyDOMElement();
   });
 
@@ -65,8 +65,8 @@ describe("TimezoneChip", () => {
     expect(face("Lisbon")).toHaveClass("bg-brand-tint", "text-brand-strong");
   });
 
-  it("always renders inline, naming the zone alone", () => {
-    renderChip(TimezoneChipSize.Inline, { differ: false, browserZone: Some(CHICAGO) });
+  it("names the zone alone inline", () => {
+    renderChip(TimezoneChipSize.Inline);
     expect(chip("Chicago")).toHaveTextContent(/^Chicago time$/);
   });
 

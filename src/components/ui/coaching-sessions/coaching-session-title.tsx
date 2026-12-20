@@ -21,6 +21,8 @@ import {
 } from "@/types/coaching-session-title";
 import { Some, None, type Option } from "@/types/option";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
+import { cn } from "@/components/lib/utils";
 import { getCoachName, getCoacheeName } from "@/lib/utils/relationship";
 import { toast as sonnerToast } from "@/lib/toast";
 import { useEditorCache } from "./editor-cache-context";
@@ -40,9 +42,16 @@ const MetaSeparator = () => (
   </span>
 );
 
+// The zone chip's 44px tap target below modal.
+const CHIP_ROW_HEIGHT = "min-h-11 modal:min-h-0";
+
 // Phones put the timing on its own row; hold it so the line doesn't grow on load.
-const SessionTimingPlaceholder = () => (
-  <span aria-hidden="true" data-session-timing-placeholder className="min-h-11 basis-full sm:hidden" />
+const SessionTimingPlaceholder: FC<{ chipShown: boolean }> = ({ chipShown }) => (
+  <span
+    aria-hidden="true"
+    data-session-timing-placeholder
+    className={cn("basis-full sm:hidden", chipShown ? CHIP_ROW_HEIGHT : "min-h-5")}
+  />
 );
 
 const SessionTiming: FC<{
@@ -82,6 +91,7 @@ const SessionTiming: FC<{
 
 const CoachingSessionTitle: FC = () => {
   const timezone = useUserTimezone();
+  const { differ: chipShown } = useTimezoneDisplay();
 
   const { currentCoachingSession, loadedCoachingSession, refresh } = useCurrentCoachingSession();
   const { currentCoachingRelationship } = useCurrentCoachingRelationship();
@@ -150,7 +160,12 @@ const CoachingSessionTitle: FC = () => {
         onSave={handleSave}
         readOnly={isCancelled}
       />
-      <p className="mt-1.5 flex min-h-11 flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground modal:min-h-0">
+      <p
+        className={cn(
+          "mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground",
+          chipShown && CHIP_ROW_HEIGHT
+        )}
+      >
         <span className="inline-flex items-center gap-1.5">
           <PresenceIndicator presence={presenceOf(relationship.coach_id)} />
           {coachName}
@@ -169,7 +184,7 @@ const CoachingSessionTitle: FC = () => {
             isCancelled={isCancelled}
           />
         ) : (
-          <SessionTimingPlaceholder />
+          <SessionTimingPlaceholder chipShown={chipShown} />
         )}
       </p>
     </div>

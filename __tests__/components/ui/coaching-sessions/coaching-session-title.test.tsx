@@ -5,6 +5,7 @@ import { Some, None, type Option } from "@/types/option";
 import { CoachingSessionTitle } from "@/components/ui/coaching-sessions/coaching-session-title";
 import { RelationshipKind } from "@/types/coaching-relationship";
 import { mockParticipants } from "../../../test-utils";
+import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
 
 const mockUpdateTitle = vi.fn();
 const mockRefresh = vi.fn();
@@ -19,11 +20,16 @@ let goalTitle = "";
 let topicBodies: string[] = [];
 let presenceUsers = new Map<string, unknown>();
 let displayZone = "America/Chicago";
+let zonesDiffer = false;
 let sessionDate = "2026-06-08T10:00:00.000Z";
 
 vi.mock("@/lib/hooks/use-user-timezone", () => ({
   useUserTimezone: () => displayZone,
   useProfileTimezone: () => displayZone,
+}));
+
+vi.mock("@/lib/hooks/use-timezone-display", () => ({
+  useTimezoneDisplay: () => mockTimezoneDisplay({ displayZone, differ: zonesDiffer }),
 }));
 
 vi.mock("@/lib/hooks/use-media-query", () => ({
@@ -283,11 +289,13 @@ describe("CoachingSessionTitle — date, time and zone", () => {
     Settings.now = () => NOW;
     sessionTitle = None;
     displayZone = "America/Chicago";
+    zonesDiffer = true;
   });
 
   afterEach(() => {
     Settings.now = originalNow;
     displayZone = "America/Chicago";
+    zonesDiffer = false;
     sessionDate = "2026-06-08T10:00:00.000Z";
   });
 
@@ -301,6 +309,15 @@ describe("CoachingSessionTitle — date, time and zone", () => {
   it("reserves the chip's height on the meta line below the modal breakpoint", () => {
     render(<CoachingSessionTitle />);
     expect(metaLine()).toHaveClass("min-h-11", "modal:min-h-0");
+  });
+
+  it("names no zone and reserves no chip height while the zones match", () => {
+    zonesDiffer = false;
+    render(<CoachingSessionTitle />);
+    expect(metaLine()).toHaveTextContent(/Scheduled for Jun 8 at 5:00 AM$/);
+    expect(screen.queryByRole("button", { name: /Time zone/ })).toBeNull();
+    expect(metaLine()).not.toHaveTextContent(/CDT|CST|Chicago/);
+    expect(metaLine()).not.toHaveClass("min-h-11");
   });
 
   it.each([

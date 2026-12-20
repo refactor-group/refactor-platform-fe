@@ -8,19 +8,18 @@ import {
   chipLabel,
   timezoneMenuModel,
 } from "@/lib/timezone-menu";
-import { type Option, None, Some } from "@/types/option";
+import { Some } from "@/types/option";
 
 const CHICAGO = "America/Chicago";
 const LISBON = "Europe/Lisbon";
 const NOW = DateTime.fromISO("2026-08-18T15:36:00Z", { zone: "utc" });
 
-function state(browserZone: Option<string>, overrideActive = false): TimezoneDisplayState {
-  const differ = browserZone.some && browserZone.val !== CHICAGO;
+function state(overrideActive: boolean): TimezoneDisplayState {
   return {
     displayZone: overrideActive ? LISBON : CHICAGO,
     profileZone: CHICAGO,
-    browserZone,
-    differ,
+    browserZone: Some(LISBON),
+    differ: true,
     overrideActive,
   };
 }
@@ -46,7 +45,7 @@ describe("timezoneMenuModel", () => {
     ["the profile's", false, TimezoneChoice.Profile],
     ["the browser's, while the override is active", true, TimezoneChoice.Browser],
   ])("offers both zones while they differ, selecting %s", (_case, overrideActive, selected) => {
-    expect(timezoneMenuModel(state(Some(LISBON), overrideActive), NOW, "u1")).toEqual({
+    expect(timezoneMenuModel(state(overrideActive), LISBON, NOW, "u1")).toEqual({
       heading: "Show times in",
       selected,
       choices: [
@@ -54,19 +53,6 @@ describe("timezoneMenuModel", () => {
         { ...BROWSER_ROW, selected: overrideActive },
       ],
       link: MOVE_LINK,
-    });
-  });
-
-  it("offers the profile's zone alone when the zones match", () => {
-    expect(timezoneMenuModel(state(Some(CHICAGO)), NOW, "u1")).toEqual({
-      heading: "Show times in",
-      selected: TimezoneChoice.Profile,
-      choices: [{ ...PROFILE_ROW, selected: true }],
-      link: {
-        title: "Change my time zone",
-        detail: "Also changes the times in your emails and reminders",
-        href: "/members/u1/profile?focus=timezone",
-      },
     });
   });
 });
