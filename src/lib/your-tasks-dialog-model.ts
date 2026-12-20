@@ -113,7 +113,7 @@ interface Person {
 }
 
 /** The session's other participant. */
-export function personOf(session: EnrichedCoachingSession, viewerId: Id): Option<Person> {
+function personOf(session: EnrichedCoachingSession, viewerId: Id): Option<Person> {
   const other = otherParticipantInSession(session, viewerId);
   if (other.none) return None;
   const { id, first_name, last_name } = other.val;

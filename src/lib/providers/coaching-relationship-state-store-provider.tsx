@@ -8,11 +8,11 @@ import {
   createCoachingRelationshipStateStore,
 } from "@/lib/stores/coaching-relationship-state-store";
 
-export type CoachingRelationshipStateStoreApi = ReturnType<
+type CoachingRelationshipStateStoreApi = ReturnType<
   typeof createCoachingRelationshipStateStore
 >;
 
-export const CoachingRelationshipStateStoreContext = createContext<
+const CoachingRelationshipStateStoreContext = createContext<
   CoachingRelationshipStateStoreApi | undefined
 >(undefined);
 

@@ -16,7 +16,7 @@ export function parseJwt(data: any): Jwt {
   };
 }
 
-export function isJwt(value: unknown): value is Jwt {
+function isJwt(value: unknown): value is Jwt {
   if (!value || typeof value !== "object") {
     return false;
   }

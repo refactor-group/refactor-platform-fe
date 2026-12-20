@@ -4,12 +4,11 @@ import { ToastActionsLayout, ToastPill, type ToastAction, type ToastKind } from 
 import { type Option, None, Some } from "@/types/option";
 
 export { ToastActionsLayout };
-export type { ToastAction, ToastKind };
 
 type ToastId = string | number;
 type ToastMessage = string;
 
-export interface ToastOptions {
+interface ToastOptions {
   id?: ToastId;
   /** Milliseconds; Infinity keeps the toast until dismissed. */
   duration?: number;

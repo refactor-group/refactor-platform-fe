@@ -71,7 +71,7 @@ export function newRelationship(member: Id, partner: Id, role: MemberRole): NewC
  * The pair's existing relationship that rules this role out. A pair holds one
  * relationship, except two people may coach each other.
  */
-export function blockingRelationship(
+function blockingRelationship(
   member: Id,
   partner: Id,
   role: MemberRole,

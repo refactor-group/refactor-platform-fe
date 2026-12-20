@@ -65,7 +65,7 @@ export function createMockOrganization(
   };
 }
 
-export function createMockParticipant(overrides?: Partial<Participant>): Participant {
+function createMockParticipant(overrides?: Partial<Participant>): Participant {
   return {
     id: "user-1",
     first_name: "Jim",

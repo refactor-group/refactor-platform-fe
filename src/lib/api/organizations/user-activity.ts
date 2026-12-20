@@ -9,7 +9,7 @@ import { type MemberActivity, parseMemberActivity } from "@/types/member-activit
 const USER_ACTIVITY_URL = (organizationId: Id) =>
   `${ORGANIZATIONS_BASEURL}/${organizationId}/user_activity`;
 
-export const UserActivityApi = {
+const UserActivityApi = {
   /** Readable by the organization's admins and super admins only. */
   list: async (organizationId: Id): Promise<MemberActivity[]> => {
     const raw = await EntityApi.listFn<unknown>(USER_ACTIVITY_URL(organizationId), {});

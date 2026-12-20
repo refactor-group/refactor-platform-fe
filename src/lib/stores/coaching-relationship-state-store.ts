@@ -14,7 +14,7 @@ interface CoachingRelationshipStateActions {
 export type CoachingRelationshipStateStore = CoachingRelationshipState &
   CoachingRelationshipStateActions;
 
-export const defaultInitState: CoachingRelationshipState = {
+const defaultInitState: CoachingRelationshipState = {
   currentCoachingRelationshipId: "",
 };
 

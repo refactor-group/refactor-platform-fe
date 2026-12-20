@@ -19,7 +19,7 @@ interface UiPreferencesActions {
 
 export type UiPreferencesStore = UiPreferencesState & UiPreferencesActions;
 
-export const defaultInitState: UiPreferencesState = {
+const defaultInitState: UiPreferencesState = {
   viewedTranscripts: {},
   membersView: {},
 };

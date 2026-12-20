@@ -26,14 +26,6 @@ vi.mock("@/lib/toast", () => ({
   toast: { error: vi.fn(), success: vi.fn() },
 }));
 
-vi.mock("react-syntax-highlighter", () => ({
-  Prism: ({ children }: { children: string }) => children,
-}));
-
-vi.mock("react-syntax-highlighter/dist/esm/styles/prism", () => ({
-  oneDark: {},
-}));
-
 // Auth store — must include AuthStoreProvider since TestProviders uses it
 vi.mock("@/lib/providers/auth-store-provider", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/providers/auth-store-provider")>();

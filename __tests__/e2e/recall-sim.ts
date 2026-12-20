@@ -90,7 +90,7 @@ export async function startRecallMock(port: number): Promise<RecallMock> {
 type BotStatus = { code: string; sub_code: string }
 
 /** Posts a Recall webhook to the backend, signed the way Recall's Svix does. */
-export async function sendBotEvent(
+async function sendBotEvent(
   backend: string,
   secret: string,
   event: string,

@@ -202,5 +202,3 @@ export const UndoRedoButton = React.forwardRef<
 )
 
 UndoRedoButton.displayName = "UndoRedoButton"
-
-export default UndoRedoButton

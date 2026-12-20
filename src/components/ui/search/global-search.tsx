@@ -129,7 +129,7 @@ export function groupSearchHits(hits: SearchHit[]): SearchHitGroup[] {
 }
 
 /** One person's hits, in the server's order. */
-export interface PersonHitGroup {
+interface PersonHitGroup {
   person: MenuPerson;
   hits: ContentHit[];
 }
@@ -175,7 +175,7 @@ export function groupSearchHitsByPerson(
 }
 
 /** What the field searches. Only admins can switch: the backend returns people to nobody else. */
-export enum SearchScope {
+enum SearchScope {
   Content = "content",
   People = "people",
 }
@@ -188,7 +188,7 @@ const SCOPES: ReadonlyArray<{ scope: SearchScope; label: string }> = [
 const DIRECTORY_FILTERS: SearchFilters = { types: [...DIRECTORY_TYPES] };
 
 /** Rows shown per person before the band's count becomes an expander. */
-export const PERSON_GROUP_ROW_CAP = 5;
+const PERSON_GROUP_ROW_CAP = 5;
 
 interface GlobalSearchProps {
   className?: string;

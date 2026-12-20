@@ -14,7 +14,7 @@ import { None, Some } from "@/types/option";
  * Get full name from first and last name parts
  * Story: "Combine name parts into a full name, handling missing parts gracefully"
  */
-export function getFullName(firstName: string, lastName: string): string {
+function getFullName(firstName: string, lastName: string): string {
   return lastName ? `${firstName} ${lastName}` : firstName;
 }
 

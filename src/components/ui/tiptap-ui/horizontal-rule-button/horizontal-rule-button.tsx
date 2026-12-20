@@ -202,5 +202,3 @@ export const HorizontalRuleButton = React.forwardRef<
 )
 
 HorizontalRuleButton.displayName = "HorizontalRuleButton"
-
-export default HorizontalRuleButton

@@ -144,5 +144,3 @@ export function HeadingDropdownMenu({
     </DropdownMenu>
   )
 }
-
-export default HeadingDropdownMenu

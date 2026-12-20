@@ -97,7 +97,7 @@ export function isActionDueAt(action: Action, session: EnrichedCoachingSession, 
 }
 
 /** Whether `task` still needs doing: every Prepare task, and an action the viewer hasn't reviewed. */
-export function isUnreviewedTask(task: Task): boolean {
+function isUnreviewedTask(task: Task): boolean {
   return task.kind === TaskKind.Prepare || !isReviewed(task.action);
 }
 

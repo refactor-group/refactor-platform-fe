@@ -211,5 +211,3 @@ export const CodeBlockButton = React.forwardRef<
 )
 
 CodeBlockButton.displayName = "CodeBlockButton"
-
-export default CodeBlockButton

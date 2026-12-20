@@ -26,7 +26,7 @@ function withoutUser(remembered: Record<Id, Id>, userId: Id): Record<Id, Id> {
   );
 }
 
-export const defaultInitState: OrganizationState = {
+const defaultInitState: OrganizationState = {
   currentOrganizationId: "",
   lastOrganizationIdByUser: {},
 };

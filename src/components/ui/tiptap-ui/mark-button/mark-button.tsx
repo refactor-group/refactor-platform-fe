@@ -264,5 +264,3 @@ export const MarkButton = React.forwardRef<HTMLButtonElement, MarkButtonProps>(
 )
 
 MarkButton.displayName = "MarkButton"
-
-export default MarkButton

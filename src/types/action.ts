@@ -64,10 +64,6 @@ export function isAction(value: unknown): value is Action {
   );
 }
 
-export function isActionArray(value: unknown): value is Action[] {
-  return Array.isArray(value) && value.every(isAction);
-}
-
 /** Millis for a sort field, or null when the field is an absent due date. */
 function sortFieldMillis(action: Action, field: ActionSortField): number | null {
   if (field === "due_by") {
@@ -206,16 +202,4 @@ export function defaultAction(): Action {
     assignee_ids: [],
     viewer_last_reviewed_at: None,
   };
-}
-
-export function defaultActions(): Action[] {
-  return [defaultAction()];
-}
-
-export function actionToString(action: Action): string {
-  return JSON.stringify(action);
-}
-
-export function actionsToString(actions: Action[]): string {
-  return JSON.stringify(actions);
 }

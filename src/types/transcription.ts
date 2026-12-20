@@ -20,7 +20,7 @@ export enum TranscriptionStatus {
 }
 
 /** Narrowing guard for unknown strings incoming from the API. */
-export function isTranscriptionStatus(value: unknown): value is TranscriptionStatus {
+function isTranscriptionStatus(value: unknown): value is TranscriptionStatus {
   return (
     value === TranscriptionStatus.Queued ||
     value === TranscriptionStatus.Processing ||
@@ -34,13 +34,13 @@ export function isTranscriptionStatus(value: unknown): value is TranscriptionSta
  * Kept as a union of literals to match the raw string values the backend
  * passes through without transformation.
  */
-export enum TranscriptSegmentSentiment {
+enum TranscriptSegmentSentiment {
   Positive = "positive",
   Neutral = "neutral",
   Negative = "negative",
 }
 
-export function isTranscriptSegmentSentiment(
+function isTranscriptSegmentSentiment(
   value: unknown
 ): value is TranscriptSegmentSentiment {
   return (

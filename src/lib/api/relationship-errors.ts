@@ -52,7 +52,7 @@ export function pairAlreadyRelatedMessage(
   return `${coach} is already ${coachee}'s coach`;
 }
 
-export interface ActionsBecomingVisible {
+interface ActionsBecomingVisible {
   userId: Id;
   byAssignee: { assigneeId: Id; count: number }[];
 }

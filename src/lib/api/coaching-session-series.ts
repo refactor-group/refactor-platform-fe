@@ -104,29 +104,6 @@ export const CoachingSessionSeriesApi = {
 };
 
 /**
- * Fetches the list of series for a relationship (metadata only).
- *
- * @returns { series, isLoading, isError, refresh }
- */
-export const useCoachingSessionSeriesList = (
-  relationshipId: Id | null,
-  timezone: string
-) => {
-  const params = relationshipId
-    ? { coaching_relationship_id: relationshipId }
-    : undefined;
-
-  const { entities, isLoading, isError, refresh } =
-    EntityApi.useEntityList<CoachingSessionSeries>(
-      COACHING_SESSION_SERIES_BASEURL,
-      () => CoachingSessionSeriesApi.list(relationshipId, timezone),
-      params
-    );
-
-  return { series: entities, isLoading, isError, refresh };
-};
-
-/**
  * Fetches a single series with its materialized sessions. Expects a real
  * series id — render-guard the consumer so it only mounts once an id is
  * available (see SeriesDetailDialog), rather than passing an empty-string

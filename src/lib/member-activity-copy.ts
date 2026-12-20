@@ -5,7 +5,7 @@ import type { User } from "@/types/user";
 import { None, Some, type Option } from "@/types/option";
 
 /** Activity is written about once a minute, so "now" allows a few. */
-export const ACTIVE_NOW_WITHIN = Duration.fromObject({ minutes: 5 });
+const ACTIVE_NOW_WITHIN = Duration.fromObject({ minutes: 5 });
 
 export type ActivitySummary =
   | { kind: "neverLoggedIn" }

@@ -11,7 +11,7 @@ import type {
 const notificationSettingsUrl = (userId: Id): string =>
   `${USERS_BASEURL}/${userId}/notification_settings`;
 
-export const NotificationSettingsApi = {
+const NotificationSettingsApi = {
   get: (userId: Id): Promise<NotificationSettings> =>
     EntityApi.getFn<NotificationSettings>(notificationSettingsUrl(userId)),
 

@@ -1,6 +1,5 @@
 import { DateTime } from "ts-luxon";
 import { Id, parseViewerMarker } from "@/types/general";
-import { SortOrder } from "@/types/sorting";
 import { CoachingRelationship } from "@/types/coaching-relationship";
 import { parseParticipants, type Participants } from "@/types/participant";
 import { Organization } from "@/types/organization";
@@ -93,73 +92,6 @@ export interface EnrichedCoachingSession extends CoachingSession {
 
   /** When the viewer last opened this session; None if never, or when the read doesn't carry it. */
   viewer_last_viewed_at: Option<DateTime>;
-}
-
-export function isCoachingSession(value: unknown): value is CoachingSession {
-  if (!value || typeof value !== "object") {
-    return false;
-  }
-  const object = value as Record<string, unknown>;
-
-  return (
-    typeof object.id === "string" &&
-    typeof object.coaching_relationship_id === "string" &&
-    typeof object.date === "string" &&
-    typeof object.duration_minutes === "number" &&
-    typeof object.created_at === "string" &&
-    typeof object.updated_at === "string"
-  );
-}
-
-export function isCoachingSessionArray(
-  value: unknown
-): value is CoachingSession[] {
-  return Array.isArray(value) && value.every(isCoachingSession);
-}
-
-export function filterAndSortCoachingSessions(
-  sessions: CoachingSession[],
-  order: SortOrder,
-  returnUpcoming: boolean
-): CoachingSession[] {
-  const now = new Date();
-
-  // Filter sessions based on the `showUpcoming` parameter
-  const filteredSessions = sessions.filter((session) => {
-    const sessionDate = new Date(session.date.toString());
-    if (returnUpcoming) {
-      // Include sessions today that haven't started yet or are in the future
-      return sessionDate >= now;
-    } else {
-      // Include past sessions only
-      return sessionDate < now;
-    }
-  });
-
-  // Sort the filtered sessions based on the order parameter
-  if (order === SortOrder.Asc) {
-    filteredSessions.sort(
-      (a, b) =>
-        new Date(a.date.toString()).getTime() -
-        new Date(b.date.toString()).getTime()
-    );
-  } else if (order === SortOrder.Desc) {
-    filteredSessions.sort(
-      (a, b) =>
-        new Date(b.date.toString()).getTime() -
-        new Date(a.date.toString()).getTime()
-    );
-  }
-
-  return filteredSessions;
-}
-
-export function getCoachingSessionById(
-  id: string,
-  sessions: CoachingSession[]
-): CoachingSession {
-  const session = sessions.find((session) => session.id === id);
-  return session ? session : defaultCoachingSession();
 }
 
 /** Wire shape where Option fields are unwrapped to string | null for JSON. */
@@ -267,22 +199,6 @@ export function defaultCoachingSession(): CoachingSession {
   };
 }
 
-export function defaultCoachingSessions(): CoachingSession[] {
-  return [defaultCoachingSession()];
-}
-
-export function coachingSessionToString(
-  coaching_session: CoachingSession | undefined
-): string {
-  return JSON.stringify(coaching_session);
-}
-
-export function coachingSessionsToString(
-  coaching_sessions: CoachingSession[] | undefined
-): string {
-  return JSON.stringify(coaching_sessions);
-}
-
 /**
  * Returns true when the coaching session is considered "past."
  *
@@ -318,23 +234,4 @@ export function isFutureSession(session: CoachingSession): boolean {
   const sessionDate = DateTime.fromISO(session.date, { zone: 'utc' });
   const now = DateTime.now();
   return sessionDate > now;
-}
-
-/**
- * Type guard to check if value is an EnrichedCoachingSession
- */
-export function isEnrichedCoachingSession(
-  value: unknown
-): value is EnrichedCoachingSession {
-  // EnrichedCoachingSession extends CoachingSession, so just check base fields
-  return isCoachingSession(value);
-}
-
-/**
- * Type guard array check for EnrichedCoachingSession
- */
-export function isEnrichedCoachingSessionArray(
-  value: unknown
-): value is EnrichedCoachingSession[] {
-  return Array.isArray(value) && value.every(isEnrichedCoachingSession);
 }

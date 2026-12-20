@@ -31,7 +31,7 @@ export interface UserCoachingRolesSummary {
  * @param relationships The organization's coaching relationships
  * @returns Summary of the user's coaching roles
  */
-export function deriveRolesSummary(
+function deriveRolesSummary(
   userId: Id,
   relationships: CoachingRelationshipWithUserNames[]
 ): UserCoachingRolesSummary {

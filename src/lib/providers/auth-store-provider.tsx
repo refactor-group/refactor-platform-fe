@@ -14,7 +14,7 @@ import { type StoreApi, useStore } from "zustand";
 import { type AuthStore, createAuthStore } from "@/lib/stores/auth-store";
 import { useShallow } from "zustand/shallow";
 
-export const AuthStoreContext = createContext<StoreApi<AuthStore> | null>(null);
+const AuthStoreContext = createContext<StoreApi<AuthStore> | null>(null);
 
 export interface AuthStoreProviderProps {
   children: ReactNode;

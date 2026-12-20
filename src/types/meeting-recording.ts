@@ -24,7 +24,7 @@ export enum MeetingRecordingStatus {
   Cancelled = "cancelled",
 }
 
-export function isMeetingRecordingStatus(
+function isMeetingRecordingStatus(
   value: unknown
 ): value is MeetingRecordingStatus {
   return (
@@ -54,7 +54,7 @@ export enum MeetingRecordingEndReason {
   Other = "other",
 }
 
-export function isMeetingRecordingEndReason(value: unknown): value is MeetingRecordingEndReason {
+function isMeetingRecordingEndReason(value: unknown): value is MeetingRecordingEndReason {
   return Object.values(MeetingRecordingEndReason).includes(value as MeetingRecordingEndReason);
 }
 
@@ -118,21 +118,6 @@ function parseEndReason(value: unknown): Option<MeetingRecordingEndReason> {
     throw new Error(`Unknown meeting recording end reason: ${String(value)}`);
   }
   return Some(value);
-}
-
-/**
- * Recording statuses that represent an active, in-progress lifecycle —
- * i.e., the UI should poll for updates and show live-state chrome.
- */
-export function isRecordingInProgress(status: MeetingRecordingStatus): boolean {
-  return (
-    status === MeetingRecordingStatus.Pending ||
-    status === MeetingRecordingStatus.Joining ||
-    status === MeetingRecordingStatus.WaitingRoom ||
-    status === MeetingRecordingStatus.InMeeting ||
-    status === MeetingRecordingStatus.Recording ||
-    status === MeetingRecordingStatus.Processing
-  );
 }
 
 /** Terminal states: polling should stop. */

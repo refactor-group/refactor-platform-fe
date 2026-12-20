@@ -6,7 +6,7 @@ import { Id, ItemStatus, EntityApiError } from "@/types/general";
 // responses from goal-related endpoints. Centralized so wire-format
 // strings live in one place and additions are discoverable.
 
-export enum GoalErrorCode {
+enum GoalErrorCode {
   /** Generic conflict; the specific case is carried in `details`. */
   Conflict = "conflict",
   /** POST /coaching_sessions/:id/goals on a goal already linked. */
@@ -156,8 +156,6 @@ export function maxActiveGoals(): number {
   return DEFAULT_MAX_ACTIVE_GOALS;
 }
 
-export { DEFAULT_MAX_ACTIVE_GOALS };
-
 // This must always reflect the Rust struct on the backend
 // entity::goals::Model
 export interface Goal {
@@ -262,7 +260,7 @@ export function defaultGoals(): Goal[] {
   return [defaultGoal()];
 }
 
-export const DEFAULT_GOAL_TITLE = "No goal set";
+const DEFAULT_GOAL_TITLE = "No goal set";
 
 /**
  * Returns the goal's title if non-empty, otherwise a default fallback.
@@ -273,30 +271,6 @@ export function goalTitle(
   fallback: string = DEFAULT_GOAL_TITLE
 ): string {
   return goal.title || fallback;
-}
-
-/**
- * Summarizes an enriched session's goals array into a display string.
- * Returns the first goal's title when there is exactly one, a comma-joined
- * list when there are multiple, or the default fallback when the array is
- * empty or undefined.
- */
-export function goalsTitle(
-  goals: Pick<Goal, "title">[] | undefined,
-  fallback: string = DEFAULT_GOAL_TITLE
-): string {
-  if (!goals || goals.length === 0) return fallback;
-  return goals.map((g) => goalTitle(g, fallback)).join(", ");
-}
-
-/** Returns true when the goal's status is OnHold. */
-export function isOnHold(goal: Pick<Goal, "status">): boolean {
-  return goal.status === ItemStatus.OnHold;
-}
-
-/** Returns true when the goal's status is InProgress. */
-export function isInProgress(goal: Pick<Goal, "status">): boolean {
-  return goal.status === ItemStatus.InProgress;
 }
 
 /** Returns true when the goal has a non-empty body/description. */

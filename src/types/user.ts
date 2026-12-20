@@ -117,7 +117,7 @@ export function parseUser(data: unknown): User {
   };
 }
 
-export function isUser(value: unknown): value is User {
+function isUser(value: unknown): value is User {
   if (!value || typeof value !== "object") {
     return false;
   }
@@ -148,21 +148,6 @@ export function defaultUser(): User {
     roles: [],
     invite_status: null,
   };
-}
-
-// Given first and last name strings, return the first letters of each as a new string
-// e.g. "John" "Smith" => "JS"
-export function userFirstLastLettersToString(
-  firstName: string,
-  lastName: string
-): string {
-  const firstLetter = firstName.charAt(0);
-  const lastLetter = lastName.charAt(0);
-  return firstLetter + lastLetter;
-}
-
-export function userToString(user: User | undefined): string {
-  return JSON.stringify(user);
 }
 
 /**

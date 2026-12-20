@@ -698,7 +698,7 @@ export function ActionEditForm({
 
 // ── Markdown toolbar button ─────────────────────────────────────────
 
-export function MarkdownToolbarButton({
+function MarkdownToolbarButton({
   icon: Icon,
   label,
   onClick,

@@ -24,7 +24,7 @@ export enum DueSource {
   SevenDays = "seven_days",
 }
 
-export function isDueSource(value: unknown): value is DueSource {
+function isDueSource(value: unknown): value is DueSource {
   return Object.values(DueSource).includes(value as DueSource);
 }
 
@@ -70,7 +70,7 @@ export interface ActionProposal extends Action {
 }
 
 /** The transcript segment a suggestion was extracted from. */
-export interface SourceSegment {
+interface SourceSegment {
   id: Id;
   /** Start offset within the recording, in milliseconds. */
   start_ms: number;
@@ -79,12 +79,12 @@ export interface SourceSegment {
 }
 
 /** An existing action the suggestion likely repeats. */
-export interface DuplicateOf {
+interface DuplicateOf {
   action_id: Id;
   body: Option<string>;
 }
 
-export interface DefaultDue {
+interface DefaultDue {
   at: DateTime;
   /** None for a source this version does not know yet. */
   source: Option<DueSource>;

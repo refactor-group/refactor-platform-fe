@@ -226,5 +226,3 @@ export const HeadingButton = React.forwardRef<
 )
 
 HeadingButton.displayName = "HeadingButton"
-
-export default HeadingButton

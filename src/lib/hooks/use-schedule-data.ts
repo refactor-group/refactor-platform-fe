@@ -28,7 +28,7 @@ import type { Provider } from "@/types/provider";
 const HISTORY_WEEKS = 12;
 const COACH_STARTS_WEEKS = 8;
 
-export type PeopleState =
+type PeopleState =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "loaded"; entries: PersonEntry[]; picker: PickerPerson[] };

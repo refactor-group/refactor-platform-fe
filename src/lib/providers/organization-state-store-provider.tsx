@@ -8,11 +8,11 @@ import {
   createOrganizationStateStore,
 } from "@/lib/stores/organization-state-store";
 
-export type OrganizationStateStoreApi = ReturnType<
+type OrganizationStateStoreApi = ReturnType<
   typeof createOrganizationStateStore
 >;
 
-export const OrganizationStateStoreContext = createContext<
+const OrganizationStateStoreContext = createContext<
   OrganizationStateStoreApi | undefined
 >(undefined);
 

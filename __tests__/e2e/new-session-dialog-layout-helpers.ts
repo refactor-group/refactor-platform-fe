@@ -12,7 +12,7 @@ import {
 // ─── Clock and people ────────────────────────────────────────────────
 
 /** Monday, November 16, 2026, 8:00 AM in Chicago (CST, UTC-6). */
-export const NOW = '2026-11-16T14:00:00Z'
+const NOW = '2026-11-16T14:00:00Z'
 
 const COACH = { first_name: 'Test', last_name: 'User', email: 'test@example.com' }
 
@@ -49,11 +49,11 @@ const MY_COACH_RELATIONSHIP = mockRelationship(
   }
 )
 
-export const RELATIONSHIPS = [...COACHED, MY_COACH_RELATIONSHIP]
+const RELATIONSHIPS = [...COACHED, MY_COACH_RELATIONSHIP]
 
 // ─── Sessions ────────────────────────────────────────────────────────
 
-export const EHAB_SERIES_ID = 'series-ehab'
+const EHAB_SERIES_ID = 'series-ehab'
 
 type Relationship = (typeof RELATIONSHIPS)[number]
 
@@ -91,7 +91,7 @@ export const EHAB_TODAY = EHAB_SERIES_SESSIONS[2]
 /** Today at 11:00 AM, a one-off. */
 export const ALEX_TODAY = session('alex-today', 'rel-alex', '2026-11-16T17:00:00')
 
-export const SESSIONS: MockSession[] = [
+const SESSIONS: MockSession[] = [
   // History: two of each give Maximiliana (Mon 10:00), Bartholomew (Tue 11:00),
   // Daniel (Thu 1:00 PM), Lena (Fri 3:00 PM) and Priya (Wed 4:00 PM) a usual slot.
   session('max-h1', 'rel-max', '2026-11-02T16:00:00'),

@@ -26,7 +26,7 @@ export { CoachingSessionInclude };
 const COACHING_SESSIONS_BASEURL: string = `${siteConfig.env.backendServiceURL}/coaching_sessions`;
 
 /** The most relationship ids one `/nearest` request accepts. */
-export const NEAREST_MAX_RELATIONSHIPS = 50;
+const NEAREST_MAX_RELATIONSHIPS = 50;
 
 /** A window of sessions around an instant, per coaching relationship. */
 export interface NearestWindow {

@@ -52,7 +52,7 @@ interface AddMemberInput {
   initialMode: AddMemberMode;
 }
 
-export interface LookupState {
+interface LookupState {
   email: string;
   found: Option<UserLookupResult>;
   message: Option<string>;

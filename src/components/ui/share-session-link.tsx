@@ -10,7 +10,7 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 // Core copy functionality without UI feedback
-export async function copyCoachingSessionLink(sessionId: string): Promise<void> {
+async function copyCoachingSessionLink(sessionId: string): Promise<void> {
   const url = `${window.location.origin}/coaching-sessions/${sessionId}`;
   await navigator.clipboard.writeText(url);
 }
