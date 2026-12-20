@@ -379,10 +379,10 @@ export const createNoteImageFileHandler = (context: NoteImageUploadContext) =>
     },
   });
 
-export const FOREIGN_IMAGE_STRIPPED_MESSAGE =
+const FOREIGN_IMAGE_STRIPPED_MESSAGE =
   "Images from other apps weren't pasted · Paste or drag the image itself";
 
-export const OTHER_SESSION_IMAGE_STRIPPED_MESSAGE =
+const OTHER_SESSION_IMAGE_STRIPPED_MESSAGE =
   "Images from another session weren't pasted · Add them to this session instead";
 
 export interface SanitizedPaste {

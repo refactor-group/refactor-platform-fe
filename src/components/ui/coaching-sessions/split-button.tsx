@@ -12,7 +12,7 @@ import {
 import { PICKER_CONTENT, PICKER_ROW } from "@/components/ui/card-field";
 import { cn } from "@/components/lib/utils";
 
-export interface SplitButtonOption {
+interface SplitButtonOption {
   label: string;
   icon: LucideIcon;
   onSelect: () => void;

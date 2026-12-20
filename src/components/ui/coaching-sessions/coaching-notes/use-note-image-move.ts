@@ -31,7 +31,7 @@ interface MeasuredBlock {
 }
 
 /** Where a dragged image would land, and where to draw the line saying so. */
-export interface DropTarget {
+interface DropTarget {
   pos: number;
   left: number;
   top: number;
@@ -50,7 +50,7 @@ function measureBlocks(editor: Editor): MeasuredBlock[] {
 }
 
 /** Where the dragged image already sits. Dropping there would move nothing. */
-export interface DragSource {
+interface DragSource {
   from: number;
   to: number;
 }
@@ -65,7 +65,7 @@ export interface DragSource {
  * or on the top half of the block after it, used to do. Over the image itself there is
  * nowhere to go, so there is no target at all.
  */
-export function dropTargetAmong(
+function dropTargetAmong(
   blocks: MeasuredBlock[],
   clientY: number,
   source: DragSource

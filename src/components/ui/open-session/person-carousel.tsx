@@ -6,7 +6,7 @@ import type { CarouselPerson, WhenLine } from "@/components/ui/open-session/type
 import type { Id } from "@/types/general";
 import type { Option } from "@/types/option";
 
-export const PEOPLE_PER_PAGE = 5;
+const PEOPLE_PER_PAGE = 5;
 const CARD_GAP_PX = 3;
 // A page always fits the track: 68px cards in the 420px menu, narrower on phones.
 const CARD_WIDTH = `calc((100% - ${(PEOPLE_PER_PAGE - 1) * CARD_GAP_PX}px) / ${PEOPLE_PER_PAGE})`;

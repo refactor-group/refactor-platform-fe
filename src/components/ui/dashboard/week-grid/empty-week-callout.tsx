@@ -3,7 +3,7 @@ import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import type { Option } from "@/types/option";
 
-export interface WeekJump {
+interface WeekJump {
   label: string;
   onJump: () => void;
 }

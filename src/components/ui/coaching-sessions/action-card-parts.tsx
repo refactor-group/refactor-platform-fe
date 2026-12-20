@@ -36,7 +36,7 @@ import { DateTime } from "ts-luxon";
 // ---------------------------------------------------------------------------
 
 /** Derive initials from a display name (e.g. "Alex Rivera" -> "AR") */
-export function getInitials(name: string): string {
+function getInitials(name: string): string {
   return name
     .split(" ")
     .map((part) => part.charAt(0).toUpperCase())

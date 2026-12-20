@@ -8,13 +8,13 @@ import type { MenuPerson } from "@/components/ui/open-session/types";
 import type { Id } from "@/types/general";
 import { type Option, Some, None, unwrapOr } from "@/types/option";
 
-export interface StripPerson {
+interface StripPerson {
   person: MenuPerson;
   count: number;
 }
 
 /** Chips shown before the overflow chip when the strip can't be measured. */
-export const FALLBACK_VISIBLE_CHIPS = 4;
+const FALLBACK_VISIBLE_CHIPS = 4;
 
 const CHIP_GAP_PX = 6;
 

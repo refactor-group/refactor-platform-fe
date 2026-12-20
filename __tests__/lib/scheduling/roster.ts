@@ -103,11 +103,11 @@ export function coachedBySomeoneElse(s: EnrichedCoachingSession): EnrichedCoachi
 export const E_04 = session({ id: "e-04", relationshipId: "rel-e", person: EHAB, start: "2026-08-04T14:30", series: "series-e" });
 export const E_11 = session({ id: "e-11", relationshipId: "rel-e", person: EHAB, start: "2026-08-11T14:30", series: "series-e" });
 export const E_18 = session({ id: "e-18", relationshipId: "rel-e", person: EHAB, start: "2026-08-18T14:30", series: "series-e" });
-export const P_10 = session({ id: "p-10", relationshipId: "rel-p", person: PRIYA, start: "2026-08-10T10:00" });
+const P_10 = session({ id: "p-10", relationshipId: "rel-p", person: PRIYA, start: "2026-08-10T10:00" });
 export const P_18 = session({ id: "p-18", relationshipId: "rel-p", person: PRIYA, start: "2026-08-18T16:30" });
-export const S_06 = session({ id: "s-06", relationshipId: "rel-s", person: SARA, start: "2026-08-06T09:00" });
-export const S_13 = session({ id: "s-13", relationshipId: "rel-s", person: SARA, start: "2026-08-13T09:00" });
-export const D_01 = session({ id: "d-01", relationshipId: "rel-d", person: DANA, start: "2026-06-01T10:00" });
+const S_06 = session({ id: "s-06", relationshipId: "rel-s", person: SARA, start: "2026-08-06T09:00" });
+const S_13 = session({ id: "s-13", relationshipId: "rel-s", person: SARA, start: "2026-08-13T09:00" });
+const D_01 = session({ id: "d-01", relationshipId: "rel-d", person: DANA, start: "2026-06-01T10:00" });
 
 /** What `/nearest` returns around now: the last and next session per relationship. */
 export const NEAREST = [E_11, E_18, P_10, P_18, S_13, D_01];

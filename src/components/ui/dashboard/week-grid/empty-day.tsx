@@ -39,7 +39,7 @@ function NoSessionsToday({ className }: { className?: string }) {
   return <span className={cn(STACKED, "text-xs text-muted-foreground", className)}>No sessions today</span>;
 }
 
-export interface ScheduleDayButtonProps {
+interface ScheduleDayButtonProps {
   day: DateTime;
   onSchedule: () => void;
   className?: string;
@@ -47,7 +47,7 @@ export interface ScheduleDayButtonProps {
   children?: ReactNode;
 }
 
-export function ScheduleDayButton({ day, onSchedule, className, labelClassName, children }: ScheduleDayButtonProps) {
+function ScheduleDayButton({ day, onSchedule, className, labelClassName, children }: ScheduleDayButtonProps) {
   return (
     <button
       type="button"

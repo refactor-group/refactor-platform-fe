@@ -76,7 +76,7 @@ export const TEST_SESSION_IDS = {
 /**
  * Standard goal IDs for testing
  */
-export const TEST_GOAL_IDS = {
+const TEST_GOAL_IDS = {
   GOAL_1: "e1f2a3b4-c5d6-4789-4567-890123456789",
   GOAL_2: "f2a3b4c5-d6e7-4890-5678-901234567890",
 } as const;
@@ -199,7 +199,6 @@ export function createMockAssignedAction(
 // Shared Filter Functions (extracted for testing)
 // ============================================================================
 
-
 /**
  * Calculates whether an action is overdue.
  * This mirrors the logic in useAssignedActions.
@@ -251,89 +250,4 @@ export function filterActionsByAssignedStatus(
     // which is handled at a higher level
     return true;
   });
-}
-
-/**
- * Filters completed actions that were completed since the last session.
- * This mirrors the filterActionsByStatus logic for the "completed" filter.
- *
- * @param actions - Raw actions to filter
- * @param userId - The current user's ID
- * @param lastSessionDate - The date of the last session (null if no previous session)
- * @returns Filtered actions (completed, assigned to user, completed after last session)
- */
-export function filterCompletedActionsSinceLastSession(
-  actions: Action[],
-  userId: string,
-  lastSessionDate: DateTime | null
-): Action[] {
-  return actions.filter((action) => {
-    // Only include completed actions
-    if (action.status !== ItemStatus.Completed) return false;
-
-    // Must be assigned to user
-    const isAssignedToUser = action.assignee_ids?.includes(userId);
-    if (!isAssignedToUser) return false;
-
-    // If no last session, include all completed actions for this user
-    if (!lastSessionDate) return true;
-
-    // Include actions completed after the last session
-    return action.status_changed_at >= lastSessionDate;
-  });
-}
-
-// ============================================================================
-// Test Data Generators
-// ============================================================================
-
-/**
- * Generates a set of actions with various due dates relative to a reference date.
- * Useful for testing date filtering scenarios.
- *
- * @param relationshipId - The relationship these actions belong to
- * @param referenceDate - The date to create actions relative to
- * @returns Object with actions at different time offsets
- */
-export function generateDateRelativeActions(
-  relationshipId: string,
-  referenceDate: DateTime
-) {
-  return {
-    weekBefore: createMockAssignedAction({
-      id: generateTestUUID(),
-      relationshipId,
-      dueBy: referenceDate.minus({ days: 7 }),
-    }),
-    dayBefore: createMockAssignedAction({
-      id: generateTestUUID(),
-      relationshipId,
-      dueBy: referenceDate.minus({ days: 1 }),
-    }),
-    hourBefore: createMockAssignedAction({
-      id: generateTestUUID(),
-      relationshipId,
-      dueBy: referenceDate.minus({ hours: 1 }),
-    }),
-    exactTime: createMockAssignedAction({
-      id: generateTestUUID(),
-      relationshipId,
-      dueBy: referenceDate,
-    }),
-    hourAfter: createMockAssignedAction({
-      id: generateTestUUID(),
-      relationshipId,
-      dueBy: referenceDate.plus({ hours: 1 }),
-    }),
-    dayAfter: createMockAssignedAction({
-      id: generateTestUUID(),
-      relationshipId,
-      dueBy: referenceDate.plus({ days: 1 }),
-    }),
-    weekAfter: createMockAssignedAction({
-      id: generateTestUUID(),
-      relationshipId,
-      dueBy: referenceDate.plus({ days: 7 }),
-    }),
-  };
 }
