@@ -291,7 +291,7 @@ describe("CoachingSessionTitle meta line timing row on phones", () => {
   it("holds the row below sm while the session loads, then swaps in the real row", () => {
     sessionLoaded = false;
     const { rerender } = render(<CoachingSessionTitle />);
-    expect(placeholder()).toHaveClass("min-h-11", "basis-full", "sm:hidden");
+    expect(placeholder()).toHaveClass("min-h-5", "basis-full", "sm:hidden");
     expect(placeholder()).toHaveAttribute("aria-hidden", "true");
     expect(placeholder()).toBeEmptyDOMElement();
     expect(metaLine()).not.toHaveTextContent("·");

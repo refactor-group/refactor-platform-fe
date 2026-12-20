@@ -64,7 +64,7 @@ describe("MoveSheet", () => {
   });
 
   it("names no zone on the Time line while the browser's matches the profile's", () => {
-    h.display = mockTimezoneDisplay({ browserZone: Some(TZ), differ: false });
+    h.display = mockTimezoneDisplay({ awayZone: None });
     renderSheet();
     expect(within(sheet()).getByText("Time")).toHaveTextContent(/^Time$/);
   });

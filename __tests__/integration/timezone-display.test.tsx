@@ -156,21 +156,21 @@ describe("time zone display", () => {
     act(() => auth().setTimezone(LISBON));
 
     expect(display().overrideActive).toBe(false);
-    expect(display().differ).toBe(false);
+    expect(display().awayZone).toEqual(None);
     expect(shownZone()).toBe(LISBON);
     expect(storedRecords()["user-a"].override).toBeNull();
   });
 
   it("notices the browser changing zone within a minute without any event", () => {
     renderProbe();
-    expect(display().browserZone).toEqual(Some(LISBON));
+    expect(display().awayZone).toEqual(Some(LISBON));
 
     browser.zone = TOKYO;
     act(() => {
       vi.advanceTimersByTime(61_000);
     });
 
-    expect(display().browserZone).toEqual(Some(TOKYO));
+    expect(display().awayZone).toEqual(Some(TOKYO));
   });
 
   it.each([
@@ -204,8 +204,7 @@ describe("time zone display", () => {
     browser.zone = "UTC";
     renderProbe();
 
-    expect(display().differ).toBe(false);
-    expect(display().browserZone).toEqual(None);
+    expect(display().awayZone).toEqual(None);
 
     act(() => display().showBrowserZone());
     expect(shownZone()).toBe(CHICAGO);
@@ -230,7 +229,7 @@ describe("time zone display", () => {
     renderProbe();
 
     expect(shownZone()).toBe(LISBON);
-    expect(display()).toMatchObject({ displayZone: LISBON, profileZone: LISBON, differ: false, overrideActive: false });
+    expect(display()).toMatchObject({ displayZone: LISBON, profileZone: LISBON, awayZone: None, overrideActive: false });
 
     act(() => {
       display().showBrowserZone();

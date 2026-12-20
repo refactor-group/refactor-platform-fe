@@ -64,7 +64,7 @@ describe("TimeField", () => {
   });
 
   it("names no zone while the browser's matches the profile's", () => {
-    h.display = mockTimezoneDisplay({ browserZone: Some("America/Chicago"), differ: false });
+    h.display = mockTimezoneDisplay({ awayZone: None });
     render(<TimeField suggestions={[]} value={None} onChange={vi.fn()} />);
     expect(screen.getByText("Time")).toHaveTextContent(/^Time$/);
   });

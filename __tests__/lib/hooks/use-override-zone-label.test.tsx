@@ -12,8 +12,8 @@ vi.mock("@/lib/hooks/use-timezone-display", () => ({ useTimezoneDisplay: () => h
 describe("useOverrideZoneLabel", () => {
   it.each([
     ["the override is active", { overrideActive: true, displayZone: "Europe/Lisbon" }, Some("Lisbon time")],
-    ["the zones differ but the override is off", { differ: true, overrideActive: false }, None],
-    ["the zones match", { differ: false, browserZone: Some("America/Chicago") }, None],
+    ["the zones differ but the override is off", { overrideActive: false }, None],
+    ["the zones match", { awayZone: None }, None],
   ])("when %s", (_, overrides, expected) => {
     h.display = mockTimezoneDisplay(overrides);
     expect(renderHook(() => useOverrideZoneLabel()).result.current).toEqual(expected);

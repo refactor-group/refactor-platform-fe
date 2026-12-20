@@ -55,7 +55,7 @@ export function TimezoneDisplayProvider({ children }: { children: ReactNode }) {
   const answered = answeredIn(byUser, userId);
 
   const inputs = { profile, browser, override, now };
-  const { displayZone, profileZone, browserZone, differ, overrideActive } = resolveTimezoneDisplay(inputs);
+  const { displayZone, profileZone, awayZone, overrideActive } = resolveTimezoneDisplay(inputs);
   const stale = overrideIsStale(inputs);
 
   useEffect(() => {
@@ -72,16 +72,16 @@ export function TimezoneDisplayProvider({ children }: { children: ReactNode }) {
   }, [store]);
 
   const markAnswered = useCallback(() => {
-    if (!sessionLoaded || browserZone.none) return;
-    store.getState().markAnswered(userId, pairKey(profileZone, browserZone.val));
-  }, [store, sessionLoaded, userId, profileZone, browserZone]);
+    if (!sessionLoaded || awayZone.none) return;
+    store.getState().markAnswered(userId, pairKey(profileZone, awayZone.val));
+  }, [store, sessionLoaded, userId, profileZone, awayZone]);
 
   const showBrowserZone = useCallback(() => {
-    if (!sessionLoaded || browserZone.none) return;
+    if (!sessionLoaded || awayZone.none) return;
     // Kept as the pair, so a new profile zone or a move ends it.
-    store.getState().setOverride(userId, pairKey(profileZone, browserZone.val));
+    store.getState().setOverride(userId, pairKey(profileZone, awayZone.val));
     markAnswered();
-  }, [store, sessionLoaded, userId, profileZone, browserZone, markAnswered]);
+  }, [store, sessionLoaded, userId, profileZone, awayZone, markAnswered]);
 
   const showProfileZone = useCallback(() => {
     if (!sessionLoaded) return;
@@ -95,8 +95,7 @@ export function TimezoneDisplayProvider({ children }: { children: ReactNode }) {
       Some({
         displayZone,
         profileZone,
-        browserZone,
-        differ,
+        awayZone,
         overrideActive,
         answered,
         showBrowserZone,
@@ -106,8 +105,7 @@ export function TimezoneDisplayProvider({ children }: { children: ReactNode }) {
     [
       displayZone,
       profileZone,
-      browserZone,
-      differ,
+      awayZone,
       overrideActive,
       answered,
       showBrowserZone,

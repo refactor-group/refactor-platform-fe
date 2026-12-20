@@ -140,7 +140,7 @@ beforeEach(() => {
   wide = true;
   widthKnown = true;
   zone = TZ;
-  display = mockTimezoneDisplay({ browserZone: None, differ: false });
+  display = mockTimezoneDisplay({ awayZone: None });
   result = {
     sessions: [LATE_TODAY, THURSDAY, EARLY_TODAY, NEXT_WEEK],
     isLoading: false,

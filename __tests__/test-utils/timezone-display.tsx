@@ -39,8 +39,7 @@ export function mockTimezoneDisplay(overrides: Partial<TimezoneDisplayContextVal
   return {
     displayZone: "America/Chicago",
     profileZone: "America/Chicago",
-    browserZone: Some("Europe/Lisbon"),
-    differ: true,
+    awayZone: Some("Europe/Lisbon"),
     overrideActive: false,
     answered: [],
     showBrowserZone: vi.fn(),

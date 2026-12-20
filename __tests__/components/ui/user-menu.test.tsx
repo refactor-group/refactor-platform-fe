@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { usePathname, useRouter } from 'next/navigation';
 import { UserMenu } from '@/components/ui/user-menu';
 import type { TimezoneDisplayContextValue } from '@/lib/providers/timezone-display-provider';
-import { Some } from '@/types/option';
+import { None } from '@/types/option';
 import { Role, type UserRoleState } from '@/types/user';
 import { mockTimezoneDisplay } from '../../test-utils/timezone-display';
 
@@ -95,7 +95,7 @@ describe('UserMenu', () => {
     h.currentOrganizationId = 'org-1';
     h.roleState = roleState(Role.Admin);
     h.theme = 'light';
-    h.display = mockTimezoneDisplay({ browserZone: Some('America/Chicago'), differ: false });
+    h.display = mockTimezoneDisplay({ awayZone: None });
     vi.mocked(usePathname).mockReturnValue('/');
   });
 

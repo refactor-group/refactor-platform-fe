@@ -246,7 +246,7 @@ function AppearanceRow() {
 }
 
 function TimezoneRow({ userId, onLeave }: { userId: Id; onLeave: () => void }) {
-  const { profileZone, browserZone, differ } = useTimezoneDisplay();
+  const { profileZone, awayZone } = useTimezoneDisplay();
   const href = profileZoneHref(userId, ProfileZoneFill.Saved);
   const row = (
     <DropdownMenuItem asChild className={ROW} onSelect={onLeave}>
@@ -258,12 +258,12 @@ function TimezoneRow({ userId, onLeave }: { userId: Id; onLeave: () => void }) {
       </Link>
     </DropdownMenuItem>
   );
-  if (!differ || browserZone.none) return row;
+  if (awayZone.none) return row;
   return (
     <div className="rounded-lg bg-well">
       {row}
       <div className={cn("flex items-center gap-2 pb-1.5 pr-1 text-xs", UNDER_LABEL)}>
-        <span className="text-muted-foreground">You are in {zoneCity(browserZone.val)}</span>
+        <span className="text-muted-foreground">You are in {zoneCity(awayZone.val)}</span>
         <DropdownMenuItem
           asChild
           className="ml-auto px-1.5 py-1 text-xs underline underline-offset-2"
