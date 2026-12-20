@@ -1,5 +1,8 @@
 import * as React from "react"
 import { type Editor, useCurrentEditor } from "@tiptap/react"
+import { getMarkRange, type Range } from "@tiptap/core"
+import type { Transaction } from "@tiptap/pm/state"
+import { type Option, None, Some } from "@/types/option"
 import { BubbleMenu, type BubbleMenuProps } from "@tiptap/react/menus"
 
 // --- Icons ---
@@ -30,36 +33,63 @@ export interface LinkBubbleMenuProps {
   editor?: Editor | null
 }
 
-export function LinkBubbleMenu({ editor: providedEditor }: LinkBubbleMenuProps) {
-  const { editor: contextEditor } = useCurrentEditor()
-  const editor = providedEditor || contextEditor
+interface SelectedLink {
+  range: Range
+  href: string
+}
+
+const selectedLink = (editor: Editor): Option<SelectedLink> => {
+  if (!editor.isActive("link")) return None
+  const { $from, from, to } = editor.state.selection
+  const range = getMarkRange($from, editor.schema.marks.link) ?? { from, to }
+  return Some({ range, href: editor.getAttributes("link").href || "" })
+}
+
+/**
+ * A selection-only change keeps the link only if the selection stays on it, which tells
+ * apart two links with the same href. An edit compares hrefs: collaboration applies a
+ * remote edit by replacing the whole document, so positions can't be followed through it.
+ */
+const sameLink = (a: Option<SelectedLink>, b: Option<SelectedLink>, docChanged: boolean) => {
+  if (!a.some || !b.some) return a.some === b.some
+  if (docChanged) return a.val.href === b.val.href
+  return a.val.range.from < b.val.range.to && b.val.range.from < a.val.range.to
+}
+
+/**
+ * The URL being edited, reset to the selected link's href only when that link changes.
+ * Other transactions (the menu repositions on every keystroke, collaborators type)
+ * must not wipe what the user is typing.
+ * Note: Zombie link cleanup is handled by LinkZombieCleanup extension
+ */
+export function useLinkDraftUrl(editor: Editor | null) {
   const [url, setUrl] = React.useState<string>("")
 
-  // Update URL when link becomes active
-  // Note: Zombie link cleanup is handled by LinkZombieCleanup extension
   React.useEffect(() => {
     if (!editor) return
 
-    const updateUrl = () => {
-      const isLinkActive = editor.isActive("link")
-
-      if (isLinkActive) {
-        const { href } = editor.getAttributes("link")
-        setUrl(href || "")
-      } else {
-        setUrl("")
-      }
+    let current: Option<SelectedLink> = None
+    const followSelectedLink = ({ transaction }: { transaction?: Transaction } = {}) => {
+      const previous = current
+      current = selectedLink(editor)
+      if (sameLink(previous, current, transaction?.docChanged ?? true)) return
+      setUrl(current.some ? current.val.href : "")
     }
 
-    updateUrl()
-    editor.on("selectionUpdate", updateUrl)
-    editor.on("transaction", updateUrl)
-
+    followSelectedLink()
+    editor.on("transaction", followSelectedLink)
     return () => {
-      editor.off("selectionUpdate", updateUrl)
-      editor.off("transaction", updateUrl)
+      editor.off("transaction", followSelectedLink)
     }
   }, [editor])
+
+  return [url, setUrl] as const
+}
+
+export function LinkBubbleMenu({ editor: providedEditor }: LinkBubbleMenuProps) {
+  const { editor: contextEditor } = useCurrentEditor()
+  const editor = providedEditor || contextEditor
+  const [url, setUrl] = useLinkDraftUrl(editor)
 
   const setLink = React.useCallback(() => {
     if (!url || !editor) return
@@ -76,7 +106,6 @@ export function LinkBubbleMenu({ editor: providedEditor }: LinkBubbleMenuProps) 
       .unsetLink()
       .setMeta("preventAutolink", true)
       .run()
-    setUrl("")
   }, [editor])
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
