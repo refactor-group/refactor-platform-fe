@@ -9,23 +9,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
-// Core copy functionality without UI feedback
-async function copyCoachingSessionLink(sessionId: string): Promise<void> {
-  const url = `${window.location.origin}/coaching-sessions/${sessionId}`;
-  await navigator.clipboard.writeText(url);
-}
-
-// Legacy version with toast for backward compatibility
-export async function copyCoachingSessionLinkWithToast(sessionId: string): Promise<void> {
-  const { toast } = await import("@/lib/toast");
-  try {
-    await copyCoachingSessionLink(sessionId);
-    toast("Session link copied");
-  } catch (error) {
-    console.error("Failed to copy link:", error);
-    throw error;
-  }
-}
+import { copyCoachingSessionLink } from "@/lib/session-link";
 
 interface ShareSessionLinkProps {
   sessionId: string;

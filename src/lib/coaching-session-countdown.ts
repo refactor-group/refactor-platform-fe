@@ -1,6 +1,6 @@
 import { DateTime } from "ts-luxon";
 import type { CoachingSession } from "@/types/coaching-session";
-import { shortDate, timeOfDay } from "@/lib/session-window";
+import { shortDateWithYear, timeOfDay } from "@/lib/session-window";
 import { calendarDaysUntil, sameMeridiem } from "@/lib/scheduling-copy";
 import { zoneLabel } from "@/lib/timezone-names";
 import { countOf } from "@/types/general";
@@ -131,12 +131,8 @@ function startIn(session: SessionTiming, zone: string): Option<DateTime> {
   return start.isValid ? Some(start.setZone(zone)) : None;
 }
 
-function dateText(start: DateTime, now: DateTime): string {
-  return start.hasSame(now, "year") ? shortDate(start) : start.toFormat("LLL d, yyyy");
-}
-
 function dateAndTime(start: DateTime, now: DateTime): string {
-  return `${dateText(start, now)} at ${timeOfDay(start)}`;
+  return `${shortDateWithYear(start, now)} at ${timeOfDay(start)}`;
 }
 
 /** The session's date and time, as read in `zone`, with no prefix and no zone name; None without a usable date. */
@@ -240,7 +236,7 @@ function dayAndTime(start: DateTime, now: DateTime): string {
 }
 
 function endedText(start: DateTime, endedAt: DateTime, now: DateTime): string {
-  const day = calendarDaysUntil(start, now) === 0 ? "Today" : dateText(start, now);
+  const day = calendarDaysUntil(start, now) === 0 ? "Today" : shortDateWithYear(start, now);
   return `${day}, ${timeRange(start, endedAt.setZone(start.zone))}`;
 }
 
@@ -284,7 +280,7 @@ export function sessionTimeInfo({ session, now, zone }: SessionTimeInfoInput): O
   if (sessionSpan.none) return None;
   const start = sessionSpan.val.start.setZone(zone);
   const end = sessionSpan.val.end.setZone(zone);
-  const day = `${start.toFormat("cccc")}, ${dateText(start, now.setZone(zone))}`;
+  const day = `${start.toFormat("cccc")}, ${shortDateWithYear(start, now.setZone(zone))}`;
   const length = countOf(session.duration_minutes, "minute");
   return Some(`${day}, ${timeRange(start, end)}, ${length}. Times are shown in ${zoneLabel(zone)}.`);
 }

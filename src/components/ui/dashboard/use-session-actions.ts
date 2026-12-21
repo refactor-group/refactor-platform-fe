@@ -4,7 +4,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { DateTime } from "ts-luxon";
 import { toast as sonnerToast } from "@/lib/toast";
-import { copyCoachingSessionLinkWithToast } from "@/components/ui/share-session-link";
+import { copyCoachingSessionLinkWithToast } from "@/lib/session-link";
 import { useResendInvite } from "@/components/ui/dashboard/use-resend-invite";
 import { useEditSeries } from "@/components/ui/dashboard/use-edit-series";
 import type { SeriesAction } from "@/components/ui/dashboard/series-action-dialogs";

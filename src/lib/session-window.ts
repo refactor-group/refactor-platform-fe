@@ -138,6 +138,11 @@ export function shortDate(dt: DateTime): string {
   return dt.toFormat("LLL d");
 }
 
+/** "Aug 25", with the year when it isn't `now`'s. */
+export function shortDateWithYear(dt: DateTime, now: DateTime): string {
+  return dt.hasSame(now, "year") ? shortDate(dt) : dt.toFormat("LLL d, yyyy");
+}
+
 /** A stored (UTC) session date in the user's timezone. */
 export function sessionStartIn(date: string, timezone: string): DateTime {
   return DateTime.fromISO(date, { zone: "utc" }).setZone(timezone);
