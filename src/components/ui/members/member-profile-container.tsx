@@ -10,7 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { toast } from "@/lib/toast"
 import { useAuthStore } from "@/lib/providers/auth-store-provider"
 import { Id } from "@/types/general"
-import { NewUserPassword, UserProfileUpdate } from "@/types/user"
+import { NewUserPassword, UserProfileSave } from "@/types/user"
 import { useUserPasswordMutation } from "@/lib/api/users"
 import { useLogoutUser } from "@/lib/hooks/use-logout-user"
 import { EntityApiError, isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general"
@@ -18,9 +18,14 @@ import { FOCUS_PARAM, PROFILE_ZONE_FIELD } from "@/lib/timezone-menu"
 import { passwordPolicyMessage } from "@/lib/password-policy"
 import { unwrapOr } from "@/types/option"
 
-function passwordUpdateFailure(error: unknown): string {
+function failureMessage(error: unknown, fallback: string): string {
     if (isForbiddenError(error)) return PERMISSION_DENIED_MESSAGE
-    return unwrapOr(passwordPolicyMessage(error), "Couldn't update your password")
+    return unwrapOr(passwordPolicyMessage(error), fallback)
+}
+
+/** The error holds the request body, passwords included, so log only its status. */
+function logFailure(what: string, error: unknown) {
+    console.error(`Error updating ${what}:`, error instanceof EntityApiError ? error.status : "unknown")
 }
 
 export function MemberProfileContainer({ userId }: { userId: Id }) {
@@ -35,7 +40,7 @@ export function MemberProfileContainer({ userId }: { userId: Id }) {
     const logoutUser = useLogoutUser()
 
     const handleProfileUpdate = async (
-        profile: UserProfileUpdate
+        profile: UserProfileSave
     ) => {
         try {
             await updateProfile(userId, profile)
@@ -48,8 +53,8 @@ export function MemberProfileContainer({ userId }: { userId: Id }) {
             
             refresh()
         } catch (error) {
-            toast(isForbiddenError(error) ? PERMISSION_DENIED_MESSAGE : "Couldn't update your profile")
-            console.error("Error updating profile:", error)
+            toast(failureMessage(error, "Couldn't update your profile"))
+            logFailure("profile", error)
         }
     }
 
@@ -60,9 +65,8 @@ export function MemberProfileContainer({ userId }: { userId: Id }) {
             // Logout the user when the password is updated
             logoutUser()
         } catch (error) {
-            toast(passwordUpdateFailure(error))
-            // The error holds the request body, so log only its status.
-            console.error("Error updating password:", error instanceof EntityApiError ? error.status : "unknown")
+            toast(failureMessage(error, "Couldn't update your password"))
+            logFailure("password", error)
         }
     }
 

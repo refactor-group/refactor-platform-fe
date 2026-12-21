@@ -9,7 +9,7 @@ import {
   NewUserPassword,
   UserLookupResult,
   UserPreferencesUpdate,
-  UserProfileUpdate,
+  UserProfileSave,
   defaultUser,
 } from "@/types/user";
 import { buildQueryString } from "./query-params";
@@ -118,7 +118,7 @@ export const useUserPasswordMutation = () => {
 export const useUserPreferencesMutation = () => usePartialUserMutation<UserPreferencesUpdate>();
 
 /** Hook for saving the profile form's fields, and only those. */
-export const useUserProfileMutation = () => usePartialUserMutation<UserProfileUpdate>();
+export const useUserProfileMutation = () => usePartialUserMutation<UserProfileSave>();
 
 const usePartialUserMutation = <T,>() =>
   EntityApi.useEntityMutation<T, User>(USERS_BASEURL, {
