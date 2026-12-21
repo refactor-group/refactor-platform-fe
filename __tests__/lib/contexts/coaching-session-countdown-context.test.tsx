@@ -134,9 +134,9 @@ describe("CoachingSessionCountdownProvider", () => {
     advance(42 * MINUTE);
     const endedAt = Some(DateTime.fromISO("2026-12-03T16:12:00Z"));
     rerender({ session: Some(A), isCancelled: false, callEndedAt: endedAt });
-    expect(result.current.state).toEqual({ kind: "endedOver", minutes: 12 });
+    expect(result.current.state).toEqual({ kind: "endedOver", minutes: 12, endedAt: endedAt.val });
     advance(29 * MINUTE);
-    expect(result.current.state).toEqual({ kind: "endedOver", minutes: 12 });
+    expect(result.current.state).toEqual({ kind: "endedOver", minutes: 12, endedAt: endedAt.val });
     advance(MINUTE);
     expect(result.current.state).toEqual({ kind: "held" });
   });
