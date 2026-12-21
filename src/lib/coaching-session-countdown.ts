@@ -16,7 +16,7 @@ export type CountdownState =
   | { kind: "held" }
   | { kind: "idle" };
 
-type SessionTiming = Pick<CoachingSession, "date" | "duration_minutes">;
+export type SessionTiming = Pick<CoachingSession, "date" | "duration_minutes">;
 
 type SessionWindow = { start: DateTime; end: DateTime };
 
@@ -196,7 +196,8 @@ export interface HeaderStateInput {
 
 const quietLabel = (text: string): Option<HeaderStateLabel> => Some({ text, tone: HeaderTone.Ink2, live: false });
 
-function hasEnded(session: SessionTiming, now: DateTime): boolean {
+/** Its scheduled end has passed; false without a valid window. */
+export function sessionHasEnded(session: SessionTiming, now: DateTime): boolean {
   const sessionSpan = sessionWindow(session);
   return sessionSpan.some && now >= sessionSpan.val.end;
 }
@@ -206,7 +207,7 @@ export function headerStateLabel({ session, state, now, cancelled }: HeaderState
   if (cancelled) return quietLabel("Cancelled");
   switch (state.kind) {
     case "idle":
-      return hasEnded(session, now) ? quietLabel("Held") : None;
+      return sessionHasEnded(session, now) ? quietLabel("Held") : None;
     case "upcoming":
       return Some({ text: `Starts in ${state.minutes} min`, tone: HeaderTone.Accent, live: false });
     case "running":
