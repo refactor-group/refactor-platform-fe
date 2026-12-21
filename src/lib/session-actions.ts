@@ -9,12 +9,15 @@ export enum SessionAction {
   ResendInvite = "resend-invite",
   DeleteSession = "delete-session",
   DeleteSeries = "delete-series",
+  ScheduleNext = "schedule-next",
+  StopRecording = "stop-recording",
 }
 
 export enum SessionActionGroup {
   Navigate = "navigate",
   Schedule = "schedule",
   Share = "share",
+  Recording = "recording",
   Destructive = "destructive",
 }
 
@@ -32,6 +35,11 @@ export interface SessionActionContext {
   hasStarted: boolean;
   /** Nobody's leaving blocks scheduling; if it does, nothing can be rescheduled or resent. */
   schedulingOpen: boolean;
+  isCancelled: boolean;
+  /** A later session in this relationship is already booked. */
+  laterSessionBooked: boolean;
+  /** The viewer controls recording and one is under way: neither terminal nor processing. */
+  recordingStoppable: boolean;
 }
 
 export interface SessionActionItem {
@@ -98,6 +106,41 @@ export function sessionActionsFor(
   return RULES.filter((rule) => rule.shown(session, context)).map(({ action, group }) => ({ action, group }));
 }
 
+interface HeaderActionRule {
+  action: SessionAction;
+  group: SessionActionGroup;
+  shown: (context: SessionActionContext) => boolean;
+}
+
+const HEADER_RULES: HeaderActionRule[] = [
+  { action: SessionAction.ShareLink, group: SessionActionGroup.Share, shown: () => true },
+  {
+    action: SessionAction.Reschedule,
+    group: SessionActionGroup.Schedule,
+    shown: (c) => !c.isCancelled && canScheduleNow(c),
+  },
+  {
+    action: SessionAction.ScheduleNext,
+    group: SessionActionGroup.Schedule,
+    shown: (c) => !c.isCancelled && c.canSchedule && c.schedulingOpen && !c.laterSessionBooked,
+  },
+  {
+    action: SessionAction.StopRecording,
+    group: SessionActionGroup.Recording,
+    shown: (c) => !c.isCancelled && c.recordingStoppable,
+  },
+  {
+    action: SessionAction.DeleteSession,
+    group: SessionActionGroup.Destructive,
+    shown: (c) => !c.isCancelled && c.canSchedule,
+  },
+];
+
+/** The session page header's menu. */
+export function sessionHeaderActionsFor(context: SessionActionContext): SessionActionItem[] {
+  return HEADER_RULES.filter((rule) => rule.shown(context)).map(({ action, group }) => ({ action, group }));
+}
+
 export function sessionRemovalFor(isLocked: boolean): SessionRemoval {
   return isLocked ? SessionRemoval.Remove : SessionRemoval.Cancel;
 }
@@ -130,13 +173,17 @@ export function sessionActionLabel(
     case SessionAction.EditSeries:
       return "Edit series…";
     case SessionAction.ShareLink:
-      return "Share link";
+      return "Copy session link";
     case SessionAction.ResendInvite:
       return inSeries(session) ? "Resend series invite" : "Resend invite";
     case SessionAction.DeleteSession:
       return removalLabel(sessionRemovalFor(context.isLocked));
     case SessionAction.DeleteSeries:
       return "Cancel series…";
+    case SessionAction.ScheduleNext:
+      return "Schedule next session…";
+    case SessionAction.StopRecording:
+      return "Stop recording…";
     default: {
       const _exhaustive: never = action;
       throw new Error(`Unhandled action: ${_exhaustive}`);

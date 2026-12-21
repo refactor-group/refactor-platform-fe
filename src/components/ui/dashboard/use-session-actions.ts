@@ -144,6 +144,9 @@ export function useSessionActions({
         case SessionAction.DeleteSeries:
           if (seriesId.some) setSeriesAction({ kind: "delete", seriesId: seriesId.val });
           return;
+        case SessionAction.ScheduleNext:
+        case SessionAction.StopRecording:
+          return;
         default: {
           const _exhaustive: never = action;
           throw new Error(`Unhandled action: ${_exhaustive}`);

@@ -84,7 +84,7 @@ Leave the dashboard open for two minutes.
 Right-click C's card.
 
 **Pass:**
-- The menu shows Open session, Reschedule…, Share link, Resend invite, **Cancel session…**.
+- The menu shows Open session, Reschedule…, Copy session link, Resend invite, **Cancel session…**.
 - On A's card, it also shows View series, Edit series… and **Cancel series…**.
 - Every item opens the dialog or action it opens today.
 - The word "Delete" appears nowhere.

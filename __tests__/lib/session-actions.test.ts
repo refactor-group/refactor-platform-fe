@@ -7,18 +7,20 @@ import {
   SessionRemoval,
   sessionActionLabel,
   sessionActionsFor,
+  sessionHeaderActionsFor,
   sessionRemovalFor,
 } from "@/lib/session-actions";
 
 const oneOff = createMockEnrichedSession();
 const inSeries = createMockEnrichedSession({ coaching_session_series_id: Some("series-1") });
 
-const COACH_UPCOMING = { canSchedule: true, isLocked: false, hasStarted: false, schedulingOpen: true };
-const COACH_PAST = { canSchedule: true, isLocked: true, hasStarted: true, schedulingOpen: true };
-const COACHEE_UPCOMING = { canSchedule: false, isLocked: false, hasStarted: false, schedulingOpen: true };
-const COACHEE_PAST = { canSchedule: false, isLocked: true, hasStarted: true, schedulingOpen: true };
+const HEADER_ONLY = { isCancelled: false, laterSessionBooked: false, recordingStoppable: false };
+const COACH_UPCOMING = { canSchedule: true, isLocked: false, hasStarted: false, schedulingOpen: true, ...HEADER_ONLY };
+const COACH_PAST = { canSchedule: true, isLocked: true, hasStarted: true, schedulingOpen: true, ...HEADER_ONLY };
+const COACHEE_UPCOMING = { canSchedule: false, isLocked: false, hasStarted: false, schedulingOpen: true, ...HEADER_ONLY };
+const COACHEE_PAST = { canSchedule: false, isLocked: true, hasStarted: true, schedulingOpen: true, ...HEADER_ONLY };
 // Ended earlier today: still editable, but its invite can no longer be resent.
-const COACH_STARTED_TODAY = { canSchedule: true, isLocked: false, hasStarted: true, schedulingOpen: true };
+const COACH_STARTED_TODAY = { canSchedule: true, isLocked: false, hasStarted: true, schedulingOpen: true, ...HEADER_ONLY };
 // The coachee is no longer a member of the organization.
 const COACH_COACHEE_NOT_MEMBER = { ...COACH_UPCOMING, schedulingOpen: false };
 
@@ -91,12 +93,14 @@ describe("sessionActionLabel", () => {
     [SessionAction.Reschedule, oneOff, COACH_UPCOMING, "Reschedule…"],
     [SessionAction.ViewSeries, inSeries, COACH_UPCOMING, "View series"],
     [SessionAction.EditSeries, inSeries, COACH_UPCOMING, "Edit series…"],
-    [SessionAction.ShareLink, oneOff, COACH_UPCOMING, "Share link"],
+    [SessionAction.ShareLink, oneOff, COACH_UPCOMING, "Copy session link"],
     [SessionAction.ResendInvite, oneOff, COACH_UPCOMING, "Resend invite"],
     [SessionAction.ResendInvite, inSeries, COACH_UPCOMING, "Resend series invite"],
     [SessionAction.DeleteSession, oneOff, COACH_UPCOMING, "Cancel session…"],
     [SessionAction.DeleteSession, oneOff, COACH_PAST, "Remove session…"],
     [SessionAction.DeleteSeries, inSeries, COACH_UPCOMING, "Cancel series…"],
+    [SessionAction.ScheduleNext, oneOff, COACH_UPCOMING, "Schedule next session…"],
+    [SessionAction.StopRecording, oneOff, COACH_UPCOMING, "Stop recording…"],
   ])("labels %s", (action, session, context, label) => {
     expect(sessionActionLabel(action, session, context)).toBe(label);
   });
@@ -131,5 +135,66 @@ describe("sessionActionsFor when the coachee is no longer a member", () => {
 
   it("offers Resend invite again while both are members", () => {
     expect(sessionActionsFor(inSeries, COACH_UPCOMING).map((i) => i.action)).toContain(SessionAction.ResendInvite);
+  });
+});
+
+describe("sessionHeaderActionsFor", () => {
+  const header = (context = COACH_UPCOMING) => sessionHeaderActionsFor(context).map((i) => i.action);
+  const EVERYTHING_ON = { ...COACH_UPCOMING, recordingStoppable: true };
+
+  it("gives a coach Copy, Reschedule, Schedule next and Cancel on an upcoming session", () => {
+    expect(header()).toEqual([
+      SessionAction.ShareLink,
+      SessionAction.Reschedule,
+      SessionAction.ScheduleNext,
+      SessionAction.DeleteSession,
+    ]);
+  });
+
+  it("drops Schedule next once a later session is booked", () => {
+    expect(header({ ...COACH_UPCOMING, laterSessionBooked: true })).not.toContain(SessionAction.ScheduleNext);
+  });
+
+  it("keeps Schedule next on a locked past session, offering Remove", () => {
+    expect(header(COACH_PAST)).toEqual([
+      SessionAction.ShareLink,
+      SessionAction.ScheduleNext,
+      SessionAction.DeleteSession,
+    ]);
+    expect(sessionActionLabel(SessionAction.DeleteSession, oneOff, COACH_PAST)).toBe("Remove session…");
+  });
+
+  it("offers only Copy and Cancel while scheduling is blocked", () => {
+    expect(header(COACH_COACHEE_NOT_MEMBER)).toEqual([SessionAction.ShareLink, SessionAction.DeleteSession]);
+  });
+
+  it("puts Stop recording before Cancel", () => {
+    expect(header(EVERYTHING_ON)).toEqual([
+      SessionAction.ShareLink,
+      SessionAction.Reschedule,
+      SessionAction.ScheduleNext,
+      SessionAction.StopRecording,
+      SessionAction.DeleteSession,
+    ]);
+  });
+
+  it("gives a coachee only Copy", () => {
+    expect(header(COACHEE_UPCOMING)).toEqual([SessionAction.ShareLink]);
+    expect(header(COACHEE_PAST)).toEqual([SessionAction.ShareLink]);
+  });
+
+  it("gives a cancelled session only Copy", () => {
+    expect(header({ ...EVERYTHING_ON, isCancelled: true })).toEqual([SessionAction.ShareLink]);
+  });
+
+  it("groups Stop recording on its own", () => {
+    const groups = sessionHeaderActionsFor(EVERYTHING_ON).map((i) => i.group);
+    expect(groups).toEqual([
+      SessionActionGroup.Share,
+      SessionActionGroup.Schedule,
+      SessionActionGroup.Schedule,
+      SessionActionGroup.Recording,
+      SessionActionGroup.Destructive,
+    ]);
   });
 });
