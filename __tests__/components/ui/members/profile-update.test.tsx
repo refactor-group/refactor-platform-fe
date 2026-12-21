@@ -79,6 +79,15 @@ describe("changing the email", () => {
     expect(screen.queryByLabelText("Current Password")).toBeNull();
   });
 
+  it("drops the typed password when the field hides", () => {
+    render(<ProfileInfoUpdateForm user={USER} onSubmit={vi.fn()} isSubmitting={false} />);
+    changeEmail();
+    fireEvent.change(screen.getByLabelText("Current Password"), { target: { value: "old-password" } });
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: USER.email } });
+    changeEmail();
+    expect(screen.getByLabelText("Current Password")).toHaveValue("");
+  });
+
   it("won't save without the current password", async () => {
     const onSubmit = vi.fn();
     render(<ProfileInfoUpdateForm user={USER} onSubmit={onSubmit} isSubmitting={false} />);

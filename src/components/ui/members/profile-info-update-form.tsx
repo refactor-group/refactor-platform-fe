@@ -47,12 +47,6 @@ export function ProfileInfoUpdateForm({
   }
   const [currentPassword, setCurrentPassword] = useState("");
   const changesEmail = formData.email !== user.email;
-  // A saved email change hides the field; don't keep the password it took.
-  const [savedEmail, setSavedEmail] = useState(user.email);
-  if (user.email !== savedEmail) {
-    setSavedEmail(user.email);
-    setCurrentPassword("");
-  }
 
   const clearError = (name: string) => {
     if (!errors[name]) return;
@@ -62,6 +56,16 @@ export function ProfileInfoUpdateForm({
       return newErrors;
     });
   };
+
+  // Hiding the password field drops what was typed in it.
+  const [asksPassword, setAsksPassword] = useState(changesEmail);
+  if (changesEmail !== asksPassword) {
+    setAsksPassword(changesEmail);
+    if (!changesEmail) {
+      setCurrentPassword("");
+      clearError("current_password");
+    }
+  }
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
