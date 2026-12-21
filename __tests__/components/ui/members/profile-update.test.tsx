@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { ProfileInfoUpdateForm } from "@/components/ui/members/profile-info-update-form";
 import { MemberProfileContainer } from "@/components/ui/members/member-profile-container";
+import { toast } from "@/lib/toast";
+import { EntityApiError } from "@/types/general";
 import { createMockUser } from "../../../test-utils";
 
 const USER = createMockUser({
@@ -59,6 +61,73 @@ describe("profile saves", () => {
     rename();
     await waitFor(() => expect(updateProfile).toHaveBeenCalledTimes(1));
     expect(updateProfile).toHaveBeenCalledWith("user-1", PROFILE);
+  });
+});
+
+describe("changing the email", () => {
+  const NEW_EMAIL = "james@example.com";
+  const changeEmail = () =>
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: NEW_EMAIL } });
+  const save = () => fireEvent.click(screen.getByRole("button", { name: "Save Profile" }));
+
+  it("asks for the current password only when the email differs", () => {
+    render(<ProfileInfoUpdateForm user={USER} onSubmit={vi.fn()} isSubmitting={false} />);
+    expect(screen.queryByLabelText("Current Password")).toBeNull();
+    changeEmail();
+    expect(screen.getByLabelText("Current Password")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Email"), { target: { value: USER.email } });
+    expect(screen.queryByLabelText("Current Password")).toBeNull();
+  });
+
+  it("won't save without the current password", async () => {
+    const onSubmit = vi.fn();
+    render(<ProfileInfoUpdateForm user={USER} onSubmit={onSubmit} isSubmitting={false} />);
+    changeEmail();
+    save();
+    expect(await screen.findByText("Enter your current password to change your email")).toBeInTheDocument();
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
+
+  it("sends the current password with the new email", async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    render(<ProfileInfoUpdateForm user={USER} onSubmit={onSubmit} isSubmitting={false} />);
+    changeEmail();
+    fireEvent.change(screen.getByLabelText("Current Password"), { target: { value: "old-password" } });
+    save();
+    await waitFor(() =>
+      expect(onSubmit).toHaveBeenCalledWith({
+        ...PROFILE,
+        first_name: "Jim",
+        email: NEW_EMAIL,
+        current_password: "old-password",
+      })
+    );
+  });
+
+  it("toasts the backend's refusal and logs only its status", async () => {
+    const message = "Current password is incorrect";
+    updateProfile.mockRejectedValue(
+      new EntityApiError(
+        "PUT",
+        "/users/user-1",
+        Object.assign(new Error("Request failed"), {
+          isAxiosError: true,
+          response: {
+            status: 422,
+            statusText: "Error",
+            data: { error: "validation_error", message, details: { reason: "current_password_incorrect" } },
+          },
+        })
+      )
+    );
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.mocked(useSearchParams).mockReturnValue(new URLSearchParams() as ReturnType<typeof useSearchParams>);
+    render(<MemberProfileContainer userId="user-1" />);
+    changeEmail();
+    fireEvent.change(screen.getByLabelText("Current Password"), { target: { value: "wrong-password" } });
+    save();
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(message));
+    expect(logged).toHaveBeenCalledWith("Error updating profile:", 422);
   });
 });
 

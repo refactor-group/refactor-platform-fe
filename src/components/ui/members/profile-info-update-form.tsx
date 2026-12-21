@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type ChangeEvent } from "react";
 import { useSearchParams } from "next/navigation";
-import type { User, UserProfileUpdate } from "@/types/user";
+import type { User, UserProfileSave, UserProfileUpdate } from "@/types/user";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -21,7 +21,7 @@ import { None, unwrapOr } from "@/types/option";
 
 interface ProfileInfoFormProps {
   user: User;
-  onSubmit: (profile: UserProfileUpdate) => Promise<void>;
+  onSubmit: (profile: UserProfileSave) => Promise<void>;
   isSubmitting: boolean;
 }
 
@@ -45,32 +45,38 @@ export function ProfileInfoUpdateForm({
     setAskedFill(fill);
     if (fill.some) setFormData((prev) => ({ ...prev, timezone: fill.val }));
   }
+  const [currentPassword, setCurrentPassword] = useState("");
+  const changesEmail = formData.email !== user.email;
+  // A saved email change hides the field; don't keep the password it took.
+  const [savedEmail, setSavedEmail] = useState(user.email);
+  if (user.email !== savedEmail) {
+    setSavedEmail(user.email);
+    setCurrentPassword("");
+  }
+
+  const clearError = (name: string) => {
+    if (!errors[name]) return;
+    setErrors((prev) => {
+      const newErrors = { ...prev };
+      delete newErrors[name];
+      return newErrors;
+    });
+  };
 
   const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
+    clearError(name);
+  };
 
-    // Clear error when user types
-    if (errors[name]) {
-      setErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors[name];
-        return newErrors;
-      });
-    }
+  const handleCurrentPasswordChange = (e: ChangeEvent<HTMLInputElement>) => {
+    setCurrentPassword(e.target.value);
+    clearError("current_password");
   };
 
   const handleTimezoneChange = (value: string) => {
     setFormData((prev) => ({ ...prev, timezone: value }));
-
-    // Clear error when user selects
-    if (errors.timezone) {
-      setErrors((prev) => {
-        const newErrors = { ...prev };
-        delete newErrors.timezone;
-        return newErrors;
-      });
-    }
+    clearError("timezone");
   };
 
   const validateForm = () => {
@@ -94,6 +100,10 @@ export function ProfileInfoUpdateForm({
       newErrors.email = "Please enter a valid email address";
     }
 
+    if (changesEmail && !currentPassword) {
+      newErrors.current_password = "Enter your current password to change your email";
+    }
+
     setErrors(newErrors);
     return Object.keys(newErrors).length === 0;
   };
@@ -105,9 +115,7 @@ export function ProfileInfoUpdateForm({
       return;
     }
 
-    await onSubmit({
-      ...formData,
-    });
+    await onSubmit(changesEmail ? { ...formData, current_password: currentPassword } : formData);
     setFormData((prev) => ({ ...prev }));
   };
 
@@ -173,6 +181,27 @@ export function ProfileInfoUpdateForm({
         />
         {errors.email && <p className="text-sm text-red-500">{errors.email}</p>}
       </div>
+
+      {changesEmail && (
+        <div className="space-y-2">
+          <Label htmlFor="current_password">Current Password</Label>
+          <Input
+            id="current_password"
+            name="current_password"
+            type="password"
+            autoComplete="current-password"
+            value={currentPassword}
+            onChange={handleCurrentPasswordChange}
+            placeholder="Enter your current password"
+            className={errors.current_password ? "border-red-500" : ""}
+          />
+          {errors.current_password ? (
+            <p className="text-sm text-red-500">{errors.current_password}</p>
+          ) : (
+            <p className="text-sm text-muted-foreground">Needed to change your email.</p>
+          )}
+        </div>
+      )}
 
       <div className="space-y-2">
         <TooltipProvider>
