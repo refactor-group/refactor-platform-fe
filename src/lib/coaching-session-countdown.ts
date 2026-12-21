@@ -214,7 +214,7 @@ export function headerStateLabel({ session, state, now, cancelled }: HeaderState
     case "endedOver":
       return quietLabel("Ended");
     case "held":
-      return quietLabel("Held");
+      return quietLabel(sessionHasEnded(session, now) ? "Held" : "Ended");
     default: {
       const unhandled: never = state;
       throw new Error(`Unhandled countdown state: ${JSON.stringify(unhandled)}`);

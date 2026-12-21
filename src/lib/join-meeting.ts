@@ -46,7 +46,6 @@ export function joinShown({ session, state, now, cancelled, recordingLive }: Joi
   if (recordingLive) return true;
   switch (state.kind) {
     case "held":
-      return false;
     case "idle":
       return !sessionHasEnded(session, now);
     case "upcoming":
@@ -64,8 +63,18 @@ export function joinShown({ session, state, now, cancelled, recordingLive }: Joi
 
 const REJOIN_STATES: ReadonlySet<CountdownState["kind"]> = new Set(["running", "over", "endedEarly", "endedOver"]);
 
-export function isRejoin({ joined, state }: { joined: boolean; state: CountdownState }): boolean {
-  return joined && REJOIN_STATES.has(state.kind);
+export interface RejoinInput {
+  joined: boolean;
+  state: CountdownState;
+  session: SessionTiming;
+  now: DateTime;
+}
+
+export function isRejoin({ joined, state, session, now }: RejoinInput): boolean {
+  if (!joined) return false;
+  // Held comes 30 min after an early end, which can be before the scheduled end.
+  if (state.kind === "held") return !sessionHasEnded(session, now);
+  return REJOIN_STATES.has(state.kind);
 }
 
 export function joinLabel(provider: Option<Provider>): string {

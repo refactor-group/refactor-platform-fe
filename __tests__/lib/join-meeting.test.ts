@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
-import type { CountdownState } from "@/lib/coaching-session-countdown";
+import { type CountdownState, countdownStateAfterCall } from "@/lib/coaching-session-countdown";
 import { JoinIntent, isRecordingLive, isRejoin, joinIntent, joinLabel, joinShown } from "@/lib/join-meeting";
 import { MeetingRecordingStatus } from "@/types/meeting-recording";
 import { None, Some } from "@/types/option";
@@ -128,17 +128,20 @@ describe("joinShown", () => {
 });
 
 describe("isRejoin", () => {
+  const rejoin = (joined: boolean, state: CountdownState, now: DateTime) =>
+    isRejoin({ joined, state, session: SESSION, now });
+
   it.each(STATES.slice(1))("is a rejoin once joined while %s", (_, state) => {
-    expect(isRejoin({ joined: true, state })).toBe(true);
-    expect(isRejoin({ joined: false, state })).toBe(false);
+    expect(rejoin(true, state, at("2026-08-18T19:48:00"))).toBe(true);
+    expect(rejoin(false, state, at("2026-08-18T19:48:00"))).toBe(false);
   });
 
   it.each<[string, CountdownState]>([
     ["upcoming", STATES[0][1]],
     ["idle", IDLE],
-    ["held", HELD],
+    ["held after the end", HELD],
   ])("is not a rejoin while %s", (_, state) => {
-    expect(isRejoin({ joined: true, state })).toBe(false);
+    expect(rejoin(true, state, at("2026-08-18T20:15:00"))).toBe(false);
   });
 });
 
@@ -149,5 +152,28 @@ describe("joinLabel", () => {
     [None, "Join"],
   ])("labels %o", (provider, label) => {
     expect(joinLabel(provider)).toBe(label);
+  });
+});
+
+describe("a call that ended early in a long session", () => {
+  // 2:00 to 4:00 PM in Chicago; the call ended at 2:20.
+  const LONG = { date: "2026-08-18T19:00:00", duration_minutes: 120 };
+  const CALL_ENDED = at("2026-08-18T19:20:00");
+  const stateAt = (iso: string) => countdownStateAfterCall(LONG, at("2026-08-18T18:55:00"), CALL_ENDED, at(iso));
+  const shown = (iso: string) =>
+    joinShown({ session: LONG, state: stateAt(iso), now: at(iso), cancelled: false, recordingLive: false });
+  const rejoin = (joined: boolean, iso: string) => isRejoin({ joined, state: stateAt(iso), session: LONG, now: at(iso) });
+
+  it("is held, yet keeps Join and a rejoin before the scheduled end", () => {
+    expect(stateAt("2026-08-18T19:51:00")).toEqual(HELD);
+    expect(shown("2026-08-18T19:51:00")).toBe(true);
+    expect(rejoin(true, "2026-08-18T19:51:00")).toBe(true);
+    expect(rejoin(false, "2026-08-18T19:51:00")).toBe(false);
+  });
+
+  it.each(["2026-08-18T21:00:00", "2026-08-18T21:30:00"])("hides Join and isn't a rejoin from the end (%s)", (iso) => {
+    expect(stateAt(iso)).toEqual(HELD);
+    expect(shown(iso)).toBe(false);
+    expect(rejoin(true, iso)).toBe(false);
   });
 });

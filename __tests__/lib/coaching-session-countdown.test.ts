@@ -373,8 +373,12 @@ describe("header copy", () => {
       expect(label(state)).toEqual(quiet("Ended"));
     });
 
-    it("says Held once held", () => {
-      expect(label(HELD)).toEqual(quiet("Held"));
+    it("says Held once held after the end", () => {
+      expect(label(HELD, at("2026-08-18T20:15:00"))).toEqual(quiet("Held"));
+    });
+
+    it("says Ended while held before the scheduled end", () => {
+      expect(label(HELD)).toEqual(quiet("Ended"));
     });
   });
 
@@ -487,5 +491,26 @@ describe("header copy", () => {
     it("is None without a usable date", () => {
       expect(info({ ...SESSION, date: "not a date" })).toEqual(None);
     });
+  });
+});
+
+describe("header copy for a call that ended early in a long session", () => {
+  // 2:00 to 4:00 PM in Chicago; the call ended at 2:20.
+  const LONG = { date: "2026-08-18T19:00:00", duration_minutes: 120 };
+  const stateAt = (iso: string) =>
+    countdownStateAfterCall(LONG, at("2026-08-18T18:55:00"), at("2026-08-18T19:20:00"), at(iso));
+  const label = (iso: string) => headerStateLabel({ session: LONG, state: stateAt(iso), now: at(iso), cancelled: false });
+  const time = (iso: string) =>
+    headerTimeText({ session: LONG, state: stateAt(iso), now: at(iso), zone: "America/Chicago", cancelled: false });
+
+  it("says Ended at 2:51, before the scheduled end", () => {
+    expect(stateAt("2026-08-18T19:51:00")).toEqual({ kind: "held" });
+    expect(label("2026-08-18T19:51:00")).toEqual(Some({ text: "Ended", tone: HeaderTone.Ink2, live: false }));
+    expect(time("2026-08-18T19:51:00")).toEqual(Some("Today at 2:00 PM"));
+  });
+
+  it.each(["2026-08-18T21:00:00", "2026-08-18T21:30:00"])("says Held from the scheduled end (%s)", (iso) => {
+    expect(label(iso)).toEqual(Some({ text: "Held", tone: HeaderTone.Ink2, live: false }));
+    expect(time(iso)).toEqual(Some("Today at 2:00 PM"));
   });
 });
