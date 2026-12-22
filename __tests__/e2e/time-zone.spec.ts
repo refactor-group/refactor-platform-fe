@@ -294,8 +294,8 @@ test.describe('One-time time zone prompt on a phone, browser in Lisbon', { tag: 
   })
 })
 
-const CHICAGO_WHEN = 'Today, Aug 18 at 8:30 PM'
-const LISBON_WHEN = 'Scheduled for Aug 19 at 2:30 AM'
+const CHICAGO_WHEN = 'Today at 8:30 PM'
+const LISBON_WHEN = 'Tomorrow at 2:30 AM'
 
 /** Opens the Tuesday session's page with the clock fixed at NOW. */
 async function openSessionPage(page: Page, context: Parameters<typeof setupAuthentication>[1]) {
@@ -316,32 +316,40 @@ async function openSessionPage(page: Page, context: Parameters<typeof setupAuthe
   await page.goto(`/coaching-sessions/${TUESDAY.id}`)
 }
 
-/** The vertical extent and right edge of the clock time's text ("at 8:30 PM"), without the chip. */
-async function timeTextBox(page: Page, when: string) {
-  return page.getByText(when).getByText(/^at /).evaluate((el) => {
-    const range = document.createRange()
-    range.selectNodeContents(el.firstChild as Node)
-    const { top, bottom, right } = range.getBoundingClientRect()
-    return { top, bottom, right }
-  })
-}
-
-const face = (page: Page, city: string) => chip(page, city).locator('[data-chip-face]')
+const sessionTime = (page: Page) => page.getByRole('button', { name: 'About Session time' })
+const sessionTimeInfo = (page: Page) => page.getByRole('dialog').filter({ hasText: 'Times are shown in' })
 
 test.describe('Time zone chip on the session page, browser in Lisbon', () => {
   test.use({ ...DESKTOP, timezoneId: LISBON })
   test.beforeEach(({ page }) => answerPair(page))
 
-  test('follows the time and switches it to Lisbon', async ({ page, context }) => {
+  test('sits in the session time info and switches the times to Lisbon', async ({ page, context }) => {
     await openSessionPage(page, context)
-    const time = page.getByText(CHICAGO_WHEN)
-    await expect(time).toBeVisible()
-    await expect(time.getByRole('button', { name: 'Time zone: showing Chicago time' })).toHaveText('Chicago time')
+    await expect(page.getByText(CHICAGO_WHEN, { exact: true })).toBeVisible()
+    await expect(anyChip(page)).toHaveCount(0)
+
+    await sessionTime(page).click()
+    await expect(sessionTimeInfo(page)).toContainText('Times are shown in Chicago time.')
+    await expect(sessionTimeInfo(page).getByRole('button', { name: 'Time zone: showing Chicago time' })).toHaveText(
+      'Chicago time'
+    )
 
     await choose(page, 'Chicago', 'Lisbon')
-    await expect(page.getByText(LISBON_WHEN)).toBeVisible()
-    await expect(page.getByText(CHICAGO_WHEN)).toHaveCount(0)
-    await expect(page.getByText(LISBON_WHEN).getByRole('button', { name: 'Time zone: showing Lisbon time' })).toBeVisible()
+    await expect(page.getByText(LISBON_WHEN, { exact: true })).toBeVisible()
+    await expect(page.getByText(CHICAGO_WHEN, { exact: true })).toHaveCount(0)
+    await expect(sessionTimeInfo(page)).toContainText('Times are shown in Lisbon time.')
+    await expect(chip(page, 'Lisbon')).toBeVisible()
+  })
+})
+
+test.describe('Session time info on the session page, browser in Chicago', () => {
+  test.use({ ...DESKTOP, timezoneId: 'America/Chicago' })
+
+  test('has no zone chip while the zones match', async ({ page, context }) => {
+    await openSessionPage(page, context)
+    await sessionTime(page).click()
+    await expect(sessionTimeInfo(page)).toContainText('Times are shown in Chicago time.')
+    await expect(anyChip(page)).toHaveCount(0)
   })
 })
 
@@ -349,28 +357,12 @@ test.describe('Time zone chip on the session page on a phone, browser in Lisbon'
   test.use(PHONE)
   test.beforeEach(({ page }) => answerPair(page))
 
-  async function expectChipAfterTime(page: Page, when: string, city: string) {
-    await expect(chip(page, city)).toBeVisible()
-    const text = await timeTextBox(page, when)
-    const box = (await face(page, city).boundingBox())!
-    const middle = box.y + box.height / 2
-    expect(middle).toBeGreaterThanOrEqual(text.top)
-    expect(middle).toBeLessThanOrEqual(text.bottom)
-    expect(box.x).toBeGreaterThan(text.right)
-  }
-
-  test('stays on the line with the time', async ({ page, context }) => {
+  test('switches the times from inside the session time info', async ({ page, context }) => {
     await openSessionPage(page, context)
-    await expectChipAfterTime(page, CHICAGO_WHEN, 'Chicago')
-  })
-
-  test('stays with the time when the wording wraps', async ({ page, context }) => {
-    await page.setViewportSize({ width: 360, height: 780 })
-    await page.addInitScript((byUser) => {
-      localStorage.setItem('timezone-display', JSON.stringify({ state: { byUser }, version: 1 }))
-    }, { [MOCK_USER_ID]: { override: `America/Chicago|${LISBON}`, answered: [`America/Chicago|${LISBON}`] } })
-    await openSessionPage(page, context)
-    await expectChipAfterTime(page, LISBON_WHEN, 'Lisbon')
+    await sessionTime(page).tap()
+    await chip(page, 'Chicago').tap()
+    await page.getByRole('radio', { name: /^Lisbon time/ }).tap()
+    await expect(page.getByText(LISBON_WHEN, { exact: true })).toBeVisible()
   })
 })
 
