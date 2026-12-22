@@ -8,7 +8,7 @@ import type { CoachingSession } from "@/types/coaching-session";
 import { Some } from "@/types/option";
 
 export interface SessionHeaderNearest {
-  /** True until the read answers, so Schedule next never flashes in. */
+  /** True while the read loads, so Schedule next never flashes in; a failed read counts as none booked. */
   laterSessionBooked: boolean;
   refresh: () => void;
 }
@@ -29,9 +29,8 @@ export function useSessionHeaderNearest(session: CoachingSession): SessionHeader
   const refreshRead = useCallback(() => void refresh(), [refresh]);
   const startOf = (s: CoachingSession) => DateTime.fromISO(s.date, { zone: "utc" });
   const startsLater = (s: CoachingSession) => s.id !== session.id && startOf(s) > startOf(session);
-  const answered = !isLoading && !isError;
   return {
-    laterSessionBooked: !answered || sessions.some(startsLater),
+    laterSessionBooked: isLoading || (!isError && sessions.some(startsLater)),
     refresh: refreshRead,
   };
 }

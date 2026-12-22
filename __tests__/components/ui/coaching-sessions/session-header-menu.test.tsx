@@ -36,13 +36,17 @@ const stopRecording = vi.fn(() => Promise.resolve({}));
 vi.mock("@/lib/api/meeting-recordings", () => ({
   useMeetingRecording: () => ({ recording: recordingState.recording, stopRecording }),
 }));
-const nearestState: { sessions: EnrichedCoachingSession[]; isLoading: boolean } = { sessions: [], isLoading: false };
+const nearestState: { sessions: EnrichedCoachingSession[]; isLoading: boolean; isError: unknown } = {
+  sessions: [],
+  isLoading: false,
+  isError: undefined,
+};
 const refreshNearest = vi.fn();
 vi.mock("@/lib/api/coaching-sessions", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/api/coaching-sessions")>();
   return {
     ...actual,
-    useNearestCoachingSessions: () => ({ ...nearestState, isError: undefined, refresh: refreshNearest }),
+    useNearestCoachingSessions: () => ({ ...nearestState, refresh: refreshNearest }),
     CoachingSessionApi: { ...actual.CoachingSessionApi, delete: vi.fn() },
   };
 });
@@ -122,6 +126,7 @@ beforeEach(() => {
   recordingState.recording = null;
   nearestState.sessions = [enrichedOf(sessionOn(UPCOMING_DATE))];
   nearestState.isLoading = false;
+  nearestState.isError = undefined;
 });
 
 afterEach(() => {
@@ -184,6 +189,14 @@ describe("SessionHeaderMenu items", () => {
     renderMenu();
     await openMenu();
     expect(screen.queryByRole("menuitem", { name: "Schedule next session…" })).not.toBeInTheDocument();
+  });
+
+  it("offers Schedule next when the nearest read fails", async () => {
+    nearestState.sessions = [];
+    nearestState.isError = new Error("nearest failed");
+    renderMenu();
+    await openMenu();
+    expect(screen.getByRole("menuitem", { name: "Schedule next session…" })).toBeInTheDocument();
   });
 
   it("hides Schedule next when a later session is booked", async () => {
