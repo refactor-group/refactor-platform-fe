@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DateTime } from "ts-luxon";
 
@@ -59,6 +59,10 @@ vi.mock("@/lib/providers/new-session-dialog-store-provider", () => ({
 const copyLink = vi.fn();
 vi.mock("@/lib/session-link", () => ({
   copyCoachingSessionLinkWithToast: (...args: unknown[]) => copyLink(...args),
+}));
+const h = vi.hoisted(() => ({ desktop: true }));
+vi.mock("@/lib/hooks/use-media-query", () => ({
+  useMediaQuery: () => Some(h.desktop),
 }));
 const toastError = vi.fn();
 vi.mock("@/lib/toast", () => ({
@@ -122,6 +126,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW.toJSDate());
   vi.clearAllMocks();
+  h.desktop = true;
   vi.spyOn(console, "error").mockImplementation(() => {});
   recordingState.recording = null;
   nearestState.sessions = [enrichedOf(sessionOn(UPCOMING_DATE))];
@@ -328,5 +333,68 @@ describe("SessionHeaderMenu focus", () => {
     await user.click(screen.getByRole("menuitem", { name: "Stop recording…" }));
     await user.click(screen.getByRole("button", { name: "Stop recording" }));
     await expectTriggerFocused();
+  });
+});
+
+describe("SessionHeaderMenu at desktop width", () => {
+  it("opens a menu, not a sheet", async () => {
+    renderMenu();
+    await openMenu();
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("SessionHeaderMenu on a phone", () => {
+  beforeEach(() => {
+    h.desktop = false;
+  });
+
+  const sheet = () => screen.getByRole("dialog", { name: "More for this session" });
+  const sheetRows = () => within(sheet()).getAllByRole("button").filter((b) => b.hasAttribute("data-testid"));
+
+  it.each<[string, RenderOptions]>([
+    ["coach", {}],
+    ["coachee", { relationship: COACHEE, controlsRecording: false }],
+    ["cancelled", { cancelled: true }],
+  ])("lists the same items in the same order as desktop for the %s", async (_, options) => {
+    h.desktop = true;
+    renderMenu(options);
+    await openMenu();
+    const desktopNames = itemNames();
+    cleanup();
+
+    h.desktop = false;
+    renderMenu(options);
+    await openMenu();
+    expect(sheetRows().map((row) => row.textContent)).toEqual(desktopNames);
+  });
+
+  it("draws 48px button rows, with a divider before the destructive group", async () => {
+    renderMenu();
+    await openMenu();
+    const rows = sheetRows();
+    rows.forEach((row) => expect(row).toHaveClass("min-h-12"));
+    const cancel = within(sheet()).getByRole("button", { name: "Cancel session…" });
+    expect(cancel.previousElementSibling).toHaveClass("bg-hairline");
+  });
+
+  it("closes the sheet, then copies the link", async () => {
+    renderMenu();
+    const user = await openMenu();
+    await user.click(within(sheet()).getByRole("button", { name: "Copy session link" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    expect(copyLink).toHaveBeenCalledWith("s-1");
+  });
+
+  it("opens the cancel dialog, and closing it returns focus to ⋯", async () => {
+    renderMenu();
+    const user = await openMenu();
+    await user.click(within(sheet()).getByRole("button", { name: "Cancel session…" }));
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Keep session" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "More for this session" }))
+    );
   });
 });

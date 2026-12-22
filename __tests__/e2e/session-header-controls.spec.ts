@@ -142,3 +142,42 @@ test.describe('Session header controls', () => {
     await expect(page.getByRole('button', { name: 'Join on Google Meet' })).toHaveCount(0)
   })
 })
+
+test.describe('Session header on a phone', { tag: '@phone' }, () => {
+  test.use({ viewport: { width: 360, height: 740 }, isMobile: true, hasTouch: true })
+
+  test.beforeEach(async ({ page, context }) => {
+    await setupAuthentication(page, context)
+  })
+
+  const fitsTheWidth = async (page: Page) =>
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360)
+
+  test('the ⋯, the person pill and the (i) open bottom sheets without overflow', async ({ page }) => {
+    await mockBackend(page)
+    await openSession(page)
+    await expect(moreButton(page)).toBeEnabled()
+    await fitsTheWidth(page)
+
+    await moreButton(page).tap()
+    const menu = page.getByRole('dialog', { name: 'More for this session' })
+    const copy = menu.getByRole('button', { name: 'Copy session link' })
+    await expect(copy).toBeVisible()
+    expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(48)
+    await fitsTheWidth(page)
+    await page.keyboard.press('Escape')
+    await expect(menu).toBeHidden()
+
+    await page.getByRole('button', { name: 'Jane Smith' }).tap()
+    const profile = page.getByRole('dialog', { name: 'Jane Smith' })
+    await expect(profile.getByText('jane@example.com')).toBeVisible()
+    await fitsTheWidth(page)
+    await page.keyboard.press('Escape')
+    await expect(profile).toBeHidden()
+
+    await page.getByRole('button', { name: 'About Session time' }).tap()
+    const info = page.getByRole('dialog', { name: 'Session time' })
+    await expect(info.getByText('Times are shown in Chicago time.')).toBeVisible()
+    await fitsTheWidth(page)
+  })
+})
