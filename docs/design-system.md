@@ -491,6 +491,40 @@ zone field focused. While the browser's zone differs, the row and a second line 
 `rounded-lg bg-well` block: "You are in {city}" in `text-xs text-muted-foreground`, aligned
 under the label, and an underlined `text-xs` "Change in profile" link to the same page.
 
+### Session header
+
+`src/app/coaching-sessions/[id]/page.tsx`, `coaching-sessions/session-header-*.tsx`.
+
+A row with `gap-4 px-4 pb-4 pt-5`: the title block on the left (the `text-section` title,
+then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line is
+`text-item text-muted-foreground`, items `gap-2`: the person pill, the state label, a
+`text-muted-foreground/40` middle dot, the time in `tabular-nums`, then the (i).
+
+- **Person pill**: the other person, a 28px `rounded-full bg-fill hover:bg-fill-hover`
+  button, `pl-1 pr-2.5`, a 20px avatar and the name in `text-item font-medium`. While they have
+  the page open, a 10px `bg-positive` dot with a `ring-2 ring-background` sits on the avatar's
+  lower right. Open is `bg-brand-tint` with `text-brand-strong`. It opens the profile summary:
+  a 300px popover, `p-4`, a 40px avatar, the name in `text-sm font-medium`, the email in
+  `text-label text-muted-foreground`, a `bg-hairline` rule, then 28px rows (Last seen, Local
+  time), label `text-label text-muted-foreground`, value `text-item text-ink-2 tabular-nums`.
+- **State label**: `font-medium tabular-nums`, `role="timer"`. Accent (`text-brand`) before
+  and while live; live adds a 6px `bg-brand animate-live-pulse` dot; over time is
+  `text-warning-text`; Ended, Held and Cancelled are `text-ink-2`.
+- **Time and (i)**: the time text, then an `InfoButton` at Label size with a `w-72` popover,
+  "Session time": the info, the zone note, and the `TimezoneChip` at Inline size while away.
+- **Join**: a `Button` pill, 40px, 44px below `md`. `default` (Accent) to join;
+  `secondary` (`bg-fill`) when it reads Rejoin.
+- **Icon buttons**: transcript and ⋯ are 36px `secondary` `icon-sm` buttons, `bg-brand-tint`
+  with a `text-brand-strong` icon while open.
+- **⋯ menu**: a 220px DropdownMenu, `p-1.5`, 8px below, right-aligned. Rows are 36px,
+  `rounded-input px-2.5 text-item font-medium`, a 15px `text-ink-2` icon then the label. A
+  `bg-hairline` separator sets off Stop recording and the destructive row, which is
+  `text-destructive` with a `bg-destructive/10` focus.
+- **Phones**: below `md` the title, the meta line (pill and state, then time and (i)) and the
+  controls each take a row, the controls right-aligned. Below `modal` the profile summary,
+  the ⋯ menu and the session time info open as [bottom sheets](#bottom-sheet); the menu's
+  rows are 48px buttons, hover or focus `bg-well`, with the same icons, order and dividers.
+
 ### Members page
 
 `src/components/ui/members/list/`.
@@ -707,8 +741,8 @@ be confirmed.
 
 `BottomSheet` is the shell for a sheet that rises from the bottom edge: the shadcn `Sheet` at
 `side="bottom"`, `rounded-t-card`, at most 85vh tall, with a 40px by 4px `bg-border` handle.
-The caller renders its own `SheetTitle` and body. Used by the Move sheet and the time zone
-menu.
+The caller renders its own `SheetTitle` and body. Used by the Move sheet, the time zone
+menu and the session header.
 
 ---
 
