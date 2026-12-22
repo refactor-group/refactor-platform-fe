@@ -1,6 +1,16 @@
 "use client";
 
-import { type ComponentProps, createElement, forwardRef, Fragment, type ReactNode, useId, useState } from "react";
+import {
+  type ComponentProps,
+  createElement,
+  forwardRef,
+  Fragment,
+  type ReactNode,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
 import { Info, MoreHorizontal } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button, type ButtonProps } from "@/components/ui/button";
@@ -22,7 +32,7 @@ import { StopRecordingDialog } from "@/components/ui/coaching-sessions/stop-reco
 import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
 import { useMeetingRecording } from "@/lib/api/meeting-recordings";
 import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
-import { useSessionHeaderMenuRef } from "@/lib/contexts/session-header-menu-context";
+import { useSessionHeaderControls } from "@/lib/contexts/session-header-controls-context";
 import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
@@ -127,7 +137,8 @@ function LoadedSessionHeaderMenu({
   const openSchedule = useNewSessionDialogStore((s) => s.openSchedule);
   const openMoveSession = useNewSessionDialogStore((s) => s.openMoveSession);
   const [stopOpen, setStopOpen] = useState(false);
-  const triggerRef = useSessionHeaderMenuRef();
+  const { menu: triggerRef, requestNewTime: requestFromMark, focusMark } = useSessionHeaderControls();
+  const openedFromMark = useRef(false);
   const desktop = unwrapOr(useMediaQuery(MODAL_DESKTOP_QUERY), false);
   // Opened from a click or menu item, not a dialog trigger, so Radix has nothing to refocus.
   const focusTrigger = (event: Event) => {
@@ -147,6 +158,12 @@ function LoadedSessionHeaderMenu({
   });
 
   const requestNewTime = useRequestNewTime({ session, relationship, now, isCancelled });
+
+  const openRequest = (fromMark: boolean) => {
+    openedFromMark.current = fromMark;
+    requestNewTime.request();
+  };
+  useImperativeHandle(requestFromMark, () => () => openRequest(true));
 
   const context = headerActionContext({
     session,
@@ -185,7 +202,7 @@ function LoadedSessionHeaderMenu({
         deleteAction.request(enriched);
         return;
       case SessionAction.RequestNewTime:
-        requestNewTime.request();
+        openRequest(false);
         return;
       case SessionAction.OpenSession:
       case SessionAction.ViewSeries:
@@ -223,7 +240,13 @@ function LoadedSessionHeaderMenu({
       />
       <DeleteSessionDialog {...deleteAction.dialog} onCloseAutoFocus={focusTrigger} />
       {requestNewTime.dialog.some && (
-        <MoveRequestDialog {...requestNewTime.dialog.val} onCloseAutoFocus={focusTrigger} />
+        <MoveRequestDialog
+          {...requestNewTime.dialog.val}
+          onCloseAutoFocus={(event) => {
+            focusTrigger(event);
+            if (openedFromMark.current) focusMark();
+          }}
+        />
       )}
     </>
   );

@@ -22,8 +22,10 @@ function post(url: string, body: object): ResultAsync<void, EntityApiError> {
   ).map(() => undefined);
 }
 
-const postTo = (action: string) => (sessionId: Id, requestId: Id) =>
-  post(`${moveRequestsUrl(sessionId)}/${requestId}/${action}`, {});
+const postTo =
+  (action: string) =>
+  (sessionId: Id, requestId: Id, body = {}) =>
+    post(`${moveRequestsUrl(sessionId)}/${requestId}/${action}`, body);
 
 export const MoveRequestApi = {
   /** Asks to move a session, replacing the caller's pending request if there is one. */
@@ -34,9 +36,10 @@ export const MoveRequestApi = {
   /** Moves the session to the requested time. */
   accept: postTo("accept"),
 
-  decline: postTo("decline"),
+  decline: (sessionId: Id, requestId: Id, note: Option<string>) =>
+    postTo("decline")(sessionId, requestId, note.some ? { note: note.val } : {}),
 
-  /** The requester has read that it was declined; safe to repeat. */
+  /** The requester has read the answer; safe to repeat. */
   markSeen: postTo("seen"),
 
   busyTimes: async (sessionId: Id, window: DateWindow): Promise<BusyTimes> => {

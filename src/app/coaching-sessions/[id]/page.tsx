@@ -26,7 +26,6 @@ import {
 } from "@/lib/utils/transcript-indicator-status";
 import { useMeetingRecording } from "@/lib/api/meeting-recordings";
 import { useTranscription } from "@/lib/api/transcriptions";
-import { useDeclinedRequestToast } from "@/lib/hooks/use-declined-request-toast";
 import { useTranscriptionToasts } from "@/lib/hooks/use-transcription-toasts";
 import { useUiPreferencesStore } from "@/lib/providers/ui-preferences-state-store-provider";
 import { TranscriptionStatus } from "@/types/transcription";
@@ -35,7 +34,7 @@ import { EditorCacheProvider } from "@/components/ui/coaching-sessions/editor-ca
 import { CancelledSessionBanner } from "@/components/ui/coaching-sessions/cancelled-session-banner";
 import { CancelledSessionPage } from "@/components/ui/coaching-sessions/cancelled-session-page";
 import { CoachingSessionCancelledContext } from "@/lib/contexts/coaching-session-cancelled-context";
-import { SessionHeaderMenuRefProvider } from "@/lib/contexts/session-header-menu-context";
+import { SessionHeaderControlsProvider } from "@/lib/contexts/session-header-controls-context";
 import { CoachingSessionCountdownProvider } from "@/lib/contexts/coaching-session-countdown-context";
 import { useCancelledCoachingSession } from "@/lib/hooks/use-cancelled-coaching-session";
 
@@ -210,7 +209,6 @@ export default function CoachingSessionsPage() {
     currentCoachingRelationship.id === loadedCoachingSession.val.coaching_relationship_id
       ? Some({ session: loadedCoachingSession.val, relationship: currentCoachingRelationship })
       : None;
-  useDeclinedRequestToast(header, isCancelled);
 
   const { controlsRecording, relationship_role } = useCurrentRelationshipRole();
   const afterSessionLock = currentCoachingSession
@@ -398,7 +396,7 @@ export default function CoachingSessionsPage() {
           callEndedAt={callEndedAt}
         >
           <div className="flex-col pl-4 md:flex">
-            <SessionHeaderMenuRefProvider>
+            <SessionHeaderControlsProvider>
               <div className="flex flex-col gap-4 pt-5 pb-4 px-4 md:flex-row md:items-center md:justify-between md:min-h-16">
                 <CoachingSessionTitle />
                 <div className="flex min-h-11 items-center gap-2 self-end md:min-h-0 md:self-auto">
@@ -413,7 +411,7 @@ export default function CoachingSessionsPage() {
                   <JoinMeetingButton session={loadedCoachingSession} controlsRecording={header.some && controlsRecording} />
                 </div>
               </div>
-            </SessionHeaderMenuRefProvider>
+            </SessionHeaderControlsProvider>
           </div>
 
           {cancelReason.some && <CancelledSessionBanner reason={cancelReason.val} />}

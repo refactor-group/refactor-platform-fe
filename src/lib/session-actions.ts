@@ -167,16 +167,14 @@ export function headerActionContext({
   timezone,
   ...header
 }: HeaderActionContextInput): SessionActionContext {
-  const start = sessionStartIn(session.date, timezone);
-  const flags = {
+  return {
     canSchedule: canScheduleSessionsIn(relationship),
     isLocked: sessionLocked(session, now, timezone),
-    hasStarted: startedBy(start, now),
+    hasStarted: startedBy(sessionStartIn(session.date, timezone), now),
     schedulingOpen: schedulingBlockedBy(relationship).none,
     ...header,
+    moveRequest: moveRequestAvailability({ session, relationship, now, isCancelled: header.isCancelled }),
   };
-  const noticeHours = relationship.reschedule_notice_hours;
-  return { ...flags, moveRequest: moveRequestAvailability({ ...flags, start, now, noticeHours }) };
 }
 
 /** The session page header's menu. */

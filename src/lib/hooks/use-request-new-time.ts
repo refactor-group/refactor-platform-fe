@@ -11,7 +11,7 @@ import type { MoveRequestDraft } from "@/lib/hooks/use-move-request-dialog";
 import { useSendMoveRequest } from "@/lib/hooks/use-send-move-request";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWorkingHours } from "@/lib/hooks/use-working-hours";
-import { MoveRequestAction, ownPendingRequest } from "@/lib/move-request";
+import { headerRequest, MoveRequestAction } from "@/lib/move-request";
 import { otherParticipantOf, participantName } from "@/lib/participants";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { sessionStartIn, toSessionDate } from "@/lib/session-window";
@@ -72,7 +72,11 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
     setOpen((current) => (current.some ? Some({ ...current.val, ...months }) : None));
 
   return {
-    request: () => setOpen(Some(openedFor(session, ownPendingRequest({ session, userId, now, isCancelled }), zone))),
+    request: () => {
+      const current = headerRequest({ session, relationship, userId, now, isCancelled });
+      const pending = current.some && current.val.kind === "waiting" ? Some(current.val.request) : None;
+      setOpen(Some(openedFor(session, pending, zone)));
+    },
     dialog: open.some
       ? Some({
           ...calendar,

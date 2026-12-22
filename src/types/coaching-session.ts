@@ -33,7 +33,7 @@ export interface CoachingSession {
   organization_id: Option<Id>;
   // The series slot this session occupies (naive UTC, like `date`); kept when moved alone.
   ical_recurrence_id: Option<string>;
-  // Read-only: the pending request, or the requester's own declined one until they've seen it.
+  // Read-only: the pending request, or the requester's own answered one until they've seen it.
   move_request: Option<MoveRequest>;
   created_at: DateTime;
   updated_at: DateTime;

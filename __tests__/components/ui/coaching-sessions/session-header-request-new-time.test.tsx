@@ -4,14 +4,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { DateTime } from "ts-luxon";
 import { SessionHeaderMenu } from "@/components/ui/coaching-sessions/session-header-menu";
+import { SessionHeaderMetaLine } from "@/components/ui/coaching-sessions/session-header-meta-line";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
+import { SessionHeaderControlsProvider } from "@/lib/contexts/session-header-controls-context";
 import { server } from "@/test-utils/msw-server";
-import type { MoveRequest } from "@/types/move-request";
+import { type MoveRequest, MoveRequestStatus } from "@/types/move-request";
 import { type Option, None, Some } from "@/types/option";
 import { COACHEE_VIEWER, createMockMoveRequest, createMockRelationship, createMockSession } from "../../../test-utils";
 import {
   clickSend,
   FreshCache,
+  mark,
   NAMES,
   noteField,
   pickDay,
@@ -66,9 +69,14 @@ vi.mock("@/lib/providers/new-session-dialog-store-provider", () => ({
   useNewSessionDialogStore: (select: (s: unknown) => unknown) =>
     select({ openSchedule: vi.fn(), openMoveSession: vi.fn(), open: None }),
 }));
-vi.mock("@/lib/toast", () => ({
-  toast: Object.assign(vi.fn(), { success: h.toastSuccess, error: h.toastError }),
+vi.mock("@/lib/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/toast")>()),
+  toast: Object.assign(vi.fn(), { success: h.toastSuccess, error: h.toastError, dismiss: vi.fn() }),
 }));
+vi.mock("@/components/ui/coaching-sessions/session-header-profile-summary", () => ({
+  SessionHeaderProfileSummary: () => null,
+}));
+vi.mock("@/components/ui/coaching-sessions/session-header-time-info", () => ({ SessionHeaderTimeInfo: () => null }));
 
 const RELATIONSHIP = createMockRelationship({ viewer: COACHEE_VIEWER, reschedule_notice_hours: Some(24) }, NAMES);
 
@@ -111,17 +119,32 @@ function SessionReader() {
   return null;
 }
 
-async function openDialog(moveRequest: Option<MoveRequest> = None) {
+async function renderHeader(moveRequest: Option<MoveRequest>) {
   const session = createMockSession({ date: "2026-08-20T19:00:00", move_request: moveRequest });
   render(
-    <>
+    <SessionHeaderControlsProvider>
       <SessionReader />
+      <SessionHeaderMetaLine
+        session={session}
+        relationship={RELATIONSHIP}
+        other={RELATIONSHIP.participants[0]}
+        otherPresent={false}
+        state={{ kind: "idle" }}
+        now={NOW}
+        zone={ZONE}
+        cancelled={false}
+        organizationId="org-1"
+      />
       <SessionHeaderMenu loaded={Some({ session, relationship: RELATIONSHIP })} controlsRecording={false} />
-    </>,
+    </SessionHeaderControlsProvider>,
     { wrapper: FreshCache }
   );
   await waitFor(() => expect(sessionReads).toBe(1));
-  const user = userEvent.setup();
+  return userEvent.setup();
+}
+
+async function openDialog(moveRequest: Option<MoveRequest> = None) {
+  const user = await renderHeader(moveRequest);
   await user.click(more());
   await user.click(screen.getByRole("menuitem", { name: "Request a new time…" }));
   return user;
@@ -206,6 +229,28 @@ describe("sending a request", () => {
     pickTime("16:00");
     clickSend();
     await waitFor(() => expect(sent).toEqual([{ requested_start: "2026-09-08T21:00:00", note: "Later is better" }]));
+  });
+});
+
+describe("from the mark", () => {
+  it.each<[string, string, Partial<MoveRequest>, string]>([
+    ["requested", "Change…", { note: Some("Later is better") }, "Later is better"],
+    ["declined", "Request another time…", { status: MoveRequestStatus.Declined, note: Some("Later is better") }, ""],
+  ])("%s, %s opens the menu's dialog, and closing it returns focus to the mark", async (state, action, request, note) => {
+    mockBackend();
+    const user = await renderHeader(Some(createMockMoveRequest(request)));
+    await user.click(mark(state)!);
+    await user.click(screen.getByRole("button", { name: action }));
+    expect(screen.getAllByRole("dialog")).toEqual([dialog()]);
+    expect(noteField()).toHaveValue(note);
+    expect(screen.getByLabelText("Start time")).toHaveValue(note ? "15:00" : "");
+    await waitFor(() => expect(dialog()).toContainElement(document.activeElement as HTMLElement));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(mark(state)).toHaveFocus());
+    await user.click(more());
+    await user.click(screen.getByRole("menuitem", { name: "Request a new time…" }));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(more()).toHaveFocus());
   });
 });
 

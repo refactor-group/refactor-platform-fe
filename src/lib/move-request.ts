@@ -1,11 +1,16 @@
 import type { DateTime } from "ts-luxon";
-import { participantOf } from "@/lib/participants";
+import { otherParticipantOf, participantOf } from "@/lib/participants";
 import type { Availability } from "@/lib/schedule-draft";
 import { type BusySession, dayEnd, overlapping } from "@/lib/scheduling";
 import { calendarDaysUntil, overlapLine } from "@/lib/scheduling-copy";
 import { sessionStartIn, shortDate, startedBy, timeOfDay, weekdayDate, weekdayTime } from "@/lib/session-window";
 import type { DateWindow } from "@/types/busy-times";
-import { canScheduleSessionsIn, type CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
+import {
+  canScheduleSessionsIn,
+  type CoachingRelationship,
+  type CoachingRelationshipWithUserNames,
+  schedulingBlockedBy,
+} from "@/types/coaching-relationship";
 import type { CoachingSession } from "@/types/coaching-session";
 import { countOf, type Id } from "@/types/general";
 import { type MoveRequest, MoveRequestFailure, MoveRequestStatus } from "@/types/move-request";
@@ -18,19 +23,15 @@ export type MoveRequestAvailability =
   | { kind: "open" }
   | { kind: "tooLate"; startsIn: string; noticeHours: number };
 
-interface MoveRequestInput {
-  start: DateTime;
+interface SessionStateInput {
+  session: CoachingSession;
   now: DateTime;
-  /** How long before the start a request must be made; None when it isn't known. */
-  noticeHours: Option<number>;
-  canSchedule: boolean;
-  schedulingOpen: boolean;
-  hasStarted: boolean;
   isCancelled: boolean;
 }
 
 export const MOVE_REQUEST_TITLE = "Request a new time";
 export const MOVE_REQUEST_NOTE_LIMIT = 500;
+export const DECLINE_NOTE_LIMIT = 200;
 const SESSION_STARTED = "This session has already started.";
 const NO_LONGER_OPEN = "This request is no longer open.";
 
@@ -43,9 +44,16 @@ function startsInText(start: DateTime, now: DateTime): string {
     : countOf(Math.floor(minutes / MINUTES_PER_HOUR), "hour");
 }
 
-export function moveRequestAvailability(input: MoveRequestInput): MoveRequestAvailability {
-  const { start, now, noticeHours, canSchedule, schedulingOpen, hasStarted, isCancelled } = input;
-  if (canSchedule || !schedulingOpen || hasStarted || isCancelled || noticeHours.none) return { kind: "hidden" };
+export function moveRequestAvailability({
+  session,
+  relationship,
+  now,
+  isCancelled,
+}: SessionStateInput & { relationship: CoachingRelationship }): MoveRequestAvailability {
+  const start = sessionStartIn(session.date, "utc");
+  const noticeHours = relationship.reschedule_notice_hours;
+  const closed = isCancelled || startedBy(start, now) || schedulingBlockedBy(relationship).some;
+  if (canScheduleSessionsIn(relationship) || closed || noticeHours.none) return { kind: "hidden" };
   if (start >= now.plus({ hours: noticeHours.val })) return { kind: "open" };
   return { kind: "tooLate", startsIn: startsInText(start, now), noticeHours: noticeHours.val };
 }
@@ -87,6 +95,12 @@ export function failedMessage(action: MoveRequestAction, reason: MoveRequestFail
   return REFUSED[reason] ?? FAILED[action];
 }
 
+/** What was typed in a note field; None when it's blank. */
+export function typedNote(value: string): Option<string> {
+  const text = value.trim();
+  return text ? Some(text) : None;
+}
+
 // ─── The request dialog ──────────────────────────────────────────────
 
 /** How far ahead the backend gives busy times. */
@@ -113,77 +127,95 @@ export function moveRequestHint(picked: Option<DateTime>, current: DateTime, now
   return None;
 }
 
-// ─── While a request is open ─────────────────────────────────────────
+// ─── The session's request ───────────────────────────────────────────
 
-interface PendingRequestInput {
-  session: CoachingSession;
-  now: DateTime;
-  isCancelled: boolean;
-}
+const isOver = ({ session, now, isCancelled }: SessionStateInput) =>
+  isCancelled || startedBy(sessionStartIn(session.date, "utc"), now);
 
 /** The session's unanswered request, until the session starts. */
-export function pendingRequest({ session, now, isCancelled }: PendingRequestInput): Option<MoveRequest> {
-  const { move_request: request } = session;
-  if (request.none || request.val.status !== MoveRequestStatus.Pending) return None;
-  const over = isCancelled || startedBy(sessionStartIn(session.date, "utc"), now);
-  return over ? None : request;
+export function pendingRequest(input: SessionStateInput): Option<MoveRequest> {
+  const { move_request: request } = input.session;
+  return request.some && request.val.status === MoveRequestStatus.Pending && !isOver(input) ? request : None;
 }
 
 export function requestIdOf({ move_request: request }: CoachingSession): Option<Id> {
   return request.some ? Some(request.val.id) : None;
 }
 
-interface OwnRequestInput extends PendingRequestInput {
+/** What the header shows about a request; all but `toReview` are the requester's own. */
+export type HeaderRequestKind = "toReview" | "waiting" | "accepted" | "declined";
+
+export interface HeaderRequest {
+  kind: HeaderRequestKind;
+  request: MoveRequest;
+  /** The other person in it: the requester when it's `toReview`, whoever answers otherwise. */
+  other: Participant;
+}
+
+function headerRequestKind(status: MoveRequestStatus, own: boolean, canSchedule: boolean): Option<HeaderRequestKind> {
+  switch (status) {
+    case MoveRequestStatus.Pending:
+      if (own) return Some("waiting");
+      return canSchedule ? Some("toReview") : None;
+    case MoveRequestStatus.Accepted:
+      return own ? Some("accepted") : None;
+    case MoveRequestStatus.Declined:
+      return own ? Some("declined") : None;
+    case MoveRequestStatus.Withdrawn:
+    case MoveRequestStatus.Lapsed:
+      return None;
+    default: {
+      const _exhaustive: never = status;
+      throw new Error(`Unhandled status: ${_exhaustive}`);
+    }
+  }
+}
+
+interface HeaderRequestInput extends SessionStateInput {
+  relationship: CoachingRelationshipWithUserNames;
   userId: Id;
 }
 
-export function ownPendingRequest({ userId, ...input }: OwnRequestInput): Option<MoveRequest> {
-  const request = pendingRequest(input);
-  return request.some && request.val.requester_id === userId ? request : None;
+/** The request the header shows the viewer, until the session starts. */
+export function headerRequest({ userId, ...input }: HeaderRequestInput): Option<HeaderRequest> {
+  const { session, relationship } = input;
+  if (session.move_request.none || isOver(input)) return None;
+  const request = session.move_request.val;
+  const own = request.requester_id === userId;
+  const kind = headerRequestKind(request.status, own, canScheduleSessionsIn(relationship));
+  const other = own ? Some(otherParticipantOf(relationship, userId)) : participantOf(relationship, request.requester_id);
+  return kind.some && other.some ? Some({ kind: kind.val, request, other: other.val }) : None;
 }
 
-export interface RequestToReview {
-  request: MoveRequest;
-  requester: Participant;
-}
+/** Changes whenever there's something new to say. */
+export const headerRequestKey = ({ kind, request }: HeaderRequest): string => `${kind}:${request.id}`;
 
-/** Someone else's unanswered request, for a viewer who may schedule. */
-export function requestToReview({
-  relationship,
-  userId,
-  ...input
-}: OwnRequestInput & { relationship: CoachingRelationshipWithUserNames }): Option<RequestToReview> {
-  const request = pendingRequest(input);
-  if (request.none || request.val.requester_id === userId || !canScheduleSessionsIn(relationship)) return None;
-  const requester = participantOf(relationship, request.val.requester_id);
-  return requester.some ? Some({ request: request.val, requester: requester.val }) : None;
-}
-
-/** "James asked to move this to Thu, Aug 20 at 3:00 PM"; `asker` is "You" for the requester. */
-export function askedToMoveLine(asker: string, requested: DateTime): string {
+export function headerRequestText({ kind, request, other }: HeaderRequest, zone: string): string {
+  const requested = sessionStartIn(request.requested_start, zone);
   // Non-breaking, so a narrow line never leaves "PM" alone.
-  const time = timeOfDay(requested).replace(" ", "\u00a0");
-  return `${asker} asked to move this to ${weekdayDate(requested)} at ${time}`;
-}
-
-// ─── Once it's declined ──────────────────────────────────────────────
-
-/** The viewer's declined request that they haven't seen yet; the backend stops sending it once they have. */
-export function ownDeclinedRequest({ move_request: request }: CoachingSession, userId: Id): Option<MoveRequest> {
-  const declined = request.some && request.val.status === MoveRequestStatus.Declined;
-  return declined && request.val.requester_id === userId ? request : None;
-}
-
-export function declinedMessage(coachFirstName: string, requested: DateTime): string {
-  return `${coachFirstName} declined your request to move this session to ${weekdayDate(requested)} at ${timeOfDay(requested)}.`;
+  const when = `${weekdayDate(requested)} at ${timeOfDay(requested).replace(" ", "\u00a0")}`;
+  switch (kind) {
+    case "toReview":
+      return `${other.first_name} asked to move this session to ${when}.`;
+    case "waiting":
+      return `You asked to move this session to ${when}. Waiting for ${other.first_name}.`;
+    case "accepted":
+      return `${other.first_name} moved this session to ${when}, as you asked.`;
+    case "declined":
+      return `${other.first_name} declined your request to move this session to ${when}.`;
+    default: {
+      const _exhaustive: never = kind;
+      throw new Error(`Unhandled request: ${_exhaustive}`);
+    }
+  }
 }
 
 // ─── The Review dialog ───────────────────────────────────────────────
 
 /** Why Review closed itself; None for a cancelled session, which the page's own banner explains. */
-export function interruptionMessage(requesterFirstName: string, input: PendingRequestInput): Option<string> {
+export function interruptionMessage(requesterFirstName: string, input: SessionStateInput): Option<string> {
   if (input.isCancelled) return None;
-  if (startedBy(sessionStartIn(input.session.date, "utc"), input.now)) return Some(SESSION_STARTED);
+  if (isOver(input)) return Some(SESSION_STARTED);
   return Some(pendingRequest(input).some ? `${requesterFirstName} changed this request.` : NO_LONGER_OPEN);
 }
 

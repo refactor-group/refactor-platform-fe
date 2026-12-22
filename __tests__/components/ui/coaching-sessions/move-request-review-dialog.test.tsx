@@ -33,8 +33,9 @@ function renderDialog(overrides: Partial<Props> = {}) {
     onCloseAutoFocus: vi.fn(),
     ...overrides,
   } satisfies Props;
-  render(<MoveRequestReviewDialog {...props} />);
-  return props;
+  const { rerender } = render(<MoveRequestReviewDialog {...props} />);
+  const update = (changed: Partial<Props>) => rerender(<MoveRequestReviewDialog {...props} {...changed} />);
+  return { ...props, update };
 }
 
 const card = (label: string) => screen.getByText(label, { selector: "dt" }).parentElement;
@@ -98,14 +99,31 @@ describe("MoveRequestReviewDialog", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
+  const ANSWERS = ["Move to Thu 3:00 PM", "Pick another time…", "Decline"];
+  const DECLINING = ["Decline request", "Back"];
+
+  it("asks for a message in place of the answers, keeping both times", async () => {
+    renderDialog({ note: Some("Dentist") });
+    await userEvent.click(button("Decline"));
+    expect(card("Current")).toBeInTheDocument();
+    expect(card("Requested")).toBeInTheDocument();
+    expect(screen.getByLabelText("Message to James (optional)")).toHaveAttribute("maxlength", "200");
+    const gone = [screen.queryByRole("status"), screen.queryByRole("blockquote"), screen.queryByText(/^Moves this/)];
+    expect(gone).toEqual([null, null, null]);
+    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([...DECLINING, "Close"]);
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-describedby");
+  });
+
   it.each([
-    [MoveRequestAction.Accept, "Move to Thu 3:00 PM"],
-    [MoveRequestAction.Decline, "Decline"],
-  ])("while sending %s, holds every action and stays open", async (answer, pressed) => {
-    const { onClose } = renderDialog({ sending: Some(answer) });
-    for (const name of ["Move to Thu 3:00 PM", "Pick another time…", "Decline"]) {
+    [MoveRequestAction.Accept, ANSWERS],
+    [MoveRequestAction.Decline, DECLINING],
+  ])("while sending %s, holds every action and stays open", async (answer, names) => {
+    const { onClose, update } = renderDialog();
+    if (answer === MoveRequestAction.Decline) await userEvent.click(button("Decline"));
+    update({ sending: Some(answer) });
+    for (const name of names) {
       expect(button(name)).toBeDisabled();
-      expect(button(name).querySelectorAll("svg")).toHaveLength(name === pressed ? 1 : 0);
+      expect(button(name).querySelectorAll("svg")).toHaveLength(name === names[0] ? 1 : 0);
     }
     await userEvent.keyboard("{Escape}");
     expect(onClose).not.toHaveBeenCalled();

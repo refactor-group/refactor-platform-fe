@@ -5,7 +5,7 @@ import { delay, http, HttpResponse } from "msw";
 import { DateTime } from "ts-luxon";
 import { SessionHeaderMetaLine } from "@/components/ui/coaching-sessions/session-header-meta-line";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
-import { SessionHeaderMenuRefProvider } from "@/lib/contexts/session-header-menu-context";
+import { SessionHeaderControlsProvider } from "@/lib/contexts/session-header-controls-context";
 import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import {
   NewSessionDialogStoreProvider,
@@ -20,15 +20,14 @@ import {
   createMockRelationship,
   mockParticipants,
 } from "../../../test-utils";
-import { FreshCache, MoreButton, NAMES, refuse, SESSION_URL } from "../../../test-utils/move-requests";
+import { FreshCache, mark, MoreButton, NAMES, refuse, SESSION_URL } from "../../../test-utils/move-requests";
 
-// The scheduler's line, the Review dialog and its hooks together, against a mocked backend.
+// The scheduler's mark, the Review dialog and its hooks together, against a mocked backend.
 
 const ZONE = "America/Chicago";
 const BASE = "http://localhost:4000";
 const NOW = DateTime.fromISO("2026-08-17T15:00:00Z");
 const START = DateTime.fromISO("2026-08-20T19:00:00Z");
-const LINE = /^James asked to move this to Thu, Aug 20 at 3:00.PM$/;
 
 const h = vi.hoisted(() => ({ userId: "user-1", toast: vi.fn(), success: vi.fn(), error: vi.fn() }));
 vi.unmock("@/lib/hooks/use-not-a-member-toast");
@@ -42,7 +41,10 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
 vi.mock("@/lib/hooks/use-current-organization", () => ({
   useCurrentOrganization: () => ({ currentOrganizationId: "org-1" }),
 }));
-vi.mock("@/lib/toast", () => ({ toast: Object.assign(h.toast, { success: h.success, error: h.error }) }));
+vi.mock("@/lib/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/toast")>()),
+  toast: Object.assign(h.toast, { success: h.success, error: h.error, dismiss: vi.fn() }),
+}));
 vi.mock("@/components/ui/coaching-sessions/session-header-profile-summary", () => ({
   SessionHeaderProfileSummary: () => null,
 }));
@@ -109,7 +111,7 @@ function mockBackend(answer: Answer = settle) {
 const wrapper = ({ children }: { children: ReactNode }) => (
   <FreshCache>
     <NewSessionDialogStoreProvider>
-      <SessionHeaderMenuRefProvider>{children}</SessionHeaderMenuRefProvider>
+      <SessionHeaderControlsProvider>{children}</SessionHeaderControlsProvider>
     </NewSessionDialogStoreProvider>
   </FreshCache>
 );
@@ -117,13 +119,12 @@ const wrapper = ({ children }: { children: ReactNode }) => (
 /** Stands in for the move dialog, and for a live update from the server. */
 function Outside() {
   const open = useNewSessionDialogStore((s) => s.open);
-  const close = useNewSessionDialogStore((s) => s.close);
   const refresh = useRefreshCoachingSessions();
   return (
     <>
       <button onClick={refresh}>Live update</button>
       {open.some && open.val.request.kind === "move" && (
-        <button onClick={() => close(open.val.id)}>Moving {open.val.request.session.id}</button>
+        <button>Moving {open.val.request.session.id}</button>
       )}
     </>
   );
@@ -164,18 +165,19 @@ async function renderHeader(props: HeaderProps = {}) {
   return view;
 }
 
-const reviewButton = () => screen.queryByRole("button", { name: "Review", hidden: true });
 const dialog = () => screen.queryByRole("dialog", { name: "James asked for a new time" });
 const button = (name: string) => screen.getByRole("button", { name });
 const moveButton = () => button("Move to Thu 3:00 PM");
+const startDecline = () => click("Decline");
+const messageField = () => screen.getByLabelText("Message to James (optional)");
 const more = () => screen.getByRole("button", { name: "More", hidden: true });
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name, hidden: true }));
 
 async function openReview(answer?: Answer) {
   mockBackend(answer);
   const view = await renderHeader();
-  reviewButton()!.focus();
-  fireEvent.click(reviewButton()!);
+  mark()!.focus();
+  fireEvent.click(mark()!);
   await screen.findByText("Nothing else is booked at this time.");
   expect(dialog()).toHaveFocus();
   return view;
@@ -186,10 +188,16 @@ const liveUpdate = (change: Record<string, unknown>) => {
   click("Live update");
 };
 
-const allToasts = () => [h.toast, h.success, h.error].flatMap((shown) => shown.mock.calls.map(([message]) => message));
+/** Every toast but the one that announces the request. */
+const allToasts = () =>
+  [h.toast, h.success, h.error]
+    .flatMap((shown) => shown.mock.calls)
+    .filter(([, options]) => options?.duration !== Infinity)
+    .map(([message]) => message);
 const closed = () => waitFor(() => expect(dialog()).not.toBeInTheDocument());
 
 beforeEach(() => {
+  sessionStorage.clear();
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   h.userId = "user-1";
@@ -200,33 +208,21 @@ beforeEach(() => {
 });
 afterEach(() => vi.restoreAllMocks());
 
-describe("the scheduler's line", () => {
-  it("names the requester and offers Review", async () => {
+describe("the scheduler's mark", () => {
+  it.each([
+    ["the coach", COACH_VIEWER],
+    ["a colleague who may schedule", COLLEAGUE_VIEWER],
+  ])("opens Review for %s", async (_, viewer) => {
     mockBackend();
-    await renderHeader();
-    expect(screen.getByText(LINE)).toBeInTheDocument();
-    expect(reviewButton()).toBeEnabled();
-    expect(screen.queryByRole("button", { name: "Withdraw" })).not.toBeInTheDocument();
-  });
-
-  it("shows for a colleague who may schedule", async () => {
-    mockBackend();
-    await renderHeader({ relationship: createMockRelationship({ viewer: COLLEAGUE_VIEWER }, NAMES) });
-    expect(screen.getByText(LINE)).toBeInTheDocument();
-  });
-
-  it("isn't shown to the requester", async () => {
-    h.userId = "user-2";
-    mockBackend();
-    await renderHeader({ relationship: createMockRelationship({ viewer: COACHEE_VIEWER }, NAMES) });
-    expect(button("Withdraw")).toBeInTheDocument();
-    expect(reviewButton()).not.toBeInTheDocument();
+    await renderHeader({ relationship: createMockRelationship({ viewer }, NAMES) });
+    fireEvent.click(mark()!);
+    expect(dialog()).toBeInTheDocument();
   });
 
   it("follows what the backend allows, not the coach's seat", async () => {
     mockBackend();
     await renderHeader({ relationship: createMockRelationship({ viewer: COACHEE_VIEWER }, NAMES) });
-    expect(reviewButton()).not.toBeInTheDocument();
+    expect(mark()).not.toBeInTheDocument();
   });
 
   it.each<[string, HeaderProps, unknown]>([
@@ -238,7 +234,7 @@ describe("the scheduler's line", () => {
     session.move_request = moveRequest;
     mockBackend();
     await renderHeader(props);
-    expect(reviewButton()).not.toBeInTheDocument();
+    expect(mark()).not.toBeInTheDocument();
   });
 });
 
@@ -248,7 +244,7 @@ describe("the scheduler's own calendar", () => {
     await renderHeader();
     await act(() => delay(20));
     expect(busyReads).toEqual([]);
-    fireEvent.click(reviewButton()!);
+    fireEvent.click(mark()!);
     expect(await screen.findByText("Nothing else is booked at this time.")).toBeInTheDocument();
     expect(busyReads.map((params) => Object.fromEntries(params))).toEqual([
       expect.objectContaining({ from_date: "2026-08-19", to_date: "2026-08-20", tz: ZONE, include: "relationship" }),
@@ -261,7 +257,7 @@ describe("the scheduler's own calendar", () => {
     own = [{ ...priya, id: "session-1" }, priya];
     mockBackend();
     await renderHeader();
-    fireEvent.click(reviewButton()!);
+    fireEvent.click(mark()!);
     expect(await screen.findByText("Overlaps with Priya, 3:30–4:30 PM")).toBeInTheDocument();
   });
 
@@ -271,7 +267,7 @@ describe("the scheduler's own calendar", () => {
     own = [priyaAt("2026-08-21T04:30:00")];
     mockBackend();
     await renderHeader();
-    fireEvent.click(reviewButton()!);
+    fireEvent.click(mark()!);
     expect(await screen.findByText(/^Overlaps with Priya/)).toBeInTheDocument();
     expect(busyReads[0].get("from_date")).toBe("2026-08-20");
   });
@@ -283,29 +279,47 @@ describe("answering", () => {
     fireEvent.click(moveButton());
     await closed();
     expect(posts).toEqual([{ url: `${SESSION_URL}/move_requests/mr-1/accept`, body: {} }]);
-    await waitFor(() => expect(reviewButton()).not.toBeInTheDocument());
+    await waitFor(() => expect(mark()).not.toBeInTheDocument());
     await waitFor(() => expect(more()).toHaveFocus());
-    expect(h.toast.mock.calls).toEqual([["Moved James to Thu, 3:00 PM · this session only"]]);
-    expect(allToasts()).toHaveLength(1);
+    expect(allToasts()).toEqual(["Moved James to Thu, 3:00 PM · this session only"]);
   });
 
-  it("declines without asking again", async () => {
+  it.each<[string, string, object]>([
+    ["with a message, trimmed", "  In transit then \n", { note: "In transit then" }],
+    ["without one", "", {}],
+    ["with a blank one", " \n ", {}],
+  ])("declines %s", async (_, typed, body) => {
     await openReview();
-    click("Decline");
+    startDecline();
+    expect(messageField()).toHaveFocus();
+    if (typed) fireEvent.change(messageField(), { target: { value: typed } });
+    click("Decline request");
     await closed();
-    expect(posts).toEqual([{ url: `${SESSION_URL}/move_requests/mr-1/decline`, body: {} }]);
-    await waitFor(() => expect(reviewButton()).not.toBeInTheDocument());
+    expect(posts).toEqual([{ url: `${SESSION_URL}/move_requests/mr-1/decline`, body }]);
+    await waitFor(() => expect(mark()).not.toBeInTheDocument());
+    await waitFor(() => expect(more()).toHaveFocus());
     expect(h.success).toHaveBeenCalledWith("Request declined");
     expect(allToasts()).toHaveLength(1);
   });
 
-  it("sends one answer for two quick clicks, even on different buttons", async () => {
+  it("sends nothing on Back, and keeps what was typed", async () => {
     await openReview();
-    const [move, decline] = [moveButton(), button("Decline")];
+    startDecline();
+    fireEvent.change(messageField(), { target: { value: "In transit" } });
+    click("Back");
+    expect(moveButton()).toBeEnabled();
+    startDecline();
+    expect(messageField()).toHaveValue("In transit");
+    expect(posts).toEqual([]);
+  });
+
+  it("sends one answer for two quick clicks, even with another button pressed after", async () => {
+    await openReview();
+    const [move, another] = [moveButton(), button("Pick another time…")];
     act(() => {
       move.click();
       move.click();
-      decline.click();
+      another.click();
     });
     await closed();
     expect(posts.map((p) => p.url)).toEqual([`${SESSION_URL}/move_requests/mr-1/accept`]);
@@ -321,18 +335,18 @@ describe("answering", () => {
     fireEvent.click(moveButton());
     await waitFor(() => expect(posts).toHaveLength(1));
     click("Live update");
-    await waitFor(() => expect(reviewButton()).not.toBeInTheDocument());
+    await waitFor(() => expect(mark()).not.toBeInTheDocument());
     expect(dialog()).toBeInTheDocument();
     reply();
     await closed();
     await waitFor(() => expect(allToasts()).toEqual(["Moved James to Thu, 3:00 PM · this session only"]));
   });
 
-  it("returns focus to Review when it's closed unanswered", async () => {
+  it("returns focus to the mark when it's closed unanswered", async () => {
     await openReview();
     fireEvent.keyDown(dialog()!, { key: "Escape" });
     await closed();
-    await waitFor(() => expect(reviewButton()).toHaveFocus());
+    await waitFor(() => expect(mark()).toHaveFocus());
     expect(posts).toEqual([]);
     expect(allToasts()).toEqual([]);
   });
@@ -344,8 +358,6 @@ describe("a refused answer", () => {
     ["Move to Thu 3:00 PM", "session_started", "This session has already started.", false],
     ["Move to Thu 3:00 PM", "requested_time_passed", "That time has already passed.", true],
     ["Move to Thu 3:00 PM", "boom", "Couldn't move the session · Try again", true],
-    ["Decline", "move_request_not_pending", "This request is no longer open.", false],
-    ["Decline", "boom", "Couldn't decline the request · Try again", true],
   ])("%s, %s: explains it", async (name, reason, message, stays) => {
     await openReview(refuse(409, reason));
     const reads = vi.fn();
@@ -367,6 +379,17 @@ describe("a refused answer", () => {
     expect(logged).not.toContain("Dentist");
   });
 
+  it("keeps the message when declining fails, and never logs it", async () => {
+    await openReview(refuse(500, "boom"));
+    startDecline();
+    fireEvent.change(messageField(), { target: { value: "In transit" } });
+    click("Decline request");
+    await waitFor(() => expect(allToasts()).toEqual(["Couldn't decline the request · Try again"]));
+    expect(messageField()).toHaveValue("In transit");
+    await waitFor(() => expect(button("Decline request")).toBeEnabled());
+    expect(vi.mocked(console.error).mock.calls.flat().join(" ")).not.toContain("transit");
+  });
+
   it.each([
     ["user-2", "James Lee"],
     ["user-1", "Jim Hodapp"],
@@ -384,19 +407,21 @@ describe("a refused answer", () => {
     });
     fireEvent.click(moveButton());
     await closed();
-    await waitFor(() => expect(reviewButton()).not.toBeInTheDocument());
+    await waitFor(() => expect(mark()).not.toBeInTheDocument());
     expect(allToasts()).toEqual([]);
   });
 });
 
 describe("a request that changes while Review is open", () => {
-  it("closes when it's replaced, and reviews the new one next", async () => {
+  it("closes when it's replaced, even with a message typed, and reviews the new one next", async () => {
     await openReview();
+    startDecline();
+    fireEvent.change(messageField(), { target: { value: "In transit" } });
     liveUpdate({ move_request: { ...REQUEST, id: "mr-2", requested_start: "2026-08-20T21:00:00" } });
     await closed();
     expect(allToasts()).toEqual(["James changed this request."]);
-    await waitFor(() => expect(reviewButton()).toHaveFocus());
-    fireEvent.click(reviewButton()!);
+    await waitFor(() => expect(mark()).toHaveFocus());
+    fireEvent.click(mark()!);
     fireEvent.click(await screen.findByRole("button", { name: "Move to Thu 4:00 PM" }));
     await waitFor(() => expect(posts.map((p) => p.url)).toEqual([`${SESSION_URL}/move_requests/mr-2/accept`]));
   });
@@ -431,29 +456,15 @@ describe("a request that changes while Review is open", () => {
 });
 
 describe("Pick another time…", () => {
-  const pick = async () => {
+  it("opens the move dialog for this session from ⋯, leaving the request open", async () => {
     await openReview();
     click("Pick another time…");
     await closed();
-    return screen.findByRole("button", { name: "Moving session-1" });
-  };
-
-  it("opens the move dialog for this session, leaving the request open", async () => {
-    await pick();
+    expect(await screen.findByRole("button", { name: "Moving session-1" })).toBeInTheDocument();
     expect(posts).toEqual([]);
-    expect(reviewButton()).toBeInTheDocument();
+    expect(mark()).toBeInTheDocument();
     // The move dialog returns focus to what had it when it opened.
-    expect(reviewButton()).toHaveFocus();
-    expect(allToasts()).toEqual([]);
-  });
-
-  it("focuses ⋯ after the move once Review is gone", async () => {
-    const moving = await pick();
-    moving.focus();
-    liveUpdate({ move_request: null });
-    await waitFor(() => expect(reviewButton()).not.toBeInTheDocument());
-    fireEvent.click(moving);
-    await waitFor(() => expect(more()).toHaveFocus());
+    expect(more()).toHaveFocus();
     expect(allToasts()).toEqual([]);
   });
 });

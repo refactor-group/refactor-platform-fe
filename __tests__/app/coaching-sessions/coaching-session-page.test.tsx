@@ -8,7 +8,6 @@ import { useCurrentCoachingSession } from '@/lib/hooks/use-current-coaching-sess
 import { useCurrentCoachingRelationship } from '@/lib/hooks/use-current-coaching-relationship'
 import { useCurrentRelationshipRole } from '@/lib/hooks/use-current-relationship-role'
 import { createMockCoachingSession } from '../../factories/coaching-session.factory'
-import { createMockRelationship } from '../../test-utils'
 import { None, Some, type Option } from '@/types/option'
 import { RelationshipRole } from '@/types/relationship-role'
 import { EntityApiError } from '@/types/entity-api-error'
@@ -59,9 +58,6 @@ vi.mock('@/components/ui/coaching-sessions/session-header-menu', () => ({
 vi.mock('@/lib/hooks/use-transcription-toasts', () => ({
   useTranscriptionToasts: () => undefined,
 }))
-
-const declinedRequestToast = vi.hoisted(() => vi.fn())
-vi.mock('@/lib/hooks/use-declined-request-toast', () => ({ useDeclinedRequestToast: declinedRequestToast }))
 
 // Page reads recording/transcription status for the header indicator.
 // Default to no live state; individual tests can override if needed.
@@ -1065,31 +1061,5 @@ describe('CoachingSessionsPage - session load errors', () => {
     expect(screen.queryByText('Coaching Session Not Found')).not.toBeInTheDocument()
     expect(screen.queryByText('Coaching Session Access Denied')).not.toBeInTheDocument()
     expect(screen.getByTestId('join-meeting-button')).toBeInTheDocument()
-  })
-
-  it.each([
-    ['open', false],
-    ['cancelled', true],
-  ])('hands the declined message the loaded session while it is %s', (_, isCancelled) => {
-    const session = createMockCoachingSession()
-    const relationship = createMockRelationship({ id: session.coaching_relationship_id })
-    vi.mocked(useCurrentCoachingSession).mockReturnValue({
-      currentCoachingSessionId: session.id,
-      currentCoachingSession: session,
-      loadedCoachingSession: Some(session),
-      isError: isCancelled && sessionError(410),
-      isLoading: false,
-      refresh: vi.fn(),
-    })
-    vi.mocked(useCurrentCoachingRelationship).mockReturnValue({
-      ...useCurrentCoachingRelationship(),
-      currentCoachingRelationship: relationship,
-    })
-    render(
-      <TestProviders>
-        <CoachingSessionsPage />
-      </TestProviders>
-    )
-    expect(declinedRequestToast).toHaveBeenLastCalledWith(Some({ session, relationship }), isCancelled)
   })
 })

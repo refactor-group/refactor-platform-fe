@@ -19,6 +19,8 @@ export interface MoveRequest {
   /** Naive UTC, like a session's `date`. */
   requested_start: string;
   note: Option<string>;
+  /** The scheduler's message with a decline. */
+  answer_note: Option<string>;
   status: MoveRequestStatus;
   created_at: DateTime;
 }
@@ -41,6 +43,8 @@ export enum MoveRequestFailure {
   Other = "other",
 }
 
+const optionalText = (raw: unknown): Option<string> => (typeof raw === "string" ? Some(raw) : None);
+
 /** None for a missing, null or unreadable request. */
 export function parseMoveRequest(raw: unknown): Option<MoveRequest> {
   if (typeof raw !== "object" || raw === null) return None;
@@ -62,7 +66,8 @@ export function parseMoveRequest(raw: unknown): Option<MoveRequest> {
     coaching_session_id,
     requester_id,
     requested_start,
-    note: typeof note === "string" ? Some(note) : None,
+    note: optionalText(note),
+    answer_note: optionalText(wire.answer_note),
     status,
     created_at: DateTime.fromISO(created_at),
   });

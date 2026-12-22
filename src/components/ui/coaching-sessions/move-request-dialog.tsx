@@ -1,6 +1,5 @@
 "use client";
 
-import { useId } from "react";
 import type { DateTime } from "ts-luxon";
 import { Button } from "@/components/ui/button";
 import { BusyList } from "@/components/ui/new-session/busy-note";
@@ -8,7 +7,6 @@ import { MonthGrid } from "@/components/ui/new-session/month-grid";
 import { TimeField } from "@/components/ui/new-session/time-field";
 import { Spinner } from "@/components/ui/spinner";
 import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
-import { Textarea } from "@/components/ui/textarea";
 import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { type MoveRequestDialogInput, useMoveRequestDialog } from "@/lib/hooks/use-move-request-dialog";
@@ -17,6 +15,7 @@ import type { Availability } from "@/lib/schedule-draft";
 import type { BusySession } from "@/lib/scheduling";
 import { formatWeekdayDate } from "@/lib/utils/date";
 import { None, type Option, unwrapOr } from "@/types/option";
+import { MoveRequestNoteField } from "./move-request-note-field";
 
 interface MoveRequestDialogProps extends MoveRequestDialogInput {
   coachFirstName: string;
@@ -77,7 +76,12 @@ export function MoveRequestDialog(props: MoveRequestDialogProps) {
                 {model.coachBusy && `${coachFirstName} is busy then.`}
               </p>
             </div>
-            <NoteField value={model.note} onChange={model.onNoteChange} />
+            <MoveRequestNoteField
+              label="Note (optional)"
+              value={model.note}
+              maxLength={MOVE_REQUEST_NOTE_LIMIT}
+              onChange={model.onNoteChange}
+            />
           </div>
         </div>
         <SendFooter hint={model.hint} submitting={submitting} size={desktop ? "lg" : "xl"} onSend={model.send} />
@@ -121,24 +125,6 @@ function coachDayLine({ day, known, availability, coachFirstName }: Omit<CoachDa
       throw new Error(`Unhandled availability: ${JSON.stringify(_exhaustive)}`);
     }
   }
-}
-
-function NoteField({ value, onChange }: { value: string; onChange: (note: string) => void }) {
-  const id = useId();
-  return (
-    <div className="flex flex-col gap-2.5">
-      <label htmlFor={id} className="text-label font-medium text-muted-foreground">
-        Note (optional)
-      </label>
-      <Textarea
-        id={id}
-        value={value}
-        maxLength={MOVE_REQUEST_NOTE_LIMIT}
-        onChange={(event) => onChange(event.target.value)}
-        className="rounded-input text-base md:text-sm"
-      />
-    </div>
-  );
 }
 
 interface SendFooterProps {

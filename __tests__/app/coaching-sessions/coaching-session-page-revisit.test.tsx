@@ -8,8 +8,9 @@ import { server } from "@/test-utils/msw-server";
 import { TestProviders } from "@/test-utils/providers";
 import { None, Some } from "@/types/option";
 import { COACHEE_VIEWER, createMockMoveRequest, createMockRelationship, createMockSession } from "../../test-utils";
+import { mark } from "../../test-utils/move-requests";
 
-// The page with its real session read, header line and cancelled latch, left and opened again in one tab.
+// The page with its real session read, header mark and cancelled latch, left and opened again in one tab.
 
 const h = vi.hoisted(() => ({ editorMounts: 0, refreshRelationship: vi.fn() }));
 const RELATIONSHIP = createMockRelationship({ viewer: COACHEE_VIEWER });
@@ -90,7 +91,6 @@ vi.mock("@/components/ui/coaching-sessions/coaching-tabs-container", () => ({
 }));
 
 const TITLE = "Quarterly goals";
-const ASKED = /^You asked to move this to/;
 const START = new Date(Date.now() + 72 * 3_600_000).toISOString().slice(0, 19);
 const PENDING = createMockMoveRequest({ coaching_session_id: "session-1", requested_start: START });
 
@@ -145,9 +145,9 @@ describe("returning to a session page", () => {
   it("shows the cached session at once, then what changed while it was away, from one read", async () => {
     const release = await revisit(asked);
     expect(screen.getByText(TITLE)).toBeInTheDocument();
-    expect(screen.queryByText(ASKED)).not.toBeInTheDocument();
+    expect(mark()).not.toBeInTheDocument();
     await release();
-    expect(await screen.findByText(ASKED)).toBeInTheDocument();
+    await waitFor(() => expect(mark()).toBeInTheDocument());
     expect(reads).toBe(2);
     expect(h.editorMounts).toBe(1);
   });
@@ -158,7 +158,7 @@ describe("returning to a session page", () => {
     const field = screen.getByRole("textbox", { name: "Session title" });
     fireEvent.change(field, { target: { value: "Half typed" } });
     await release();
-    await screen.findByText(ASKED);
+    await waitFor(() => expect(mark()).toBeInTheDocument());
     expect(screen.getByRole("textbox", { name: "Session title" })).toBe(field);
     expect(field).toHaveValue("Half typed");
   });

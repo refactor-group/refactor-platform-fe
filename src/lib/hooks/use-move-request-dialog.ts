@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { DateTime } from "ts-luxon";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
-import { dayCovered, moveRequestHint } from "@/lib/move-request";
+import { dayCovered, moveRequestHint, typedNote } from "@/lib/move-request";
 import { startAt } from "@/lib/new-session-dialog-model";
 import { type Availability, clashFor } from "@/lib/schedule-draft";
 import { type BusySession, type WorkingHours, busyDuring, suggestTimes } from "@/lib/scheduling";
@@ -98,8 +98,7 @@ export function useMoveRequestDialog(input: MoveRequestDialogInput) {
     onTimeChange: (next: string) => setTime(Some(next)),
     onNoteChange: setNote,
     send: () => {
-      const text = note.trim();
-      if (picked.some && hint.none) onSend({ start: picked.val, note: text ? Some(text) : None });
+      if (picked.some && hint.none) onSend({ start: picked.val, note: typedNote(note) });
     },
   };
 }

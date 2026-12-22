@@ -5,13 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { errAsync, okAsync } from "neverthrow";
 import { DateTime } from "ts-luxon";
 import { SessionHeaderMetaLine } from "@/components/ui/coaching-sessions/session-header-meta-line";
-import { SessionHeaderMenuRefProvider } from "@/lib/contexts/session-header-menu-context";
+import { SessionHeaderControlsProvider } from "@/lib/contexts/session-header-controls-context";
 import { MoveRequestApi } from "@/lib/api/move-requests";
 import { EntityApiError } from "@/types/entity-api-error";
-import { type MoveRequest, MoveRequestStatus } from "@/types/move-request";
+import type { MoveRequest } from "@/types/move-request";
 import { type Option, None, Some } from "@/types/option";
 import { COACHEE_VIEWER, createMockMoveRequest, createMockRelationship, createMockSession } from "../../../test-utils";
-import { MoreButton } from "../../../test-utils/move-requests";
+import { mark, MoreButton, NAMES } from "../../../test-utils/move-requests";
 
 const h = vi.hoisted(() => ({
   userId: "user-2",
@@ -32,9 +32,9 @@ vi.mock("@/components/ui/coaching-sessions/session-header-profile-summary", () =
 vi.mock("@/components/ui/coaching-sessions/session-header-time-info", () => ({ SessionHeaderTimeInfo: () => null }));
 
 const withdraw = vi.spyOn(MoveRequestApi, "withdraw");
-const LINE = "You asked to move this to Thu, Aug 20 at 3:00 PM";
+const TEXT = "You asked to move this session to Thu, Aug 20 at 3:00 PM. Waiting for Jim.";
 const START = DateTime.fromISO("2026-08-20T19:00:00Z");
-const RELATIONSHIP = createMockRelationship({ viewer: COACHEE_VIEWER });
+const RELATIONSHIP = createMockRelationship({ viewer: COACHEE_VIEWER, reschedule_notice_hours: Some(24) }, NAMES);
 
 interface HeaderProps {
   request: Option<MoveRequest>;
@@ -46,20 +46,20 @@ function Header({ request, cancelled, now = START.minus({ hours: 30 }) }: Header
   const [current, setCurrent] = useState(request);
   h.refresh.mockImplementation(async () => setCurrent(None));
   return (
-    <SessionHeaderMenuRefProvider>
+    <SessionHeaderControlsProvider>
       <SessionHeaderMetaLine
         session={createMockSession({ date: "2026-08-20T19:00:00", move_request: current })}
         relationship={RELATIONSHIP}
         other={RELATIONSHIP.participants[0]}
         otherPresent={false}
-        state={{ kind: "idle" }}
+        state={{ kind: "upcoming", minutes: 10 }}
         now={now}
         zone="America/Chicago"
         cancelled={cancelled}
         organizationId="org-1"
       />
       <MoreButton />
-    </SessionHeaderMenuRefProvider>
+    </SessionHeaderControlsProvider>
   );
 }
 
@@ -78,7 +78,13 @@ const refused = (reason: string, status = 409) =>
     )
   );
 
-const withdrawButton = () => screen.queryByRole("button", { name: "Withdraw" });
+const button = (name: string) => screen.queryByRole("button", { name });
+const more = () => button("More");
+const openMark = async () => {
+  const user = userEvent.setup();
+  await user.click(mark()!);
+  return user;
+};
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -87,64 +93,81 @@ beforeEach(() => {
   withdraw.mockReturnValue(okAsync(undefined));
 });
 
-describe("the requester's line", () => {
-  it("takes the state label's place while the request is open", () => {
+describe("the requester's mark", () => {
+  it("opens what was asked for, leaving the rest of the line as it is", async () => {
     renderHeader();
-    expect(screen.getByText(LINE)).toBeInTheDocument();
-    expect(withdrawButton()).toBeEnabled();
-    expect(screen.queryByRole("timer")).not.toBeInTheDocument();
+    expect(screen.getByRole("timer")).toBeInTheDocument();
+    expect(screen.queryByText(TEXT)).not.toBeInTheDocument();
+    await openMark();
+    expect(screen.getByText(TEXT)).toBeInTheDocument();
+    expect(button("Change…")).toBeEnabled();
+    expect(button("Withdraw")).toBeEnabled();
   });
 
-  it("isn't shown to anyone else, who sees the header unchanged", () => {
+  it("offers only Withdraw inside the notice period", async () => {
+    render(<Header request={Some(createMockMoveRequest())} cancelled={false} now={START.minus({ hours: 23 })} />);
+    await openMark();
+    expect(button("Withdraw")).toBeEnabled();
+    expect(button("Change…")).not.toBeInTheDocument();
+  });
+
+  it("isn't shown to someone who can't schedule, who sees the header unchanged", () => {
     h.userId = "user-1";
     const { container } = renderHeader();
-    expect(withdrawButton()).not.toBeInTheDocument();
     const html = container.innerHTML;
     const without = renderHeader(None);
     expect(without.container.innerHTML).toBe(html);
   });
 
   it.each<[string, Option<MoveRequest>, boolean]>([
-    ["a declined request", Some(createMockMoveRequest({ status: MoveRequestStatus.Declined })), false],
     ["a cancelled session", Some(createMockMoveRequest()), true],
     ["no request", None, false],
   ])("isn't shown for %s", (_, request, cancelled) => {
     renderHeader(request, cancelled);
-    expect(withdrawButton()).not.toBeInTheDocument();
+    expect(mark()).not.toBeInTheDocument();
   });
 
-  it("goes when the start passes", () => {
-    const { passStart } = renderHeader();
-    passStart();
-    expect(screen.queryByText(LINE)).not.toBeInTheDocument();
-  });
-});
-
-describe("Withdraw", () => {
-  const clickWithdraw = () => userEvent.setup().click(withdrawButton()!);
-  const more = () => screen.getByRole("button", { name: "More" });
-
-  it("withdraws, refreshes, and moves focus to ⋯", async () => {
+  it("returns focus to the mark when it's closed", async () => {
     renderHeader();
-    await clickWithdraw();
-    await waitFor(() => expect(withdrawButton()).not.toBeInTheDocument());
-    expect(withdraw.mock.calls).toEqual([["session-1", "mr-1"]]);
-    expect(h.success).toHaveBeenCalledWith("Request withdrawn");
-    expect(more()).toHaveFocus();
+    const user = await openMark();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(mark()).toHaveFocus());
+    expect(screen.queryByText(TEXT)).not.toBeInTheDocument();
   });
 
-  it("moves focus to ⋯ when the focused button goes for another reason", () => {
+  it.each([
+    ["closed", async () => mark()!.focus()],
+    ["open", openMark],
+  ])("goes when the start passes, moving focus to ⋯ (%s)", async (_, prepare) => {
     const { passStart } = renderHeader();
-    withdrawButton()!.focus();
+    await prepare();
     passStart();
-    expect(more()).toHaveFocus();
+    expect(mark()).not.toBeInTheDocument();
+    expect(screen.queryByText(TEXT)).not.toBeInTheDocument();
+    await waitFor(() => expect(more()).toHaveFocus());
   });
 
   it("leaves focus alone when it's elsewhere", () => {
     const { passStart } = renderHeader();
-    screen.getByRole("button", { name: "Jim Hodapp" }).focus();
+    button("Jim Hodapp")!.focus();
     passStart();
-    expect(screen.getByRole("button", { name: "Jim Hodapp" })).toHaveFocus();
+    expect(button("Jim Hodapp")).toHaveFocus();
+  });
+});
+
+describe("Withdraw", () => {
+  const clickWithdraw = async () => {
+    const user = await openMark();
+    await user.click(button("Withdraw")!);
+  };
+
+  it("withdraws, refreshes, and moves focus to ⋯", async () => {
+    renderHeader();
+    await clickWithdraw();
+    await waitFor(() => expect(mark()).not.toBeInTheDocument());
+    expect(withdraw.mock.calls).toEqual([["session-1", "mr-1"]]);
+    expect(h.success).toHaveBeenCalledWith("Request withdrawn");
+    await waitFor(() => expect(more()).toHaveFocus());
   });
 
   it.each<[string, number, string[]]>([
@@ -156,18 +179,19 @@ describe("Withdraw", () => {
     withdraw.mockReturnValue(refused(reason, status));
     renderHeader();
     await clickWithdraw();
-    await waitFor(() => expect(withdrawButton()).not.toBeInTheDocument());
+    await waitFor(() => expect(mark()).not.toBeInTheDocument());
     expect(h.refresh).toHaveBeenCalledTimes(1);
     expect(h.error.mock.calls.flat()).toEqual(messages);
   });
 
-  it("explains any other failure, and keeps the button and its focus", async () => {
+  it("explains any other failure, and keeps the mark and its focus", async () => {
     withdraw.mockReturnValue(refused("boom"));
     renderHeader();
     await clickWithdraw();
     await waitFor(() => expect(h.error).toHaveBeenCalledWith("Couldn't withdraw your request · Try again"));
-    await waitFor(() => expect(withdrawButton()).toBeEnabled());
-    expect(withdrawButton()).toHaveFocus();
+    await waitFor(() => expect(mark()).toHaveFocus());
+    await openMark();
+    expect(button("Withdraw")).toBeEnabled();
     expect(h.refresh).not.toHaveBeenCalled();
   });
 });

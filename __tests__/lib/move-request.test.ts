@@ -2,42 +2,49 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import {
   busyTimesWindow,
+  headerRequest,
   moveRequestAvailability,
   moveRequestTooLateText,
   moveToLabel,
-  ownPendingRequest,
 } from "@/lib/move-request";
+import { toSessionDate } from "@/lib/session-window";
 import { MoveRequestStatus } from "@/types/move-request";
 import { None, Some } from "@/types/option";
-import { createMockMoveRequest, createMockSession } from "../test-utils";
+import {
+  COACH_VIEWER,
+  COACHEE_VIEWER,
+  createMockMoveRequest,
+  createMockRelationship,
+  createMockSession,
+} from "../test-utils";
 
 const ZONE = "America/Chicago";
 const at = (iso: string) => DateTime.fromISO(iso, { zone: ZONE });
 const START = at("2026-08-20T14:00");
 
 type Input = Parameters<typeof moveRequestAvailability>[0];
+const relationship = (overrides: Partial<Input["relationship"]> = {}) =>
+  createMockRelationship({ viewer: COACHEE_VIEWER, reschedule_notice_hours: Some(24), ...overrides });
+const startingAt = (start: DateTime) => createMockSession({ date: toSessionDate(start) });
 const availability = (overrides: Partial<Input> = {}) =>
   moveRequestAvailability({
-    start: START,
+    session: startingAt(START),
+    relationship: relationship(),
     now: START.minus({ days: 3 }),
-    noticeHours: Some(24),
-    canSchedule: false,
-    schedulingOpen: true,
-    hasStarted: false,
     isCancelled: false,
     ...overrides,
   });
 
 const before = (offset: { hours?: number; minutes?: number; seconds?: number }, noticeHours = 24) =>
-  availability({ now: START.minus(offset), noticeHours: Some(noticeHours) });
+  availability({ now: START.minus(offset), relationship: relationship({ reschedule_notice_hours: Some(noticeHours) }) });
 
 describe("moveRequestAvailability", () => {
   it.each<[string, Partial<Input>]>([
-    ["the viewer may schedule", { canSchedule: true }],
-    ["scheduling is blocked", { schedulingOpen: false }],
-    ["the session has started", { hasStarted: true }],
+    ["the viewer may schedule", { relationship: relationship({ viewer: COACH_VIEWER }) }],
+    ["scheduling is blocked", { relationship: relationship({ scheduling_blocked_by: "user-1" }) }],
+    ["the session has started", { now: START }],
     ["the session is cancelled", { isCancelled: true }],
-    ["the notice period isn't known", { noticeHours: None }],
+    ["the notice period isn't known", { relationship: relationship({ reschedule_notice_hours: None }) }],
   ])("is hidden when %s", (_, overrides) => {
     expect(availability(overrides)).toEqual({ kind: "hidden" });
   });
@@ -67,9 +74,9 @@ describe("moveRequestAvailability", () => {
 
   it("counts elapsed hours across a daylight saving change", () => {
     // Clocks go forward on March 8, 2026: 2:00 PM the day before is only 23 hours away.
-    const start = at("2026-03-08T14:00");
-    expect(availability({ start, now: at("2026-03-07T14:00") })).toMatchObject({ kind: "tooLate", startsIn: "23 hours" });
-    expect(availability({ start, now: at("2026-03-07T13:00") })).toEqual({ kind: "open" });
+    const session = startingAt(at("2026-03-08T14:00"));
+    expect(availability({ session, now: at("2026-03-07T14:00") })).toMatchObject({ kind: "tooLate", startsIn: "23 hours" });
+    expect(availability({ session, now: at("2026-03-07T13:00") })).toEqual({ kind: "open" });
   });
 });
 
@@ -118,29 +125,31 @@ describe("busyTimesWindow", () => {
   });
 });
 
-describe("ownPendingRequest", () => {
-  type OwnInput = Parameters<typeof ownPendingRequest>[0];
-  const asked = (status = MoveRequestStatus.Pending) =>
-    createMockSession({ date: "2026-08-20T19:00:00", move_request: Some(createMockMoveRequest({ status })) });
-  const isOwn = (overrides: Partial<OwnInput> = {}) =>
-    ownPendingRequest({
-      session: asked(),
+describe("headerRequest", () => {
+  type HeaderInput = Parameters<typeof headerRequest>[0];
+  const kindFor = (status: MoveRequestStatus, overrides: Partial<HeaderInput> = {}) => {
+    const current = headerRequest({
+      session: createMockSession({ date: toSessionDate(START), move_request: Some(createMockMoveRequest({ status })) }),
+      relationship: relationship(),
       userId: "user-2",
       now: START.minus({ minutes: 1 }),
       isCancelled: false,
       ...overrides,
-    }).some;
+    });
+    return current.some ? current.val.kind : "none";
+  };
+  const asScheduler = { userId: "user-1", relationship: relationship({ viewer: COACH_VIEWER }) };
 
-  it("is the requester's pending request until the start", () => expect(isOwn()).toBe(true));
-
-  it.each<[string, Partial<OwnInput>]>([
-    ["at the start", { now: START }],
-    ["for the scheduler", { userId: "user-1" }],
-    ["for a cancelled session", { isCancelled: true }],
-    ["without a request", { session: createMockSession() }],
-    ["once declined", { session: asked(MoveRequestStatus.Declined) }],
-    ["once accepted", { session: asked(MoveRequestStatus.Accepted) }],
-    ["once withdrawn", { session: asked(MoveRequestStatus.Withdrawn) }],
-    ["once lapsed", { session: asked(MoveRequestStatus.Lapsed) }],
-  ])("is None %s", (_, overrides) => expect(isOwn(overrides)).toBe(false));
+  it.each([
+    [MoveRequestStatus.Pending, "waiting", "toReview"],
+    [MoveRequestStatus.Accepted, "accepted", "none"],
+    [MoveRequestStatus.Declined, "declined", "none"],
+    [MoveRequestStatus.Withdrawn, "none", "none"],
+    [MoveRequestStatus.Lapsed, "none", "none"],
+  ])("%s is %s for the requester and %s for the scheduler, until the start", (status, own, scheduler) => {
+    expect([kindFor(status), kindFor(status, asScheduler)]).toEqual([own, scheduler]);
+    for (const over of [{ now: START }, { isCancelled: true }]) {
+      expect([kindFor(status, over), kindFor(status, { ...asScheduler, ...over })]).toEqual(["none", "none"]);
+    }
+  });
 });

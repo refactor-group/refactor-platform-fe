@@ -194,6 +194,7 @@ export function createMockMoveRequest(overrides?: Partial<MoveRequest>): MoveReq
     requester_id: "user-2",
     requested_start: "2026-08-20T20:00:00",
     note: None,
+    answer_note: None,
     status: MoveRequestStatus.Pending,
     created_at: DateTime.fromISO("2026-08-17T15:00:00Z"),
     ...overrides,

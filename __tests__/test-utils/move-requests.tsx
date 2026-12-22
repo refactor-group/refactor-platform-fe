@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { fireEvent, screen } from "@testing-library/react";
 import { HttpResponse } from "msw";
 import { SWRConfig } from "swr";
-import { useSessionHeaderMenuRef } from "@/lib/contexts/session-header-menu-context";
+import { useSessionHeaderControls } from "@/lib/contexts/session-header-controls-context";
 
 export const SESSION_URL = "http://localhost:4000/coaching_sessions/session-1";
 
@@ -26,8 +26,13 @@ export function FreshCache({ children }: { children: ReactNode }) {
 
 /** Stands in for the session header's ⋯. */
 export function MoreButton() {
-  return <button ref={useSessionHeaderMenuRef()}>More</button>;
+  const { menu } = useSessionHeaderControls();
+  return <button ref={menu}>More</button>;
 }
+
+/** The header's mark, also while a dialog hides it. */
+export const mark = (state = "requested") =>
+  screen.queryByRole("button", { name: `New time ${state}`, hidden: true });
 
 // The request dialog's fields.
 export const pickDay = (name: string) =>

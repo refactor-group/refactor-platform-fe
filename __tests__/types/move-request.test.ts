@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { serializeCoachingSession, transformCoachingSession } from "@/types/coaching-session";
 import { EntityApiError } from "@/types/entity-api-error";
 import { MoveRequestFailure, MoveRequestStatus, moveRequestFailureOf, parseMoveRequest } from "@/types/move-request";
-import { None, Some } from "@/types/option";
+import { None, type Option, Some } from "@/types/option";
 import { createMockSession } from "../test-utils";
 
 const RAW = {
@@ -29,9 +29,12 @@ describe("parseMoveRequest", () => {
     expect(parsed.val.created_at.toMillis()).toBe(Date.parse(RAW.created_at));
   });
 
-  it("reads a null note as None", () => {
-    const parsed = parseMoveRequest({ ...RAW, note: null });
-    expect(parsed.some && parsed.val.note).toEqual(None);
+  it.each<[object, Option<string>]>([
+    [{ answer_note: "In transit then" }, Some("In transit then")],
+    [{ answer_note: null, note: null }, None],
+    [{}, None],
+  ])("reads the answer's note from %o", (wire, answer_note) => {
+    expect(parseMoveRequest({ ...RAW, ...wire })).toMatchObject(Some({ answer_note }));
   });
 
   it.each([

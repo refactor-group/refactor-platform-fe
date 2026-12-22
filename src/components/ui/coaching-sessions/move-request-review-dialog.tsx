@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import type { DateTime } from "ts-luxon";
 import { Button, type ButtonProps } from "@/components/ui/button";
@@ -8,9 +9,18 @@ import { Spinner } from "@/components/ui/spinner";
 import { focusContent, keepOpenForToasts } from "@/components/ui/step-dialog";
 import { cn } from "@/components/lib/utils";
 import { timeRange } from "@/lib/coaching-session-countdown";
-import { checkRequestedTime, MoveRequestAction, moveToLabel, type RequestedTimeInput } from "@/lib/move-request";
+import {
+  checkRequestedTime,
+  DECLINE_NOTE_LIMIT,
+  MoveRequestAction,
+  moveToLabel,
+  type RequestedTimeInput,
+  typedNote,
+} from "@/lib/move-request";
 import { weekdayDate } from "@/lib/session-window";
 import type { Option } from "@/types/option";
+import { MoveRequestNote } from "./move-request-note";
+import { MoveRequestNoteField } from "./move-request-note-field";
 
 interface MoveRequestReviewDialogProps extends RequestedTimeInput {
   open: boolean;
@@ -23,7 +33,7 @@ interface MoveRequestReviewDialogProps extends RequestedTimeInput {
   sending: Option<MoveRequestAction>;
   onMove: () => void;
   onPickAnother: () => void;
-  onDecline: () => void;
+  onDecline: (note: Option<string>) => void;
   onClose: () => void;
   onCloseAutoFocus: (event: Event) => void;
 }
@@ -44,6 +54,8 @@ export function MoveRequestReviewDialog({
   onCloseAutoFocus,
   ...requestedTime
 }: MoveRequestReviewDialogProps) {
+  const [declining, setDeclining] = useState(false);
+  const [message, setMessage] = useState("");
   const { minutes, now } = requestedTime;
   const requested = requestedTime.requested.setZone(zone);
   const check = checkRequestedTime({ ...requestedTime, requested });
@@ -61,7 +73,7 @@ export function MoveRequestReviewDialog({
         onCloseAutoFocus={onCloseAutoFocus}
         onInteractOutside={keepOpenForToasts}
         // Radix warns about a missing description unless this is cleared explicitly.
-        {...(passed && { "aria-describedby": undefined })}
+        {...((passed || declining) && { "aria-describedby": undefined })}
       >
         <DialogHeader className="min-w-0 px-4 sm:pl-0">
           <DialogTitle className="leading-snug [overflow-wrap:anywhere]">
@@ -75,33 +87,67 @@ export function MoveRequestReviewDialog({
           <TimeCard label="Current" start={current.setZone(zone)} minutes={minutes} />
           <TimeCard label="Requested" start={requested} minutes={minutes} requested />
         </dl>
-        <CheckLine busy={check.kind === "busy"} line={check.line} />
-        {note.some && (
-          <blockquote className="min-w-0 whitespace-pre-wrap rounded-input border px-3 py-2.5 text-sm text-ink-2 [overflow-wrap:anywhere]">
-            {note.val}
-          </blockquote>
+        {declining ? (
+          <>
+            <MoveRequestNoteField
+              label={`Message to ${requesterFirstName} (optional)`}
+              value={message}
+              maxLength={DECLINE_NOTE_LIMIT}
+              onChange={setMessage}
+              readOnly={sending.some}
+              autoFocus
+            />
+            <div className={ACTIONS}>
+              <AnswerButton
+                answer={MoveRequestAction.Decline}
+                sending={sending}
+                onClick={() => onDecline(typedNote(message))}
+              >
+                Decline request
+              </AnswerButton>
+              <Button
+                variant="tertiary"
+                className={ACTION}
+                disabled={sending.some}
+                onClick={() => setDeclining(false)}
+              >
+                Back
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            <CheckLine busy={check.kind === "busy"} line={check.line} />
+            {note.some && <MoveRequestNote note={note.val} />}
+            {!passed && (
+              <DialogDescription>Moves this session only and sends the new invite.</DialogDescription>
+            )}
+            <div className={ACTIONS}>
+              {!passed && (
+                <AnswerButton answer={MoveRequestAction.Accept} sending={sending} onClick={onMove}>
+                  {moveToLabel(requested, now)}
+                </AnswerButton>
+              )}
+              <Button variant="secondary" className={ACTION} disabled={sending.some} onClick={onPickAnother}>
+                Pick another time…
+              </Button>
+              <Button
+                variant="tertiary"
+                className={ACTION}
+                disabled={sending.some}
+                onClick={() => setDeclining(true)}
+              >
+                Decline
+              </Button>
+            </div>
+          </>
         )}
-        {!passed && (
-          <DialogDescription>Moves this session only and sends the new invite.</DialogDescription>
-        )}
-        <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          {!passed && (
-            <AnswerButton answer={MoveRequestAction.Accept} sending={sending} onClick={onMove}>
-              {moveToLabel(requested, now)}
-            </AnswerButton>
-          )}
-          <Button variant="secondary" className={ACTION} disabled={sending.some} onClick={onPickAnother}>
-            Pick another time…
-          </Button>
-          <AnswerButton answer={MoveRequestAction.Decline} sending={sending} variant="tertiary" onClick={onDecline}>
-            Decline
-          </AnswerButton>
-        </div>
       </DialogContent>
     </Dialog>
   );
 }
 
+const ACTIONS = "flex flex-col gap-2 sm:flex-row sm:flex-wrap";
 const ACTION = "min-h-11 modal:min-h-10";
 
 interface AnswerButtonProps extends ButtonProps {
