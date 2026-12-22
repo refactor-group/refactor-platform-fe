@@ -510,10 +510,16 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
 - **State label**: `font-medium tabular-nums`, `role="timer"`. Accent (`text-brand`) before
   and while live; live adds a 6px `bg-brand animate-live-pulse` dot; over time is
   `text-warning-text`; Ended, Held and Cancelled are `text-ink-2`.
-- **Request line** (`session-header-move-request.tsx`): takes the state label's place while a
-  request for a new time is open. `text-item text-ink-2 tabular-nums`, then a 28px button:
-  `tertiary` Withdraw for whoever asked, `secondary` Review for whoever schedules, each with a
-  44px tap area below `modal`. It wraps, and its middle dot shows only from `lg`.
+- **Request mark** (`session-header-request-mark.tsx`): a 28px `rounded-full` button between the
+  time and the (i). From `md` an icon and a label; below it the icon alone in a circle with a 44px
+  tap area. Beside a state label the text waits for `lg`. "New time requested" is `CalendarClock` on
+  `bg-brand-tint text-brand-strong`, for both people; the requester also sees the answer until they
+  choose OK: "New time accepted", `CalendarCheck` on `bg-positive-tint text-positive`, or "New time
+  declined", `CalendarX` on `bg-fill text-ink-2`.
+- **Request popover** (`session-header-own-request.tsx`): what the mark opens for the requester. A
+  `w-72` popover with one sentence, the message that came with a decline in a `rounded-input border`
+  box, then a `secondary` Change… or Request another time…, and a `tertiary` Withdraw or OK. For the
+  scheduler the mark opens Review.
 - **Request a new time** (`move-request-dialog.tsx`): a `Single` [stepped modal](#stepped-modal)
   with the current time in the rail, the month grid and the coach's unnamed busy times, a time
   field, a note, and a footer that holds a hint until the request can be sent.
@@ -522,9 +528,12 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
   `border-brand bg-brand-tint` with a `text-brand-strong` label. Under them, the calendar check
   in `text-muted-foreground`, or `text-warning-text` with a triangle for an overlap; the note in
   a `rounded-input border` box; then Move (`default`), Pick another time… (`secondary`) and
-  Decline (`tertiary`), full width below `sm`.
-- **Declined message**: a neutral [toast](#toasts) with a `CalendarClock` icon, no countdown and a
-  "Got it" action, in the `WrapBelow` layout, so a phone never cuts off the time.
+  Decline (`tertiary`), full width below `sm`. Decline swaps everything under the cards for an
+  optional message field, Decline request (`default`) and Back (`tertiary`).
+- **Request message** (`use-request-message.ts`): a neutral [toast](#toasts) with a `CalendarClock`
+  icon and no countdown, in the `WrapBelow` layout, so a phone never cuts off the time. Its action is
+  Review for the scheduler's new request, OK for the requester's answer. Once closed it stays away
+  for that browser tab; the mark stays.
 - **Time and (i)**: the time text, then an `InfoButton` at Label size with a `w-72` popover,
   "Session time": the info, the zone note, and the `TimezoneChip` at Inline size while away.
 - **Join**: a `Button` pill, 40px, 44px below `md`. `default` (Accent) to join;
@@ -535,7 +544,7 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
   `rounded-input px-2.5 text-item font-medium`, a 15px `text-ink-2` icon then the label. A
   `bg-hairline` separator sets off Stop recording and the destructive row, which is
   `text-destructive` with a `bg-destructive/10` focus.
-- **Phones**: below `md` the title, the meta line (pill and state, then time and (i)) and the
+- **Phones**: below `md` the title, the meta line (pill and state, then time, request mark and (i)) and the
   controls each take a row, the controls right-aligned. Below `modal` the profile summary,
   the ⋯ menu and the session time info open as [bottom sheets](#bottom-sheet); the menu's
   rows are 48px buttons, hover or focus `bg-well`, with the same icons, order and dividers.
