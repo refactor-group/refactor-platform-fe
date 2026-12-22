@@ -48,6 +48,7 @@ async function mockBackend(page: Page): Promise<Backend> {
   await page.route('**/coaching_sessions/nearest**', (route) =>
     route.fulfill(json(backend.deleted ? [] : [ENRICHED]))
   )
+  await page.route('**/coaching_sessions/*/transcriptions', (route) => route.fulfill(json(null)))
   await page.route('**/coaching_sessions/*/meeting_recording', (route) => {
     if (route.request().method() !== 'POST') return route.fulfill(json(null))
     backend.starts += 1
@@ -116,7 +117,10 @@ test.describe('Session header controls', () => {
     await page.context().route('https://meet.google.com/**', (route) =>
       route.fulfill({ status: 200, contentType: 'text/html', body: '<html></html>' })
     )
+    // Until the transcript read answers, Join asks before recording.
+    const transcriptRead = page.waitForResponse('**/coaching_sessions/*/transcriptions')
     await openSession(page)
+    await transcriptRead
 
     const popup = page.waitForEvent('popup')
     await page.getByRole('button', { name: 'Join on Google Meet' }).click()
