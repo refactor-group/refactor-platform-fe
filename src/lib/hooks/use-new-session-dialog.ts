@@ -102,6 +102,7 @@ export function useNewSessionDialog(
   const [initial] = useState(() => initialDraft(request, zone));
   const moving = request.kind === "move" ? Some(request.session) : None;
   const [personId, setPersonId] = useState<Option<Id>>(initial.person);
+  const [presetPending, setPresetPending] = useState(initial.person.some);
   const { currentOrganizationId } = useCurrentOrganization();
   const [chosenOrganizationId, setChosenOrganizationId] = useState<Option<Id>>(None);
   const { organizations } = useOrganizationList(useAuthStore((state) => state.userId));
@@ -266,8 +267,7 @@ export function useNewSessionDialog(
         })
       : None;
 
-  const selectPerson = (userId: Id) => {
-    setPersonId(Some(userId));
+  const prefillFor = (userId: Id) => {
     if (whenTouched || request.kind !== "schedule") return;
     const usual = usualOf(data, entryFor(data, Some(userId)));
     const when = prefillWhen({ requested: request.date, usual, busy, minutes, now });
@@ -275,6 +275,18 @@ export function useNewSessionDialog(
     setTime(when.time);
     if (when.day.some) setMonth(Some(when.day.val.startOf("month")));
   };
+
+  const selectPerson = (userId: Id) => {
+    setPresetPending(false);
+    setPersonId(Some(userId));
+    prefillFor(userId);
+  };
+
+  // A preset person gets the same prefill as a pick, once their usual slot can be read.
+  if (presetPending && personId.some && data.knownReady && data.availability.kind !== "loading") {
+    setPresetPending(false);
+    prefillFor(personId.val);
+  }
 
   return {
     title: moving.some ? moveTitle(following) : "New session",

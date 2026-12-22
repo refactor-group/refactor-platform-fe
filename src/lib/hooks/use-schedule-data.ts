@@ -42,6 +42,8 @@ export interface ScheduleData {
   people: PeopleState;
   /** Nearest and history reads together, for usual slots. */
   known: EnrichedCoachingSession[];
+  /** Whether `known` has been read, so a usual slot found now is final. */
+  knownReady: boolean;
   /** Sessions in the busy range, kept whole so an overlapped one can be moved. */
   busySource: EnrichedCoachingSession[];
   busy: BusySession[];
@@ -102,7 +104,7 @@ export function useScheduleData(range: BusyRange, organizationId: Id): ScheduleD
     [nearestReady, activity.sessions]
   );
 
-  const history = useEnrichedCoachingSessionsForUser(
+  const historyRead = useEnrichedCoachingSessionsForUser(
     userId,
     openedAt.minus({ weeks: HISTORY_WEEKS }),
     openedAt,
@@ -111,7 +113,8 @@ export function useScheduleData(range: BusyRange, organizationId: Id): ScheduleD
     undefined,
     undefined,
     timezone
-  ).enrichedSessions;
+  );
+  const history = historyRead.enrichedSessions;
 
   const month = (range.month.some ? range.month.val : range.selected.some ? range.selected.val : now).startOf(
     "month"
@@ -159,6 +162,7 @@ export function useScheduleData(range: BusyRange, organizationId: Id): ScheduleD
     month,
     people,
     known,
+    knownReady: nearestReady && !historyRead.isLoading,
     busySource,
     busy,
     availability,
