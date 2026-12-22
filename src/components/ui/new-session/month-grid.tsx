@@ -9,7 +9,7 @@ import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useHoverIntent } from "@/lib/hooks/use-hover-intent";
 import { type BusySession, busyOn } from "@/lib/scheduling";
-import { busyRange, sessionCount, shortDay } from "@/lib/scheduling-copy";
+import { busyCount, busyLabel, busyRange, shortDay } from "@/lib/scheduling-copy";
 import { formatWeekdayDate } from "@/lib/utils/date";
 import { type Option, None, Some } from "@/types/option";
 
@@ -73,7 +73,7 @@ function dayKey(day: GridDay): string {
 
 function dayLabel(day: GridDay): string {
   const label = formatWeekdayDate(day.date);
-  return day.sessions.length > 0 ? `${label}, ${sessionCount(day.sessions.length)}` : label;
+  return day.sessions.length > 0 ? `${label}, ${busyCount(day.sessions)}` : label;
 }
 
 interface MonthHeaderProps {
@@ -145,7 +145,7 @@ function DayTooltipContent({ day }: { day: GridDay }) {
         <p className="text-tiny opacity-70 tabular-nums">{shortDay(day.date)}</p>
         {day.sessions.map((session) => (
           <p key={session.id} className="flex justify-between gap-4 tabular-nums">
-            <span>{session.personName}</span>
+            <span>{busyLabel(session)}</span>
             <span>{busyRange(session)}</span>
           </p>
         ))}

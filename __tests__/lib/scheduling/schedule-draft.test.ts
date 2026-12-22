@@ -54,7 +54,7 @@ describe("busySessions", () => {
   it("names the other person and places the session in my zone", () => {
     const [busy] = busySessions([E_18], ME, ZONE);
     expect(busy.id).toBe("e-18");
-    expect(busy.personName).toBe("Ehab Badawi");
+    expect(busy.personName).toEqual(Some("Ehab Badawi"));
     expect(busy.start.toISO()).toBe(at("2026-08-18T14:30").toISO());
     expect(busy.end.toISO()).toBe(at("2026-08-18T15:20").toISO());
   });
@@ -67,7 +67,7 @@ describe("busySessions", () => {
       start: "2026-08-19T11:00",
       asCoachee: true,
     });
-    expect(busySessions([mine], ME, ZONE)[0].personName).toBe("Boss Person");
+    expect(busySessions([mine], ME, ZONE)[0].personName).toEqual(Some("Boss Person"));
   });
 });
 

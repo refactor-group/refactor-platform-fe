@@ -8,7 +8,7 @@ import type { Participants } from "@/types/participant";
 import { E_18, ME, P_18, RELATIONSHIPS, ZONE, at, session } from "./roster";
 
 const EHAB = { id: "ehab", first: "Ehab", last: "Badawi" };
-const priya: BusySession = { id: "p-18", personName: "Priya Raman", start: at("2026-08-18T16:30"), end: at("2026-08-18T17:20") };
+const priya: BusySession = { id: "p-18", personName: Some("Priya Raman"), start: at("2026-08-18T16:30"), end: at("2026-08-18T17:20") };
 const sameSlot = { start: Some(at("2026-08-18T14:30")), minutes: 50 };
 
 describe("movePerson", () => {

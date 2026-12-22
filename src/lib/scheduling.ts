@@ -6,7 +6,8 @@ import type { Frequency, RecurrenceEnd } from "@/types/recurrence";
 
 export interface BusySession {
   id: Id;
-  personName: string;
+  /** None when the viewer may only know the time is taken. */
+  personName: Option<string>;
   start: DateTime;
   end: DateTime;
 }

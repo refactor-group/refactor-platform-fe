@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import type { BusyClash, BusySession } from "@/lib/scheduling";
 import {
   busyHeader,
+  busyLabel,
   busyRange,
   insteadLabel,
   nothingElseLine,
@@ -57,7 +58,7 @@ function BusyList({ day, sessions }: { day: DateTime; sessions: BusySession[] })
             key={session.id}
             className="flex items-start justify-between gap-4 border-t border-hairline py-1.5"
           >
-            <span className="line-clamp-2 min-w-0 break-words text-foreground">{session.personName}</span>
+            <span className="line-clamp-2 min-w-0 break-words text-foreground">{busyLabel(session)}</span>
             <span className="shrink-0 whitespace-nowrap text-muted-foreground tabular-nums">{busyRange(session)}</span>
           </li>
         ))}

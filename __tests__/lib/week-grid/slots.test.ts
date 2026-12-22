@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import type { BusySession } from "@/lib/scheduling";
 import { daySlots, dropOutcome } from "@/lib/week-grid/slots";
+import { Some } from "@/types/option";
 
 const TZ = "America/Chicago";
 const at = (iso: string) => DateTime.fromISO(iso, { zone: TZ });
@@ -12,7 +13,7 @@ const TUESDAY = at("2026-08-18T00:00");
 
 const busy = (id: string, personName: string, start: string, minutes = 50): BusySession => ({
   id,
-  personName,
+  personName: Some(personName),
   start: at(start),
   end: at(start).plus({ minutes }),
 });
