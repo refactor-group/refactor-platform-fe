@@ -21,6 +21,7 @@ interface TranscriptToggleButtonProps {
   indicatorStatus?: IndicatorStatus;
   /** Additional tooltip context appended to the default "Show/Hide transcript" label. */
   indicatorTooltip?: string;
+  disabled?: boolean;
 }
 
 export function TranscriptToggleButton({
@@ -28,6 +29,7 @@ export function TranscriptToggleButton({
   onToggle,
   indicatorStatus = IndicatorStatus.None,
   indicatorTooltip,
+  disabled = false,
 }: TranscriptToggleButtonProps) {
   const baseLabel = isOpen ? "Hide transcript" : "Show transcript";
   const tooltipText = indicatorTooltip
@@ -43,6 +45,7 @@ export function TranscriptToggleButton({
             size="icon-sm"
             className={cn("relative", isOpen && "bg-brand-tint hover:bg-brand-tint")}
             onClick={onToggle}
+            disabled={disabled}
             aria-label={baseLabel}
             aria-pressed={isOpen}
           >

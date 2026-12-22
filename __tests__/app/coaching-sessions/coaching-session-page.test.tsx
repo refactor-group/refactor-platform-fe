@@ -40,14 +40,16 @@ vi.mock('@/lib/providers/auth-store-provider', () => ({
   AuthStoreProvider: ({ children }: { children: React.ReactNode }) => children,
 }))
 
-// Lightweight JoinMeetingButton stand-in: disabled placeholder when no meetingUrl,
-// enabled button when provided. Real component pulls in DropdownMenu/AlertDialog
-// internals not relevant to page-level layout/auto-sync tests.
+// Header control stand-ins: disabled until the page hands them the loaded session.
 vi.mock('@/components/ui/coaching-sessions/join-meeting-button', () => ({
-  JoinMeetingButton: ({ meetingUrl }: { meetingUrl?: string }) =>
-    meetingUrl
-      ? <button data-testid="join-meeting-button">Join Meeting</button>
-      : <button disabled data-testid="join-meeting-button">Join Meeting</button>,
+  JoinMeetingButton: ({ session }: { session: Option<unknown> }) => (
+    <button disabled={session.none} data-testid="join-meeting-button">Join</button>
+  ),
+}))
+vi.mock('@/components/ui/coaching-sessions/session-header-menu', () => ({
+  SessionHeaderMenu: ({ loaded }: { loaded: Option<unknown> }) => (
+    <button disabled={loaded.none} data-testid="session-header-menu">More for this session</button>
+  ),
 }))
 
 // Page-level toast hook is mounted but not under test here.
@@ -78,9 +80,6 @@ vi.mock('@/components/ui/coaching-session-selector', () => ({
   default: () => <div>Session Selector</div>
 }))
 
-vi.mock('@/components/ui/share-session-link', () => ({
-  default: () => <div>Share Link</div>
-}))
 
 vi.mock('@/components/ui/coaching-sessions/coaching-session-panel', () => ({
   CoachingSessionPanel: ({ afterSessionLock, noteSelection, onSectionChange, reviewSuggestions }: any) => (
@@ -402,12 +401,38 @@ describe('CoachingSessionsPage - Relationship Auto-Sync', () => {
 })
 
 /**
- * Test Suite: Join Meet Link visibility
+ * Test Suite: Header controls
  *
- * Purpose: Validates that the join meet button is shown to all users (coaches and coachees
- * alike) in two states: disabled when no meeting URL is set, and enabled when one is.
+ * Transcript, ⋯ and Join render disabled until the session and its relationship load.
  */
-describe('CoachingSessionsPage - Join meet link visibility', () => {
+describe('CoachingSessionsPage - header controls', () => {
+  const mockSession = createMockCoachingSession({ id: 'session-123', coaching_relationship_id: 'rel-123' })
+
+  const serveRelationship = (id: string | null) =>
+    vi.mocked(useCurrentCoachingRelationship).mockReturnValue({
+      currentCoachingRelationshipId: 'rel-123',
+      setCurrentCoachingRelationshipId: vi.fn(),
+      currentCoachingRelationship: id ? ({ id } as never) : null,
+      isLoading: false,
+      isError: false,
+      currentOrganizationId: 'org-123',
+      resetCoachingRelationshipState: vi.fn(),
+      refresh: vi.fn(),
+    })
+
+  const renderPage = () =>
+    render(
+      <TestProviders>
+        <CoachingSessionsPage />
+      </TestProviders>
+    )
+
+  const controls = () => [
+    screen.getByRole('button', { name: /transcript/i }),
+    screen.getByTestId('session-header-menu'),
+    screen.getByTestId('join-meeting-button'),
+  ]
+
   beforeEach(() => {
     vi.clearAllMocks()
     ;(useRouter as any).mockReturnValue({ push: vi.fn(), replace: vi.fn() })
@@ -415,21 +440,6 @@ describe('CoachingSessionsPage - Join meet link visibility', () => {
     ;(useSearchParams as any).mockReturnValue(new URLSearchParams())
     ;(usePathname as any).mockReturnValue('/coaching-sessions/session-123')
     mockRoleAsCoach()
-
-    vi.mocked(useCurrentCoachingRelationship).mockReturnValue({
-      currentCoachingRelationshipId: 'rel-123',
-      setCurrentCoachingRelationshipId: vi.fn(),
-      currentCoachingRelationship: null,
-      isLoading: false,
-      isError: false,
-      currentOrganizationId: 'org-123',
-      resetCoachingRelationshipState: vi.fn(),
-      refresh: vi.fn(),
-    })
-  })
-
-  it('shows a disabled join button when no meeting URL is set', () => {
-    const mockSession = createMockCoachingSession({ id: 'session-123' })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-123',
       currentCoachingSession: mockSession,
@@ -438,39 +448,34 @@ describe('CoachingSessionsPage - Join meet link visibility', () => {
       isLoading: false,
       refresh: vi.fn(),
     })
-
-    render(
-      <TestProviders>
-        <CoachingSessionsPage />
-      </TestProviders>
-    )
-
-    const button = screen.getByTestId('join-meeting-button')
-    expect(button).toBeDisabled()
   })
 
-  it('shows an enabled join button when a meeting URL is set', () => {
-    const mockSession = createMockCoachingSession({
-      id: 'session-123',
-      meeting_url: 'https://meet.google.com/abc-defg-hij',
-    })
-    vi.mocked(useCurrentCoachingSession).mockReturnValue({
-      currentCoachingSessionId: 'session-123',
-      currentCoachingSession: mockSession,
-      loadedCoachingSession: Some(mockSession),
-      isError: false,
-      isLoading: false,
-      refresh: vi.fn(),
-    })
+  it('orders transcript, ⋯, Join and enables them once the relationship loads', () => {
+    serveRelationship('rel-123')
+    renderPage()
 
-    render(
-      <TestProviders>
-        <CoachingSessionsPage />
-      </TestProviders>
-    )
+    const [transcript, menu, join] = controls()
+    expect(transcript.compareDocumentPosition(menu) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(menu.compareDocumentPosition(join) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    controls().forEach((control) => expect(control).toBeEnabled())
+  })
 
-    const button = screen.getByTestId('join-meeting-button')
-    expect(button).not.toBeDisabled()
+  it('disables them while the relationship loads', () => {
+    serveRelationship(null)
+    renderPage()
+    controls().forEach((control) => expect(control).toBeDisabled())
+  })
+
+  it("disables them while the relationship hook still serves another relationship", () => {
+    serveRelationship('rel-other')
+    renderPage()
+    controls().forEach((control) => expect(control).toBeDisabled())
+  })
+
+  it('no longer renders a share link', () => {
+    serveRelationship('rel-123')
+    renderPage()
+    expect(screen.queryByText(/share link/i)).not.toBeInTheDocument()
   })
 })
 

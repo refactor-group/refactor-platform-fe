@@ -17,6 +17,10 @@ import {
 import { TranscriptToggleButton } from "@/components/ui/coaching-sessions/transcript-toggle-button";
 import { JoinMeetingButton } from "@/components/ui/coaching-sessions/join-meeting-button";
 import {
+  SessionHeaderMenu,
+  type SessionHeaderMenuLoaded,
+} from "@/components/ui/coaching-sessions/session-header-menu";
+import {
   IndicatorStatus,
   deriveIndicatorStatus,
 } from "@/lib/utils/transcript-indicator-status";
@@ -33,15 +37,13 @@ import { CoachingSessionCancelledContext } from "@/lib/contexts/coaching-session
 import { CoachingSessionCountdownProvider } from "@/lib/contexts/coaching-session-countdown-context";
 import { useCancelledCoachingSession } from "@/lib/hooks/use-cancelled-coaching-session";
 
-import { useParams, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
 import { useCurrentRelationshipRole } from "@/lib/hooks/use-current-relationship-role";
 import { useSyncOrganizationFromSession } from "@/lib/hooks/use-sync-organization-from-session";
 import { useCoachingSessionLayout } from "@/lib/hooks/use-coaching-session-layout";
 import { useReplaceSearchParams } from "@/lib/hooks/use-replace-search-params";
-import ShareSessionLink from "@/components/ui/share-session-link";
-import { toast } from "@/lib/toast";
 import { ForbiddenError } from "@/components/ui/errors/forbidden-error";
 import { NotFoundError } from "@/components/ui/errors/not-found-error";
 import { isForbiddenError, isNotFoundError, type Id } from "@/types/general";
@@ -140,7 +142,6 @@ function computeGridColumns(
 }
 
 export default function CoachingSessionsPage() {
-  const params = useParams();
   const searchParams = useSearchParams();
   const replaceSearchParams = useReplaceSearchParams();
 
@@ -198,10 +199,11 @@ export default function CoachingSessionsPage() {
     refresh,
   } = useCurrentCoachingRelationship();
   // The relationship hook serves a default while its read is in flight.
-  const headerSession =
+  const header: Option<SessionHeaderMenuLoaded> =
     loadedCoachingSession.some &&
-    currentCoachingRelationship?.id === loadedCoachingSession.val.coaching_relationship_id
-      ? loadedCoachingSession
+    currentCoachingRelationship &&
+    currentCoachingRelationship.id === loadedCoachingSession.val.coaching_relationship_id
+      ? Some({ session: loadedCoachingSession.val, relationship: currentCoachingRelationship })
       : None;
 
   const { controlsRecording, relationship_role } = useCurrentRelationshipRole();
@@ -371,10 +373,6 @@ export default function CoachingSessionsPage() {
     );
   }
 
-  const handleShareError = (_error: Error) => {
-    toast.error("Couldn't copy the session link");
-  };
-
   const gridColumns = computeGridColumns(
     layout.focusedPanel,
     layout.isTranscriptOpen,
@@ -394,18 +392,19 @@ export default function CoachingSessionsPage() {
           callEndedAt={callEndedAt}
         >
           <div className="flex-col pl-4 md:flex">
-            <div className="flex flex-col items-start justify-between space-y-2 pt-5 pb-4 px-4 sm:flex-row sm:items-center sm:space-y-0 md:min-h-16">
+            <div className="flex flex-col gap-4 pt-5 pb-4 px-4 md:flex-row md:items-center md:justify-between md:min-h-16">
               <CoachingSessionTitle />
-              <div className="ml-auto flex items-center gap-3 sm:justify-end md:justify-start">
-                <JoinMeetingButton session={headerSession} controlsRecording={controlsRecording} />
+              <div className="flex min-h-11 items-center gap-2 self-end md:min-h-0 md:self-auto">
                 <TranscriptToggleButton
                   isOpen={layout.isTranscriptOpen}
                   onToggle={layout.toggleTranscript}
                   indicatorStatus={indicatorStatus}
+                  disabled={header.none}
                 />
-                <ShareSessionLink
-                  sessionId={params.id as string}
-                  onError={handleShareError}
+                <SessionHeaderMenu loaded={header} controlsRecording={controlsRecording} />
+                <JoinMeetingButton
+                  session={header.some ? Some(header.val.session) : None}
+                  controlsRecording={controlsRecording}
                 />
               </div>
             </div>
