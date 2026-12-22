@@ -324,13 +324,17 @@ describe("CoachingSessionTitle — state and time", () => {
     expect(screen.getByText("Today at 2:30 PM")).toBeInTheDocument();
   });
 
-  it("names the start on the line and the call's end in the info once held", () => {
+  it("names the start on the line and summarizes the session in the info once held", () => {
     show({ kind: "held", endedAt: at("2026-08-18T20:27:00") }, "2026-08-18T21:00:00");
     expect(screen.getByRole("timer")).toHaveTextContent("Ended");
     expect(screen.getByText("Today at 2:30 PM")).toBeInTheDocument();
     expect(screen.queryByText(/ to /)).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "About Session time" }));
-    expect(screen.getByText(/The call ended at 3:27 PM, 12 minutes over\./)).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "This session was held on Tuesday, Aug 18, 2:30 to 3:15 PM. It was set for 45 minutes and ended 12 minutes over."
+      )
+    ).toBeInTheDocument();
   });
 
   it("has no label and no middle dot long before the start", () => {
@@ -363,14 +367,20 @@ describe("CoachingSessionTitle — state and time", () => {
 });
 
 describe("CoachingSessionTitle — session time info", () => {
-  const INFO = "Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes. Times are shown in Chicago time.";
+  const INFO = "Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes.";
+  const ZONE_NOTE = "Times are shown in Chicago time.";
   const openInfo = () => fireEvent.click(screen.getByRole("button", { name: "About Session time" }));
 
   it("explains the session time on click", () => {
     render(<CoachingSessionTitle />);
     expect(screen.queryByText(INFO)).toBeNull();
     openInfo();
-    expect(screen.getByText(INFO)).toBeInTheDocument();
+    const info = screen.getByText(INFO);
+    const note = screen.getByText(ZONE_NOTE);
+    expect(info.tagName).toBe("P");
+    expect(note.tagName).toBe("P");
+    expect(note).not.toBe(info);
+    expect(info.compareDocumentPosition(note) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole("dialog")).toHaveClass("w-72");
   });
 

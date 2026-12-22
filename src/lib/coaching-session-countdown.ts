@@ -204,25 +204,34 @@ export interface SessionTimeInfoInput {
   now: DateTime;
   zone: string;
   callEndedAt: Option<DateTime>;
+  cancelled: boolean;
 }
 
-function callEndText(endedAt: DateTime, scheduledEnd: DateTime): string {
-  const over = Math.floor(minutesBetween(scheduledEnd, endedAt));
-  const at = `The call ended at ${timeOfDay(endedAt)}`;
-  return over > 0 ? `${at}, ${countOf(over, "minute")} over. ` : `${at}. `;
+/** "12 minutes over", "15 minutes early" or "on time", by whole minutes. */
+function endedHow(callEnd: DateTime, scheduledEnd: DateTime): string {
+  const over = Math.floor(minutesBetween(scheduledEnd, callEnd));
+  if (over > 0) return `${countOf(over, "minute")} over`;
+  const early = Math.floor(minutesBetween(callEnd, scheduledEnd));
+  return early > 0 ? `${countOf(early, "minute")} early` : "on time";
+}
+
+export function timesShownIn(zone: string): string {
+  return `Times are shown in ${zoneLabel(zone)}.`;
 }
 
 /**
- * "Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes. Times are shown in Chicago time.",
- * with "The call ended at 3:20 PM, 5 minutes over." before the zone once a call ended.
+ * "Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes."; once ended, "This session was held on
+ * Tuesday, Aug 18, 2:30 to 3:15 PM. It was set for 45 minutes and ended 5 minutes over."
  */
-export function sessionTimeInfo({ session, now, zone, callEndedAt }: SessionTimeInfoInput): Option<string> {
+export function sessionTimeInfo({ session, now, zone, callEndedAt, cancelled }: SessionTimeInfoInput): Option<string> {
   const sessionSpan = sessionWindow(session);
   if (sessionSpan.none) return None;
   const start = sessionSpan.val.start.setZone(zone);
   const end = sessionSpan.val.end.setZone(zone);
-  const day = `${start.toFormat("cccc")}, ${shortDateWithYear(start, now.setZone(zone))}`;
+  const when = `${start.toFormat("cccc")}, ${shortDateWithYear(start, now.setZone(zone))}, ${timeRange(start, end)}`;
   const length = countOf(session.duration_minutes, "minute");
-  const callEnd = callEndedAt.some ? callEndText(callEndedAt.val.setZone(zone), end) : "";
-  return Some(`${day}, ${timeRange(start, end)}, ${length}. ${callEnd}Times are shown in ${zoneLabel(zone)}.`);
+  if (cancelled || (callEndedAt.none && now < sessionSpan.val.end)) return Some(`${when}, ${length}.`);
+  const held = `This session was held on ${when}. It was set for ${length}`;
+  const how = callEndedAt.some ? ` and ended ${endedHow(callEndedAt.val, sessionSpan.val.end)}` : "";
+  return Some(`${held}${how}.`);
 }

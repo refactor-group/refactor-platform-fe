@@ -7,6 +7,7 @@ import {
   headerStateLabel,
   headerTimeText,
   sessionTimeInfo,
+  timesShownIn,
   callEndedAt,
   type CountdownState,
 } from "@/lib/coaching-session-countdown";
@@ -343,27 +344,27 @@ describe("header copy", () => {
   });
 
   describe("sessionTimeInfo", () => {
-    const info = (session = SESSION) => sessionTimeInfo({ session, now: NOON, zone: CHICAGO, callEndedAt: None });
+    const info = (session = SESSION) => sessionTimeInfo({ session, now: NOON, zone: CHICAGO, callEndedAt: None, cancelled: false });
 
-    it("spells out the day, range, length and zone", () => {
-      expect(info()).toEqual(Some("Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes. Times are shown in Chicago time."));
+    it("spells out the day, range and length", () => {
+      expect(info()).toEqual(Some("Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes."));
     });
 
     it("says 1 minute", () => {
       expect(info({ ...SESSION, duration_minutes: 1 })).toEqual(
-        Some("Tuesday, Aug 18, 2:30 to 2:31 PM, 1 minute. Times are shown in Chicago time.")
+        Some("Tuesday, Aug 18, 2:30 to 2:31 PM, 1 minute.")
       );
     });
 
     it("adds the year when it isn't this one", () => {
       expect(info({ ...SESSION, date: "2027-08-17T19:30:00" })).toEqual(
-        Some("Tuesday, Aug 17, 2027, 2:30 to 3:15 PM, 45 minutes. Times are shown in Chicago time.")
+        Some("Tuesday, Aug 17, 2027, 2:30 to 3:15 PM, 45 minutes.")
       );
     });
 
     it("keeps both meridiems when the range crosses noon", () => {
       expect(info({ date: "2026-08-18T16:30:00", duration_minutes: 45 })).toEqual(
-        Some("Tuesday, Aug 18, 11:30 AM to 12:15 PM, 45 minutes. Times are shown in Chicago time.")
+        Some("Tuesday, Aug 18, 11:30 AM to 12:15 PM, 45 minutes.")
       );
     });
 
@@ -427,25 +428,63 @@ describe("header copy for a past session", () => {
   it("dates the start while idle 6 days later", () => {
     expect(copy({ kind: "idle" }, "2026-08-24T17:00:00")).toEqual({ kind: "idle", label: ENDED, time: Some("Aug 18 at 2:00 PM") });
   });
+});
 
-  describe("the info", () => {
-    const info = (callEndedAt: Option<DateTime>) =>
-      sessionTimeInfo({ session: SHORT, now: at("2026-08-18T21:00:00"), zone: "America/Chicago", callEndedAt });
-    const withCall = (sentence: string) =>
-      Some(`Tuesday, Aug 18, 2:00 to 3:00 PM, 60 minutes. ${sentence}Times are shown in Chicago time.`);
+describe("sessionTimeInfo once ended", () => {
+  // 9:00 to 10:00 AM, Friday Dec 18 2026, in Chicago (15:00 to 16:00 UTC).
+  const DEC = { date: "2026-12-18T15:00:00", duration_minutes: 60 };
+  const AFTER = "2026-12-18T17:00:00";
+  const UNCHANGED = Some("Friday, Dec 18, 9:00 to 10:00 AM, 60 minutes.");
+  const info = (iso: string, callEnd: Option<DateTime> = None, cancelled = false, session = DEC) =>
+    sessionTimeInfo({ session, now: at(iso), zone: "America/Chicago", callEndedAt: callEnd, cancelled });
+  const endedAt = (iso: string) => Some(at(iso));
 
-    it.each([
-      ["early", "2026-08-18T19:20:00", "The call ended at 2:20 PM. "],
-      ["at the scheduled end", "2026-08-18T20:00:00", "The call ended at 3:00 PM. "],
-      ["under a minute over", "2026-08-18T20:00:59", "The call ended at 3:00 PM. "],
-      ["1 minute over", "2026-08-18T20:01:00", "The call ended at 3:01 PM, 1 minute over. "],
-      ["12 minutes over", "2026-08-18T20:12:00", "The call ended at 3:12 PM, 12 minutes over. "],
-    ])("says when the call ended, %s", (_, iso, sentence) => {
-      expect(info(Some(at(iso)))).toEqual(withCall(sentence));
-    });
+  it("is unchanged while upcoming", () => {
+    expect(info("2026-12-18T14:50:00")).toEqual(UNCHANGED);
+  });
 
-    it("is unchanged with no call", () => {
-      expect(info(None)).toEqual(withCall(""));
-    });
+  it("is unchanged while live with no call ended", () => {
+    expect(info("2026-12-18T15:30:00")).toEqual(UNCHANGED);
+  });
+
+  it("says it was held after the end with no call", () => {
+    expect(info(AFTER)).toEqual(
+      Some("This session was held on Friday, Dec 18, 9:00 to 10:00 AM. It was set for 60 minutes.")
+    );
+  });
+
+  it("says how the call ended", () => {
+    expect(info(AFTER, endedAt("2026-12-18T16:12:00"))).toEqual(
+      Some("This session was held on Friday, Dec 18, 9:00 to 10:00 AM. It was set for 60 minutes and ended 12 minutes over.")
+    );
+  });
+
+  it.each([
+    ["2026-12-18T16:01:00", "ended 1 minute over."],
+    ["2026-12-18T16:00:00", "ended on time."],
+    ["2026-12-18T16:00:59", "ended on time."],
+    ["2026-12-18T15:45:00", "ended 15 minutes early."],
+    ["2026-12-18T15:59:30", "ended on time."],
+  ])("reads a call ended at %s as %s", (iso, how) => {
+    const text = info(AFTER, endedAt(iso));
+    expect(text.some && text.val.endsWith(` and ${how}`)).toBe(true);
+  });
+
+  it("summarizes a call that ended early, before the scheduled end", () => {
+    const text = info("2026-12-18T15:50:00", endedAt("2026-12-18T15:45:00"));
+    expect(text.some && /^This session was held on .* ended 15 minutes early\.$/.test(text.val)).toBe(true);
+  });
+
+  it("is unchanged for a cancelled session after the end", () => {
+    expect(info(AFTER, endedAt("2026-12-18T16:12:00"), true)).toEqual(UNCHANGED);
+  });
+
+  it("says 1 minute for a 1-minute session", () => {
+    const text = info(AFTER, None, false, { ...DEC, duration_minutes: 1 });
+    expect(text.some && text.val.endsWith("It was set for 1 minute.")).toBe(true);
+  });
+
+  it("names the zone in its own note", () => {
+    expect(timesShownIn("America/Chicago")).toBe("Times are shown in Chicago time.");
   });
 });

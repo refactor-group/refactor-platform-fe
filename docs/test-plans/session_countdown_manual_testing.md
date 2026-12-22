@@ -37,7 +37,7 @@ Open S1's page as the coach about 20 minutes before it starts.
 
 **Pass:**
 - The line reads `<coachee pill> Today at <time> (i)`, with no state label and no `·`: for example `Today at 2:30 PM`. No zone abbreviation, and no zone chip on the line. A session tomorrow reads `Tomorrow at 2:30 PM`, a later one `Aug 20 at 2:30 PM`; the year follows the date only when it isn't this year.
-- The (i) opens **Session time**: the weekday, date, start to end, length, and "Times are shown in <city> time." The zone chip sits under that text only while you are away from your profile zone (Part 10).
+- The (i) opens **Session time**: the weekday, date, start to end and length, then "Times are shown in <city> time." on its own line. The zone chip sits under that only while you are away from your profile zone (Part 10).
 - The divider under the header is plain gray.
 
 ### Case 2.2: within 15 minutes
@@ -97,7 +97,7 @@ Start each case from S1's page in overtime (Case 4.1).
 
 ### Case 5.1: reload
 
-**Pass:** after the reload, the label reads `Ended` in the quiet gray, with no dot, then `·` and the start (`Today at <start>`), and the divider is plain gray. The (i) says nothing about the call ending.
+**Pass:** after the reload, the label reads `Ended` in the quiet gray, with no dot, then `·` and the start (`Today at <start>`), and the divider is plain gray. The (i) reads "This session was held on <weekday>, <date>, <start> to <end>. It was set for 10 minutes.", with nothing about how it ended.
 
 ### Case 5.2: going elsewhere in the app
 
@@ -130,7 +130,7 @@ To see why the bot left, open DevTools › Network and read `end_reason` in the 
 From Case 4.1, with the page open, have both participants leave the call.
 
 **Pass:**
-- Once the bot leaves (3 minutes after the last person), the label reads `Ended` in the quiet gray, with no dot, and the time reads `Today at <start>`. The (i) adds "The call ended at <time>, N minutes over.", with the minute the last person left, not counting the bot's wait.
+- Once the bot leaves (3 minutes after the last person), the label reads `Ended` in the quiet gray, with no dot, and the time reads `Today at <start>`. The (i) reads "This session was held on <weekday>, <date>, <start> to <end>. It was set for 10 minutes and ended N minutes over.", where N counts to the minute the last person left, not the bot's wait.
 - The divider keeps its full warning fill.
 - 30 minutes after the call ended, the label and the time stay as they were, and the divider turns plain gray.
 - `end_reason` is `everyone_left`.
@@ -140,7 +140,7 @@ From Case 4.1, with the page open, have both participants leave the call.
 Seed a 60-minute session that starts now. With the page open, join with transcription, then have both participants leave the call about 10 minutes in.
 
 **Pass:**
-- The label reads `Ended`, in the quiet gray, with no dot, and the time reads `Today at <start>`. The (i) adds "The call ended at <the minute the call ended>."
+- The label reads `Ended`, in the quiet gray, with no dot, and the time reads `Today at <start>`. The (i) reads "This session was held on … It was set for 60 minutes and ended N minutes early."
 - The divider keeps the fill it had when the call ended.
 - 30 minutes after the call ended, and after the scheduled end, the label and the time stay as they were.
 
@@ -148,7 +148,7 @@ Seed a 60-minute session that starts now. With the page open, join with transcri
 
 Reseed S1 and wait until it runs. Join with transcription, then the host chooses End call for everyone.
 
-**Pass:** within seconds, `Ended` with no dot, and the (i) says the call ended at the minute it ended. `end_reason` is `host_ended`.
+**Pass:** within seconds, `Ended` with no dot, and the (i) says how many minutes early it ended. `end_reason` is `host_ended`.
 
 ### Case 6.4: stopping the recording isn't ending the call (`stopped`)
 
@@ -192,7 +192,7 @@ Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4
 
 | Case | Simulator command | Pass |
 | --- | --- | --- |
-| 7.1 | `end <url> everyone_left` | `Ended`, no dot; the (i) says the call ended at `ended_at`, still after 30 minutes and after the scheduled end |
+| 7.1 | `end <url> everyone_left` | `Ended`, no dot; the (i) says how many minutes early it ended, counted to `ended_at`, still after 30 minutes and after the scheduled end |
 | 7.2 | `end <url> host_ended` | `Ended`, no dot |
 | 7.3 | `end <url> removed_by_host` | Countdown keeps running, with the dot |
 | 7.4 | `end <url> no_one_joined` | Countdown keeps running, with the dot |
@@ -209,7 +209,7 @@ Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4
 
 Seed a 10-minute session that starts now and keep its page open past the end, as in Case 4.1. Four or more minutes past the end, run 7.1's steps; the backend dates `everyone_left` back by the bot's 3-minute wait, so an earlier run has no "over" in the (i). Then repeat with a fresh session for 7.2, which isn't dated back.
 
-**Pass:** `Ended` with no dot, the (i) reads "The call ended at <time>, N minutes over.", and the divider is full and warning-colored. For `everyone_left`, the time is when the last person left: the bot's wait isn't counted.
+**Pass:** `Ended` with no dot, the (i) reads "… It was set for 10 minutes and ended N minutes over.", and the divider is full and warning-colored. For `everyone_left`, the time is when the last person left: the bot's wait isn't counted.
 
 ## 8. Two participants
 

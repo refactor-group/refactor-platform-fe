@@ -92,7 +92,7 @@ async function openSessionAt(page: Page, time: string) {
 
 const timeText = (page: Page, text: string): Locator => page.getByText(text, { exact: true })
 
-async function expectCallEnd(page: Page, sentence: string) {
+async function expectSummary(page: Page, sentence: string) {
   await page.getByRole('button', { name: 'About Session time' }).click()
   await expect(page.getByRole('dialog').filter({ hasText: 'Times are shown in' })).toContainText(sentence)
   await page.keyboard.press('Escape')
@@ -162,7 +162,7 @@ test.describe('Coaching session countdown', () => {
     await expect(fill(page)).toHaveCount(0)
   })
 
-  test('freezes the overtime when everyone leaves the call, then keeps the call end in the info', async ({
+  test('freezes the overtime when everyone leaves the call, then summarizes it in the info', async ({
     page,
   }) => {
     await mockBackend(page)
@@ -184,7 +184,10 @@ test.describe('Coaching session countdown', () => {
     await expect(timer(page)).toHaveText('Ended')
     await expect(timeText(page, START_TEXT)).toBeVisible()
     await expect(fill(page)).toHaveCount(0)
-    await expectCallEnd(page, 'The call ended at 10:12 AM, 12 minutes over.')
+    await expectSummary(
+      page,
+      'This session was held on Thursday, Dec 3, 9:00 to 10:00 AM. It was set for 60 minutes and ended 12 minutes over.'
+    )
   })
 
   test('freezes the countdown when the call ends early', async ({ page }) => {
@@ -195,7 +198,7 @@ test.describe('Coaching session countdown', () => {
     await expect(timer(page)).toHaveText('Ended')
     await expect(timer(page)).toHaveClass(/\btext-ink-2\b/)
     await expect(timeText(page, START_TEXT)).toBeVisible()
-    await expectCallEnd(page, 'The call ended at 9:20 AM.')
+    await expectSummary(page, 'It was set for 60 minutes and ended 40 minutes early.')
     await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
     expect(parseFloat(await inlineWidth(fill(page)))).toBeCloseTo(100 / 3, 1)
   })

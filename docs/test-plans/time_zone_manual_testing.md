@@ -220,7 +220,7 @@ Browser zone **America/Chicago**. Open the Morning session as the coach, then it
 
 **Pass:**
 - No chip on the line, and no "CDT" or "CST" anywhere on it.
-- **Session time** reads the weekday, date, start to end and length, then "Times are shown in Chicago time." There is no chip under it.
+- **Session time** reads the weekday, date, start to end and length, then, on its own line, "Times are shown in Chicago time." There is no chip under it.
 
 ### Case 12.2: zones differing
 

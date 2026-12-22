@@ -4,6 +4,7 @@ import {
   headerStateLabel,
   headerTimeText,
   sessionTimeInfo,
+  timesShownIn,
   type CountdownState,
 } from "@/lib/coaching-session-countdown";
 import type { CoachingSession } from "@/types/coaching-session";
@@ -36,7 +37,7 @@ export function SessionHeaderMetaLine({
 }: SessionHeaderMetaLineProps) {
   const label = headerStateLabel({ session, state, now, cancelled });
   const time = headerTimeText({ session, state, now, zone, cancelled });
-  const info = sessionTimeInfo({ session, now, zone, callEndedAt: callEndedAt(state) });
+  const info = sessionTimeInfo({ session, now, zone, callEndedAt: callEndedAt(state), cancelled });
 
   return (
     <div className={LINE}>
@@ -53,7 +54,7 @@ export function SessionHeaderMetaLine({
       </div>
       <div className="flex min-h-5 shrink-0 items-center gap-2">
         {time.some && <span className="whitespace-nowrap tabular-nums">{time.val}</span>}
-        {info.some && <SessionHeaderTimeInfo info={info.val} />}
+        {info.some && <SessionHeaderTimeInfo info={info.val} zoneNote={timesShownIn(zone)} />}
       </div>
     </div>
   );
