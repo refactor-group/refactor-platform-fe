@@ -414,9 +414,10 @@ As E, ask to move R3 again, and stay on R3. As C, open `Review` and choose `Decl
 Look at E's window after case 14.11.
 
 **Pass:**
-- One message reads `<C's first name> declined your request to move this session to <day> at <time>.` It stays until closed.
+- One message reads `<C's first name> declined your request to move this session to <day> at <time>.` A `Got it` button sits beside it. It stays until closed.
 - Go to the dashboard: it goes. Open R3 again: it returns, once.
-- Click it to close it, then leave and return, and reload: it doesn't come back.
+- Choose `Got it`, then leave and return, and reload: it doesn't come back.
+- Decline three more requests, closing the message by clicking it, swiping it and pressing Escape: each sends one `/seen` request and doesn't come back.
 - Have C decline another request, and this time send a new request with the message up: the message goes.
 
 ### Case 14.13: the dashboard mark
@@ -431,4 +432,4 @@ As E, ask to move R1 and R3. Open the dashboard as C and as E, on their week.
 ### Case 14.14: phone and Dark
 Repeat 14.1, 14.6, 14.7, 14.12 and 14.13 at 360×740, in Light and in Dark.
 
-**Pass:** no horizontal scroll; the request line wraps with its button below it; Review's buttons are full width and 44px tall; the declined message wraps to two lines at most.
+**Pass:** no horizontal scroll; the request line wraps with its button below it; Review's buttons are full width and 44px tall; the whole declined message shows, with `Got it` on its own row below it.

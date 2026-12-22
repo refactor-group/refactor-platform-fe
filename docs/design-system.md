@@ -523,7 +523,8 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
   in `text-muted-foreground`, or `text-warning-text` with a triangle for an overlap; the note in
   a `rounded-input border` box; then Move (`default`), Pick another time… (`secondary`) and
   Decline (`tertiary`), full width below `sm`.
-- **Declined message**: a neutral [toast](#toasts) with no countdown, up until it's closed.
+- **Declined message**: a neutral [toast](#toasts) with no countdown and a "Got it" action, in the
+  `WrapBelow` layout, so a phone never cuts off the time.
 - **Time and (i)**: the time text, then an `InfoButton` at Label size with a `w-72` popover,
   "Session time": the info, the zone note, and the `TimezoneChip` at Inline size while away.
 - **Join**: a `Button` pill, 40px, 44px below `md`. `default` (Accent) to join;

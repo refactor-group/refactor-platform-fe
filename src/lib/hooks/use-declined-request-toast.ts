@@ -9,7 +9,7 @@ import { declinedMessage, ownDeclinedRequest } from "@/lib/move-request";
 import { otherParticipantOf } from "@/lib/participants";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { sessionStartIn } from "@/lib/session-window";
-import { toast } from "@/lib/toast";
+import { toast, ToastActionsLayout } from "@/lib/toast";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import type { CoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
@@ -49,7 +49,15 @@ export function useDeclinedRequestToast(loaded: Option<DeclinedRequestInput>, is
     shown.current.add(request.id);
     const coach = otherParticipantOf(loaded.val.relationship, userId);
     const message = declinedMessage(coach.first_name, sessionStartIn(request.requested_start, zone));
-    return Some(toast(message, { duration: Infinity, onDismiss: () => markSeen(request) }));
+    return Some(
+      toast(message, {
+        duration: Infinity,
+        actionsLayout: ToastActionsLayout.WrapBelow,
+        // The toast closes itself after its action, which runs onDismiss.
+        action: { label: "Got it", onClick: () => {} },
+        onDismiss: () => markSeen(request),
+      })
+    );
   });
 
   useEffect(() => {

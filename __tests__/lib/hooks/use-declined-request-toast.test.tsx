@@ -1,10 +1,12 @@
 import { StrictMode, type ReactNode } from "react";
-import { act, render, renderHook, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { SWRConfig } from "swr";
+import { Toaster } from "@/components/ui/sonner";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
 import { useDeclinedRequestToast } from "@/lib/hooks/use-declined-request-toast";
+import { ToastActionsLayout } from "@/lib/toast";
 import { server } from "@/test-utils/msw-server";
 import { type MoveRequest, MoveRequestStatus } from "@/types/move-request";
 import { type Option, None, Some } from "@/types/option";
@@ -18,7 +20,10 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (select: (s: unknown) => unknown) => select({ userId: h.userId }),
 }));
 vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => "America/Chicago" }));
-vi.mock("@/lib/toast", () => ({ toast: Object.assign(h.toast, { dismiss: h.dismiss }) }));
+vi.mock("@/lib/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/toast")>()),
+  toast: Object.assign(h.toast, { dismiss: h.dismiss }),
+}));
 
 const SESSION_URL = "http://localhost:4000/coaching_sessions/session-1";
 const MESSAGE = "Jim declined your request to move this session to Thu, Aug 20 at 3:00 PM.";
@@ -56,7 +61,7 @@ const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 20))
 const closeToast = () => act(async () => h.toast.mock.calls[0][1].onDismiss());
 
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   h.userId = "user-2";
   h.toast.mockReturnValue("toast-1");
@@ -71,7 +76,17 @@ describe("useDeclinedRequestToast", () => {
     // A refetch hands back an equal request in a new object.
     rerender({ request: Some({ ...DECLINED }) });
     await settle();
-    expect(h.toast.mock.calls).toEqual([[MESSAGE, { duration: Infinity, onDismiss: expect.any(Function) }]]);
+    expect(h.toast.mock.calls).toEqual([
+      [
+        MESSAGE,
+        {
+          duration: Infinity,
+          actionsLayout: ToastActionsLayout.WrapBelow,
+          action: { label: "Got it", onClick: expect.any(Function) },
+          onDismiss: expect.any(Function),
+        },
+      ],
+    ]);
     expect(h.dismiss).not.toHaveBeenCalled();
     expect(seen).toEqual([]);
   });
@@ -130,6 +145,36 @@ describe("useDeclinedRequestToast", () => {
       expect(vi.mocked(console.error).mock.calls).toEqual([["Failed to mark a declined request seen:", "other"]])
     );
     expect(h.toast).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("closing the message", () => {
+  // jsdom has no PointerEvent, so fireEvent.pointer* would drop clientX.
+  const pointer = (target: HTMLElement, type: string, clientX: number) =>
+    fireEvent(target, new MouseEvent(type, { bubbles: true, clientX, clientY: 100 }));
+  const swipe = (target: HTMLElement) => {
+    pointer(target, "pointerdown", 100);
+    pointer(target, "pointermove", 250);
+    pointer(target, "pointerup", 250);
+  };
+
+  it.each<[string, () => void]>([
+    ["Got it", () => fireEvent.click(screen.getByRole("button", { name: "Got it" }))],
+    ["a click", () => fireEvent.click(screen.getByText(MESSAGE))],
+    ["a swipe", () => swipe(screen.getByText(MESSAGE))],
+    ["Escape", () => fireEvent.keyDown(window, { key: "Escape" })],
+  ])("with %s marks the request seen once", async (_, close) => {
+    const { toast } = await vi.importActual<typeof import("@/lib/toast")>("@/lib/toast");
+    h.toast.mockImplementation(toast);
+    h.dismiss.mockImplementation(toast.dismiss);
+    render(<Toaster theme="light" />);
+    const { unmount } = visit();
+    await screen.findByText(MESSAGE);
+    close();
+    await waitFor(() => expect(screen.queryByText(MESSAGE)).not.toBeInTheDocument());
+    unmount();
+    await settle();
+    expect(seen).toEqual(["mr-1"]);
   });
 });
 
