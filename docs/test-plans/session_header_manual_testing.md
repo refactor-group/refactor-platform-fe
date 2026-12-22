@@ -425,7 +425,7 @@ As E, ask to move R3 again, and stay on R3. As C, open Review and choose `Declin
 Look at E's window after declining with a message in case 14.11.
 
 **Pass:**
-- A gray `New time declined` mark, and a message that stays: `<C's first name> declined your request to move this session to <day> at <time>.` with `OK`.
+- A gray `New time declined` mark, and a message that stays: `<C's first name> declined your request to move this session to <day> at <time>.` with `OK`, and C's message in quotes on the line below.
 - The mark's popover says the same, then C's message as plain text (a link in it isn't clickable), then `Request another time…` and `OK`.
 - Close the message by clicking it, swiping it or pressing Escape: the mark stays, no `/seen` request is sent, and the message doesn't return in this tab.
 - `OK` in the message or the popover sends one `/seen` request and clears both. They don't return after a reload.

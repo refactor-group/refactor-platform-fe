@@ -14,6 +14,13 @@ interface RequestMessageInput {
   action: { label: string; onClick: () => void };
 }
 
+/** The answer's message goes on a line of its own; its own line breaks would make the toast too tall. */
+function messageText(current: HeaderRequest, zone: string): string {
+  const { answer_note: note } = current.request;
+  const text = headerRequestText(current, zone);
+  return note.some ? `${text}\n"${note.val.replace(/\s+/g, " ")}"` : text;
+}
+
 const closedKey = (request: string) => `move-request-message-closed:${request}`;
 
 /** Says what the header's mark is about until it's closed, once per browser tab. Returns what closes it. */
@@ -30,7 +37,7 @@ export function useRequestMessage({ request, zone, action }: RequestMessageInput
   const show = useEffectEvent(() => {
     if (request.none || sessionStorage.getItem(closedKey(key))) return;
     toastId.current = Some(
-      toast(headerRequestText(request.val, zone), {
+      toast(messageText(request.val, zone), {
         icon: CalendarClock,
         duration: Infinity,
         actionsLayout: ToastActionsLayout.WrapBelow,

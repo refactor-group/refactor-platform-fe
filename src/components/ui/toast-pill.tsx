@@ -309,7 +309,7 @@ export function ToastPill({
     >
       <span className="flex min-w-0 items-center gap-2.5">
         {icon.some ? <icon.val className="h-4 w-4 shrink-0" aria-hidden /> : <LeadingIcon kind={kind} />}
-        <span className={cn("min-w-0", !wrap && "line-clamp-2")}>{message}</span>
+        <span className={cn("min-w-0", wrap ? "whitespace-pre-line [overflow-wrap:anywhere]" : "line-clamp-2")}>{message}</span>
       </span>
       {(action.some || cancel.some) && (
         // Indented under the message once on a row of its own, which is always on a phone.

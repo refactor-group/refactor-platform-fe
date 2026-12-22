@@ -298,6 +298,9 @@ it("shows the coach's message with a decline as literal text", async () => {
   const note = "<b>In transit</b> then\nhttps://example.com/x";
   request = { ...REQUEST, status: "declined", answer_note: note };
   await visit("user-2");
+  expect(screen.getByText(/declined your request/, { selector: "span" }).textContent).toBe(
+    'Jim declined your request to move this session to Thu, Aug 20 at 3:00\u00a0PM.\n"<b>In transit</b> then https://example.com/x"'
+  );
   await userEvent.click(mark("declined")!);
   const box = screen.getByRole("blockquote");
   expect(box.textContent).toBe(note);
