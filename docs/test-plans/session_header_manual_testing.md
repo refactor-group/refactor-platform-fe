@@ -338,7 +338,7 @@ Repeat 2.1, 5.1, 5.7, 7.1, 10.2, 12.2 and 12.3 in Dark.
    | **R2** | Inside 24 hours, still ahead | Case 14.4 |
    | **R3** | At least 3 days away, no topics | Cases 14.9 to 14.12 |
 
-4. One session between C and someone other than E, on a day after R1 (**B1**), for the busy times and the overlap.
+4. Two sessions between C and someone other than E, on days after R1: **B1**, for the busy times and the overlap, and **B2**, from 11:30 PM to 12:30 AM in E's zone.
 
 ### Case 14.1: ask
 As E, open R1, then ⋯ › `Request a new time…`. Pick a free day and time, type a note, and choose `Send request`.
@@ -346,6 +346,7 @@ As E, open R1, then ⋯ › `Request a new time…`. Pick a free day and time, t
 **Pass:**
 - The dialog names R1's current time and length. Until a day and time are picked, a hint shows instead of the button.
 - A toast reads `Request sent`; the dialog closes and focus returns to ⋯.
+- Throttle the network to Slow 4G and send another request: while it's sending, the close button, Escape and a click outside do nothing.
 - The line under the title reads `You asked to move this to <day> at <time>` with `Withdraw`, in place of any state label. R1's own time still shows after it.
 - In C's window, with R1 open, the line reads `<E's first name> asked to move this to <day> at <time>` with `Review`, without a reload.
 
@@ -365,10 +366,11 @@ As E, open R2, then ⋯.
 **Pass:** `Request a new time…` is faint and does nothing. Its (i) says it is available until 24 hours before the session starts, and when this session starts.
 
 ### Case 14.5: busy times and unknown days
-As E, open the dialog on R1. Pick B1's day, then B1's time, then a day with nothing booked, then a day more than 90 days ahead.
+As E, open the dialog on R1. Pick B1's day, then B1's time, then each of B2's two days, then a day with nothing booked, then a day more than 90 days ahead.
 
 **Pass:**
 - B1's day has a dot, and lists the time C is busy with no name or title. At B1's time: `<C's first name> is busy then.` The request can still be sent.
+- Both of B2's days have a dot and list `11:30 PM–12:30 AM`.
 - The free day reads `Nothing booked for <C's first name> on <day>.`
 - The far day reads `<C's first name>'s busy times aren't known this far ahead.`, never that C is free.
 
@@ -414,7 +416,7 @@ As E, ask to move R3 again, and stay on R3. As C, open `Review` and choose `Decl
 Look at E's window after case 14.11.
 
 **Pass:**
-- One message reads `<C's first name> declined your request to move this session to <day> at <time>.` A `Got it` button sits beside it. It stays until closed.
+- One message reads `<C's first name> declined your request to move this session to <day> at <time>.` A calendar icon leads it, and a `Got it` button sits beside it. It stays until closed.
 - Go to the dashboard: it goes. Open R3 again: it returns, once.
 - Choose `Got it`, then leave and return, and reload: it doesn't come back.
 - Decline three more requests, closing the message by clicking it, swiping it and pressing Escape: each sends one `/seen` request and doesn't come back.
@@ -426,10 +428,23 @@ As E, ask to move R1 and R3. Open the dashboard as C and as E, on their week.
 **Pass:**
 - Both people's cards read `Requested · 3 topics` (R1) and `Requested · No topics yet` (R3), `Requested` in the accent color and the rest as before.
 - A screen reader hears `new time requested` at the end of each card's name.
-- As C, drag R1 to another free day: its card reads `Moved`, not `Requested`.
+- As C, drag R1 to another free day: its card reads `Moved`, not `Requested`, at any point.
+- As E, ask to move R1 again while C stays on the dashboard: C's card reads `Requested · 3 topics` again.
+- As C, drag R1 once more and choose `Undo`: it returns to its day, with neither `Moved` nor `Requested`.
 - With C's `reschedule_notice_hours` at 0, ask to move a session that starts within the hour: its card reads `Requested · in N min · …`, and `Requested` goes once the session starts.
 
 ### Case 14.14: phone and Dark
 Repeat 14.1, 14.6, 14.7, 14.12 and 14.13 at 360×740, in Light and in Dark.
 
-**Pass:** no horizontal scroll; the request line wraps with its button below it; Review's buttons are full width and 44px tall; the whole declined message shows, with `Got it` on its own row below it.
+**Pass:** no horizontal scroll; the request line wraps with its button below it; Review's buttons are full width and 44px tall; the whole declined message shows, with `Got it` on its own row below it, lined up with the text.
+
+### Case 14.15: come back to a session
+Do each of these without reloading. To leave, go to the dashboard.
+
+1. With E's request open, E opens R1 and leaves, C declines it, and E opens R1 again.
+2. With E's request open, E opens R1 and leaves, C moves the session, and E opens R1 again.
+3. With no request open, C opens R1 and leaves, E asks to move it, and C opens R1 again.
+
+**Pass:**
+- The title shows at once, with no empty header. Within a moment the header is up to date: the declined message with no `Withdraw` line; the new time with no request line; the line with `Review`.
+- Start editing the title right after returning: what's typed stays, and the notes don't reload.
