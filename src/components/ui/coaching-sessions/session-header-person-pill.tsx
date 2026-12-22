@@ -1,17 +1,33 @@
+import type { ComponentPropsWithRef } from "react";
+import { cn } from "@/components/lib/utils";
 import { PersonAvatar } from "@/components/ui/avatar";
 import { participantName } from "@/lib/participants";
 import { initialsOf } from "@/lib/people";
 import type { Participant } from "@/types/participant";
 
-interface SessionHeaderPersonPillProps {
+interface SessionHeaderPersonPillProps extends ComponentPropsWithRef<"button"> {
   participant: Participant;
   /** They have this session page open. */
   present: boolean;
 }
 
-export function SessionHeaderPersonPill({ participant, present }: SessionHeaderPersonPillProps) {
+/** Opens the profile summary; Radix's trigger passes its props and ref through. */
+export function SessionHeaderPersonPill({
+  participant,
+  present,
+  className,
+  ...props
+}: SessionHeaderPersonPillProps) {
   return (
-    <span className="inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full bg-fill pl-1 pr-2.5">
+    <button
+      type="button"
+      aria-haspopup="dialog"
+      className={cn(
+        "group inline-flex h-7 min-w-0 items-center gap-1.5 rounded-full bg-fill pl-1 pr-2.5 ring-offset-background transition-colors duration-150 hover:bg-fill-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 data-[state=open]:bg-brand-tint",
+        className
+      )}
+      {...props}
+    >
       <span className="relative shrink-0">
         <PersonAvatar
           userId={participant.id}
@@ -26,10 +42,10 @@ export function SessionHeaderPersonPill({ participant, present }: SessionHeaderP
           />
         )}
       </span>
-      <span className="truncate text-item font-medium text-foreground">
+      <span className="truncate text-item font-medium text-foreground group-data-[state=open]:text-brand-strong">
         {participantName(participant)}
         {present && <span className="sr-only">, here now</span>}
       </span>
-    </span>
+    </button>
   );
 }

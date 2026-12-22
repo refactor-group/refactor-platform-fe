@@ -7,8 +7,9 @@ import {
   type CountdownState,
 } from "@/lib/coaching-session-countdown";
 import type { CoachingSession } from "@/types/coaching-session";
+import type { Id } from "@/types/general";
 import type { Participant } from "@/types/participant";
-import { SessionHeaderPersonPill } from "./session-header-person-pill";
+import { SessionHeaderProfileSummary } from "./session-header-profile-summary";
 import { SessionHeaderState } from "./session-header-state";
 import { SessionHeaderTimeInfo } from "./session-header-time-info";
 
@@ -23,6 +24,8 @@ interface SessionHeaderMetaLineProps {
   now: DateTime;
   zone: string;
   cancelled: boolean;
+  organizationId: Id;
+  relationshipId: Id;
 }
 
 export function SessionHeaderMetaLine({
@@ -33,6 +36,8 @@ export function SessionHeaderMetaLine({
   now,
   zone,
   cancelled,
+  organizationId,
+  relationshipId,
 }: SessionHeaderMetaLineProps) {
   const label = headerStateLabel({ session, state, now, cancelled });
   const time = headerTimeText({ session, state, now, zone, cancelled });
@@ -41,7 +46,13 @@ export function SessionHeaderMetaLine({
   return (
     <div className={LINE}>
       <div className="flex min-w-0 max-w-full items-center gap-2">
-        <SessionHeaderPersonPill participant={other} present={otherPresent} />
+        <SessionHeaderProfileSummary
+          participant={other}
+          present={otherPresent}
+          now={now}
+          organizationId={organizationId}
+          relationshipId={relationshipId}
+        />
         {label.some && (
           <>
             <SessionHeaderState label={label.val} />
