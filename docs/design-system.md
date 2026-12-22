@@ -319,6 +319,9 @@ ring `ring-2 ring-ring ring-offset-2`, disabled `opacity-50`.
 | `icon` / `icon-sm` / `icon-md` / `icon-lg` | 40 / 36 / 44 / 48 circle | `icon-lg` icon 18px |
 | `icon-menu` | 28 circle, 14px icon | With `ghost`: `hover:bg-fill`, disabled `text-disabled-icon` |
 
+A dialog's or popover's buttons sit on the right (`DialogFooter`, `AlertDialogFooter`, or
+`justify-end gap-2`), the main one last. On phones a dialog stacks them with the main one on top.
+
 The "Schedule session" button (`dashboard/week-grid/week-panel-header.tsx`) overrides its
 fill to `bg-brand`, so in dark mode it is `#7b7ff0` rather than the `primary` `#5b5fe8`.
 
@@ -519,7 +522,8 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
   `CalendarArrowUp`, on the same gray.
 - **Request popover** (`session-header-own-request.tsx`): what the mark opens for the requester. A
   `w-72` popover with one sentence, the message that came with a decline in a `rounded-input border`
-  box, then a `secondary` Change… or Request another time…, and a `tertiary` Withdraw or OK. For the
+  box, then, on the right, `tertiary` Withdraw and
+  `secondary` Change…, or `tertiary` Request another time… and `secondary` OK. For the
   scheduler the mark opens Review.
 - **Request a new time** (`move-request-dialog.tsx`): a `Single` [stepped modal](#stepped-modal)
   with the current time in the rail, the month grid and the coach's unnamed busy times, a time
@@ -528,9 +532,9 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
   `rounded-xl border px-3.5 py-3` cards, side by side from `sm`; Requested is
   `border-brand bg-brand-tint` with a `text-brand-strong` label. Under them, the calendar check
   in `text-muted-foreground`, or `text-warning-text` with a triangle for an overlap; the note in
-  a `rounded-input border` box; then Move (`default`), Pick another time… (`secondary`) and
-  Decline… (`tertiary`), full width below `sm`. Decline… swaps everything under the cards for an
-  optional message field, Decline request (`default`) and Back (`tertiary`).
+  a `rounded-input border` box; then a `DialogFooter` with Decline… (`tertiary`), Pick
+  another time… (`secondary`) and Move (`default`), full width below `sm`, Move on top. Decline… swaps everything under the cards for an
+  optional message field, Back (`tertiary`) and Decline request (`default`).
 - **Request message** (`use-request-message.ts`): a neutral [toast](#toasts) with a `CalendarClock`
   icon and no countdown, in the `WrapBelow` layout, so a phone never cuts off the time. Its action is
   Review for the scheduler's new request, OK for the requester's answer. Once closed it stays away

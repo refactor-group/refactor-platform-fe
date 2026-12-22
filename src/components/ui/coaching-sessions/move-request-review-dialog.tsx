@@ -4,7 +4,7 @@ import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import type { DateTime } from "ts-luxon";
 import { Button, type ButtonProps } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { focusContent, keepOpenForToasts } from "@/components/ui/step-dialog";
 import { cn } from "@/components/lib/utils";
@@ -97,14 +97,7 @@ export function MoveRequestReviewDialog({
               readOnly={sending.some}
               autoFocus
             />
-            <div className={ACTIONS}>
-              <AnswerButton
-                answer={MoveRequestAction.Decline}
-                sending={sending}
-                onClick={() => onDecline(typedNote(message))}
-              >
-                Decline request
-              </AnswerButton>
+            <DialogFooter className={ACTIONS}>
               <Button
                 variant="tertiary"
                 className={ACTION}
@@ -113,21 +106,20 @@ export function MoveRequestReviewDialog({
               >
                 Back
               </Button>
-            </div>
+              <AnswerButton
+                answer={MoveRequestAction.Decline}
+                sending={sending}
+                onClick={() => onDecline(typedNote(message))}
+              >
+                Decline request
+              </AnswerButton>
+            </DialogFooter>
           </>
         ) : (
           <>
             <CheckLine busy={check.kind === "busy"} line={check.line} />
             {note.some && <MoveRequestNote note={note.val} />}
-            <div className={ACTIONS}>
-              {!passed && (
-                <AnswerButton answer={MoveRequestAction.Accept} sending={sending} onClick={onMove}>
-                  {moveToLabel(requested, now)}
-                </AnswerButton>
-              )}
-              <Button variant="secondary" className={ACTION} disabled={sending.some} onClick={onPickAnother}>
-                Pick another time…
-              </Button>
+            <DialogFooter className={ACTIONS}>
               <Button
                 variant="tertiary"
                 className={ACTION}
@@ -136,7 +128,15 @@ export function MoveRequestReviewDialog({
               >
                 Decline…
               </Button>
-            </div>
+              <Button variant="secondary" className={ACTION} disabled={sending.some} onClick={onPickAnother}>
+                Pick another time…
+              </Button>
+              {!passed && (
+                <AnswerButton answer={MoveRequestAction.Accept} sending={sending} onClick={onMove}>
+                  {moveToLabel(requested, now)}
+                </AnswerButton>
+              )}
+            </DialogFooter>
           </>
         )}
       </DialogContent>
@@ -144,7 +144,7 @@ export function MoveRequestReviewDialog({
   );
 }
 
-const ACTIONS = "flex flex-col gap-2 sm:flex-row sm:flex-wrap";
+const ACTIONS = "gap-2 sm:flex-wrap sm:space-x-0";
 const ACTION = "min-h-11 modal:min-h-10";
 
 interface AnswerButtonProps extends ButtonProps {

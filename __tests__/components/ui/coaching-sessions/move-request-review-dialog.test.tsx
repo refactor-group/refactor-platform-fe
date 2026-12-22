@@ -97,18 +97,21 @@ describe("MoveRequestReviewDialog", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  const ANSWERS = ["Move to Thu 3:00 PM", "Pick another time…", "Decline…"];
-  const DECLINING = ["Decline request", "Back"];
+  // In order: the main one is last.
+  const ANSWERS = ["Decline…", "Pick another time…", "Move to Thu 3:00 PM"];
+  const DECLINING = ["Back", "Decline request"];
+  const buttonNames = () => screen.getAllByRole("button").map((b) => b.textContent);
 
   it("asks for a message in place of the answers, keeping both times", async () => {
     renderDialog({ note: Some("Dentist") });
+    expect(buttonNames()).toEqual([...ANSWERS, "Close"]);
     await userEvent.click(button("Decline…"));
     expect(card("Current")).toBeInTheDocument();
     expect(card("Requested")).toBeInTheDocument();
     expect(screen.getByLabelText("Message to James (optional)")).toHaveAttribute("maxlength", "200");
-    const gone = [screen.queryByRole("status"), screen.queryByRole("blockquote"), screen.queryByText(/^Moves this/)];
-    expect(gone).toEqual([null, null, null]);
-    expect(screen.getAllByRole("button").map((b) => b.textContent)).toEqual([...DECLINING, "Close"]);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryByRole("blockquote")).not.toBeInTheDocument();
+    expect(buttonNames()).toEqual([...DECLINING, "Close"]);
     expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-describedby");
   });
 
@@ -121,7 +124,7 @@ describe("MoveRequestReviewDialog", () => {
     update({ sending: Some(answer) });
     for (const name of names) {
       expect(button(name)).toBeDisabled();
-      expect(button(name).querySelectorAll("svg")).toHaveLength(name === names[0] ? 1 : 0);
+      expect(button(name).querySelectorAll("svg")).toHaveLength(name === names.at(-1) ? 1 : 0);
     }
     await userEvent.keyboard("{Escape}");
     expect(onClose).not.toHaveBeenCalled();

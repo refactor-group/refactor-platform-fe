@@ -3,7 +3,6 @@
 import { useState } from "react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { cn } from "@/components/lib/utils";
 import { useSessionHeaderControls } from "@/lib/contexts/session-header-controls-context";
 import { useMarkRequestSeen } from "@/lib/hooks/use-mark-request-seen";
 import { useRequestMessage } from "@/lib/hooks/use-request-message";
@@ -60,18 +59,21 @@ export function SessionHeaderOwnRequest({ current, zone, canRequest }: SessionHe
       >
         <p className="tabular-nums [overflow-wrap:anywhere]">{headerRequestText(current, zone)}</p>
         {request.answer_note.some && <MoveRequestNote note={request.answer_note.val} />}
-        {/* A bare text button on its own lines up with the text above. */}
-        <div className={cn("flex flex-wrap gap-2", !asksAgain && "-ml-3.5")}>
+        <div className="flex flex-wrap justify-end gap-2">
+          {waiting && (
+            <PopoverButton variant="tertiary" disabled={withdrawing} onClick={closeThen(withdraw)}>
+              Withdraw
+            </PopoverButton>
+          )}
           {asksAgain && (
-            <PopoverButton variant="secondary" onClick={closeThen(() => requestNewTime.current())}>
+            <PopoverButton
+              variant={waiting ? "secondary" : "tertiary"}
+              onClick={closeThen(() => requestNewTime.current())}
+            >
               {waiting ? "Change…" : "Request another time…"}
             </PopoverButton>
           )}
-          {waiting ? (
-            <PopoverButton disabled={withdrawing} onClick={closeThen(withdraw)}>
-              Withdraw
-            </PopoverButton>
-          ) : (
+          {!waiting && (
             <PopoverButton
               onClick={closeThen(() => {
                 closeMessage();
@@ -88,5 +90,5 @@ export function SessionHeaderOwnRequest({ current, zone, canRequest }: SessionHe
 }
 
 function PopoverButton(props: ButtonProps) {
-  return <Button variant="tertiary" size="sm" className="min-h-11 modal:min-h-9" {...props} />;
+  return <Button variant="secondary" size="sm" className="min-h-11 modal:min-h-9" {...props} />;
 }

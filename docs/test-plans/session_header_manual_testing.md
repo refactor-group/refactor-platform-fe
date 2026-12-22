@@ -379,7 +379,7 @@ As E, open the dialog on R1. Pick B1's day, then B1's time, then each of B2's tw
 As E, ask to move R1 to a time C has free, with a note. As C, choose `Review` in the message.
 
 **Pass:**
-- The dialog shows who asked, R1's title if it has one, the current and requested times, `You have no other session booked at this time.`, and the note.
+- The dialog shows who asked, R1's title if it has one, the current and requested times, `You have no other session booked at this time.`, and the note. Its buttons sit on the right: `Decline…`, `Pick another time…`, then `Move to …`.
 - The message goes. Escape closes the dialog, changes nothing, and focus returns to the mark, which opens it again.
 - Reload: the mark is there and the message doesn't return.
 - Have E change the request, and close the new message by clicking it, swiping it or pressing Escape: the mark stays, and the message doesn't return after going to the dashboard and back.
@@ -428,7 +428,7 @@ Look at E's window after declining with a message in case 14.11.
 
 **Pass:**
 - A gray `New time declined` mark, and a message that stays: `<C's first name> declined your request to move this session to <day> at <time>.` with `OK`, and C's message in quotes on the line below.
-- The mark's popover says the same, then C's message as plain text (a link in it isn't clickable), then `Request another time…` and `OK`.
+- The mark's popover says the same, then C's message as plain text (a link in it isn't clickable), then `Request another time…` and `OK` on the right, `OK` last.
 - Close the message by clicking it, swiping it or pressing Escape: the mark stays, no `/seen` request is sent, and the message doesn't return in this tab.
 - `OK` in the message or the popover sends one `/seen` request and clears both. They don't return after a reload.
 - Have C decline again. `Request another time…` opens an empty dialog. Send it: the declined mark and message go, and `New time requested` takes their place.
@@ -448,7 +448,7 @@ As E, ask to move R1 and R3. Open the dashboard as C and as E, on their week.
 ### Case 14.14: phone and Dark
 Repeat 14.1, 14.6, 14.7, 14.12 and 14.13 at 360×740, in Light and in Dark.
 
-**Pass:** no horizontal scroll; the mark is its icon alone in a circle, and the session's time isn't cut off; the popover stays inside the screen, also with a 200-character message; Review's buttons are full width and 44px tall; the whole message shows, with its button on a row of its own below, lined up with the text. While the ⋯ sheet or a dialog is open the message is hidden, so every row and button can be tapped, and it returns after.
+**Pass:** no horizontal scroll; the mark is its icon alone in a circle, and the session's time isn't cut off; the popover stays inside the screen, also with a 200-character message; Review's buttons are full width and 44px tall, `Move to …` on top; the whole message shows, with its button on a row of its own below, lined up with the text. While the ⋯ sheet or a dialog is open the message is hidden, so every row and button can be tapped, and it returns after.
 
 ### Case 14.15: come back to a session
 Do each of these without reloading. To leave, go to the dashboard.
