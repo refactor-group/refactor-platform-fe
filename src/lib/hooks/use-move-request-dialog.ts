@@ -1,0 +1,87 @@
+"use client";
+
+import { useState } from "react";
+import { DateTime } from "ts-luxon";
+import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { currentTimeLine, moveRequestHint, trimmedNote } from "@/lib/move-request";
+import { startAt } from "@/lib/new-session-dialog-model";
+import { type Availability, clashFor } from "@/lib/schedule-draft";
+import { type BusySession, type WorkingHours, busyOn, suggestTimes } from "@/lib/scheduling";
+import { type Option, None, Some } from "@/types/option";
+
+/** A stretch the coach is taken, with nothing about why. */
+interface BusyInterval {
+  start: DateTime;
+  end: DateTime;
+}
+
+interface MoveRequest {
+  start: DateTime;
+  note: Option<string>;
+}
+
+export interface MoveRequestDialogInput {
+  start: DateTime;
+  minutes: number;
+  busy: BusyInterval[];
+  availability: Availability;
+  /** The viewer's working hours, which the suggested times stay within. */
+  hours: WorkingHours;
+  /** The open request being changed. */
+  existing: Option<MoveRequest>;
+  onSend: (request: MoveRequest) => void;
+}
+
+function unnamedBusy(intervals: BusyInterval[], timezone: string): BusySession[] {
+  return intervals.map(({ start, end }, index) => ({
+    id: String(index),
+    personName: None,
+    start: start.setZone(timezone),
+    end: end.setZone(timezone),
+  }));
+}
+
+export function useMoveRequestDialog(input: MoveRequestDialogInput) {
+  const { minutes, availability, hours, existing, onSend } = input;
+  const timezone = useUserTimezone();
+  const now = DateTime.now().setZone(timezone);
+  const current = input.start.setZone(timezone);
+  const requested = existing.some ? Some(existing.val.start.setZone(timezone)) : None;
+  const [day, setDay] = useState<Option<DateTime>>(requested.some ? Some(requested.val.startOf("day")) : None);
+  const [time, setTime] = useState<Option<string>>(requested.some ? Some(requested.val.toFormat("HH:mm")) : None);
+  const [month, setMonth] = useState((requested.some ? requested.val : current).startOf("month"));
+  const [note, setNote] = useState(existing.some && existing.val.note.some ? existing.val.note.val : "");
+
+  const busy = unnamedBusy(input.busy, timezone);
+  const checked = availability.kind === "loaded";
+  const picked = startAt(day, time);
+  const hint = moveRequestHint(picked, current, now);
+  const usual = Some({ weekday: current.weekday, minute: current.hour * 60 + current.minute });
+
+  return {
+    currently: currentTimeLine(current, minutes),
+    month,
+    today: now,
+    day,
+    busy,
+    dayBusy: day.some ? busyOn(busy, day.val, None) : [],
+    // Until the coach's calendar is read, a taken time would be offered as free.
+    suggestions:
+      day.some && checked
+        ? suggestTimes({ day: day.val, minutes, usual, coachStarts: [], busy, hours, now }).filter(
+            (start) => start.toMillis() !== current.toMillis()
+          )
+        : [],
+    time,
+    coachBusy: checked && picked.some && clashFor({ start: picked.val, minutes }, busy, hours).some,
+    note,
+    hint,
+    onSelectDay: (next: DateTime) => setDay(Some(next)),
+    onMonthChange: setMonth,
+    onTimeChange: (next: string) => setTime(Some(next)),
+    onNoteChange: setNote,
+    send: () => {
+      if (picked.some && hint.none) onSend({ start: picked.val, note: trimmedNote(note) });
+    },
+  };
+}

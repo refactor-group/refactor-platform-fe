@@ -1,0 +1,169 @@
+import { type ComponentProps } from "react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DateTime } from "ts-luxon";
+import { MoveRequestDialog } from "@/components/ui/coaching-sessions/move-request-dialog";
+import { None, Some } from "@/types/option";
+
+const ZONE = "America/Chicago";
+const h = vi.hoisted(() => ({ desktop: true }));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({
+  useUserTimezone: () => ZONE,
+  useProfileTimezone: () => ZONE,
+}));
+vi.mock("@/lib/hooks/use-media-query", () => ({ useMediaQuery: () => Some(h.desktop) }));
+
+const at = (iso: string) => DateTime.fromISO(iso, { zone: ZONE });
+/** 2:30 to 3:20 PM on Friday, stored in UTC as the backend would send it. */
+const BUSY = { start: at("2026-08-21T14:30").toUTC(), end: at("2026-08-21T15:20").toUTC() };
+
+type Props = ComponentProps<typeof MoveRequestDialog>;
+
+function renderDialog(overrides: Partial<Props> = {}) {
+  const onSend = vi.fn<Props["onSend"]>();
+  const onClose = vi.fn();
+  render(
+    <MoveRequestDialog
+      start={at("2026-08-20T14:00").toUTC()}
+      minutes={60}
+      coachFirstName="Jim"
+      busy={[BUSY]}
+      availability={{ kind: "loaded" }}
+      hours={{ start: 9 * 60, end: 17 * 60 }}
+      existing={None}
+      submitting={false}
+      onSend={onSend}
+      onClose={onClose}
+      {...overrides}
+    />
+  );
+  return { onSend, onClose };
+}
+
+const pickDay = (name: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}(,|$)`) }));
+const pickTime = (value: string) => fireEvent.change(screen.getByLabelText("Start time"), { target: { value } });
+const typeNote = (value: string) => fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value } });
+const sendButton = () => screen.queryByRole("button", { name: "Send request" });
+
+beforeEach(() => {
+  h.desktop = true;
+  vi.useFakeTimers({ toFake: ["Date", "setTimeout", "clearTimeout"] });
+  vi.setSystemTime(at("2026-08-17T10:00").toJSDate());
+});
+afterEach(() => vi.useRealTimers());
+
+describe("MoveRequestDialog", () => {
+  it("shows the current time and no length field", () => {
+    renderDialog();
+    expect(screen.getByRole("dialog", { name: "Request a new time" })).toBeInTheDocument();
+    expect(screen.getByText("Now Thu, Aug 20 at 2:00 PM, 60 minutes")).toBeInTheDocument();
+    expect(screen.queryByText(/duration|length/i)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/duration|length|minutes/i)).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])("sends the picked start and the trimmed note (desktop: %s)", (desktop) => {
+    h.desktop = desktop;
+    const { onSend } = renderDialog();
+    expect(screen.getByText("Pick a date and time.")).toBeInTheDocument();
+    pickDay("Friday, August 21");
+    expect(sendButton()).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "10:00 AM" }));
+    typeNote("  Dentist at two  ");
+    fireEvent.click(sendButton()!);
+    expect(onSend).toHaveBeenCalledTimes(1);
+    const [{ start, note }] = onSend.mock.calls[0];
+    expect(start.toMillis()).toBe(at("2026-08-21T10:00").toMillis());
+    expect(note).toEqual(Some("Dentist at two"));
+  });
+
+  it("sends an empty note as None", () => {
+    const { onSend } = renderDialog();
+    pickDay("Friday, August 21");
+    pickTime("10:00");
+    typeNote("   ");
+    fireEvent.click(sendButton()!);
+    expect(onSend.mock.calls[0][0].note).toEqual(None);
+  });
+
+  it("limits the note to 500 characters", () => {
+    renderDialog();
+    expect(screen.getByLabelText("Note (optional)")).toHaveAttribute("maxlength", "500");
+  });
+
+  it("prefills the request being changed", () => {
+    const { onSend } = renderDialog({
+      existing: Some({ start: at("2026-09-01T15:00").toUTC(), note: Some("Later is better") }),
+    });
+    expect(screen.getByRole("button", { name: "Tuesday, September 1" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Start time")).toHaveValue("15:00");
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Later is better");
+    fireEvent.click(sendButton()!);
+    expect(onSend.mock.calls[0][0].start.toMillis()).toBe(at("2026-09-01T15:00").toMillis());
+  });
+
+  it("says the coach is busy, and still sends", () => {
+    const { onSend } = renderDialog();
+    pickDay("Friday, August 21");
+    expect(screen.queryByText("Jim is busy then.")).not.toBeInTheDocument();
+    pickTime("14:30");
+    expect(screen.getByText("Jim is busy then.")).toBeInTheDocument();
+    fireEvent.click(sendButton()!);
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("can't send the current time or a past one", () => {
+    renderDialog();
+    pickDay("Thursday, August 20");
+    pickTime("14:00");
+    expect(screen.getByText("That's the current time. Pick a new one.")).toBeInTheDocument();
+    expect(sendButton()).not.toBeInTheDocument();
+    pickDay("Monday, August 17");
+    pickTime("09:00");
+    expect(screen.getByText("That time has passed. Pick a later one.")).toBeInTheDocument();
+    expect(sendButton()).not.toBeInTheDocument();
+  });
+
+  it("never offers the current time or a busy one", () => {
+    renderDialog();
+    pickDay("Thursday, August 20");
+    expect(screen.queryByRole("button", { name: "2:00 PM" })).not.toBeInTheDocument();
+    pickDay("Friday, August 21");
+    expect(screen.queryByRole("button", { name: "2:00 PM" })).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "9:00 AM" })).toBeInTheDocument();
+  });
+
+  it("names nobody on a busy block, in the list, the day's label or its tooltip", () => {
+    renderDialog();
+    pickDay("Friday, August 21");
+    const row = screen.getByRole("listitem");
+    expect(row).toHaveTextContent(/^Busy2:30 PM–3:20 PM$/);
+    const day = screen.getByRole("button", { name: "Friday, August 21, 1 busy time" });
+    fireEvent.mouseEnter(day);
+    act(() => vi.advanceTimersByTime(400));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("Busy2:30 PM–3:20 PM");
+    expect(document.body.textContent).not.toMatch(/session with|someone|undefined|null/i);
+  });
+
+  it.each([
+    ["loading", "Checking Jim's calendar…"],
+    ["error", "Couldn't check Jim's calendar."],
+  ] as const)("suggests nothing while the calendar is %s, but takes an exact time", (kind, line) => {
+    renderDialog({ busy: [], availability: { kind } });
+    pickDay("Friday, August 21");
+    expect(screen.getByText(line)).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing else/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "10:00 AM" })).not.toBeInTheDocument();
+    pickTime("10:00");
+    expect(sendButton()).toBeEnabled();
+  });
+
+  it("holds the button while submitting, and closes from the shell", () => {
+    const { onClose } = renderDialog({
+      submitting: true,
+      existing: Some({ start: at("2026-08-21T10:00"), note: None }),
+    });
+    expect(sendButton()).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
