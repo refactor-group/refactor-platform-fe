@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
+import type { CountdownState } from "@/lib/coaching-session-countdown";
 import type { MoveRequestAvailability } from "@/lib/move-request";
 import { Some } from "@/types/option";
 import {
@@ -30,7 +31,7 @@ const COACH_UPCOMING = { canSchedule: true, isLocked: false, hasStarted: false, 
 const COACH_PAST = { canSchedule: true, isLocked: true, hasStarted: true, schedulingOpen: true, ...HEADER_ONLY };
 const COACHEE_UPCOMING = { canSchedule: false, isLocked: false, hasStarted: false, schedulingOpen: true, ...HEADER_ONLY };
 const COACHEE_PAST = { canSchedule: false, isLocked: true, hasStarted: true, schedulingOpen: true, ...HEADER_ONLY };
-// Ended earlier today: still editable, but its invite can no longer be resent.
+// Started today, on the dashboard: still editable, but its invite can no longer be resent.
 const COACH_STARTED_TODAY = { canSchedule: true, isLocked: false, hasStarted: true, schedulingOpen: true, ...HEADER_ONLY };
 // The coachee is no longer a member of the organization.
 const COACH_COACHEE_NOT_MEMBER = { ...COACH_UPCOMING, schedulingOpen: false };
@@ -213,7 +214,8 @@ describe("sessionHeaderActionsFor", () => {
 
 describe("headerActionContext", () => {
   const NOW = DateTime.fromISO("2026-08-18T18:00:00Z");
-  const header = { now: NOW, timezone: "America/Chicago", ...HEADER_FLAGS };
+  const IDLE: CountdownState = { kind: "idle" };
+  const header = { state: IDLE, now: NOW, timezone: "America/Chicago", ...HEADER_FLAGS };
 
   it("lets the coach schedule an upcoming session", () => {
     const session = createMockSession({ date: "2026-08-20T15:00:00" });
@@ -223,6 +225,24 @@ describe("headerActionContext", () => {
   it("locks a session that ended on an earlier day", () => {
     const session = createMockSession({ date: "2026-08-10T15:00:00" });
     expect(headerActionContext({ session, relationship: createMockRelationship(), ...header })).toEqual(COACH_PAST);
+  });
+
+  it.each<[string, string, CountdownState]>([
+    ["ended earlier today", "2026-08-18T17:00:00", IDLE],
+    ["ran past its end", "2026-08-18T17:00:00", { kind: "over", minutes: 1 }],
+    ["had its call end early", "2026-08-18T17:30:00", { kind: "endedEarly", minutes: 30, elapsed: 0.5, endedAt: NOW }],
+  ])("locks a session that %s, dropping Reschedule and Cancel", (_, date, state) => {
+    const session = createMockSession({ date, duration_minutes: 60 });
+    const context = headerActionContext({ session, relationship: createMockRelationship(), ...header, state });
+    expect(context).toEqual(COACH_PAST);
+    expect(sessionHeaderActionsFor(context).map((i) => i.action)).not.toContain(SessionAction.Reschedule);
+    expect(sessionActionLabel(SessionAction.DeleteSession, session, context)).toBe("Remove session…");
+  });
+
+  it("keeps a running session open", () => {
+    const session = createMockSession({ date: "2026-08-18T17:30:00", duration_minutes: 60 });
+    const state: CountdownState = { kind: "running", minutesLeft: 30, elapsed: 0.5, minutesIn: 30 };
+    expect(headerActionContext({ session, relationship: createMockRelationship(), ...header, state }).isLocked).toBe(false);
   });
 
   it("closes scheduling when the other person left, and gives the coachee no scheduling", () => {
@@ -244,6 +264,7 @@ describe("Request a new time", () => {
     headerActionContext({
       session: createMockSession({ date }),
       relationship: COACHEE,
+      state: { kind: "idle" },
       now: NOW,
       timezone: "America/Chicago",
       ...HEADER_FLAGS,
@@ -265,6 +286,12 @@ describe("Request a new time", () => {
     const colleague = createMockRelationship({ viewer: COLLEAGUE_VIEWER, reschedule_notice_hours: Some(24) });
     expect(header(FAR, { relationship: colleague })).not.toContain(SessionAction.RequestNewTime);
     expect(header(FAR, { isCancelled: true })).toEqual([SessionAction.ShareLink]);
+  });
+
+  it("goes once the session has started or ended, leaving only Copy", () => {
+    for (const date of ["2026-08-18T17:30:00", "2026-08-18T16:00:00", "2026-08-10T15:00:00"]) {
+      expect(header(date)).toEqual([SessionAction.ShareLink]);
+    }
   });
 
   it("never reaches the dashboard's menu", () => {

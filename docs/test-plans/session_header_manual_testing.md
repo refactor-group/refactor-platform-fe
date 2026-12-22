@@ -208,6 +208,11 @@ Open S3 as C.
 
 **Pass:** no `Reschedule…`; the destructive item reads `Remove session…`. Confirm it on S3 (has content): a toast says it couldn't be removed because it has notes, actions or agreements; the page is unchanged. Confirm it on S8 (no content): the page shows the canceled state in place.
 
+### Case 7.4b: a session that ended today
+Keep S1 open as C past its end, then open ⋯. Repeat on a session whose recorded call ended early.
+
+**Pass:** as soon as the header reads `Ended` or `N min over`, the menu matches case 7.4, without a reload: no `Reschedule…`, and `Remove session…` in place of `Cancel session…`. Its confirmation asks `Remove this coaching session?`. On the dashboard the same session can still be moved and canceled until the day is over. As E, ⋯ holds only `Copy session link`, and no request mark shows.
+
 ### Case 7.5: Stop recording
 During S1 with C's recording live, open ⋯ as C.
 

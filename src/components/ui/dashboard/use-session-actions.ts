@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { DateTime } from "ts-luxon";
 import { useRouter } from "next/navigation";
 import { toast as sonnerToast } from "@/lib/toast";
 import { copyCoachingSessionLinkWithToast } from "@/lib/session-link";
@@ -14,7 +15,8 @@ import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
 import { useCoachingSessionMutation } from "@/lib/api/coaching-sessions";
 import { useDeleteSessionAction } from "@/lib/hooks/use-delete-session-action";
-import { SessionAction, type SessionRemoval } from "@/lib/session-actions";
+import { SessionAction, type SessionRemoval, sessionRemovalFor } from "@/lib/session-actions";
+import { sessionLocked } from "@/lib/week-grid/card";
 import type { MoveScope } from "@/lib/scheduling";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 
@@ -89,7 +91,7 @@ export function useSessionActions({
           requestResend(session);
           return;
         case SessionAction.DeleteSession:
-          requestDelete(session);
+          requestDelete(session, sessionRemovalFor(sessionLocked(session, DateTime.now(), userTimezone)));
           return;
         case SessionAction.DeleteSeries:
           if (seriesId.some) setSeriesAction({ kind: "delete", seriesId: seriesId.val });
@@ -104,7 +106,7 @@ export function useSessionActions({
         }
       }
     },
-    [router, onReschedule, editSeries, requestResend, requestDelete]
+    [router, onReschedule, editSeries, requestResend, requestDelete, userTimezone]
   );
 
   return {

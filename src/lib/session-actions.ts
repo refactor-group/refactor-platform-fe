@@ -1,7 +1,7 @@
 import type { DateTime } from "ts-luxon";
+import { callEndedAt, type CountdownState, sessionHasEnded } from "@/lib/coaching-session-countdown";
 import { MOVE_REQUEST_TITLE, type MoveRequestAvailability, moveRequestAvailability } from "@/lib/move-request";
 import { sessionStartIn, startedBy } from "@/lib/session-window";
-import { sessionLocked } from "@/lib/week-grid/card";
 import { canScheduleSessionsIn, schedulingBlockedBy, type CoachingRelationship } from "@/types/coaching-relationship";
 import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
 
@@ -35,7 +35,7 @@ export enum SessionRemoval {
 export interface SessionActionContext {
   /** May schedule and cancel in this relationship, from the backend. */
   canSchedule: boolean;
-  /** Locked (see `sessionLocked`): only Open session and the delete item remain. */
+  /** Too late to move: it can be removed but not cancelled. The dashboard keeps today's sessions open (`sessionLocked`). */
   isLocked: boolean;
   /** Its start has passed: a one-off's invite can't be resent, though the session may still be edited today. */
   hasStarted: boolean;
@@ -152,6 +152,7 @@ const HEADER_RULES: HeaderActionRule[] = [
 export interface HeaderActionContextInput {
   session: CoachingSession;
   relationship: CoachingRelationship;
+  state: CountdownState;
   now: DateTime;
   timezone: string;
   isCancelled: boolean;
@@ -159,17 +160,18 @@ export interface HeaderActionContextInput {
   recordingStoppable: boolean;
 }
 
-/** The header's context, from the same rules as the dashboard's session cards. */
+/** The header's context. It locks as soon as the call or the scheduled time ends. */
 export function headerActionContext({
   session,
   relationship,
+  state,
   now,
   timezone,
   ...header
 }: HeaderActionContextInput): SessionActionContext {
   return {
     canSchedule: canScheduleSessionsIn(relationship),
-    isLocked: sessionLocked(session, now, timezone),
+    isLocked: callEndedAt(state).some || sessionHasEnded(session, now),
     hasStarted: startedBy(sessionStartIn(session.date, timezone), now),
     schedulingOpen: schedulingBlockedBy(relationship).none,
     ...header,

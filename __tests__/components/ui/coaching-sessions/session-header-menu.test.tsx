@@ -187,6 +187,16 @@ describe("SessionHeaderMenu items", () => {
     expect(itemNames()).toEqual(["Copy session link", "Remove session…"]);
   });
 
+  it("removes rather than cancels a session that ended earlier today", async () => {
+    const ended = sessionOn("2026-08-18T16:00:00");
+    nearestState.sessions = [enrichedOf(ended), LATER];
+    renderMenu({ session: ended });
+    const user = await openMenu();
+    expect(itemNames()).toEqual(["Copy session link", "Remove session…"]);
+    await user.click(screen.getByRole("menuitem", { name: "Remove session…" }));
+    expect(await screen.findByText("Remove this coaching session?")).toBeInTheDocument();
+  });
+
   it("offers only Copy once cancelled", async () => {
     nearestState.sessions = [];
     renderMenu({ cancelled: true });
