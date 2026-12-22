@@ -62,9 +62,10 @@ Keep the page open as S1 starts.
 ### Case 3.2: counting down
 
 **Pass:**
-- The minutes since the start rise by one each minute, rounded down.
-- The divider's fill tracks the share of the session gone: about halfway at `Live · 5 min in`.
-- In the last minute, the label reads `Live · 9 min in`.
+- In the first half, the minutes since the start rise by one each minute, rounded down, up to `Live · 4 min in`.
+- Halfway, the label switches to the minutes left, `Live · 5 min left`, without a reload. They then fall by one each minute, rounded up.
+- The divider's fill tracks the share of the session gone: about halfway at `Live · 5 min left`.
+- In the last minute, the label reads `Live · 1 min left`.
 - Numbers don't shift the line sideways as they change (tabular figures).
 
 ## 4. Overtime
@@ -220,7 +221,7 @@ Reseed S1. The coach opens it before the start; the coachee doesn't open it yet.
 
 The coachee opens S1 while it runs.
 
-**Pass:** both see the same `Live · N min in` (allowing 15 seconds) and the same divider fill. Each sees the other's pill with the green presence dot.
+**Pass:** both see the same `Live · N min in` or `Live · N min left` (allowing 15 seconds) and the same divider fill. Each sees the other's pill with the green presence dot.
 
 ### Case 8.2: overtime is per viewer
 
@@ -266,6 +267,6 @@ Run Cases 3.2 and 4.1 in Dark.
 With VoiceOver (macOS) on, move to the countdown while S1 runs.
 
 **Pass:**
-- It reads the label, for example "Live · 7 min in". The dot isn't read.
+- It reads the label, for example "Live · 3 min left". The dot isn't read.
 - The pill reads the other person's name, then "here now" while they have the page open.
 - Minute changes aren't announced on their own while focus is elsewhere.
