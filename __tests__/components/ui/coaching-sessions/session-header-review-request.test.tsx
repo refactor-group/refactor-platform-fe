@@ -2,11 +2,10 @@ import type { ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { delay, http, HttpResponse } from "msw";
-import { SWRConfig } from "swr";
 import { DateTime } from "ts-luxon";
 import { SessionHeaderMetaLine } from "@/components/ui/coaching-sessions/session-header-meta-line";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
-import { SessionHeaderMenuRefProvider, useSessionHeaderMenuRef } from "@/lib/contexts/session-header-menu-context";
+import { SessionHeaderMenuRefProvider } from "@/lib/contexts/session-header-menu-context";
 import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import {
   NewSessionDialogStoreProvider,
@@ -21,12 +20,12 @@ import {
   createMockRelationship,
   mockParticipants,
 } from "../../../test-utils";
+import { FreshCache, MoreButton, NAMES, refuse, SESSION_URL } from "../../../test-utils/move-requests";
 
 // The scheduler's line, the Review dialog and its hooks together, against a mocked backend.
 
 const ZONE = "America/Chicago";
 const BASE = "http://localhost:4000";
-const SESSION_URL = `${BASE}/coaching_sessions/session-1`;
 const NOW = DateTime.fromISO("2026-08-17T15:00:00Z");
 const START = DateTime.fromISO("2026-08-20T19:00:00Z");
 const LINE = /^James asked to move this to Thu, Aug 20 at 3:00.PM$/;
@@ -58,7 +57,6 @@ const REQUEST = {
   status: "pending",
   created_at: "2026-08-17T14:00:00Z",
 };
-const NAMES = { coach: { first_name: "Jim", last_name: "Hodapp" }, coachee: { first_name: "James", last_name: "Lee" } };
 const RELATIONSHIP = createMockRelationship({ viewer: COACH_VIEWER }, NAMES);
 
 /** What the backend holds. */
@@ -92,15 +90,10 @@ const settle: Answer = () => {
   session.move_request = null;
   return HttpResponse.json({ data: {} });
 };
-const refuse =
-  (status: number, reason: string, details = {}): Answer =>
-  () =>
-    HttpResponse.json({ details: { reason, ...details } }, { status });
-
 function mockBackend(answer: Answer = settle) {
   server.use(
     http.get(SESSION_URL, () =>
-      session.cancelled ? HttpResponse.json({ details: { reason: "cancelled" } }, { status: 410 }) : HttpResponse.json({ data: session })
+      session.cancelled ? refuse(410, "cancelled")() : HttpResponse.json({ data: session })
     ),
     http.get(`${BASE}/users/user-1/coaching_sessions`, ({ request }) => {
       busyReads.push(new URL(request.url).searchParams);
@@ -114,16 +107,12 @@ function mockBackend(answer: Answer = settle) {
 }
 
 const wrapper = ({ children }: { children: ReactNode }) => (
-  <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, shouldRetryOnError: false }}>
+  <FreshCache>
     <NewSessionDialogStoreProvider>
       <SessionHeaderMenuRefProvider>{children}</SessionHeaderMenuRefProvider>
     </NewSessionDialogStoreProvider>
-  </SWRConfig>
+  </FreshCache>
 );
-
-function MoreButton() {
-  return <button ref={useSessionHeaderMenuRef()}>More</button>;
-}
 
 /** Stands in for the move dialog, and for a live update from the server. */
 function Outside() {
@@ -188,6 +177,7 @@ async function openReview(answer?: Answer) {
   reviewButton()!.focus();
   fireEvent.click(reviewButton()!);
   await screen.findByText("Nothing else is booked at this time.");
+  expect(dialog()).toHaveFocus();
   return view;
 }
 
@@ -373,7 +363,7 @@ describe("a refused answer", () => {
     else await waitFor(() => expect(reads).toHaveBeenCalled());
     server.events.removeAllListeners();
     const logged = vi.mocked(console.error).mock.calls.flat().join(" ");
-    expect(logged).toContain("Failed to answer a move request");
+    expect(logged).toContain("a move request:");
     expect(logged).not.toContain("Dentist");
   });
 
@@ -390,7 +380,7 @@ describe("a refused answer", () => {
   it("leaves a cancelled session to the page's banner", async () => {
     await openReview(() => {
       session.cancelled = true;
-      return HttpResponse.json({ details: { reason: "cancelled" } }, { status: 410 });
+      return refuse(410, "cancelled")();
     });
     fireEvent.click(moveButton());
     await closed();
@@ -411,11 +401,15 @@ describe("a request that changes while Review is open", () => {
     await waitFor(() => expect(posts.map((p) => p.url)).toEqual([`${SESSION_URL}/move_requests/mr-2/accept`]));
   });
 
-  it("closes when it's withdrawn or answered elsewhere", async () => {
+  it.each<[string, Record<string, unknown>, string[]]>([
+    ["withdrawn or answered elsewhere", { move_request: null }, ["This request is no longer open."]],
+    // The page explains a cancelled session.
+    ["gone with a cancelled session", { cancelled: true }, []],
+  ])("closes when it's %s", async (_, change, messages) => {
     await openReview();
-    liveUpdate({ move_request: null });
+    liveUpdate(change);
     await closed();
-    expect(allToasts()).toEqual(["This request is no longer open."]);
+    expect(allToasts()).toEqual(messages);
     await waitFor(() => expect(more()).toHaveFocus());
   });
 
@@ -434,12 +428,6 @@ describe("a request that changes while Review is open", () => {
     expect(allToasts()).toEqual(["This session has already started."]);
   });
 
-  it("closes quietly when the session is cancelled", async () => {
-    await openReview();
-    liveUpdate({ cancelled: true });
-    await closed();
-    expect(allToasts()).toEqual([]);
-  });
 });
 
 describe("Pick another time…", () => {

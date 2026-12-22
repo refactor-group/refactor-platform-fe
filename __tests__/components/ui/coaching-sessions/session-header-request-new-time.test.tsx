@@ -1,9 +1,7 @@
-import type { ReactNode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
-import { SWRConfig } from "swr";
 import { DateTime } from "ts-luxon";
 import { SessionHeaderMenu } from "@/components/ui/coaching-sessions/session-header-menu";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
@@ -11,6 +9,18 @@ import { server } from "@/test-utils/msw-server";
 import type { MoveRequest } from "@/types/move-request";
 import { type Option, None, Some } from "@/types/option";
 import { COACHEE_VIEWER, createMockMoveRequest, createMockRelationship, createMockSession } from "../../../test-utils";
+import {
+  clickSend,
+  FreshCache,
+  NAMES,
+  noteField,
+  pickDay,
+  pickTime,
+  refuse,
+  sendButton,
+  SESSION_URL,
+  typeNote,
+} from "../../../test-utils/move-requests";
 
 // The menu, the dialog and its hooks together, against a mocked backend, as the coachee.
 
@@ -60,11 +70,7 @@ vi.mock("@/lib/toast", () => ({
   toast: Object.assign(vi.fn(), { success: h.toastSuccess, error: h.toastError }),
 }));
 
-const SESSION_URL = "http://localhost:4000/coaching_sessions/session-1";
-const RELATIONSHIP = createMockRelationship(
-  { viewer: COACHEE_VIEWER, reschedule_notice_hours: Some(24) },
-  { coach: { first_name: "Jim", last_name: "Hodapp" } }
-);
+const RELATIONSHIP = createMockRelationship({ viewer: COACHEE_VIEWER, reschedule_notice_hours: Some(24) }, NAMES);
 
 /** Every window asked for, as [from, to]. */
 let windows: (string | null)[][];
@@ -99,13 +105,6 @@ function mockBackend(create: () => Response | Promise<Response> = () => HttpResp
   );
 }
 
-const refuse = (status: number, reason: string, details = {}) => () =>
-  HttpResponse.json({ details: { reason, ...details } }, { status });
-
-const fresh = ({ children }: { children: ReactNode }) => (
-  <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
-);
-
 /** Reads the session as the page does, so a refetch of its cache shows. */
 function SessionReader() {
   useCoachingSession("session-1");
@@ -119,7 +118,7 @@ async function openDialog(moveRequest: Option<MoveRequest> = None) {
       <SessionReader />
       <SessionHeaderMenu loaded={Some({ session, relationship: RELATIONSHIP })} controlsRecording={false} />
     </>,
-    { wrapper: fresh }
+    { wrapper: FreshCache }
   );
   await waitFor(() => expect(sessionReads).toBe(1));
   const user = userEvent.setup();
@@ -130,10 +129,10 @@ async function openDialog(moveRequest: Option<MoveRequest> = None) {
 
 const more = () => screen.getByRole("button", { name: "More for this session", hidden: true });
 const dialog = () => screen.queryByRole("dialog", { name: "Request a new time" });
-const pickDay = (name: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}(,|$)`) }));
-const pickTime = (value: string) => fireEvent.change(screen.getByLabelText("Start time"), { target: { value } });
-const typeNote = (value: string) => fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value } });
-const sendButton = () => screen.getByRole("button", { name: "Send request" });
+const pickFriday = () => {
+  pickDay("Friday, August 21");
+  pickTime("16:30");
+};
 const nextMonth = () => fireEvent.click(screen.getByRole("button", { name: "Next month" }));
 
 beforeEach(() => {
@@ -151,10 +150,9 @@ describe("sending a request", () => {
   it("sends the picked local time as naive UTC, then closes, refreshes and returns focus to ⋯", async () => {
     mockBackend();
     await openDialog();
-    pickDay("Friday, August 21");
-    pickTime("16:30");
+    pickFriday();
     typeNote("Dentist");
-    fireEvent.click(sendButton());
+    clickSend();
     await waitFor(() => expect(dialog()).not.toBeInTheDocument());
     expect(sent).toEqual([{ requested_start: "2026-08-21T21:30:00", note: "Dentist" }]);
     expect(h.toastSuccess).toHaveBeenCalledWith("Request sent");
@@ -173,15 +171,14 @@ describe("sending a request", () => {
   it("sends one request for two quick clicks", async () => {
     mockBackend();
     await openDialog();
-    pickDay("Friday, August 21");
-    pickTime("16:30");
-    const send = sendButton();
+    pickFriday();
+    const send = sendButton()!;
     act(() => {
       send.click();
       send.click();
     });
     await waitFor(() => expect(dialog()).not.toBeInTheDocument());
-    expect(sent).toHaveLength(1);
+    expect(sent).toEqual([{ requested_start: "2026-08-21T21:30:00" }]);
   });
 
   it("stays open with the note while it's sending, then says why it failed", async () => {
@@ -189,15 +186,14 @@ describe("sending a request", () => {
     const held = new Promise<void>((resolve) => (refuseNow = resolve));
     mockBackend(() => held.then(refuse(500, "boom")));
     const user = await openDialog();
-    pickDay("Friday, August 21");
-    pickTime("16:30");
+    pickFriday();
     typeNote("Dentist");
-    fireEvent.click(sendButton());
+    clickSend();
     await waitFor(() => expect(sent).toHaveLength(1));
     await user.keyboard("{Escape}");
     refuseNow();
     await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
-    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Dentist");
+    expect(noteField()).toHaveValue("Dentist");
   });
 
   it("starts from the viewer's open request, in its month, and sends the change", async () => {
@@ -205,10 +201,10 @@ describe("sending a request", () => {
     await openDialog(Some(createMockMoveRequest({ requested_start: "2026-09-08T20:00:00", note: Some("Later is better") })));
     expect(screen.getByRole("button", { name: "Tuesday, September 8" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Start time")).toHaveValue("15:00");
-    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Later is better");
+    expect(noteField()).toHaveValue("Later is better");
     await waitFor(() => expect(windows).toEqual([["2026-09-01T05:00:00", "2026-10-01T05:00:00"]]));
     pickTime("16:00");
-    fireEvent.click(sendButton());
+    clickSend();
     await waitFor(() => expect(sent).toEqual([{ requested_start: "2026-09-08T21:00:00", note: "Later is better" }]));
   });
 });
@@ -217,10 +213,9 @@ describe("a refused request", () => {
   const fillAndSend = async (create: () => Response) => {
     mockBackend(create);
     await openDialog();
-    pickDay("Friday, August 21");
-    pickTime("16:30");
+    pickFriday();
     typeNote("Private reason");
-    fireEvent.click(sendButton());
+    clickSend();
   };
   const sendAndFail = async (create: () => Response) => {
     await fillAndSend(create);
@@ -232,15 +227,16 @@ describe("a refused request", () => {
     [422, "requested_start_in_past", "Pick a time in the future."],
     [422, "requested_start_unchanged", "That's the session's current time."],
     [500, "boom", "Couldn't send your request · Try again"],
-  ])("says why for a %i %s, and keeps what was typed", async (status, reason, message) => {
+  ])("says why for a %i %s, keeps what was typed, and never logs the note", async (status, reason, message) => {
     await sendAndFail(refuse(status, reason));
+    expect(vi.mocked(console.error).mock.calls).toEqual([["Failed to create a move request:", expect.stringMatching(/^[a-z_]+$/)]]);
     expect(h.toastError).toHaveBeenCalledWith(message);
     expect(h.refreshRelationship).toHaveBeenCalledTimes(reason === "inside_notice_period" ? 1 : 0);
     expect(screen.getByRole("button", { name: /^Friday, August 21/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Start time")).toHaveValue("16:30");
-    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Private reason");
+    expect(noteField()).toHaveValue("Private reason");
     expect(sendButton()).toBeEnabled();
-    fireEvent.click(sendButton());
+    clickSend();
     await waitFor(() => expect(sent).toHaveLength(2));
   });
 
@@ -253,25 +249,15 @@ describe("a refused request", () => {
     await waitFor(() => expect(sessionReads).toBe(2));
   });
 
-  it("closes and refetches once the session has started", async () => {
-    await sendAndFail(refuse(409, "session_started"));
-    expect(h.toastError).toHaveBeenCalledWith("This session has already started.");
+  it.each<[string, number, string[]]>([
+    ["session_started", 409, ["This session has already started."]],
+    // The page explains a cancelled session.
+    ["cancelled", 410, []],
+  ])("closes and refetches after a %s refusal", async (reason, status, messages) => {
+    await fillAndSend(refuse(status, reason));
     await waitFor(() => expect(dialog()).not.toBeInTheDocument());
     expect(h.refreshSession).toHaveBeenCalledTimes(1);
-  });
-
-  it("closes and refetches a cancelled session, leaving the page to explain it", async () => {
-    await fillAndSend(refuse(410, "cancelled"));
-    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
-    expect(h.refreshSession).toHaveBeenCalledTimes(1);
-    expect(h.toastError).not.toHaveBeenCalled();
-  });
-
-  it("never logs the note", async () => {
-    await sendAndFail(refuse(500, "boom"));
-    const logged = vi.mocked(console.error).mock.calls.flat();
-    expect(logged).toContain("Failed to request a new time:");
-    expect(logged.every((part) => typeof part === "string" && !part.includes("Private"))).toBe(true);
+    expect(h.toastError.mock.calls.flat()).toEqual(messages);
   });
 });
 
@@ -299,7 +285,7 @@ describe("the coach's busy times", () => {
     await screen.findByRole("button", { name: "Wednesday, September 9, 1 busy time" });
     expect(screen.getByText("Jim's busy times on Friday, August 21")).toBeInTheDocument();
     expect(screen.getByLabelText("Start time")).toHaveValue("10:00");
-    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Dentist");
+    expect(noteField()).toHaveValue("Dentist");
   });
 
   it("shows a session across two months once, on both days", async () => {

@@ -5,12 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { errAsync, okAsync } from "neverthrow";
 import { DateTime } from "ts-luxon";
 import { SessionHeaderMetaLine } from "@/components/ui/coaching-sessions/session-header-meta-line";
-import { SessionHeaderMenuRefProvider, useSessionHeaderMenuRef } from "@/lib/contexts/session-header-menu-context";
+import { SessionHeaderMenuRefProvider } from "@/lib/contexts/session-header-menu-context";
 import { MoveRequestApi } from "@/lib/api/move-requests";
 import { EntityApiError } from "@/types/entity-api-error";
 import { type MoveRequest, MoveRequestStatus } from "@/types/move-request";
 import { type Option, None, Some } from "@/types/option";
 import { COACHEE_VIEWER, createMockMoveRequest, createMockRelationship, createMockSession } from "../../../test-utils";
+import { MoreButton } from "../../../test-utils/move-requests";
 
 const h = vi.hoisted(() => ({
   userId: "user-2",
@@ -34,10 +35,6 @@ const withdraw = vi.spyOn(MoveRequestApi, "withdraw");
 const LINE = "You asked to move this to Thu, Aug 20 at 3:00 PM";
 const START = DateTime.fromISO("2026-08-20T19:00:00Z");
 const RELATIONSHIP = createMockRelationship({ viewer: COACHEE_VIEWER });
-
-function MoreButton() {
-  return <button ref={useSessionHeaderMenuRef()}>More</button>;
-}
 
 interface HeaderProps {
   request: Option<MoveRequest>;
@@ -150,28 +147,18 @@ describe("Withdraw", () => {
     expect(screen.getByRole("button", { name: "Jim Hodapp" })).toHaveFocus();
   });
 
-  it("refreshes when the request was already answered", async () => {
-    withdraw.mockReturnValue(refused("move_request_not_pending"));
+  it.each<[string, number, string[]]>([
+    ["move_request_not_pending", 409, ["This request is no longer open."]],
+    ["session_started", 409, ["This session has already started."]],
+    // The page explains a cancelled session.
+    ["cancelled", 410, []],
+  ])("refreshes after a %s refusal", async (reason, status, messages) => {
+    withdraw.mockReturnValue(refused(reason, status));
     renderHeader();
     await clickWithdraw();
     await waitFor(() => expect(withdrawButton()).not.toBeInTheDocument());
-    expect(h.error).toHaveBeenCalledWith("This request was already answered.");
-  });
-
-  it("refreshes once the session has started", async () => {
-    withdraw.mockReturnValue(refused("session_started"));
-    renderHeader();
-    await clickWithdraw();
-    await waitFor(() => expect(h.refresh).toHaveBeenCalledTimes(1));
-    expect(h.error).toHaveBeenCalledWith("This session has already started.");
-  });
-
-  it("refreshes a cancelled session, leaving the page to explain it", async () => {
-    withdraw.mockReturnValue(refused("cancelled", 410));
-    renderHeader();
-    await clickWithdraw();
-    await waitFor(() => expect(h.refresh).toHaveBeenCalledTimes(1));
-    expect(h.error).not.toHaveBeenCalled();
+    expect(h.refresh).toHaveBeenCalledTimes(1);
+    expect(h.error.mock.calls.flat()).toEqual(messages);
   });
 
   it("explains any other failure, and keeps the button and its focus", async () => {

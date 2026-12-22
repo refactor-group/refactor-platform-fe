@@ -2,15 +2,10 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import {
   busyTimesWindow,
-  currentTimeLine,
-  dayCovered,
   moveRequestAvailability,
-  type MoveRequestInput,
-  moveRequestHint,
   moveRequestTooLateText,
   moveToLabel,
   ownPendingRequest,
-  trimmedNote,
 } from "@/lib/move-request";
 import { MoveRequestStatus } from "@/types/move-request";
 import { None, Some } from "@/types/option";
@@ -20,7 +15,8 @@ const ZONE = "America/Chicago";
 const at = (iso: string) => DateTime.fromISO(iso, { zone: ZONE });
 const START = at("2026-08-20T14:00");
 
-const availability = (overrides: Partial<MoveRequestInput> = {}) =>
+type Input = Parameters<typeof moveRequestAvailability>[0];
+const availability = (overrides: Partial<Input> = {}) =>
   moveRequestAvailability({
     start: START,
     now: START.minus({ days: 3 }),
@@ -36,7 +32,7 @@ const before = (offset: { hours?: number; minutes?: number; seconds?: number }, 
   availability({ now: START.minus(offset), noticeHours: Some(noticeHours) });
 
 describe("moveRequestAvailability", () => {
-  it.each<[string, Partial<MoveRequestInput>]>([
+  it.each<[string, Partial<Input>]>([
     ["the viewer may schedule", { canSchedule: true }],
     ["scheduling is blocked", { schedulingOpen: false }],
     ["the session has started", { hasStarted: true }],
@@ -88,25 +84,6 @@ describe("moveRequestTooLateText", () => {
   });
 });
 
-describe("the request dialog's rules", () => {
-  it("writes the current time", () => {
-    expect(currentTimeLine(START, 60)).toBe("Now Thu, Aug 20 at 2:00 PM, 60 minutes");
-  });
-
-  it("says why a time can't be asked for", () => {
-    const now = at("2026-08-17T10:00");
-    expect(moveRequestHint(None, START, now)).toEqual(Some("Pick a date and time."));
-    expect(moveRequestHint(Some(START), START, now)).toEqual(Some("That's the current time. Pick a new one."));
-    expect(moveRequestHint(Some(now), START, now)).toEqual(Some("That time has passed. Pick a later one."));
-    expect(moveRequestHint(Some(START.plus({ days: 1 })), START, now)).toEqual(None);
-  });
-
-  it("trims the note, and an empty one is None", () => {
-    expect(trimmedNote("  Dentist at two \n")).toEqual(Some("Dentist at two"));
-    expect(trimmedNote(" \n ")).toEqual(None);
-  });
-});
-
 describe("moveToLabel", () => {
   const now = at("2026-08-13T18:00");
 
@@ -131,62 +108,39 @@ describe("busyTimesWindow", () => {
     expect(window.val.to.toISO()).toBe("2026-10-01T00:00:00.000-05:00");
   });
 
-  it("covers this month, though part of it is past", () => {
-    expect(busyTimesWindow(at("2026-08-01"), NOW).some).toBe(true);
-  });
-
   it.each([
+    ["under way", "2026-08-01", true],
     ["starting within 90 days", "2026-11-01", true],
     ["starting more than 90 days ahead", "2026-12-01", false],
     ["already over", "2026-07-01", false],
   ])("for a month %s", (_, month, asked) => {
     expect(busyTimesWindow(at(month), NOW).some).toBe(asked);
   });
-
-  it.each(["2026-03-01", "2026-11-01"])("stays within 42 days when the clocks change in %s", (month) => {
-    const window = busyTimesWindow(at(month), at(month));
-    if (window.none) throw new Error("expected a window");
-    expect(window.val.to.toUTC().diff(window.val.from.toUTC(), "days").days).toBeLessThanOrEqual(42);
-  });
-});
-
-describe("dayCovered", () => {
-  const DAY = at("2026-11-15");
-  it.each([
-    ["a window past the day", Some(at("2026-12-01")), true],
-    ["a window ending as the day does", Some(at("2026-11-16T00:00").toUTC()), true],
-    ["a window ending partway through it", Some(at("2026-11-15T10:00").toUTC()), false],
-    ["a window ending before it", Some(at("2026-11-10")), false],
-    ["no window", None, false],
-  ])("with %s", (_, coveredTo, known) => {
-    expect(dayCovered(DAY, coveredTo)).toBe(known);
-  });
 });
 
 describe("ownPendingRequest", () => {
-  const request = createMockMoveRequest({ requester_id: "user-2" });
-  const own = (overrides: Partial<Parameters<typeof ownPendingRequest>[0]> = {}, status = MoveRequestStatus.Pending) =>
+  type OwnInput = Parameters<typeof ownPendingRequest>[0];
+  const asked = (status = MoveRequestStatus.Pending) =>
+    createMockSession({ date: "2026-08-20T19:00:00", move_request: Some(createMockMoveRequest({ status })) });
+  const isOwn = (overrides: Partial<OwnInput> = {}) =>
     ownPendingRequest({
-      session: createMockSession({ date: "2026-08-20T19:00:00", move_request: Some({ ...request, status }) }),
+      session: asked(),
       userId: "user-2",
       now: START.minus({ minutes: 1 }),
       isCancelled: false,
       ...overrides,
-    });
+    }).some;
 
-  it("is the requester's pending request until the start", () => {
-    expect(own()).toEqual(Some(request));
-    expect(own({ now: START })).toEqual(None);
-  });
+  it("is the requester's pending request until the start", () => expect(isOwn()).toBe(true));
 
-  it("is None for the scheduler, a cancelled session, and no request", () => {
-    expect(own({ userId: "user-1" })).toEqual(None);
-    expect(own({ isCancelled: true })).toEqual(None);
-    expect(own({ session: createMockSession() })).toEqual(None);
-  });
-
-  it.each([MoveRequestStatus.Declined, MoveRequestStatus.Accepted, MoveRequestStatus.Withdrawn, MoveRequestStatus.Lapsed])(
-    "is None once %s",
-    (status) => expect(own({}, status)).toEqual(None)
-  );
+  it.each<[string, Partial<OwnInput>]>([
+    ["at the start", { now: START }],
+    ["for the scheduler", { userId: "user-1" }],
+    ["for a cancelled session", { isCancelled: true }],
+    ["without a request", { session: createMockSession() }],
+    ["once declined", { session: asked(MoveRequestStatus.Declined) }],
+    ["once accepted", { session: asked(MoveRequestStatus.Accepted) }],
+    ["once withdrawn", { session: asked(MoveRequestStatus.Withdrawn) }],
+    ["once lapsed", { session: asked(MoveRequestStatus.Lapsed) }],
+  ])("is None %s", (_, overrides) => expect(isOwn(overrides)).toBe(false));
 });

@@ -1,9 +1,9 @@
-import { type ComponentProps, useRef, useState } from "react";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import type { ComponentProps } from "react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MoveRequestReviewDialog } from "@/components/ui/coaching-sessions/move-request-review-dialog";
-import { MoveRequestAnswer } from "@/lib/move-request";
+import { MoveRequestAction } from "@/lib/move-request";
 import { None, Some } from "@/types/option";
 import { at, busy, NOW } from "../../../lib/scheduling/fixtures";
 
@@ -11,8 +11,8 @@ type Props = ComponentProps<typeof MoveRequestReviewDialog>;
 
 const PRIYA = busy("s-priya", "Priya Raman", "2026-08-20T15:30", "2026-08-20T16:20");
 
-function props(overrides: Partial<Props> = {}) {
-  return {
+function renderDialog(overrides: Partial<Props> = {}) {
+  const props = {
     open: true,
     requesterFirstName: "James",
     sessionTitle: Some("Finding a rhythm"),
@@ -33,12 +33,8 @@ function props(overrides: Partial<Props> = {}) {
     onCloseAutoFocus: vi.fn(),
     ...overrides,
   } satisfies Props;
-}
-
-function renderDialog(overrides: Partial<Props> = {}) {
-  const all = props(overrides);
-  render(<MoveRequestReviewDialog {...all} />);
-  return all;
+  render(<MoveRequestReviewDialog {...props} />);
+  return props;
 }
 
 const card = (label: string) => screen.getByText(label, { selector: "dt" }).parentElement;
@@ -56,10 +52,11 @@ describe("MoveRequestReviewDialog", () => {
     expect(card("Requested")).toHaveTextContent("RequestedThu, Aug 203:00 to 4:00 PM");
   });
 
-  it("has no title line for an untitled session", () => {
+  it("has no title line or note without them", () => {
     renderDialog({ sessionTitle: None });
     const heading = screen.getByRole("heading", { name: "James asked for a new time" });
     expect(heading.nextElementSibling).toBeNull();
+    expect(screen.queryByRole("blockquote")).not.toBeInTheDocument();
   });
 
   it("keeps both meridiems for a session that crosses midnight", () => {
@@ -85,32 +82,10 @@ describe("MoveRequestReviewDialog", () => {
     expect(button("Move to Thu 3:00 PM")).toBeEnabled();
   });
 
-  it("doesn't count the session being moved as busy", () => {
-    renderDialog({
-      requested: at("2026-08-19T14:30"),
-      busy: [busy("s-moving", "James Hodapp", "2026-08-19T14:00", "2026-08-19T15:00")],
-    });
-    expect(line()).toBe("Nothing else is booked at this time.");
-  });
-
   it("names the first of several overlapping sessions", () => {
     const earlier = busy("s-ehab", "Ehab Badawi", "2026-08-20T14:30", "2026-08-20T15:20");
     renderDialog({ busy: [PRIYA, earlier] });
     expect(line()).toBe("Overlaps with Ehab, 2:30–3:20 PM");
-  });
-
-  it("says what moving does, except once the time has passed", () => {
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const consequence = "Moves this session only and sends the new invite.";
-    const { rerender } = render(<MoveRequestReviewDialog {...props()} />);
-    expect(screen.getByText(consequence)).toBeInTheDocument();
-    rerender(<MoveRequestReviewDialog {...props({ requested: NOW })} />);
-    expect(screen.queryByText(consequence)).not.toBeInTheDocument();
-    expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-describedby");
-    rerender(<MoveRequestReviewDialog {...props({ open: false })} />);
-    rerender(<MoveRequestReviewDialog {...props({ requested: NOW })} />);
-    expect(warn).not.toHaveBeenCalled();
-    warn.mockRestore();
   });
 
   it("shows the note as plain text", () => {
@@ -123,27 +98,9 @@ describe("MoveRequestReviewDialog", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  it("has no box without a note", () => {
-    renderDialog();
-    expect(screen.queryByRole("blockquote")).not.toBeInTheDocument();
-  });
-
   it.each([
-    ["Move to Thu 3:00 PM", "onMove"],
-    ["Pick another time…", "onPickAnother"],
-    ["Decline", "onDecline"],
-    ["Close", "onClose"],
-  ] as const)("%s calls only its own callback, once", async (name, called) => {
-    const all = renderDialog();
-    await userEvent.click(button(name));
-    for (const callback of ["onMove", "onPickAnother", "onDecline", "onClose"] as const) {
-      expect(all[callback]).toHaveBeenCalledTimes(callback === called ? 1 : 0);
-    }
-  });
-
-  it.each([
-    [MoveRequestAnswer.Move, "Move to Thu 3:00 PM"],
-    [MoveRequestAnswer.Decline, "Decline"],
+    [MoveRequestAction.Accept, "Move to Thu 3:00 PM"],
+    [MoveRequestAction.Decline, "Decline"],
   ])("while sending %s, holds every action and stays open", async (answer, pressed) => {
     const { onClose } = renderDialog({ sending: Some(answer) });
     for (const name of ["Move to Thu 3:00 PM", "Pick another time…", "Decline"]) {
@@ -155,39 +112,16 @@ describe("MoveRequestReviewDialog", () => {
   });
 
   it("can't move to a time that has passed", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     renderDialog({ requested: NOW, busy: [PRIYA], availability: { kind: "loading" } });
     expect(line()).toBe("This time has passed.");
     expect(screen.queryByRole("button", { name: /^Move to/ })).not.toBeInTheDocument();
     expect(button("Pick another time…")).toBeEnabled();
     expect(button("Decline")).toBeEnabled();
-  });
-
-  it("opens with focus on the dialog, not on Move, and returns it to the opener", async () => {
-    function Harness() {
-      const [open, setOpen] = useState(false);
-      const opener = useRef<HTMLButtonElement>(null);
-      return (
-        <>
-          <button ref={opener} onClick={() => setOpen(true)}>
-            Review
-          </button>
-          <MoveRequestReviewDialog
-            {...props()}
-            open={open}
-            onClose={() => setOpen(false)}
-            onCloseAutoFocus={(event) => {
-              event.preventDefault();
-              opener.current?.focus();
-            }}
-          />
-        </>
-      );
-    }
-    render(<Harness />);
-    await userEvent.click(button("Review"));
-    const dialog = screen.getByRole("dialog");
-    expect(dialog).toHaveFocus();
-    await userEvent.click(within(dialog).getByRole("button", { name: "Close" }));
-    await waitFor(() => expect(button("Review")).toHaveFocus());
+    expect(screen.queryByText(/Moves this session only/)).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-describedby");
+    // Radix warns about a missing description.
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 });

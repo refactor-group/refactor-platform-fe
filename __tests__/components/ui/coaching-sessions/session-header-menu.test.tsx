@@ -453,25 +453,30 @@ describe("SessionHeaderMenu when it's too late to request a new time", () => {
     return openMenu();
   };
 
+  it.each([
+    ["at desktop width", true, "menuitem", "menu"],
+    ["on a phone", false, "button", "dialog"],
+  ] as const)("%s, disables the row and explains why from the info button, staying open", async (_, desktop, item, menu) => {
+    h.desktop = desktop;
+    const user = await openAsCoachee();
+    const row = screen.getByRole(item, { name: LABEL });
+    const info = screen.getByRole(item, { name: ABOUT });
+    // A phone keeps the hidden explanation in the page.
+    const explanation = () => screen.queryAllByText(INFO).filter((line) => !line.hidden);
+    expect(row).toHaveAttribute("aria-disabled", "true");
+    expect(info).not.toHaveAttribute("aria-disabled");
+    await user.click(row);
+    expect(explanation()).toHaveLength(0);
+    expect(info).toHaveAttribute("aria-expanded", "false");
+    await user.click(info);
+    expect(explanation()).toHaveLength(1);
+    expect(info).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole(menu, { name: "More for this session" })).toBeInTheDocument();
+  });
+
   describe("at desktop width", () => {
     const row = () => screen.getByRole("menuitem", { name: LABEL });
     const infoItem = () => screen.getByRole("menuitem", { name: ABOUT });
-
-    it("disables the row, and choosing it does nothing", async () => {
-      const user = await openAsCoachee();
-      expect(row()).toHaveAttribute("aria-disabled", "true");
-      await user.click(row());
-      expect(screen.getByRole("menu")).toBeInTheDocument();
-      expect(screen.queryByText(INFO)).not.toBeInTheDocument();
-    });
-
-    it("explains why from the info button, with the menu still open", async () => {
-      const user = await openAsCoachee();
-      expect(infoItem()).not.toHaveAttribute("aria-disabled");
-      await user.click(infoItem());
-      expect(screen.getByText(INFO)).toBeInTheDocument();
-      expect(screen.getByRole("menu")).toBeInTheDocument();
-    });
 
     it("keeps the explanation open while the pointer moves over the menu", async () => {
       const user = await openAsCoachee();
@@ -502,31 +507,6 @@ describe("SessionHeaderMenu when it's too late to request a new time", () => {
       await waitFor(() => expect(infoItem()).toHaveFocus());
       await user.keyboard("{Escape}");
       await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-    });
-  });
-
-  describe("on a phone", () => {
-    beforeEach(() => {
-      h.desktop = false;
-    });
-
-    it("disables the row, and choosing it keeps the sheet open", async () => {
-      const user = await openAsCoachee();
-      const row = screen.getByRole("button", { name: LABEL });
-      expect(row).toHaveAttribute("aria-disabled", "true");
-      await user.click(row);
-      expect(screen.getByRole("dialog", { name: "More for this session" })).toBeInTheDocument();
-      expect(screen.getByText(INFO)).not.toBeVisible();
-    });
-
-    it("explains in place under the row, with the sheet still open", async () => {
-      const user = await openAsCoachee();
-      const info = screen.getByRole("button", { name: ABOUT });
-      expect(info).toHaveAttribute("aria-expanded", "false");
-      await user.click(info);
-      expect(info).toHaveAttribute("aria-expanded", "true");
-      expect(screen.getByText(INFO)).toBeVisible();
-      expect(screen.getByRole("dialog", { name: "More for this session" })).toBeInTheDocument();
     });
   });
 });

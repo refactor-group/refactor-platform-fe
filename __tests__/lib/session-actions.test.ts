@@ -213,7 +213,7 @@ describe("sessionHeaderActionsFor", () => {
 
 describe("headerActionContext", () => {
   const NOW = DateTime.fromISO("2026-08-18T18:00:00Z");
-  const header = { now: NOW, timezone: "America/Chicago", noticeHours: None, ...HEADER_FLAGS };
+  const header = { now: NOW, timezone: "America/Chicago", ...HEADER_FLAGS };
 
   it("lets the coach schedule an upcoming session", () => {
     const session = createMockSession({ date: "2026-08-20T15:00:00" });
@@ -236,7 +236,7 @@ describe("headerActionContext", () => {
 
 describe("Request a new time", () => {
   const NOW = DateTime.fromISO("2026-08-18T18:00:00Z");
-  const COACHEE = createMockRelationship({ viewer: COACHEE_VIEWER });
+  const COACHEE = createMockRelationship({ viewer: COACHEE_VIEWER, reschedule_notice_hours: Some(24) });
   const FAR = "2026-08-20T15:00:00";
   const NEAR = "2026-08-18T21:00:00";
 
@@ -246,7 +246,6 @@ describe("Request a new time", () => {
       relationship: COACHEE,
       now: NOW,
       timezone: "America/Chicago",
-      noticeHours: Some(24),
       ...HEADER_FLAGS,
       ...overrides,
     });
@@ -261,13 +260,9 @@ describe("Request a new time", () => {
     }
   });
 
-  it("is hidden while the notice period isn't known", () => {
-    expect(header(FAR, { noticeHours: None })).toEqual([SessionAction.ShareLink]);
-  });
-
   it("is never offered to a scheduler, or on a cancelled session", () => {
-    expect(header(FAR, { relationship: createMockRelationship() })).not.toContain(SessionAction.RequestNewTime);
-    const colleague = createMockRelationship({ viewer: COLLEAGUE_VIEWER });
+    expect(header(FAR, { relationship: createMockRelationship({ reschedule_notice_hours: Some(24) }) })).not.toContain(SessionAction.RequestNewTime);
+    const colleague = createMockRelationship({ viewer: COLLEAGUE_VIEWER, reschedule_notice_hours: Some(24) });
     expect(header(FAR, { relationship: colleague })).not.toContain(SessionAction.RequestNewTime);
     expect(header(FAR, { isCancelled: true })).toEqual([SessionAction.ShareLink]);
   });

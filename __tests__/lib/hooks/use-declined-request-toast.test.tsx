@@ -12,6 +12,7 @@ import { server } from "@/test-utils/msw-server";
 import { type MoveRequest, MoveRequestStatus } from "@/types/move-request";
 import { type Option, None, Some } from "@/types/option";
 import { COACHEE_VIEWER, createMockMoveRequest, createMockRelationship, createMockSession } from "../../test-utils";
+import { NAMES, SESSION_URL } from "../../test-utils/move-requests";
 
 const h = vi.hoisted(() => ({ userId: "user-2", toast: vi.fn(), dismiss: vi.fn() }));
 vi.mock("@/site.config", () => ({
@@ -26,12 +27,8 @@ vi.mock("@/lib/toast", async (importOriginal) => ({
   toast: Object.assign(h.toast, { dismiss: h.dismiss }),
 }));
 
-const SESSION_URL = "http://localhost:4000/coaching_sessions/session-1";
 const MESSAGE = "Jim declined your request to move this session to Thu, Aug 20 at 3:00 PM.";
-const RELATIONSHIP = createMockRelationship(
-  { viewer: COACHEE_VIEWER },
-  { coach: { first_name: "Jim", last_name: "Hodapp" } }
-);
+const RELATIONSHIP = createMockRelationship({ viewer: COACHEE_VIEWER }, NAMES);
 const DECLINED = createMockMoveRequest({ status: MoveRequestStatus.Declined });
 
 let seen: string[];

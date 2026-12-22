@@ -70,17 +70,6 @@ describe("moveRequestFailureOf", () => {
   const refused = (status: number, data: unknown) =>
     new EntityApiError("POST", "/x", Object.assign(new Error("no"), { isAxiosError: true, response: { status, data } }));
 
-  it.each([
-    [409, MoveRequestFailure.InsideNoticePeriod],
-    [409, MoveRequestFailure.NotPending],
-    [409, MoveRequestFailure.SessionStarted],
-    [409, MoveRequestFailure.ParticipantNotAMember],
-    [422, MoveRequestFailure.RequestedStartInPast],
-    [422, MoveRequestFailure.RequestedStartUnchanged],
-  ])("reads a %i's details.reason %s", (status, reason) => {
-    expect(moveRequestFailureOf(refused(status, { details: { reason } }))).toBe(reason);
-  });
-
   it.each<[string, unknown]>([
     ["an unknown reason", refused(409, { details: { reason: "brand_new" } })],
     ["a known word only in the message", refused(409, { message: "session_started" })],

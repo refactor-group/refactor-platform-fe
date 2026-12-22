@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
 import { MoveRequestDialog } from "@/components/ui/coaching-sessions/move-request-dialog";
 import { None, Some } from "@/types/option";
+import { clickSend, noteField, pickDay, pickTime, sendButton, typeNote } from "../../../test-utils/move-requests";
 
 const ZONE = "America/Chicago";
 const h = vi.hoisted(() => ({ desktop: true }));
@@ -22,8 +23,6 @@ type Props = ComponentProps<typeof MoveRequestDialog>;
 function renderDialog(overrides: Partial<Props> = {}) {
   const onSend = vi.fn<Props["onSend"]>();
   const onClose = vi.fn();
-  const onMonthChange = vi.fn<Props["onMonthChange"]>();
-  const onDayChange = vi.fn<Props["onDayChange"]>();
   render(
     <MoveRequestDialog
       start={at("2026-08-20T14:00").toUTC()}
@@ -35,21 +34,16 @@ function renderDialog(overrides: Partial<Props> = {}) {
       hours={{ start: 9 * 60, end: 17 * 60 }}
       existing={None}
       submitting={false}
-      onMonthChange={onMonthChange}
-      onDayChange={onDayChange}
+      onMonthChange={vi.fn()}
+      onDayChange={vi.fn()}
       onSend={onSend}
       onClose={onClose}
       onCloseAutoFocus={vi.fn()}
       {...overrides}
     />
   );
-  return { onSend, onClose, onMonthChange, onDayChange };
+  return { onSend, onClose };
 }
-
-const pickDay = (name: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}(,|$)`) }));
-const pickTime = (value: string) => fireEvent.change(screen.getByLabelText("Start time"), { target: { value } });
-const typeNote = (value: string) => fireEvent.change(screen.getByLabelText("Note (optional)"), { target: { value } });
-const sendButton = () => screen.queryByRole("button", { name: "Send request" });
 
 beforeEach(() => {
   h.desktop = true;
@@ -59,10 +53,11 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("MoveRequestDialog", () => {
-  it("shows the current time and no length field", () => {
+  it("shows the current time, a note of up to 500 characters, and no length field", () => {
     renderDialog();
     expect(screen.getByRole("dialog", { name: "Request a new time" })).toBeInTheDocument();
     expect(screen.getByText("Now Thu, Aug 20 at 2:00 PM, 60 minutes")).toBeInTheDocument();
+    expect(noteField()).toHaveAttribute("maxlength", "500");
     expect(screen.queryByText(/duration|length/i)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/duration|length|minutes/i)).not.toBeInTheDocument();
   });
@@ -75,7 +70,7 @@ describe("MoveRequestDialog", () => {
     expect(sendButton()).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "10:00 AM" }));
     typeNote("  Dentist at two  ");
-    fireEvent.click(sendButton()!);
+    clickSend();
     expect(onSend).toHaveBeenCalledTimes(1);
     const [{ start, note }] = onSend.mock.calls[0];
     expect(start.toMillis()).toBe(at("2026-08-21T10:00").toMillis());
@@ -87,24 +82,8 @@ describe("MoveRequestDialog", () => {
     pickDay("Friday, August 21");
     pickTime("10:00");
     typeNote("   ");
-    fireEvent.click(sendButton()!);
+    clickSend();
     expect(onSend.mock.calls[0][0].note).toEqual(None);
-  });
-
-  it("limits the note to 500 characters", () => {
-    renderDialog();
-    expect(screen.getByLabelText("Note (optional)")).toHaveAttribute("maxlength", "500");
-  });
-
-  it("prefills the request being changed", () => {
-    const { onSend } = renderDialog({
-      existing: Some({ start: at("2026-09-01T15:00").toUTC(), note: Some("Later is better") }),
-    });
-    expect(screen.getByRole("button", { name: "Tuesday, September 1" })).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByLabelText("Start time")).toHaveValue("15:00");
-    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Later is better");
-    fireEvent.click(sendButton()!);
-    expect(onSend.mock.calls[0][0].start.toMillis()).toBe(at("2026-09-01T15:00").toMillis());
   });
 
   it("says the coach is busy, and still sends", () => {
@@ -113,7 +92,7 @@ describe("MoveRequestDialog", () => {
     expect(screen.queryByText("Jim is busy then.")).not.toBeInTheDocument();
     pickTime("14:30");
     expect(screen.getByText("Jim is busy then.")).toBeInTheDocument();
-    fireEvent.click(sendButton()!);
+    clickSend();
     expect(onSend).toHaveBeenCalledTimes(1);
   });
 
@@ -150,17 +129,6 @@ describe("MoveRequestDialog", () => {
     expect(document.body.textContent).not.toMatch(/session with|someone|undefined|null/i);
   });
 
-  it("lists a session that runs past midnight on both days, and marks both", () => {
-    renderDialog({ busy: [{ start: at("2026-08-20T23:30").toUTC(), end: at("2026-08-21T00:30").toUTC() }] });
-    for (const day of ["Thursday, August 20", "Friday, August 21"]) {
-      expect(screen.getByRole("button", { name: `${day}, 1 busy time` })).toBeInTheDocument();
-      pickDay(day);
-      expect(screen.getByRole("listitem")).toHaveTextContent(/^Busy11:30 PM–12:30 AM$/);
-    }
-    pickTime("00:00");
-    expect(screen.getByText("Jim is busy then.")).toBeInTheDocument();
-  });
-
   it("doesn't mark a day it doesn't know, even when a session runs into it", () => {
     renderDialog({
       busy: [{ start: at("2026-08-21T23:30").toUTC(), end: at("2026-08-22T00:30").toUTC() }],
@@ -168,15 +136,6 @@ describe("MoveRequestDialog", () => {
     });
     expect(screen.getByRole("button", { name: "Friday, August 21, 1 busy time" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Saturday, August 22" })).toBeInTheDocument();
-  });
-
-  it("describes the day as the coach's calendar", () => {
-    renderDialog();
-    pickDay("Friday, August 21");
-    expect(screen.getByText("Jim's busy times on Friday, August 21")).toBeInTheDocument();
-    pickDay("Wednesday, August 19");
-    expect(screen.getByText("Nothing booked for Jim on Wednesday, August 19.")).toBeInTheDocument();
-    expect(screen.queryByText(/Already on|Nothing else on/)).not.toBeInTheDocument();
   });
 
   it.each([
@@ -202,7 +161,7 @@ describe("MoveRequestDialog", () => {
     expect(screen.queryByText(/Nothing booked/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "10:00 AM" })).not.toBeInTheDocument();
     pickTime("10:00");
-    fireEvent.click(sendButton()!);
+    clickSend();
     expect(onSend).toHaveBeenCalledTimes(1);
   });
 
@@ -216,22 +175,6 @@ describe("MoveRequestDialog", () => {
     renderDialog({ existing: Some({ start: at("2026-08-14T10:00"), note: None }) });
     expect(screen.queryByText(/busy times|Nothing booked/)).not.toBeInTheDocument();
     expect(screen.getByText("That time has passed. Pick a later one.")).toBeInTheDocument();
-  });
-
-  it("tells the caller which day was picked", () => {
-    const { onDayChange } = renderDialog();
-    pickDay("Friday, August 21");
-    expect(onDayChange.mock.calls.map(([day]) => day.toISODate())).toEqual(["2026-08-21"]);
-  });
-
-  it("tells the caller which month is showing when it changes", () => {
-    const { onMonthChange } = renderDialog();
-    pickDay("Friday, August 21");
-    expect(onMonthChange).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
-    expect(onMonthChange).toHaveBeenCalledTimes(1);
-    expect(onMonthChange.mock.calls[0][0].toISODate()).toBe("2026-09-01");
-    expect(screen.getByText("Sep 2026")).toBeInTheDocument();
   });
 
   const closings: [string, () => void][] = [

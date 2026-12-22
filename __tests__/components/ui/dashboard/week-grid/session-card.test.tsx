@@ -380,17 +380,13 @@ describe("a card whose session has a request for a new time", () => {
     expect(card).toHaveTextContent(text);
     expect(screen.getByText("Requested")).toHaveClass("text-brand", "font-medium");
     expect(card).toHaveAccessibleName(/, 50 min, Alex Chen, new time requested$/);
+    expect(card.querySelectorAll(".text-warning-text")).toHaveLength(topicCount === 0 ? 1 : 0);
   });
 
   it("says so to the person being coached too", () => {
     const { card } = renderCard(requested(TOMORROW, 3, COACHEE));
     expect(card).toHaveTextContent("Requested · 3 topics");
     expect(card).toHaveAccessibleName("10:00 AM, 50 min, Jim Hodapp, new time requested");
-  });
-
-  it("keeps the warning tone for no topics", () => {
-    renderCard(requested(TOMORROW, 0));
-    expect(screen.getByText(/No topics yet/).closest(".text-warning-text")).not.toBeNull();
   });
 
   it.each([
