@@ -91,12 +91,13 @@ vi.mock("@/lib/providers/auth-store-provider", () => ({
   ),
 }));
 
-const RUNNING: CountdownState = { kind: "running", minutesLeft: 30, elapsed: 0.5 };
+const RUNNING: CountdownState = { kind: "running", minutesLeft: 30, elapsed: 0.5, minutesIn: 30 };
 const OVER: CountdownState = { kind: "over", minutes: 5 };
 const UPCOMING: CountdownState = { kind: "upcoming", minutes: 10 };
 const IDLE: CountdownState = { kind: "idle" };
-const ENDED_EARLY: CountdownState = { kind: "endedEarly", minutes: 10, elapsed: 0.8 };
-const ENDED_OVER: CountdownState = { kind: "endedOver", minutes: 12 };
+const ENDED_AT = DateTime.fromISO("2026-12-03T15:50:00Z");
+const ENDED_EARLY: CountdownState = { kind: "endedEarly", minutes: 10, elapsed: 0.8, endedAt: ENDED_AT };
+const ENDED_OVER: CountdownState = { kind: "endedOver", minutes: 12, endedAt: ENDED_AT };
 const HELD: CountdownState = { kind: "held" };
 
 

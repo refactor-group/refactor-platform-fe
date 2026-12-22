@@ -253,7 +253,7 @@ describe("SessionCard context menu", () => {
     expect(itemNames(menu)).toEqual([
       "Open session",
       "Reschedule…",
-      "Share link",
+      "Copy session link",
       "Resend invite",
       "Cancel session…",
     ]);
@@ -267,7 +267,7 @@ describe("SessionCard context menu", () => {
       "Reschedule…",
       "View series",
       "Edit series…",
-      "Share link",
+      "Copy session link",
       "Resend series invite",
       "Cancel session…",
       "Cancel series…",

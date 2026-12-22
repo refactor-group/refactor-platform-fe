@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   busyHeader,
   busyRange,
+  calendarDaysUntil,
   createsLine,
   currentlyLine,
   meetingLine,
@@ -20,6 +21,7 @@ import {
 import { Frequency } from "@/types/recurrence";
 import { Provider } from "@/types/provider";
 import { None, Some } from "@/types/option";
+import { DateTime } from "ts-luxon";
 import { EHAB, NOW, TUESDAY, at, busy } from "./fixtures";
 
 describe("usualSlotLabel", () => {
@@ -141,5 +143,31 @@ describe("rail and resolve lines", () => {
 
   it("explains which session has to move", () => {
     expect(resolveSubline(EHAB)).toBe("Ehab's session on Tue 18 at 2:30 PM overlaps the new one. Move it to:");
+  });
+});
+
+describe("calendarDaysUntil", () => {
+  const chicago = (iso: string) => DateTime.fromISO(iso, { zone: "America/Chicago" });
+  const now = chicago("2026-08-18T12:00:00");
+
+  it.each([
+    ["two days back", "2026-08-16T23:59:00", -2],
+    ["yesterday", "2026-08-17T00:01:00", -1],
+    ["later today", "2026-08-18T23:59:00", 0],
+    ["tomorrow", "2026-08-19T00:01:00", 1],
+  ])("counts %s", (_, iso, days) => {
+    expect(calendarDaysUntil(chicago(iso), now)).toBe(days);
+  });
+
+  it("reads now in the start's zone", () => {
+    const utcNow = DateTime.fromISO("2026-08-19T03:00:00", { zone: "utc" });
+    expect(calendarDaysUntil(chicago("2026-08-18T23:00:00"), utcNow)).toBe(0);
+  });
+
+  it("counts calendar days across a DST change", () => {
+    const beforeFallBack = chicago("2026-10-31T12:00:00");
+    expect(calendarDaysUntil(chicago("2026-11-01T12:00:00"), beforeFallBack)).toBe(1);
+    expect(calendarDaysUntil(chicago("2026-11-02T00:30:00"), beforeFallBack)).toBe(2);
+    expect(calendarDaysUntil(chicago("2026-03-07T12:00:00"), chicago("2026-03-08T23:00:00"))).toBe(-1);
   });
 });

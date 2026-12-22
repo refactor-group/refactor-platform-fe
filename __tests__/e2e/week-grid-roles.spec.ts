@@ -172,7 +172,7 @@ test.describe('Week grid for someone who coaches and is coached (7.2)', () => {
     expect(await menuItems(page, 'jane-friday')).toEqual([
       'Open session',
       'Reschedule…',
-      'Share link',
+      'Copy session link',
       'Resend invite',
       'Cancel session…',
     ])

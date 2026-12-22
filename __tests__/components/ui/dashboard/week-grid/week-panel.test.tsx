@@ -931,7 +931,7 @@ describe("WeekPanel sessions that ended earlier today", () => {
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent?.trim())).toEqual([
       "Open session",
       "Reschedule…",
-      "Share link",
+      "Copy session link",
       "Cancel session…",
     ]);
   });

@@ -51,12 +51,13 @@ export interface WhoSublineInput {
   last: Option<DateTime>;
 }
 
-function daysAhead(day: DateTime, now: DateTime): number {
-  return Math.round(day.startOf("day").diff(now.setZone(day.zone).startOf("day"), "days").days);
+/** Whole calendar days from `now`'s day to `start`'s, both read in `start`'s zone; negative for past days. */
+export function calendarDaysUntil(start: DateTime, now: DateTime): number {
+  return Math.round(start.startOf("day").diff(now.setZone(start.zone).startOf("day"), "days").days);
 }
 
 function firstSessionDay(next: DateTime, now: DateTime): string {
-  const days = daysAhead(next, now);
+  const days = calendarDaysUntil(next, now);
   if (days === 0) return "today";
   if (days === 1) return "tomorrow";
   return days > 1 && days <= FIRST_SESSION_WEEKDAY_DAYS ? next.toFormat("cccc") : shortDate(next);
@@ -86,7 +87,7 @@ export function busyRange(session: BusySession): string {
   return `${timeOfDay(session.start)}–${timeOfDay(session.end)}`;
 }
 
-function sameMeridiem(a: DateTime, b: DateTime): boolean {
+export function sameMeridiem(a: DateTime, b: DateTime): boolean {
   return a.hour < 12 === b.hour < 12;
 }
 
@@ -242,7 +243,7 @@ export function noMeetingLead(): string {
 
 /** "Today", "Tomorrow", "In 3 days" or "In 2 weeks", counted in calendar days in start's zone. */
 export function relativeDayText(start: DateTime, now: DateTime): string {
-  const days = Math.round(start.startOf("day").diff(now.setZone(start.zone).startOf("day"), "days").days);
+  const days = calendarDaysUntil(start, now);
   if (days <= 0) return "Today";
   if (days === 1) return "Tomorrow";
   if (days < 14) return `In ${days} days`;

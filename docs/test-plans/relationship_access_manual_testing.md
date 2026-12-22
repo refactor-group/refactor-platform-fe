@@ -78,7 +78,7 @@ Each of these has produced a false result before:
 | DASH-07 | Goals card for S1 | COACH: "{Coachee}'s active goals"; COACHEE: "Your active goals" | Both list G1 | GOAL-19 |
 | DASH-08 | Week grid: **Schedule session**, person filter, empty-day **Schedule on {day}** | COACH, COACHEE | COACH: shown; the filter lists only people COACH coaches. COACHEE: hidden | SES-09, REL-01 |
 | DASH-09 | Week grid card S1: drag to move, phone **Move** | COACH, COACHEE | COACH: movable; a move sends `PUT /coaching_sessions/S1`. COACHEE: not movable | SES-15, SES-16 |
-| DASH-10 | Card menu on S1 (right-click or long press) | COACH | Open session, Reschedule…, Share link, Resend invite, Cancel session… | SES-15, SES-21, SES-24 |
+| DASH-10 | Card menu on S1 (right-click or long press) | COACH | Open session, Reschedule…, Copy session link, Resend invite, Cancel session… | SES-15, SES-21, SES-24 |
 | DASH-11 | Card menu on an SR1 session | COACH | Also View series, Edit series…, Resend series invite, Cancel series… | SER-06, SER-10, SER-12, SER-14 |
 | DASH-12 | Card menu on S1 or SR1 sessions | COACHEE | **Open session** only | SES-16, SER-09 |
 | DASH-13 | Card menu on past session SP1 | COACH | Open session and **Remove session…** only | SES-21 |
@@ -203,7 +203,7 @@ marked `[membership]`).
 | MEM-06 | Search for `kumquat` | COACH | No R1 or R3 hits | SRCH-06 |
 | MEM-07 | Log in | REMOVED (no org) | Toast "Your account has no access yet · Contact support". The dashboard shows no sessions | REL-17, SES-30, ACT-21 |
 | MEM-08 | Open the S3 URL | REMOVED | "Coaching Session Access Denied" page | SES-06 |
-| MEM-09 | Card menu on an S3 or SR3 session | COACH, while REMOVED is out of O1 | **Open session**, **Share link**, **Cancel session…** (and **Cancel series…** on SR3). No **Resend invite** / **Resend series invite**, Reschedule… or Edit series…. A short note in the menu says REMOVED is no longer in the organization | SES-21, SER-12, SES-24, SER-14 |
+| MEM-09 | Card menu on an S3 or SR3 session | COACH, while REMOVED is out of O1 | **Open session**, **Copy session link**, **Cancel session…** (and **Cancel series…** on SR3). No **Resend invite** / **Resend series invite**, Reschedule… or Edit series…. A short note in the menu says REMOVED is no longer in the organization | SES-21, SER-12, SES-24, SER-14 |
 | MEM-10 | New session dialog Who list | COACH | REMOVED is not offered | SES-09 |
 | MEM-11 | Week grid and upcoming card on S3 | COACH | S3 is not draggable, has no phone **Move**, and the upcoming card has no **Reschedule** | SES-15 |
 | MEM-12 | Clash step, when the overlap is S3 | COACH | S3 is not movable: only "Keep both at {time}" | SES-15 |

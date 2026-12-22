@@ -54,6 +54,9 @@ export function SessionCardMenu({ view, onAction, children }: SessionCardMenuPro
     isLocked: !view.editable,
     hasStarted: view.started,
     schedulingOpen: view.schedulingOpen,
+    isCancelled: false,
+    laterSessionBooked: false,
+    recordingStoppable: false,
   };
   const items = sessionActionsFor(view.session, context);
   // A closing menu still sees outside pointerdowns while it fades out; those clicks are real.
