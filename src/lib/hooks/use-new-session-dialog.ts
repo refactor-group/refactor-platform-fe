@@ -101,7 +101,7 @@ export function useNewSessionDialog(
   const ruleZone = useProfileTimezone();
   const [initial] = useState(() => initialDraft(request, zone));
   const moving = request.kind === "move" ? Some(request.session) : None;
-  const [personId, setPersonId] = useState<Option<Id>>(None);
+  const [personId, setPersonId] = useState<Option<Id>>(initial.person);
   const { currentOrganizationId } = useCurrentOrganization();
   const [chosenOrganizationId, setChosenOrganizationId] = useState<Option<Id>>(None);
   const { organizations } = useOrganizationList(useAuthStore((state) => state.userId));

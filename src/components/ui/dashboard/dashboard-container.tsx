@@ -12,7 +12,8 @@ import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching
 import { useAutoSelectSingleRelationship } from "@/lib/hooks/use-auto-select-single-relationship";
 import { useForgetRelationshipOutsideOrganization } from "@/lib/hooks/use-forget-relationship-outside-organization";
 import { useNewSessionDialogStore } from "@/lib/providers/new-session-dialog-store-provider";
-import { None, Some } from "@/types/option";
+import type { DateTime } from "ts-luxon";
+import { None, Some, type Option } from "@/types/option";
 
 export function DashboardContainer() {
   // The dashboard has no relationship selector, so single-relationship users
@@ -46,7 +47,8 @@ export function DashboardContainer() {
   const openMoveSession = useNewSessionDialogStore((state) => state.openMoveSession);
   const [refreshNextSession, setRefreshNextSession] = useState<(() => void) | null>(() => null);
 
-  const handleCreateSession = () => openSchedule(None);
+  const handleCreateSession = () => openSchedule(None, None);
+  const handleSchedule = useCallback((date: Option<DateTime>) => openSchedule(date, None), [openSchedule]);
 
   // Stable, so the card's onRefreshNeeded effect doesn't refire every render.
   const handleNextSessionRefreshNeeded = useCallback(
@@ -73,7 +75,7 @@ export function DashboardContainer() {
         <WeekPanel
           onReschedule={openMoveSession}
           onSeriesMutated={handleSeriesMutated}
-          onSchedule={openSchedule}
+          onSchedule={handleSchedule}
         />
       </div>
     </>

@@ -136,7 +136,7 @@ afterEach(() => {
 });
 
 function renderSchedule() {
-  render(<NewSessionDialog request={{ kind: "schedule", date: None }} onClose={vi.fn()} />);
+  render(<NewSessionDialog request={{ kind: "schedule", date: None, person: None }} onClose={vi.fn()} />);
 }
 
 function renderMove(target: EnrichedCoachingSession, scope = MoveScope.This) {

@@ -3,10 +3,11 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { MoveScope } from "@/lib/scheduling";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
+import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
 export type NewSessionRequest =
-  | { kind: "schedule"; date: Option<DateTime> }
+  | { kind: "schedule"; date: Option<DateTime>; person: Option<Id> }
   | { kind: "move"; session: EnrichedCoachingSession; scope: MoveScope; target: Option<DateTime> };
 
 interface NewSessionDialogState {
@@ -15,7 +16,8 @@ interface NewSessionDialogState {
 }
 
 interface NewSessionDialogActions {
-  openSchedule: (date: Option<DateTime>) => void;
+  /** `person` opens with that person picked. */
+  openSchedule: (date: Option<DateTime>, person: Option<Id>) => void;
   /** `target` is a dropped start, which opens straight on resolving its overlap. */
   openMoveSession: (session: EnrichedCoachingSession, scope?: MoveScope, target?: Option<DateTime>) => void;
   /** Closes request `id` only, so a late save from an earlier dialog can't close a newer one. */
@@ -34,7 +36,7 @@ export const createNewSessionDialogStore = () => {
       };
       return {
         open: None,
-        openSchedule: (date) => openWith({ kind: "schedule", date }),
+        openSchedule: (date, person) => openWith({ kind: "schedule", date, person }),
         openMoveSession: (session, scope = MoveScope.This, target = None) =>
           openWith({ kind: "move", session, scope, target }),
         close: (id) => {
