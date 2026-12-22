@@ -7,17 +7,9 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { Spinner } from "@/components/ui/spinner";
 import { focusContent, keepOpenForToasts } from "@/components/ui/step-dialog";
 import { cn } from "@/components/lib/utils";
-import {
-  checkRequestedTime,
-  MOVE_REQUEST_CONSEQUENCE,
-  MoveRequestAnswer,
-  moveToLabel,
-  type RequestedTimeCheck,
-  type RequestedTimeInput,
-  requestedTimeLine,
-  reviewTitle,
-  sessionTimeText,
-} from "@/lib/move-request";
+import { timeRange } from "@/lib/coaching-session-countdown";
+import { checkRequestedTime, MoveRequestAction, moveToLabel, type RequestedTimeInput } from "@/lib/move-request";
+import { weekdayDate } from "@/lib/session-window";
 import type { Option } from "@/types/option";
 
 interface MoveRequestReviewDialogProps extends RequestedTimeInput {
@@ -28,7 +20,7 @@ interface MoveRequestReviewDialogProps extends RequestedTimeInput {
   note: Option<string>;
   zone: string;
   /** The answer being sent. */
-  sending: Option<MoveRequestAnswer>;
+  sending: Option<MoveRequestAction>;
   onMove: () => void;
   onPickAnother: () => void;
   onDecline: () => void;
@@ -72,7 +64,9 @@ export function MoveRequestReviewDialog({
         {...(passed && { "aria-describedby": undefined })}
       >
         <DialogHeader className="min-w-0 px-4 sm:pl-0">
-          <DialogTitle className="leading-snug [overflow-wrap:anywhere]">{reviewTitle(requesterFirstName)}</DialogTitle>
+          <DialogTitle className="leading-snug [overflow-wrap:anywhere]">
+            {requesterFirstName} asked for a new time
+          </DialogTitle>
           {sessionTitle.some && (
             <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{sessionTitle.val}</p>
           )}
@@ -81,23 +75,25 @@ export function MoveRequestReviewDialog({
           <TimeCard label="Current" start={current.setZone(zone)} minutes={minutes} />
           <TimeCard label="Requested" start={requested} minutes={minutes} requested />
         </dl>
-        <CheckLine check={check} zone={zone} />
+        <CheckLine busy={check.kind === "busy"} line={check.line} />
         {note.some && (
           <blockquote className="min-w-0 whitespace-pre-wrap rounded-input border px-3 py-2.5 text-sm text-ink-2 [overflow-wrap:anywhere]">
             {note.val}
           </blockquote>
         )}
-        {!passed && <DialogDescription>{MOVE_REQUEST_CONSEQUENCE}</DialogDescription>}
+        {!passed && (
+          <DialogDescription>Moves this session only and sends the new invite.</DialogDescription>
+        )}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
           {!passed && (
-            <AnswerButton answer={MoveRequestAnswer.Move} sending={sending} onClick={onMove}>
+            <AnswerButton answer={MoveRequestAction.Accept} sending={sending} onClick={onMove}>
               {moveToLabel(requested, now)}
             </AnswerButton>
           )}
           <Button variant="secondary" className={ACTION} disabled={sending.some} onClick={onPickAnother}>
             Pick another time…
           </Button>
-          <AnswerButton answer={MoveRequestAnswer.Decline} sending={sending} variant="tertiary" onClick={onDecline}>
+          <AnswerButton answer={MoveRequestAction.Decline} sending={sending} variant="tertiary" onClick={onDecline}>
             Decline
           </AnswerButton>
         </div>
@@ -109,8 +105,8 @@ export function MoveRequestReviewDialog({
 const ACTION = "min-h-11 modal:min-h-10";
 
 interface AnswerButtonProps extends ButtonProps {
-  answer: MoveRequestAnswer;
-  sending: Option<MoveRequestAnswer>;
+  answer: MoveRequestAction;
+  sending: Option<MoveRequestAction>;
 }
 
 function AnswerButton({ answer, sending, children, ...props }: AnswerButtonProps) {
@@ -130,7 +126,6 @@ interface TimeCardProps {
 }
 
 function TimeCard({ label, start, minutes, requested = false }: TimeCardProps) {
-  const { day, time } = sessionTimeText(start, minutes);
   return (
     <div
       className={cn(
@@ -139,21 +134,20 @@ function TimeCard({ label, start, minutes, requested = false }: TimeCardProps) {
       )}
     >
       <dt className={cn("text-label font-medium", requested && "text-brand-strong")}>{label}</dt>
-      <dd>{day}</dd>
-      <dd>{time}</dd>
+      <dd>{weekdayDate(start)}</dd>
+      <dd>{timeRange(start, start.plus({ minutes }))}</dd>
     </div>
   );
 }
 
-function CheckLine({ check, zone }: { check: RequestedTimeCheck; zone: string }) {
-  const busy = check.kind === "busy";
+function CheckLine({ busy, line }: { busy: boolean; line: string }) {
   return (
     <p
       role="status"
       className={cn("flex min-w-0 gap-1.5 text-sm tabular-nums", busy ? "text-warning-text" : "text-muted-foreground")}
     >
       {busy && <TriangleAlert aria-hidden className="mt-0.5 h-4 w-4 shrink-0" />}
-      <span className="min-w-0 [overflow-wrap:anywhere]">{requestedTimeLine(check, zone)}</span>
+      <span className="min-w-0 [overflow-wrap:anywhere]">{line}</span>
     </p>
   );
 }

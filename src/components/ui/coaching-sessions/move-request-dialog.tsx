@@ -12,15 +12,10 @@ import { Textarea } from "@/components/ui/textarea";
 import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { type MoveRequestDialogInput, useMoveRequestDialog } from "@/lib/hooks/use-move-request-dialog";
-import {
-  coachBusyHeading,
-  coachNothingBookedLine,
-  coachTimesUnknownLine,
-  MOVE_REQUEST_NOTE_LIMIT,
-  MOVE_REQUEST_TITLE,
-} from "@/lib/move-request";
+import { MOVE_REQUEST_NOTE_LIMIT, MOVE_REQUEST_TITLE } from "@/lib/move-request";
 import type { Availability } from "@/lib/schedule-draft";
 import type { BusySession } from "@/lib/scheduling";
+import { formatWeekdayDate } from "@/lib/utils/date";
 import { None, type Option, unwrapOr } from "@/types/option";
 
 interface MoveRequestDialogProps extends MoveRequestDialogInput {
@@ -100,20 +95,27 @@ interface CoachDayProps {
 }
 
 function CoachDay({ day, known, busy, availability, coachFirstName }: CoachDayProps) {
+  if (availability.kind === "loaded" && known && busy.length > 0) {
+    return (
+      <div className="text-xs">
+        <BusyList heading={`${coachFirstName}'s busy times on ${formatWeekdayDate(day)}`} sessions={busy} />
+      </div>
+    );
+  }
+  return <p className="text-xs text-muted-foreground">{coachDayLine({ day, known, availability, coachFirstName })}</p>;
+}
+
+function coachDayLine({ day, known, availability, coachFirstName }: Omit<CoachDayProps, "busy">): string {
   switch (availability.kind) {
     case "loading":
-      return <p className="text-xs text-muted-foreground">Checking {coachFirstName}&apos;s calendar…</p>;
+      return `Checking ${coachFirstName}'s calendar…`;
     case "error":
-      return <p className="text-xs text-muted-foreground">Couldn&apos;t check {coachFirstName}&apos;s calendar.</p>;
+      return `Couldn't check ${coachFirstName}'s calendar.`;
     case "loaded":
-      if (!known) return <p className="text-xs text-muted-foreground">{coachTimesUnknownLine(coachFirstName)}</p>;
-      return busy.length > 0 ? (
-        <div className="text-xs">
-          <BusyList heading={coachBusyHeading(coachFirstName, day)} sessions={busy} />
-        </div>
-      ) : (
-        <p className="text-xs text-muted-foreground">{coachNothingBookedLine(coachFirstName, day)}</p>
-      );
+      // Never "free": only sessions booked in this app are known.
+      return known
+        ? `Nothing booked for ${coachFirstName} on ${formatWeekdayDate(day)}.`
+        : `${coachFirstName}'s busy times aren't known this far ahead.`;
     default: {
       const _exhaustive: never = availability;
       throw new Error(`Unhandled availability: ${JSON.stringify(_exhaustive)}`);

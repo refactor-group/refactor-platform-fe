@@ -2,18 +2,19 @@
 
 import { type RefObject, useEffect, useRef, useState } from "react";
 import type { DateTime } from "ts-luxon";
-import { useAnswerMoveRequest } from "@/lib/hooks/use-answer-move-request";
+import { movedMessage } from "@/components/ui/dashboard/session-change-message";
+import { MoveRequestApi } from "@/lib/api/move-requests";
 import { nothingFocused, useFocusHeaderButton } from "@/lib/hooks/use-keep-header-focus";
-import {
-  interruptionMessage,
-  MoveRequestAnswer,
-  type RequestToReview,
-  reviewInterruption,
-} from "@/lib/move-request";
+import { useSendMoveRequest } from "@/lib/hooks/use-send-move-request";
+import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
+import { interruptionMessage, MoveRequestAction, pendingRequest, type RequestToReview } from "@/lib/move-request";
+import { participantName, participantOf } from "@/lib/participants";
 import { useNewSessionDialogStore } from "@/lib/providers/new-session-dialog-store-provider";
+import { sessionStartIn } from "@/lib/session-window";
 import { toast } from "@/lib/toast";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import { type CoachingSession, withRelationship } from "@/types/coaching-session";
+import type { NameLookup } from "@/types/membership";
 import { type Option, None, Some } from "@/types/option";
 
 interface ReviewMoveRequestInput {
@@ -28,7 +29,8 @@ interface ReviewMoveRequestInput {
 
 export interface OpenReview {
   reviewed: RequestToReview;
-  sending: Option<MoveRequestAnswer>;
+  /** The answer being sent. */
+  sending: Option<MoveRequestAction>;
   onMove: () => void;
   onDecline: () => void;
   onPickAnother: () => void;
@@ -76,21 +78,43 @@ function usePickAnotherTime({ session, relationship, button }: ReviewMoveRequest
 /** The scheduler's Review dialog. It holds the request it opened with, so an answer is only ever for what's on screen. */
 export function useReviewMoveRequest(input: ReviewMoveRequestInput): ReviewMoveRequest {
   const { relationship, zone } = input;
+  const refresh = useRefreshCoachingSessions();
   const [reviewed, setReviewed] = useState<Option<RequestToReview>>(None);
   const [interrupted, setInterrupted] = useState<Option<string>>(None);
   const close = () => setReviewed(None);
-  const { sending, send } = useAnswerMoveRequest({ relationship, zone, onClose: close });
+  const nameOf: NameLookup = (userId) => {
+    const person = userId.some ? participantOf(relationship, userId.val) : None;
+    return person.some ? Some(participantName(person.val)) : None;
+  };
+  const { sending, send } = useSendMoveRequest({ nameOf, refresh, onClose: close });
   const { pick, onCloseAutoFocus } = usePickAnotherTime(input);
 
   // While an answer is on its way, a live update may well be its own result.
-  const interruption = reviewed.some && sending.none ? reviewInterruption(reviewed.val.request, input) : None;
-  if (reviewed.some && interruption.some) {
-    setReviewed(None);
-    setInterrupted(interruptionMessage(interruption.val, reviewed.val.requester.first_name));
+  if (reviewed.some && sending.none) {
+    const current = pendingRequest(input);
+    if (current.none || current.val.id !== reviewed.val.request.id) {
+      setReviewed(None);
+      setInterrupted(interruptionMessage(reviewed.val.requester.first_name, input));
+    }
   }
   useEffect(() => {
     if (interrupted.some) toast(interrupted.val);
   }, [interrupted]);
+
+  const answer = ({ request, requester }: RequestToReview): Pick<OpenReview, "onMove" | "onDecline"> => ({
+    onMove: () =>
+      send(
+        MoveRequestAction.Accept,
+        () => MoveRequestApi.accept(request.coaching_session_id, request.id),
+        () => toast(movedMessage(participantName(requester), sessionStartIn(request.requested_start, zone)))
+      ),
+    onDecline: () =>
+      send(
+        MoveRequestAction.Decline,
+        () => MoveRequestApi.decline(request.coaching_session_id, request.id),
+        () => toast.success("Request declined")
+      ),
+  });
 
   return {
     review: (request) => setReviewed(Some(request)),
@@ -98,8 +122,7 @@ export function useReviewMoveRequest(input: ReviewMoveRequestInput): ReviewMoveR
       ? Some({
           reviewed: reviewed.val,
           sending,
-          onMove: () => send(MoveRequestAnswer.Move, reviewed.val),
-          onDecline: () => send(MoveRequestAnswer.Decline, reviewed.val),
+          ...answer(reviewed.val),
           onPickAnother: () => {
             pick();
             close();

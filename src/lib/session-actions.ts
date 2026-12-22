@@ -4,7 +4,6 @@ import { sessionStartIn, startedBy } from "@/lib/session-window";
 import { sessionLocked } from "@/lib/week-grid/card";
 import { canScheduleSessionsIn, schedulingBlockedBy, type CoachingRelationship } from "@/types/coaching-relationship";
 import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
-import type { Option } from "@/types/option";
 
 export enum SessionAction {
   OpenSession = "open-session",
@@ -158,8 +157,6 @@ export interface HeaderActionContextInput {
   isCancelled: boolean;
   laterSessionBooked: boolean;
   recordingStoppable: boolean;
-  /** The relationship's notice period for asking to move a session. */
-  noticeHours: Option<number>;
 }
 
 /** The header's context, from the same rules as the dashboard's session cards. */
@@ -168,7 +165,6 @@ export function headerActionContext({
   relationship,
   now,
   timezone,
-  noticeHours,
   ...header
 }: HeaderActionContextInput): SessionActionContext {
   const start = sessionStartIn(session.date, timezone);
@@ -179,6 +175,7 @@ export function headerActionContext({
     schedulingOpen: schedulingBlockedBy(relationship).none,
     ...header,
   };
+  const noticeHours = relationship.reschedule_notice_hours;
   return { ...flags, moveRequest: moveRequestAvailability({ ...flags, start, now, noticeHours }) };
 }
 

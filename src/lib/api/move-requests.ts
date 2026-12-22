@@ -22,19 +22,22 @@ function post(url: string, body: object): ResultAsync<void, EntityApiError> {
   ).map(() => undefined);
 }
 
+const postTo = (action: string) => (sessionId: Id, requestId: Id) =>
+  post(`${moveRequestsUrl(sessionId)}/${requestId}/${action}`, {});
+
 export const MoveRequestApi = {
   /** Asks to move a session, replacing the caller's pending request if there is one. */
   create: (sessionId: Id, request: NewMoveRequest) => post(moveRequestsUrl(sessionId), request),
 
-  withdraw: (sessionId: Id, requestId: Id) => post(`${moveRequestsUrl(sessionId)}/${requestId}/withdraw`, {}),
+  withdraw: postTo("withdraw"),
 
   /** Moves the session to the requested time. */
-  accept: (sessionId: Id, requestId: Id) => post(`${moveRequestsUrl(sessionId)}/${requestId}/accept`, {}),
+  accept: postTo("accept"),
 
-  decline: (sessionId: Id, requestId: Id) => post(`${moveRequestsUrl(sessionId)}/${requestId}/decline`, {}),
+  decline: postTo("decline"),
 
   /** The requester has read that it was declined; safe to repeat. */
-  markSeen: (sessionId: Id, requestId: Id) => post(`${moveRequestsUrl(sessionId)}/${requestId}/seen`, {}),
+  markSeen: postTo("seen"),
 
   busyTimes: async (sessionId: Id, window: DateWindow): Promise<BusyTimes> => {
     const times = parseBusyTimes(await EntityApi.getFn<unknown>(busyTimesUrl(sessionId, window)));

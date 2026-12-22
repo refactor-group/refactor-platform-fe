@@ -3,11 +3,13 @@
 import { useState } from "react";
 import { DateTime } from "ts-luxon";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
-import { currentTimeLine, dayCovered, moveRequestHint, trimmedNote } from "@/lib/move-request";
+import { dayCovered, moveRequestHint } from "@/lib/move-request";
 import { startAt } from "@/lib/new-session-dialog-model";
 import { type Availability, clashFor } from "@/lib/schedule-draft";
 import { type BusySession, type WorkingHours, busyDuring, suggestTimes } from "@/lib/scheduling";
+import { timeOfDay, weekdayDate } from "@/lib/session-window";
 import type { BusyInterval } from "@/types/busy-times";
+import { countOf } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
 /** What the dialog asks for, before it's sent. */
@@ -65,7 +67,7 @@ export function useMoveRequestDialog(input: MoveRequestDialogInput) {
   const usual = Some({ weekday: current.weekday, minute: current.hour * 60 + current.minute });
 
   return {
-    currently: currentTimeLine(current, minutes),
+    currently: `Now ${weekdayDate(current)} at ${timeOfDay(current)}, ${countOf(minutes, "minute")}`,
     month,
     today: now,
     day,
@@ -96,7 +98,8 @@ export function useMoveRequestDialog(input: MoveRequestDialogInput) {
     onTimeChange: (next: string) => setTime(Some(next)),
     onNoteChange: setNote,
     send: () => {
-      if (picked.some && hint.none) onSend({ start: picked.val, note: trimmedNote(note) });
+      const text = note.trim();
+      if (picked.some && hint.none) onSend({ start: picked.val, note: text ? Some(text) : None });
     },
   };
 }

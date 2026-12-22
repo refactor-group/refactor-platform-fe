@@ -1,11 +1,9 @@
 import type { DateTime } from "ts-luxon";
-import { timeRange } from "@/lib/coaching-session-countdown";
 import { participantOf } from "@/lib/participants";
 import type { Availability } from "@/lib/schedule-draft";
 import { type BusySession, dayEnd, overlapping } from "@/lib/scheduling";
 import { calendarDaysUntil, overlapLine } from "@/lib/scheduling-copy";
 import { sessionStartIn, shortDate, startedBy, timeOfDay, weekdayDate, weekdayTime } from "@/lib/session-window";
-import { formatWeekdayDate } from "@/lib/utils/date";
 import type { DateWindow } from "@/types/busy-times";
 import { canScheduleSessionsIn, type CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import type { CoachingSession } from "@/types/coaching-session";
@@ -20,7 +18,7 @@ export type MoveRequestAvailability =
   | { kind: "open" }
   | { kind: "tooLate"; startsIn: string; noticeHours: number };
 
-export interface MoveRequestInput {
+interface MoveRequestInput {
   start: DateTime;
   now: DateTime;
   /** How long before the start a request must be made; None when it isn't known. */
@@ -33,8 +31,8 @@ export interface MoveRequestInput {
 
 export const MOVE_REQUEST_TITLE = "Request a new time";
 export const MOVE_REQUEST_NOTE_LIMIT = 500;
-const NO_LONGER_OPEN = "This request is no longer open.";
 const SESSION_STARTED = "This session has already started.";
+const NO_LONGER_OPEN = "This request is no longer open.";
 
 const MINUTES_PER_HOUR = 60;
 
@@ -59,26 +57,37 @@ export function moveRequestTooLateText({
   return `Available until ${countOf(noticeHours, "hour")} before the session starts. This session starts in ${startsIn}.`;
 }
 
+// ─── Sending ─────────────────────────────────────────────────────────
+
+/** What can be sent about a request. */
+export enum MoveRequestAction {
+  Create = "create",
+  Withdraw = "withdraw",
+  Accept = "accept",
+  Decline = "decline",
+}
+
+const REFUSED: Partial<Record<MoveRequestFailure, string>> = {
+  [MoveRequestFailure.InsideNoticePeriod]: "It's too late to request a new time for this session.",
+  [MoveRequestFailure.NotPending]: NO_LONGER_OPEN,
+  [MoveRequestFailure.SessionStarted]: SESSION_STARTED,
+  [MoveRequestFailure.RequestedStartInPast]: "Pick a time in the future.",
+  [MoveRequestFailure.RequestedStartUnchanged]: "That's the session's current time.",
+  [MoveRequestFailure.RequestedTimePassed]: "That time has already passed.",
+};
+
+const FAILED: Record<MoveRequestAction, string> = {
+  [MoveRequestAction.Create]: "Couldn't send your request · Try again",
+  [MoveRequestAction.Withdraw]: "Couldn't withdraw your request · Try again",
+  [MoveRequestAction.Accept]: "Couldn't move the session · Try again",
+  [MoveRequestAction.Decline]: "Couldn't decline the request · Try again",
+};
+
+export function failedMessage(action: MoveRequestAction, reason: MoveRequestFailure): string {
+  return REFUSED[reason] ?? FAILED[action];
+}
+
 // ─── The request dialog ──────────────────────────────────────────────
-
-/** "Now Thu, Aug 20 at 2:00 PM, 60 minutes". */
-export function currentTimeLine(start: DateTime, minutes: number): string {
-  return `Now ${weekdayDate(start)} at ${timeOfDay(start)}, ${countOf(minutes, "minute")}`;
-}
-
-export function coachBusyHeading(coachFirstName: string, day: DateTime): string {
-  return `${coachFirstName}'s busy times on ${formatWeekdayDate(day)}`;
-}
-
-/** Never "free": only sessions booked in this app are known. */
-export function coachNothingBookedLine(coachFirstName: string, day: DateTime): string {
-  return `Nothing booked for ${coachFirstName} on ${formatWeekdayDate(day)}.`;
-}
-
-/** For a day past what the busy read covers. */
-export function coachTimesUnknownLine(coachFirstName: string): string {
-  return `${coachFirstName}'s busy times aren't known this far ahead.`;
-}
 
 /** How far ahead the backend gives busy times. */
 const BUSY_TIMES_DAYS_AHEAD = 90;
@@ -104,37 +113,9 @@ export function moveRequestHint(picked: Option<DateTime>, current: DateTime, now
   return None;
 }
 
-export function trimmedNote(note: string): Option<string> {
-  const text = note.trim();
-  return text ? Some(text) : None;
-}
-
-/** What a refused request tells the person who sent it. */
-export function requestFailedMessage(reason: MoveRequestFailure): string {
-  switch (reason) {
-    case MoveRequestFailure.InsideNoticePeriod:
-      return "It's too late to request a new time for this session.";
-    case MoveRequestFailure.SessionStarted:
-      return SESSION_STARTED;
-    case MoveRequestFailure.RequestedStartInPast:
-      return "Pick a time in the future.";
-    case MoveRequestFailure.RequestedStartUnchanged:
-      return "That's the session's current time.";
-    case MoveRequestFailure.NotPending:
-    case MoveRequestFailure.RequestedTimePassed:
-    case MoveRequestFailure.ParticipantNotAMember:
-    case MoveRequestFailure.Other:
-      return "Couldn't send your request · Try again";
-    default: {
-      const _exhaustive: never = reason;
-      throw new Error(`Unhandled move request failure: ${_exhaustive}`);
-    }
-  }
-}
-
 // ─── While a request is open ─────────────────────────────────────────
 
-export interface PendingRequestInput {
+interface PendingRequestInput {
   session: CoachingSession;
   now: DateTime;
   isCancelled: boolean;
@@ -152,7 +133,7 @@ export function requestIdOf({ move_request: request }: CoachingSession): Option<
   return request.some ? Some(request.val.id) : None;
 }
 
-export interface OwnRequestInput extends PendingRequestInput {
+interface OwnRequestInput extends PendingRequestInput {
   userId: Id;
 }
 
@@ -178,26 +159,6 @@ export function requestToReview({
   return requester.some ? Some({ request: request.val, requester: requester.val }) : None;
 }
 
-export function withdrawFailedMessage(reason: MoveRequestFailure): string {
-  switch (reason) {
-    case MoveRequestFailure.NotPending:
-      return "This request was already answered.";
-    case MoveRequestFailure.SessionStarted:
-      return SESSION_STARTED;
-    case MoveRequestFailure.InsideNoticePeriod:
-    case MoveRequestFailure.RequestedStartInPast:
-    case MoveRequestFailure.RequestedStartUnchanged:
-    case MoveRequestFailure.RequestedTimePassed:
-    case MoveRequestFailure.ParticipantNotAMember:
-    case MoveRequestFailure.Other:
-      return "Couldn't withdraw your request · Try again";
-    default: {
-      const _exhaustive: never = reason;
-      throw new Error(`Unhandled move request failure: ${_exhaustive}`);
-    }
-  }
-}
-
 /** "James asked to move this to Thu, Aug 20 at 3:00 PM"; `asker` is "You" for the requester. */
 export function askedToMoveLine(asker: string, requested: DateTime): string {
   // Non-breaking, so a narrow line never leaves "PM" alone.
@@ -219,80 +180,14 @@ export function declinedMessage(coachFirstName: string, requested: DateTime): st
 
 // ─── The Review dialog ───────────────────────────────────────────────
 
-/** The answers that are sent from the dialog itself. */
-export enum MoveRequestAnswer {
-  Move = "move",
-  Decline = "decline",
+/** Why Review closed itself; None for a cancelled session, which the page's own banner explains. */
+export function interruptionMessage(requesterFirstName: string, input: PendingRequestInput): Option<string> {
+  if (input.isCancelled) return None;
+  if (startedBy(sessionStartIn(input.session.date, "utc"), input.now)) return Some(SESSION_STARTED);
+  return Some(pendingRequest(input).some ? `${requesterFirstName} changed this request.` : NO_LONGER_OPEN);
 }
-
-export function answerFailedMessage(answer: MoveRequestAnswer, reason: MoveRequestFailure): string {
-  switch (reason) {
-    case MoveRequestFailure.NotPending:
-      return NO_LONGER_OPEN;
-    case MoveRequestFailure.SessionStarted:
-      return SESSION_STARTED;
-    case MoveRequestFailure.RequestedTimePassed:
-      return "That time has already passed.";
-    case MoveRequestFailure.InsideNoticePeriod:
-    case MoveRequestFailure.RequestedStartInPast:
-    case MoveRequestFailure.RequestedStartUnchanged:
-    case MoveRequestFailure.ParticipantNotAMember:
-    case MoveRequestFailure.Other:
-      return answer === MoveRequestAnswer.Move
-        ? "Couldn't move the session · Try again"
-        : "Couldn't decline the request · Try again";
-    default: {
-      const _exhaustive: never = reason;
-      throw new Error(`Unhandled move request failure: ${_exhaustive}`);
-    }
-  }
-}
-
-/** Why the request in an open Review dialog can't be answered any more. */
-export enum ReviewInterruption {
-  Replaced = "replaced",
-  Closed = "closed",
-  SessionStarted = "session_started",
-  SessionCancelled = "session_cancelled",
-}
-
-export function reviewInterruption(reviewed: MoveRequest, input: PendingRequestInput): Option<ReviewInterruption> {
-  if (input.isCancelled) return Some(ReviewInterruption.SessionCancelled);
-  if (startedBy(sessionStartIn(input.session.date, "utc"), input.now)) return Some(ReviewInterruption.SessionStarted);
-  const current = pendingRequest(input);
-  if (current.none) return Some(ReviewInterruption.Closed);
-  return current.val.id === reviewed.id ? None : Some(ReviewInterruption.Replaced);
-}
-
-/** None for a cancelled session, which the page's own banner explains. */
-export function interruptionMessage(interruption: ReviewInterruption, requesterFirstName: string): Option<string> {
-  switch (interruption) {
-    case ReviewInterruption.Replaced:
-      return Some(`${requesterFirstName} changed this request.`);
-    case ReviewInterruption.Closed:
-      return Some(NO_LONGER_OPEN);
-    case ReviewInterruption.SessionStarted:
-      return Some(SESSION_STARTED);
-    case ReviewInterruption.SessionCancelled:
-      return None;
-    default: {
-      const _exhaustive: never = interruption;
-      throw new Error(`Unhandled review interruption: ${_exhaustive}`);
-    }
-  }
-}
-
-export const MOVE_REQUEST_CONSEQUENCE = "Moves this session only and sends the new invite.";
 
 const WEEKDAY_ONLY_DAYS = 6;
-
-export function reviewTitle(requesterFirstName: string): string {
-  return `${requesterFirstName} asked for a new time`;
-}
-
-export function sessionTimeText(start: DateTime, minutes: number): { day: string; time: string } {
-  return { day: weekdayDate(start), time: timeRange(start, start.plus({ minutes })) };
-}
 
 /** "Move to Thu 3:00 PM", or "Move to Aug 20 3:00 PM" once the weekday alone could mean another week. */
 export function moveToLabel(requested: DateTime, now: DateTime): string {
@@ -311,50 +206,32 @@ export interface RequestedTimeInput {
   availability: Availability;
 }
 
-export type RequestedTimeCheck =
-  | { kind: "passed" }
-  | { kind: "checking" }
-  | { kind: "failed" }
-  | { kind: "free" }
-  | { kind: "busy"; clash: BusySession };
+interface RequestedTimeCheck {
+  /** "info" is free or not known, and never stops the move. */
+  kind: "passed" | "busy" | "info";
+  line: string;
+}
 
+/** Its line is written in `requested`'s zone. */
 export function checkRequestedTime(input: RequestedTimeInput): RequestedTimeCheck {
   const { sessionId, requested, minutes, now, busy, availability } = input;
-  if (requested <= now) return { kind: "passed" };
+  if (requested <= now) return { kind: "passed", line: "This time has passed." };
   switch (availability.kind) {
     case "loading":
-      return { kind: "checking" };
+      return { kind: "info", line: "Checking your calendar…" };
     case "error":
-      return { kind: "failed" };
+      return { kind: "info", line: "Couldn't check your calendar." };
     case "loaded": {
       const others = busy.filter((session) => session.id !== sessionId);
+      const { zone } = requested;
       const [clash] = overlapping({ start: requested, minutes }, others);
-      return clash ? { kind: "busy", clash } : { kind: "free" };
+      return clash
+        ? { kind: "busy", line: overlapLine({ ...clash, start: clash.start.setZone(zone), end: clash.end.setZone(zone) }) }
+        : { kind: "info", line: "Nothing else is booked at this time." };
     }
     default: {
       const _exhaustive: never = availability;
       throw new Error(`Unhandled availability: ${JSON.stringify(_exhaustive)}`);
-    }
-  }
-}
-
-export function requestedTimeLine(check: RequestedTimeCheck, zone: string): string {
-  switch (check.kind) {
-    case "passed":
-      return "This time has passed.";
-    case "checking":
-      return "Checking your calendar…";
-    case "failed":
-      return "Couldn't check your calendar.";
-    case "free":
-      return "Nothing else is booked at this time.";
-    case "busy": {
-      const { clash } = check;
-      return overlapLine({ ...clash, start: clash.start.setZone(zone), end: clash.end.setZone(zone) });
-    }
-    default: {
-      const _exhaustive: never = check;
-      throw new Error(`Unhandled requested time check: ${JSON.stringify(_exhaustive)}`);
     }
   }
 }
