@@ -35,9 +35,9 @@ export enum SessionRemoval {
 export interface SessionActionContext {
   /** May schedule and cancel in this relationship, from the backend. */
   canSchedule: boolean;
-  /** Too late to move: it can be removed but not cancelled. The dashboard keeps today's sessions open (`sessionLocked`). */
+  /** Too late to move: it can be removed but not cancelled. */
   isLocked: boolean;
-  /** Its start has passed: a one-off's invite can't be resent, though the session may still be edited today. */
+  /** Its start has passed: a one-off's invite can't be resent, though a running session can still be edited. */
   hasStarted: boolean;
   /** Nobody's leaving blocks scheduling; if it does, nothing can be rescheduled or resent. */
   schedulingOpen: boolean;

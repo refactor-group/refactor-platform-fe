@@ -31,8 +31,8 @@ const COACH_UPCOMING = { canSchedule: true, isLocked: false, hasStarted: false, 
 const COACH_PAST = { canSchedule: true, isLocked: true, hasStarted: true, schedulingOpen: true, ...HEADER_ONLY };
 const COACHEE_UPCOMING = { canSchedule: false, isLocked: false, hasStarted: false, schedulingOpen: true, ...HEADER_ONLY };
 const COACHEE_PAST = { canSchedule: false, isLocked: true, hasStarted: true, schedulingOpen: true, ...HEADER_ONLY };
-// Started today, on the dashboard: still editable, but its invite can no longer be resent.
-const COACH_STARTED_TODAY = { canSchedule: true, isLocked: false, hasStarted: true, schedulingOpen: true, ...HEADER_ONLY };
+// Under way: still editable, but its invite can no longer be resent.
+const COACH_UNDER_WAY = { canSchedule: true, isLocked: false, hasStarted: true, schedulingOpen: true, ...HEADER_ONLY };
 // The coachee is no longer a member of the organization.
 const COACH_COACHEE_NOT_MEMBER = { ...COACH_UPCOMING, schedulingOpen: false };
 
@@ -68,14 +68,14 @@ describe("sessionActionsFor", () => {
     expect(actions(inSeries, COACH_PAST)).toEqual([SessionAction.OpenSession, SessionAction.DeleteSession]);
   });
 
-  it("keeps a started one-off editable today but stops offering its invite", () => {
-    const items = actions(oneOff, COACH_STARTED_TODAY);
+  it("keeps a running one-off editable but stops offering its invite", () => {
+    const items = actions(oneOff, COACH_UNDER_WAY);
     expect(items).toContain(SessionAction.Reschedule);
     expect(items).not.toContain(SessionAction.ResendInvite);
   });
 
-  it("still offers the series invite from a series session that started today", () => {
-    expect(actions(inSeries, COACH_STARTED_TODAY)).toContain(SessionAction.ResendInvite);
+  it("still offers the series invite from a series session under way", () => {
+    expect(actions(inSeries, COACH_UNDER_WAY)).toContain(SessionAction.ResendInvite);
   });
 
   it("gives a coachee only Open session", () => {

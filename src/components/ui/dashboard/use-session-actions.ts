@@ -16,7 +16,7 @@ import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
 import { useCoachingSessionMutation } from "@/lib/api/coaching-sessions";
 import { useDeleteSessionAction } from "@/lib/hooks/use-delete-session-action";
 import { SessionAction, type SessionRemoval, sessionRemovalFor } from "@/lib/session-actions";
-import { sessionLocked } from "@/lib/week-grid/card";
+import { sessionHasEnded } from "@/lib/coaching-session-countdown";
 import type { MoveScope } from "@/lib/scheduling";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 
@@ -91,7 +91,7 @@ export function useSessionActions({
           requestResend(session);
           return;
         case SessionAction.DeleteSession:
-          requestDelete(session, sessionRemovalFor(sessionLocked(session, DateTime.now(), userTimezone)));
+          requestDelete(session, sessionRemovalFor(sessionHasEnded(session, DateTime.now())));
           return;
         case SessionAction.DeleteSeries:
           if (seriesId.some) setSeriesAction({ kind: "delete", seriesId: seriesId.val });
@@ -106,7 +106,7 @@ export function useSessionActions({
         }
       }
     },
-    [router, onReschedule, editSeries, requestResend, requestDelete, userTimezone]
+    [router, onReschedule, editSeries, requestResend, requestDelete]
   );
 
   return {

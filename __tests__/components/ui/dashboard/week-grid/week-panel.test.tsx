@@ -705,10 +705,10 @@ describe("WeekPanel Move sheet below 1024px", () => {
   const pill = (name: string) => screen.getByRole("button", { name });
   const moveSheet = () => screen.getByRole("dialog", { name: "Move Alex's session" });
 
-  it("offers Move on an agenda card the viewer can still change, and not on an earlier day's", () => {
+  it("offers Move on an agenda card the viewer can still change, and not on one that ended", () => {
     result = { ...result, sessions: [...result.sessions, MONDAY_PAST] };
     renderPanel();
-    expect(within(screen.getByTestId("session-card-early-today")).getByRole("button", { name: "Move" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("session-card-early-today")).queryByRole("button", { name: "Move" })).not.toBeInTheDocument();
     fireEvent.click(pill("Monday, August 17"));
     expect(within(screen.getByTestId("session-card-monday-past")).queryByRole("button", { name: "Move" })).not.toBeInTheDocument();
     fireEvent.click(pill("Thursday, August 20"));
@@ -957,19 +957,14 @@ describe("WeekPanel sessions starting soon", () => {
   });
 });
 
-describe("WeekPanel sessions that ended earlier today", () => {
-  it("keep the menu but its invite resend, cancel like any session still to change, and still drag", () => {
+describe("WeekPanel sessions that ended", () => {
+  it("lock as soon as they end, offering only Open and Remove", () => {
     renderPanel();
     const card = screen.getByTestId("session-card-early-today");
     expect(card).toHaveAttribute("data-tense", "past");
-    expect(card).toHaveAttribute("data-draggable", "true");
+    expect(card).toHaveAttribute("data-draggable", "false");
     fireEvent.contextMenu(card);
-    expect(screen.getAllByRole("menuitem").map((i) => i.textContent?.trim())).toEqual([
-      "Open session",
-      "Reschedule…",
-      "Copy session link",
-      "Cancel session…",
-    ]);
+    expect(screen.getAllByRole("menuitem").map((i) => i.textContent?.trim())).toEqual(["Open session", "Remove session…"]);
   });
 
   it("leave an earlier day's sessions locked", () => {

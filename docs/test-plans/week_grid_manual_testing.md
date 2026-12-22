@@ -224,13 +224,14 @@ Reschedule C to Friday through the dialog.
 
 ### Case 2.11: a session that ended earlier today
 
-Use a session from earlier today that has already ended.
+Use a session from earlier today that has already ended. Also keep the dashboard open while a session ends.
 
 **Pass:**
 - It still looks past (grey, with Done).
-- It drags on desktop or offers Move on a phone.
-- Its menu has every item but Resend invite (a one-off's invite can't be resent once it has started), including **Cancel session…**, and the dialog asks "Cancel this coaching session?".
-- A session from yesterday stays locked: Open session and Remove session… only.
+- It doesn't drag on desktop, and offers no Move on a phone.
+- Its menu has only Open session and **Remove session…**, and the dialog asks "Remove this coaching session?".
+- The session that ended while the dashboard was open locks the same way, without a reload.
+- While a session is still running, it can be moved and canceled. A one-off's menu has no Resend invite.
 
 ## 4. Part 3: Prepare and readiness (PR 3)
 

@@ -119,6 +119,14 @@ describe("useSessionActions cancelling a session", () => {
     expect(toastError).toHaveBeenCalledWith("Couldn't remove the session · It has notes, actions or agreements");
   });
 
+  it.each([
+    ["cancel a session under way", "2026-08-18T17:30:00", SessionRemoval.Cancel],
+    ["remove one that ended earlier today", "2026-08-18T16:00:00", SessionRemoval.Remove],
+  ])("asks to %s", (_, date, removal) => {
+    const { hook } = renderActions(createMockEnrichedSession({ date, duration_minutes: 60 }));
+    expect(hook.result.current.dialogs.deleteSession.removal).toBe(removal);
+  });
+
   it("deletes nothing when the dialog is dismissed", () => {
     const { hook } = renderActions();
     act(() => hook.result.current.dialogs.deleteSession.onCancel());
