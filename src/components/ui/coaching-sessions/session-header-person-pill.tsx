@@ -28,7 +28,7 @@ export function SessionHeaderPersonPill({
       )}
       {...props}
     >
-      <span className="relative shrink-0">
+      <span aria-hidden="true" className="relative shrink-0">
         <PersonAvatar
           userId={participant.id}
           initials={initialsOf(participant.first_name, participant.last_name)}
