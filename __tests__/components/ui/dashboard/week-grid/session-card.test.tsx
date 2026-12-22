@@ -396,7 +396,7 @@ describe("a card whose session has a request for a new time", () => {
   it.each([
     ["past", () => requested("2026-08-17T15:00:00", 3)],
     ["under way", () => requested("2026-08-18T18:30:00", 3)],
-    ["just moved", () => markMoved(requested(TOMORROW, 3))],
+    ["just moved", () => markMoved(requested(TOMORROW, 3), Some("mr-1"))],
     [
       "whose request was declined",
       () => view(TOMORROW, 3, COACHEE, false, Some(createMockMoveRequest({ status: MoveRequestStatus.Declined }))),

@@ -1,5 +1,5 @@
 import { DateTime } from "ts-luxon";
-import { pendingRequest } from "@/lib/move-request";
+import { pendingRequest, requestIdOf } from "@/lib/move-request";
 import { minutesUntil, relativeStartText, sessionStartIn, startedBy } from "@/lib/session-window";
 import { calculateSessionUrgency, getSessionParticipantInfo } from "@/lib/utils/session";
 import { nowLineProgress } from "@/lib/week-grid/week";
@@ -110,7 +110,11 @@ export function liveTopicsText(count: number): string {
   return count === 0 ? NO_TOPICS_YET : topicCountText(count);
 }
 
-export function markMoved(view: CardView): CardView {
+/** Until someone asks for a new time again; the request the move closed can stay cached for a moment. */
+export function markMoved(view: CardView, closedRequest: Option<Id>): CardView {
+  const request = requestIdOf(view.session);
+  const closed = request.some && closedRequest.some && request.val === closedRequest.val;
+  if (view.newTimeRequested && !closed) return view;
   const tense = view.tense === CardTense.Live ? CardTense.Upcoming : view.tense;
   return { ...view, tense, elapsed: None, note: { kind: "moved" }, newTimeRequested: false };
 }

@@ -148,6 +148,10 @@ export function pendingRequest({ session, now, isCancelled }: PendingRequestInpu
   return over ? None : request;
 }
 
+export function requestIdOf({ move_request: request }: CoachingSession): Option<Id> {
+  return request.some ? Some(request.val.id) : None;
+}
+
 export interface OwnRequestInput extends PendingRequestInput {
   userId: Id;
 }

@@ -11,7 +11,7 @@ import type { WeekEdges } from "@/lib/week-grid/week";
 import { PersonGroup, type FilterPerson } from "@/lib/week-grid/filter";
 import { None, Some, type Option } from "@/types/option";
 import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
-import { createMockEnrichedSession } from "../../../../test-utils";
+import { createMockEnrichedSession, createMockMoveRequest } from "../../../../test-utils";
 import { mockTimezoneDisplay } from "../../../../test-utils/timezone-display";
 
 const TZ = "America/Chicago";
@@ -748,6 +748,23 @@ describe("WeekPanel Move sheet below 1024px", () => {
     expect(within(moveSheet()).getByRole("button", { name: "Resolve overlap…" })).toBeEnabled();
   });
 
+  it("moves the session as it is now, with a request that came while the sheet was open", () => {
+    const tree = () => (
+      <WeekGridStoreProvider>
+        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />
+      </WeekGridStoreProvider>
+    );
+    const { rerender } = render(tree());
+    fireEvent.click(pill("Thursday, August 20"));
+    fireEvent.click(within(screen.getByTestId("session-card-thursday")).getByRole("button", { name: "Move" }));
+    const asked = { ...THURSDAY, move_request: Some(createMockMoveRequest()) };
+    result = { ...result, sessions: [asked] };
+    rerender(tree());
+    fireEvent.change(within(moveSheet()).getByLabelText("Start time"), { target: { value: "12:15" } });
+    fireEvent.click(within(moveSheet()).getByRole("button", { name: "Move session" }));
+    expect(moveSession.mock.calls[0][0].session).toBe(asked);
+  });
+
   it("won't move into next week before next week's sessions have loaded", () => {
     adjacentLoaded = false;
     renderPanel();
@@ -807,9 +824,9 @@ describe("WeekPanel desktop menu", () => {
   });
 });
 
-function MarkMoved({ id }: { id: string }) {
+function MarkMoved({ id, closedRequest = None }: { id: string; closedRequest?: Option<string> }) {
   const markMoved = useWeekGridStore((s) => s.markMoved);
-  return <button onClick={() => markMoved(id)}>mark {id}</button>;
+  return <button onClick={() => markMoved({ id, closedRequest })}>mark {id}</button>;
 }
 function MovedCount() {
   return <output aria-label="moved count">{useWeekGridStore((s) => s.recentlyMoved.length)}</output>;
@@ -826,6 +843,25 @@ describe("WeekPanel moved cards (D10)", () => {
     fireEvent.click(screen.getByRole("button", { name: "mark thursday" }));
     expect(screen.getByTestId("session-card-thursday")).toHaveTextContent("Moved");
     expect(screen.getByTestId("session-card-late-today")).not.toHaveTextContent("Moved");
+  });
+
+  it("reads Moved over the request the move closed, then Requested for a new one", () => {
+    const asked = (id: string) => [{ ...THURSDAY, move_request: Some(createMockMoveRequest({ id })) }];
+    const tree = () => (
+      <WeekGridStoreProvider>
+        <MarkMoved id="thursday" closedRequest={Some("mr-1")} />
+        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />
+      </WeekGridStoreProvider>
+    );
+    result = { ...result, sessions: asked("mr-1") };
+    const { rerender } = render(tree());
+    fireEvent.click(screen.getByRole("button", { name: "mark thursday" }));
+    expect(screen.getByTestId("session-card-thursday")).toHaveTextContent("Moved");
+    expect(screen.getByTestId("session-card-thursday")).not.toHaveTextContent("Requested");
+    result = { ...result, sessions: asked("mr-2") };
+    rerender(tree());
+    expect(screen.getByTestId("session-card-thursday")).toHaveTextContent("Requested");
+    expect(screen.getByTestId("session-card-thursday")).not.toHaveTextContent("Moved");
   });
 
   it("forgets moved cards once the panel goes away", () => {
