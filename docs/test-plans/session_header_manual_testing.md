@@ -437,12 +437,12 @@ Look at E's window after declining with a message in case 14.11.
 As E, ask to move R1 and R3. Open the dashboard as C and as E, on their week.
 
 **Pass:**
-- Both people's cards read `Requested · 3 topics` (R1) and `Requested · No topics yet` (R3), `Requested` in the accent color and the rest as before.
+- Both people's cards read `New time requested` in the accent color, with `3 topics` (R1) or `No topics yet` (R3) on the line below as before.
 - A screen reader hears `new time requested` at the end of each card's name.
-- As C, drag R1 to another free day: its card reads `Moved`, not `Requested`, at any point.
-- As E, ask to move R1 again while C stays on the dashboard: C's card reads `Requested · 3 topics` again.
-- As C, drag R1 once more and choose `Undo`: it returns to its day, with neither `Moved` nor `Requested`.
-- With C's `reschedule_notice_hours` at 0, ask to move a session that starts within the hour: its card reads `Requested · in N min · …`, and `Requested` goes once the session starts.
+- As C, drag R1 to another free day: its card reads `Moved`, not `New time requested`, at any point.
+- As E, ask to move R1 again while C stays on the dashboard: C's card reads `New time requested` again.
+- As C, drag R1 once more and choose `Undo`: it returns to its day, with neither `Moved` nor `New time requested`.
+- With C's `reschedule_notice_hours` at 0, ask to move a session that starts within the hour: its card reads `New time requested` above `in N min · …`, and it goes once the session starts.
 
 ### Case 14.14: phone and Dark
 Repeat 14.1, 14.6, 14.7, 14.12 and 14.13 at 360×740, in Light and in Dark.

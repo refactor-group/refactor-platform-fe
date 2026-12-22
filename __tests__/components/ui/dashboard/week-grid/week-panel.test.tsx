@@ -845,7 +845,7 @@ describe("WeekPanel moved cards (D10)", () => {
     expect(screen.getByTestId("session-card-late-today")).not.toHaveTextContent("Moved");
   });
 
-  it("reads Moved over the request the move closed, then Requested for a new one", () => {
+  it("reads Moved over the request the move closed, then New time requested for a new one", () => {
     const asked = (id: string) => [{ ...THURSDAY, move_request: Some(createMockMoveRequest({ id })) }];
     const tree = () => (
       <WeekGridStoreProvider>
@@ -857,10 +857,10 @@ describe("WeekPanel moved cards (D10)", () => {
     const { rerender } = render(tree());
     fireEvent.click(screen.getByRole("button", { name: "mark thursday" }));
     expect(screen.getByTestId("session-card-thursday")).toHaveTextContent("Moved");
-    expect(screen.getByTestId("session-card-thursday")).not.toHaveTextContent("Requested");
+    expect(screen.getByTestId("session-card-thursday")).not.toHaveTextContent("New time requested");
     result = { ...result, sessions: asked("mr-2") };
     rerender(tree());
-    expect(screen.getByTestId("session-card-thursday")).toHaveTextContent("Requested");
+    expect(screen.getByTestId("session-card-thursday")).toHaveTextContent("New time requested");
     expect(screen.getByTestId("session-card-thursday")).not.toHaveTextContent("Moved");
   });
 

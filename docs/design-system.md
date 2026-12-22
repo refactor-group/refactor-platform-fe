@@ -632,8 +632,8 @@ Containers, overlays and the stepped modal.
 - **Session card**: `rounded-xl p-[11px]`, upcoming `bg-card shadow-card`, past `bg-well`
   with `text-faint` meta. Under way it fills top-down with `brand-elapsed` and shows a 6px
   `bg-brand` now dot on its left edge. Filtered out `opacity-[.28]`; dragging
-  `opacity-[.35]` with a dashed `faint` outline. While a request for a new time is open, its note
-  line starts with "Requested" in `font-medium text-brand`, until the session starts.
+  `opacity-[.35]` with a dashed `faint` outline. While a request for a new time is open, "New
+  time requested" sits above its note line in `text-tiny font-medium text-brand`, until the session starts.
 
 ### Hero wash
 

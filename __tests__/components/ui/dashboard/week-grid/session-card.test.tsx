@@ -371,21 +371,21 @@ describe("a card whose session has a request for a new time", () => {
   const requested = (utc: string, topicCount: number, context = COACH) => view(utc, topicCount, context, false, PENDING);
 
   it.each([
-    ["with topics", TOMORROW, 3, "Requested · 3 topics"],
-    ["with none", TOMORROW, 0, "Requested · No topics yet"],
-    ["minutes away", "2026-08-18T18:57:00", 3, "Requested · in 12 min · 3 topics"],
-    ["minutes away with none", "2026-08-18T18:57:00", 0, "Requested · in 12 min · No topics yet"],
+    ["with topics", TOMORROW, 3, "New time requested3 topics"],
+    ["with none", TOMORROW, 0, "New time requestedNo topics yet"],
+    ["minutes away", "2026-08-18T18:57:00", 3, "New time requestedin 12 min · 3 topics"],
+    ["minutes away with none", "2026-08-18T18:57:00", 0, "New time requestedin 12 min · No topics yet"],
   ])("says so %s", (_, utc, topicCount, text) => {
     const { card } = renderCard(requested(utc, topicCount));
     expect(card).toHaveTextContent(text);
-    expect(screen.getByText("Requested")).toHaveClass("text-brand", "font-medium");
+    expect(screen.getByText("New time requested")).toHaveClass("text-brand", "font-medium");
     expect(card).toHaveAccessibleName(/, 50 min, Alex Chen, new time requested$/);
     expect(card.querySelectorAll(".text-warning-text")).toHaveLength(topicCount === 0 ? 1 : 0);
   });
 
   it("says so to the person being coached too", () => {
     const { card } = renderCard(requested(TOMORROW, 3, COACHEE));
-    expect(card).toHaveTextContent("Requested · 3 topics");
+    expect(card).toHaveTextContent("New time requested3 topics");
     expect(card).toHaveAccessibleName("10:00 AM, 50 min, Jim Hodapp, new time requested");
   });
 
@@ -399,7 +399,7 @@ describe("a card whose session has a request for a new time", () => {
     ],
   ])("doesn't say so on a card %s", (_, make) => {
     const { card } = renderCard(make());
-    expect(card).not.toHaveTextContent("Requested");
+    expect(card).not.toHaveTextContent("New time requested");
     expect(card).toHaveAccessibleName(/, 50 min, (Alex Chen|Jim Hodapp)$/);
   });
 });

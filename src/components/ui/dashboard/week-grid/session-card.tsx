@@ -181,7 +181,12 @@ export function SessionCard({
           >
             {view.name}
           </span>
-          <CardNoteLine note={view.note} newTimeRequested={view.newTimeRequested} />
+          <div className="flex flex-col gap-0.5">
+            {view.newTimeRequested && (
+              <span className="text-tiny font-medium text-brand">New time requested</span>
+            )}
+            <CardNoteLine note={view.note} />
+          </div>
           {view.elapsed.some && <NowDot elapsed={view.elapsed.val} />}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5">
             <CardFooterLine view={view} onPrepare={onPrepare} justDragged={justDragged} />
@@ -228,7 +233,7 @@ function CardButton({ label, name, onClick }: { label: string; name: string; onC
   );
 }
 
-function CardNoteLine({ note, newTimeRequested }: Pick<CardView, "note" | "newTimeRequested">) {
+function CardNoteLine({ note }: Pick<CardView, "note">) {
   return (
     <span
       className={cn(
@@ -239,19 +244,11 @@ function CardNoteLine({ note, newTimeRequested }: Pick<CardView, "note" | "newTi
       {note.kind === "relative" && note.pulse && (
         <PulsingDot tone={PulsingDotTone.Accent} className="mt-1 h-1.5 w-1.5 self-start" />
       )}
-      <span>
-        {newTimeRequested && (
-          <>
-            <span className="font-medium text-brand">Requested</span>
-            <span className="text-muted-foreground"> ·</span>{" "}
-          </>
-        )}
-        {note.kind === "relative" ? (
-          <RelativeNote text={note.text} topicCount={note.topicCount} />
-        ) : (
-          <span className="whitespace-nowrap">{cardNoteText(note)}</span>
-        )}
-      </span>
+      {note.kind === "relative" ? (
+        <RelativeNote text={note.text} topicCount={note.topicCount} />
+      ) : (
+        <span className="whitespace-nowrap">{cardNoteText(note)}</span>
+      )}
     </span>
   );
 }
