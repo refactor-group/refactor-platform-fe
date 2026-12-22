@@ -203,7 +203,7 @@ export interface SessionTimeInfoInput {
   session: SessionTiming;
   now: DateTime;
   zone: string;
-  callEndedAt: Option<DateTime>;
+  state: CountdownState;
   cancelled: boolean;
 }
 
@@ -223,15 +223,17 @@ export function timesShownIn(zone: string): string {
  * "Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes."; once ended, "This session was held on
  * Tuesday, Aug 18, 2:30 to 3:15 PM. It was set for 45 minutes and ended 5 minutes over."
  */
-export function sessionTimeInfo({ session, now, zone, callEndedAt, cancelled }: SessionTimeInfoInput): Option<string> {
+export function sessionTimeInfo({ session, now, zone, state, cancelled }: SessionTimeInfoInput): Option<string> {
   const sessionSpan = sessionWindow(session);
   if (sessionSpan.none) return None;
   const start = sessionSpan.val.start.setZone(zone);
   const end = sessionSpan.val.end.setZone(zone);
   const when = `${start.toFormat("cccc")}, ${shortDateWithYear(start, now.setZone(zone))}, ${timeRange(start, end)}`;
   const length = countOf(session.duration_minutes, "minute");
-  if (cancelled || (callEndedAt.none && now < sessionSpan.val.end)) return Some(`${when}, ${length}.`);
+  const callEnd = callEndedAt(state);
+  const ended = callEnd.some || (state.kind === "idle" && sessionHasEnded(session, now));
+  if (cancelled || !ended) return Some(`${when}, ${length}.`);
   const held = `This session was held on ${when}. It was set for ${length}`;
-  const how = callEndedAt.some ? ` and ended ${endedHow(callEndedAt.val, sessionSpan.val.end)}` : "";
+  const how = callEnd.some ? ` and ended ${endedHow(callEnd.val, sessionSpan.val.end)}` : "";
   return Some(`${held}${how}.`);
 }

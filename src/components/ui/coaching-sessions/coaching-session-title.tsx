@@ -83,7 +83,14 @@ const CoachingSessionTitle: FC = () => {
     }
   };
 
-  if (loadedCoachingSession.none || !relationship) return <SessionHeaderPlaceholder />;
+  // The relationship hook serves a default (empty ids) while its read is in flight.
+  if (
+    loadedCoachingSession.none ||
+    !relationship ||
+    relationship.id !== loadedCoachingSession.val.coaching_relationship_id
+  ) {
+    return <SessionHeaderPlaceholder />;
+  }
 
   const other = otherParticipantOf(relationship, userId);
 

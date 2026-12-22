@@ -4,7 +4,11 @@ import { DateTime, Settings } from "ts-luxon";
 import { Some, None, type Option } from "@/types/option";
 import type { CountdownState } from "@/lib/coaching-session-countdown";
 import { CoachingSessionTitle } from "@/components/ui/coaching-sessions/coaching-session-title";
-import { RelationshipKind } from "@/types/coaching-relationship";
+import {
+  type CoachingRelationshipWithUserNames,
+  defaultCoachingRelationshipWithUserNames,
+  RelationshipKind,
+} from "@/types/coaching-relationship";
 import { mockParticipants } from "../../../test-utils";
 import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
 
@@ -31,6 +35,8 @@ let displayZone = "America/Chicago";
 let zonesDiffer = false;
 let sessionLoaded = true;
 let relationshipLoaded = true;
+// Replaces the loaded relationship, as the hook does while another one loads.
+let relationshipStandIn: Option<CoachingRelationshipWithUserNames> = None;
 let viewerId = "coach-1";
 let cancelled = false;
 let countdown: { state: CountdownState; now: DateTime } = { state: IDLE, now: at(DAY_BEFORE) };
@@ -78,7 +84,9 @@ vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
 vi.mock("@/lib/hooks/use-current-coaching-relationship", () => ({
   useCurrentCoachingRelationship: vi.fn(() => ({
     currentCoachingRelationshipId: "rel-1",
-    currentCoachingRelationship: relationshipLoaded
+    currentCoachingRelationship: relationshipStandIn.some
+      ? relationshipStandIn.val
+      : relationshipLoaded
       ? {
           id: "rel-1",
           coach_id: "coach-1",
@@ -147,6 +155,7 @@ beforeEach(() => {
   zonesDiffer = false;
   sessionLoaded = true;
   relationshipLoaded = true;
+  relationshipStandIn = None;
   viewerId = "coach-1";
   cancelled = false;
   countdown = { state: IDLE, now: at(DAY_BEFORE) };
@@ -410,6 +419,12 @@ describe("CoachingSessionTitle — loading", () => {
   it.each([
     ["the session", () => (sessionLoaded = false)],
     ["the relationship", () => (relationshipLoaded = false)],
+    ["the relationship, while the hook serves its default", () => {
+      relationshipStandIn = Some(defaultCoachingRelationshipWithUserNames());
+    }],
+    ["the session's relationship, while another one shows", () => {
+      relationshipStandIn = Some({ ...defaultCoachingRelationshipWithUserNames(), id: "rel-other" });
+    }],
   ])("reserves the header's space until %s loads", (_, arrange) => {
     arrange();
     const { container } = render(<CoachingSessionTitle />);

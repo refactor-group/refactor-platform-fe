@@ -344,7 +344,7 @@ describe("header copy", () => {
   });
 
   describe("sessionTimeInfo", () => {
-    const info = (session = SESSION) => sessionTimeInfo({ session, now: NOON, zone: CHICAGO, callEndedAt: None, cancelled: false });
+    const info = (session = SESSION) => sessionTimeInfo({ session, now: NOON, zone: CHICAGO, state: IDLE, cancelled: false });
 
     it("spells out the day, range and length", () => {
       expect(info()).toEqual(Some("Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes."));
@@ -435,16 +435,23 @@ describe("sessionTimeInfo once ended", () => {
   const DEC = { date: "2026-12-18T15:00:00", duration_minutes: 60 };
   const AFTER = "2026-12-18T17:00:00";
   const UNCHANGED = Some("Friday, Dec 18, 9:00 to 10:00 AM, 60 minutes.");
-  const info = (iso: string, callEnd: Option<DateTime> = None, cancelled = false, session = DEC) =>
-    sessionTimeInfo({ session, now: at(iso), zone: "America/Chicago", callEndedAt: callEnd, cancelled });
-  const endedAt = (iso: string) => Some(at(iso));
+  const IDLE: CountdownState = { kind: "idle" };
+  const info = (iso: string, state: CountdownState = IDLE, cancelled = false, session = DEC) =>
+    sessionTimeInfo({ session, now: at(iso), zone: "America/Chicago", state, cancelled });
+  const endedAt = (iso: string): CountdownState => ({ kind: "held", endedAt: at(iso) });
 
   it("is unchanged while upcoming", () => {
-    expect(info("2026-12-18T14:50:00")).toEqual(UNCHANGED);
+    expect(info("2026-12-18T14:50:00", { kind: "upcoming", minutes: 10 })).toEqual(UNCHANGED);
   });
 
   it("is unchanged while live with no call ended", () => {
-    expect(info("2026-12-18T15:30:00")).toEqual(UNCHANGED);
+    expect(info("2026-12-18T15:30:00", { kind: "running", minutesLeft: 30, elapsed: 0.5, minutesIn: 30 })).toEqual(
+      UNCHANGED
+    );
+  });
+
+  it("is unchanged while running over, past the scheduled end", () => {
+    expect(info("2026-12-18T16:05:00", { kind: "over", minutes: 5 })).toEqual(UNCHANGED);
   });
 
   it("says it was held after the end with no call", () => {
@@ -471,7 +478,8 @@ describe("sessionTimeInfo once ended", () => {
   });
 
   it("summarizes a call that ended early, before the scheduled end", () => {
-    const text = info("2026-12-18T15:50:00", endedAt("2026-12-18T15:45:00"));
+    const state: CountdownState = { kind: "endedEarly", minutes: 15, elapsed: 0.75, endedAt: at("2026-12-18T15:45:00") };
+    const text = info("2026-12-18T15:50:00", state);
     expect(text.some && /^This session was held on .* ended 15 minutes early\.$/.test(text.val)).toBe(true);
   });
 
@@ -480,7 +488,7 @@ describe("sessionTimeInfo once ended", () => {
   });
 
   it("says 1 minute for a 1-minute session", () => {
-    const text = info(AFTER, None, false, { ...DEC, duration_minutes: 1 });
+    const text = info(AFTER, IDLE, false, { ...DEC, duration_minutes: 1 });
     expect(text.some && text.val.endsWith("It was set for 1 minute.")).toBe(true);
   });
 
