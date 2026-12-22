@@ -132,7 +132,7 @@ describe("DashboardContainer auto-refresh wiring", () => {
   it("schedules from the week panel in the New session dialog", () => {
     render(<DashboardContainer />);
     weekPanelProps.onSchedule?.(None);
-    expect(openSchedule).toHaveBeenCalledWith(None);
+    expect(openSchedule).toHaveBeenCalledWith(None, None);
   });
 
   it("refreshes the Next session card after the week panel changes a series", () => {
@@ -147,7 +147,7 @@ describe("DashboardContainer auto-refresh wiring", () => {
     fireEvent.click(screen.getByTestId("card-create-stub"));
 
     expect(openSchedule).toHaveBeenCalledTimes(1);
-    expect(openSchedule).toHaveBeenCalledWith(None);
+    expect(openSchedule).toHaveBeenCalledWith(None, None);
   });
 
   it("does not fire refreshes on initial mount", () => {

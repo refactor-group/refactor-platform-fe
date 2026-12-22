@@ -83,6 +83,6 @@ On the open page after row 1, 2 or 3, check that nothing can be changed and noth
 - Topics: no add box, editing, reorder, status, delete or "Insert into notes".
 - Goals, Agreements and Actions: no Add button. Cards keep their content, but have no status menu, Edit, Delete or goal unlink, including the Due tab's actions from earlier sessions.
 - Suggested actions show with no Accept, Edit, Dismiss or Restore, and no Scan button.
-- The header has no Join or recording control. Share and the transcript toggle still work.
+- The header has no Join, and ⋯ has only **Copy session link**. Copying and the transcript toggle still work.
 - A later network blip or 5xx doesn't make the page editable again.
 - "Back to dashboard" goes to the dashboard, where the session is gone from the grid.

@@ -357,6 +357,7 @@ export interface InitialDraft {
   minutes: Option<number>;
   whenTouched: boolean;
   step: StepKind;
+  person: Option<Id>;
 }
 
 export function initialDraft(request: NewSessionRequest, timezone: string): InitialDraft {
@@ -369,6 +370,7 @@ export function initialDraft(request: NewSessionRequest, timezone: string): Init
         minutes: None,
         whenTouched: false,
         step: StepKind.Who,
+        person: request.person,
       };
     case "move": {
       const { day, time } = moveStart(request.session, request.target, timezone);
@@ -379,6 +381,7 @@ export function initialDraft(request: NewSessionRequest, timezone: string): Init
         minutes: Some(request.session.duration_minutes),
         whenTouched: true,
         step: request.target.some ? StepKind.Resolve : StepKind.When,
+        person: None,
       };
     }
     default: {

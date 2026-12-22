@@ -117,7 +117,7 @@ interface Picks {
 /** Sara, 9:00 AM on `day`, repeating, with the dialog on its last step. */
 function schedule(displayZone: string, { day, cadence, weekdays }: Picks) {
   const onClose = vi.fn();
-  const { result } = renderHook(() => useNewSessionDialog({ kind: "schedule", date: None }, { kind: "none" }, onClose));
+  const { result } = renderHook(() => useNewSessionDialog({ kind: "schedule", date: None, person: None }, { kind: "none" }, onClose));
   act(() => result.current.who.onSelect("sara"));
   act(() => result.current.when.onSelectDay(DateTime.fromISO(day, { zone: displayZone })));
   act(() => result.current.when.onTimeChange("09:00"));

@@ -32,6 +32,8 @@ export interface DeleteSessionDialogProps {
   isDeleting: boolean;
   onCancel: () => void;
   onConfirm: () => void;
+  /** Where focus goes on close, for a dialog opened from a menu item. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 interface RemovalCopy {
@@ -72,6 +74,7 @@ export function DeleteSessionDialog({
   isDeleting,
   onCancel,
   onConfirm,
+  onCloseAutoFocus,
 }: DeleteSessionDialogProps) {
   const open = session !== undefined;
   const copy = removalCopy(removal);
@@ -92,7 +95,7 @@ export function DeleteSessionDialog({
         if (!next && !isDeleting) onCancel();
       }}
     >
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>{copy.title}</AlertDialogTitle>
           <AlertDialogDescription>

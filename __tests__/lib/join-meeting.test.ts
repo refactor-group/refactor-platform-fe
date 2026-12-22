@@ -1,10 +1,23 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import { type CountdownState, countdownStateAfterCall } from "@/lib/coaching-session-countdown";
-import { JoinIntent, isRecordingLive, isRejoin, joinIntent, joinLabel, joinShown } from "@/lib/join-meeting";
+import {
+  type ExistingTranscript,
+  JoinAvailability,
+  JoinIntent,
+  existingTranscript,
+  isRecordingLive,
+  isRejoin,
+  joinAvailability,
+  joinIntent,
+  joinLabel,
+  safeMeetingUrl,
+  type TranscriptRead,
+} from "@/lib/join-meeting";
 import { MeetingRecordingStatus } from "@/types/meeting-recording";
 import { None, Some } from "@/types/option";
 import { Provider } from "@/types/provider";
+import { type Transcription, TranscriptionStatus } from "@/types/transcription";
 
 const at = (iso: string) => DateTime.fromISO(iso, { zone: "utc" });
 // 19:30 to 20:15 UTC.
@@ -21,22 +34,25 @@ const STATES: [string, CountdownState][] = [
   ["endedOver", { kind: "endedOver", minutes: 4, endedAt: ENDED_AT }],
 ];
 
+const EXISTS: ExistingTranscript = { kind: "exists" };
+const NONE: ExistingTranscript = { kind: "none" };
+
 describe("joinIntent", () => {
   const COACH = {
     controlsRecording: true,
     recordingStatus: None,
-    hasExistingTranscription: false,
+    existing: NONE,
     startInFlight: false,
   };
 
   it("only opens the meeting for someone who doesn't control recording", () => {
-    expect(joinIntent({ ...COACH, controlsRecording: false, hasExistingTranscription: true })).toBe(
+    expect(joinIntent({ ...COACH, controlsRecording: false, existing: EXISTS })).toBe(
       JoinIntent.OpenOnly
     );
   });
 
   it("only opens the meeting while a start is in flight", () => {
-    expect(joinIntent({ ...COACH, startInFlight: true, hasExistingTranscription: true })).toBe(JoinIntent.OpenOnly);
+    expect(joinIntent({ ...COACH, startInFlight: true, existing: EXISTS })).toBe(JoinIntent.OpenOnly);
   });
 
   it.each([
@@ -47,7 +63,7 @@ describe("joinIntent", () => {
     MeetingRecordingStatus.Recording,
     MeetingRecordingStatus.Processing,
   ])("only opens the meeting while a recording is %s", (status) => {
-    expect(joinIntent({ ...COACH, recordingStatus: Some(status), hasExistingTranscription: true })).toBe(
+    expect(joinIntent({ ...COACH, recordingStatus: Some(status), existing: EXISTS })).toBe(
       JoinIntent.OpenOnly
     );
   });
@@ -55,7 +71,7 @@ describe("joinIntent", () => {
   it.each([MeetingRecordingStatus.Completed, MeetingRecordingStatus.Failed, MeetingRecordingStatus.Cancelled])(
     "asks before replacing a transcript after a %s recording",
     (status) => {
-      expect(joinIntent({ ...COACH, recordingStatus: Some(status), hasExistingTranscription: true })).toBe(
+      expect(joinIntent({ ...COACH, recordingStatus: Some(status), existing: EXISTS })).toBe(
         JoinIntent.ConfirmReplace
       );
     }
@@ -69,8 +85,15 @@ describe("joinIntent", () => {
   );
 
   it("asks before replacing an existing transcript", () => {
-    expect(joinIntent({ ...COACH, hasExistingTranscription: true })).toBe(JoinIntent.ConfirmReplace);
+    expect(joinIntent({ ...COACH, existing: EXISTS })).toBe(JoinIntent.ConfirmReplace);
   });
+
+  it.each<ExistingTranscript>([{ kind: "loading" }, { kind: "failed" }])(
+    "asks before recording while the transcript read is %o",
+    (existing) => {
+      expect(joinIntent({ ...COACH, existing })).toBe(JoinIntent.ConfirmReplace);
+    }
+  );
 
   it("opens and records otherwise", () => {
     expect(joinIntent(COACH)).toBe(JoinIntent.OpenAndRecord);
@@ -95,35 +118,35 @@ describe("isRecordingLive", () => {
   });
 });
 
-describe("joinShown", () => {
+describe("joinAvailability", () => {
   const BEFORE_END = at("2026-08-18T17:00:00");
   const AT_END = at("2026-08-18T20:15:00");
-  const shown = (state: CountdownState, now = BEFORE_END, cancelled = false, recordingLive = false) =>
-    joinShown({ session: SESSION, state, now, cancelled, recordingLive });
+  const availability = (state: CountdownState, now = BEFORE_END, cancelled = false, recordingLive = false) =>
+    joinAvailability({ session: SESSION, state, now, cancelled, recordingLive });
 
-  it.each(STATES)("shows while %s", (_, state) => {
-    expect(shown(state)).toBe(true);
+  it.each(STATES)("is active while %s", (_, state) => {
+    expect(availability(state)).toBe(JoinAvailability.Active);
   });
 
-  it("shows while idle before the end", () => {
-    expect(shown(IDLE)).toBe(true);
+  it("is active while idle before the end", () => {
+    expect(availability(IDLE)).toBe(JoinAvailability.Active);
   });
 
-  it("hides while idle at or after the end", () => {
-    expect(shown(IDLE, AT_END)).toBe(false);
+  it("has ended while idle at or after the end", () => {
+    expect(availability(IDLE, AT_END)).toBe(JoinAvailability.Ended);
   });
 
-  it("hides once held", () => {
-    expect(shown(HELD, AT_END)).toBe(false);
+  it("has ended once held", () => {
+    expect(availability(HELD, AT_END)).toBe(JoinAvailability.Ended);
   });
 
-  it("shows after the end while a recording is live", () => {
-    expect(shown(IDLE, AT_END, false, true)).toBe(true);
-    expect(shown(HELD, AT_END, false, true)).toBe(true);
+  it("is active after the end while a recording is live", () => {
+    expect(availability(IDLE, AT_END, false, true)).toBe(JoinAvailability.Active);
+    expect(availability(HELD, AT_END, false, true)).toBe(JoinAvailability.Active);
   });
 
-  it("hides for a cancelled session, even with a live recording", () => {
-    expect(shown(STATES[1][1], BEFORE_END, true, true)).toBe(false);
+  it("is hidden for a cancelled session, even with a live recording", () => {
+    expect(availability(STATES[1][1], BEFORE_END, true, true)).toBe(JoinAvailability.Hidden);
   });
 });
 
@@ -160,20 +183,53 @@ describe("a call that ended early in a long session", () => {
   const LONG = { date: "2026-08-18T19:00:00", duration_minutes: 120 };
   const CALL_ENDED = at("2026-08-18T19:20:00");
   const stateAt = (iso: string) => countdownStateAfterCall(LONG, at("2026-08-18T18:55:00"), CALL_ENDED, at(iso));
-  const shown = (iso: string) =>
-    joinShown({ session: LONG, state: stateAt(iso), now: at(iso), cancelled: false, recordingLive: false });
+  const availability = (iso: string) =>
+    joinAvailability({ session: LONG, state: stateAt(iso), now: at(iso), cancelled: false, recordingLive: false });
   const rejoin = (joined: boolean, iso: string) => isRejoin({ joined, state: stateAt(iso), session: LONG, now: at(iso) });
 
   it("is held, yet keeps Join and a rejoin before the scheduled end", () => {
     expect(stateAt("2026-08-18T19:51:00")).toEqual({ kind: "held", endedAt: CALL_ENDED });
-    expect(shown("2026-08-18T19:51:00")).toBe(true);
+    expect(availability("2026-08-18T19:51:00")).toBe(JoinAvailability.Active);
     expect(rejoin(true, "2026-08-18T19:51:00")).toBe(true);
     expect(rejoin(false, "2026-08-18T19:51:00")).toBe(false);
   });
 
-  it.each(["2026-08-18T21:00:00", "2026-08-18T21:30:00"])("hides Join and isn't a rejoin from the end (%s)", (iso) => {
+  it.each(["2026-08-18T21:00:00", "2026-08-18T21:30:00"])("disables Join and isn't a rejoin from the end (%s)", (iso) => {
     expect(stateAt(iso)).toEqual({ kind: "held", endedAt: CALL_ENDED });
-    expect(shown(iso)).toBe(false);
+    expect(availability(iso)).toBe(JoinAvailability.Ended);
     expect(rejoin(true, iso)).toBe(false);
+  });
+});
+
+describe("safeMeetingUrl", () => {
+  it("keeps an https link", () => {
+    expect(safeMeetingUrl("https://meet.google.com/abc-defg-hij")).toEqual(Some("https://meet.google.com/abc-defg-hij"));
+  });
+
+  it.each(["javascript:alert(1)", "http://meet.google.com/abc-defg-hij", "data:text/html,<script>alert(1)</script>", "", "not a url"])(
+    "drops %j",
+    (raw) => {
+      expect(safeMeetingUrl(raw)).toEqual(None);
+    }
+  );
+});
+
+describe("existingTranscript", () => {
+  const read = (over: Partial<TranscriptRead>): TranscriptRead => ({
+    transcription: null,
+    isLoading: false,
+    isError: undefined,
+    ...over,
+  });
+  const transcript = (status: TranscriptionStatus) => ({ status }) as Transcription;
+
+  it.each<[string, TranscriptRead, ExistingTranscript["kind"]]>([
+    ["loading", read({ isLoading: true }), "loading"],
+    ["failed", read({ isError: new Error("boom") }), "failed"],
+    ["none", read({}), "none"],
+    ["a failed transcription", read({ transcription: transcript(TranscriptionStatus.Failed) }), "none"],
+    ["a completed transcription", read({ transcription: transcript(TranscriptionStatus.Completed) }), "exists"],
+  ])("reads %s", (_, input, kind) => {
+    expect(existingTranscript(input).kind).toBe(kind);
   });
 });

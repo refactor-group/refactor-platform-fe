@@ -9,7 +9,7 @@ import { cn } from "@/components/lib/utils";
 import { IndicatorStatus } from "@/lib/utils/transcript-indicator-status";
 
 /**
- * Sits in the coaching session header next to Join Meeting and Share.
+ * Sits in the coaching session header beside the ⋯ menu and Join.
  * Toggles the transcript panel's visibility and carries a small status
  * indicator (red pulsing / solid green / amber !) that reflects the
  * current recording and transcription state.
@@ -21,6 +21,7 @@ interface TranscriptToggleButtonProps {
   indicatorStatus?: IndicatorStatus;
   /** Additional tooltip context appended to the default "Show/Hide transcript" label. */
   indicatorTooltip?: string;
+  disabled?: boolean;
 }
 
 export function TranscriptToggleButton({
@@ -28,6 +29,7 @@ export function TranscriptToggleButton({
   onToggle,
   indicatorStatus = IndicatorStatus.None,
   indicatorTooltip,
+  disabled = false,
 }: TranscriptToggleButtonProps) {
   const baseLabel = isOpen ? "Hide transcript" : "Show transcript";
   const tooltipText = indicatorTooltip
@@ -39,17 +41,15 @@ export function TranscriptToggleButton({
       <Tooltip>
         <TooltipTrigger asChild>
           <Button
-            variant="ghost"
-            size="icon"
-            className={cn(
-              "h-10 w-10 relative",
-              isOpen && "bg-accent text-accent-foreground"
-            )}
+            variant="secondary"
+            size="icon-sm"
+            className={cn("relative", isOpen && "bg-brand-tint hover:bg-brand-tint")}
             onClick={onToggle}
+            disabled={disabled}
             aria-label={baseLabel}
             aria-pressed={isOpen}
           >
-            <FileText className="!h-6 !w-6" />
+            <FileText className={isOpen ? "text-brand-strong" : "text-foreground"} />
             <TranscriptStatusIndicator
               status={indicatorStatus}
               className="absolute top-1 right-1"

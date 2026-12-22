@@ -1,4 +1,8 @@
-import type { EnrichedCoachingSession } from "@/types/coaching-session";
+import type { DateTime } from "ts-luxon";
+import { sessionStartIn } from "@/lib/session-window";
+import { sessionLocked, startedBy } from "@/lib/week-grid/card";
+import { canScheduleSessionsIn, schedulingBlockedBy, type CoachingRelationship } from "@/types/coaching-relationship";
+import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
 
 export enum SessionAction {
   OpenSession = "open-session",
@@ -53,7 +57,7 @@ interface SessionActionRule {
   shown: (session: EnrichedCoachingSession, context: SessionActionContext) => boolean;
 }
 
-const inSeries = (session: EnrichedCoachingSession) => session.coaching_session_series_id.some;
+const inSeries = (session: CoachingSession) => session.coaching_session_series_id.some;
 
 const schedulerUpcoming = (c: SessionActionContext) => c.canSchedule && !c.isLocked;
 
@@ -136,6 +140,33 @@ const HEADER_RULES: HeaderActionRule[] = [
   },
 ];
 
+export interface HeaderActionContextInput {
+  session: CoachingSession;
+  relationship: CoachingRelationship;
+  now: DateTime;
+  timezone: string;
+  isCancelled: boolean;
+  laterSessionBooked: boolean;
+  recordingStoppable: boolean;
+}
+
+/** The header's context, from the same rules as the dashboard's session cards. */
+export function headerActionContext({
+  session,
+  relationship,
+  now,
+  timezone,
+  ...header
+}: HeaderActionContextInput): SessionActionContext {
+  return {
+    canSchedule: canScheduleSessionsIn(relationship),
+    isLocked: sessionLocked(session, now, timezone),
+    hasStarted: startedBy(sessionStartIn(session.date, timezone), now),
+    schedulingOpen: schedulingBlockedBy(relationship).none,
+    ...header,
+  };
+}
+
 /** The session page header's menu. */
 export function sessionHeaderActionsFor(context: SessionActionContext): SessionActionItem[] {
   return HEADER_RULES.filter((rule) => rule.shown(context)).map(({ action, group }) => ({ action, group }));
@@ -160,7 +191,7 @@ function removalLabel(removal: SessionRemoval): string {
 
 export function sessionActionLabel(
   action: SessionAction,
-  session: EnrichedCoachingSession,
+  session: CoachingSession,
   context: SessionActionContext
 ): string {
   switch (action) {

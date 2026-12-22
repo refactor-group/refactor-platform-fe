@@ -37,6 +37,23 @@ describe("TranscriptToggleButton — basic behavior", () => {
   });
 });
 
+describe("TranscriptToggleButton — look", () => {
+  it("is a quiet icon button while closed", () => {
+    render(<TranscriptToggleButton isOpen={false} onToggle={vi.fn()} />);
+    const button = screen.getByRole("button");
+    expect(button).toHaveClass("bg-fill", "h-9", "w-9");
+    expect(button).not.toHaveClass("bg-brand-tint");
+    expect(button.querySelector("svg")).toHaveClass("text-foreground");
+  });
+
+  it("takes the accent tint while open", () => {
+    render(<TranscriptToggleButton isOpen={true} onToggle={vi.fn()} />);
+    const button = screen.getByRole("button");
+    expect(button).toHaveClass("bg-brand-tint");
+    expect(button.querySelector("svg")).toHaveClass("text-brand-strong");
+  });
+});
+
 describe("TranscriptToggleButton — status indicator", () => {
   it("renders no indicator element when status is None (default)", () => {
     const { container } = render(
@@ -48,10 +65,7 @@ describe("TranscriptToggleButton — status indicator", () => {
     expect(container.querySelector(".bg-emerald-500")).toBeNull();
   });
 
-  it("does NOT render a red pulsing dot — that indicator lives on the camera/join button", () => {
-    // The transcript toggle never carries the live-recording dot anymore;
-    // even if a caller somehow passed an unrelated status, no red dot
-    // should appear here.
+  it("never renders a red pulsing dot", () => {
     const { container } = render(
       <TranscriptToggleButton
         isOpen={false}
