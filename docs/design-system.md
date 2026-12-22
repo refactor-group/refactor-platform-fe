@@ -529,7 +529,7 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
   `border-brand bg-brand-tint` with a `text-brand-strong` label. Under them, the calendar check
   in `text-muted-foreground`, or `text-warning-text` with a triangle for an overlap; the note in
   a `rounded-input border` box; then Move (`default`), Pick another time… (`secondary`) and
-  Decline (`tertiary`), full width below `sm`. Decline swaps everything under the cards for an
+  Decline… (`tertiary`), full width below `sm`. Decline… swaps everything under the cards for an
   optional message field, Decline request (`default`) and Back (`tertiary`).
 - **Request message** (`use-request-message.ts`): a neutral [toast](#toasts) with a `CalendarClock`
   icon and no countdown, in the `WrapBelow` layout, so a phone never cuts off the time. Its action is

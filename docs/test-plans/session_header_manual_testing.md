@@ -379,7 +379,7 @@ As E, open the dialog on R1. Pick B1's day, then B1's time, then each of B2's tw
 As E, ask to move R1 to a time C has free, with a note. As C, choose `Review` in the message.
 
 **Pass:**
-- The dialog shows who asked, R1's title if it has one, the current and requested times, `Nothing else is booked at this time.`, and the note.
+- The dialog shows who asked, R1's title if it has one, the current and requested times, `You have no other session booked at this time.`, and the note.
 - The message goes. Escape closes the dialog, changes nothing, and focus returns to the mark, which opens it again.
 - Reload: the mark is there and the message doesn't return.
 - Have E change the request, and close the new message by clicking it, swiping it or pressing Escape: the mark stays, and the message doesn't return after going to the dashboard and back.
@@ -391,7 +391,7 @@ As E, change the request to B1's time. As C, open Review from the mark.
 **Pass:** a warning line names the person in B1 and its time. `Move to …` is still enabled.
 
 ### Case 14.8: the request changes while Review is open
-As C, leave Review open, with a message typed under `Decline`. As E, change the request. Then have C open Review again and E withdraw it.
+As C, leave Review open, with a message typed under `Decline…`. As E, change the request. Then have C open Review again and E withdraw it.
 
 **Pass:**
 - After the change, C's dialog closes and a toast reads `<E's first name> changed this request.` A new message comes, and Review shows the new time.
@@ -415,11 +415,11 @@ As E, ask to move R3 again. As C, open Review and choose `Pick another time…`.
 - Do it once more from the dashboard, and choose `Undo` in C's toast: E's mark and message go, and don't return.
 
 ### Case 14.11: decline
-As E, ask to move R3 again, and stay on R3. As C, open Review and choose `Decline`.
+As E, ask to move R3 again, and stay on R3. As C, open Review and choose `Decline…`.
 
 **Pass:**
 - Under the two times, `Message to <E's first name> (optional)` takes the place of everything else, with focus in it, and `Decline request` and `Back`.
-- Type a message, choose `Back`, then `Decline`: it's still there.
+- Type a message, choose `Back`, then `Decline…`: it's still there.
 - Stop the backend and choose `Decline request`: a toast says it failed, and the message is kept. Start it again and send: C's toast reads `Request declined`, the mark goes and focus is on ⋯. R3 keeps its time.
 - Decline another request with the field left empty: it's sent the same way.
 

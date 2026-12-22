@@ -270,7 +270,7 @@ export function checkRequestedTime(input: RequestedTimeInput): RequestedTimeChec
       const [clash] = overlapping({ start: requested, minutes }, others);
       return clash
         ? { kind: "busy", line: overlapLine({ ...clash, start: clash.start.setZone(zone), end: clash.end.setZone(zone) }) }
-        : { kind: "info", line: "Nothing else is booked at this time." };
+        : { kind: "info", line: "You have no other session booked at this time." };
     }
     default: {
       const _exhaustive: never = availability;

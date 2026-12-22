@@ -4,7 +4,7 @@ import { useState } from "react";
 import { TriangleAlert } from "lucide-react";
 import type { DateTime } from "ts-luxon";
 import { Button, type ButtonProps } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import { focusContent, keepOpenForToasts } from "@/components/ui/step-dialog";
 import { cn } from "@/components/lib/utils";
@@ -73,7 +73,7 @@ export function MoveRequestReviewDialog({
         onCloseAutoFocus={onCloseAutoFocus}
         onInteractOutside={keepOpenForToasts}
         // Radix warns about a missing description unless this is cleared explicitly.
-        {...((passed || declining) && { "aria-describedby": undefined })}
+        aria-describedby={undefined}
       >
         <DialogHeader className="min-w-0 px-4 sm:pl-0">
           <DialogTitle className="leading-snug [overflow-wrap:anywhere]">
@@ -119,9 +119,6 @@ export function MoveRequestReviewDialog({
           <>
             <CheckLine busy={check.kind === "busy"} line={check.line} />
             {note.some && <MoveRequestNote note={note.val} />}
-            {!passed && (
-              <DialogDescription>Moves this session only and sends the new invite.</DialogDescription>
-            )}
             <div className={ACTIONS}>
               {!passed && (
                 <AnswerButton answer={MoveRequestAction.Accept} sending={sending} onClick={onMove}>
@@ -137,7 +134,7 @@ export function MoveRequestReviewDialog({
                 disabled={sending.some}
                 onClick={() => setDeclining(true)}
               >
-                Decline
+                Decline…
               </Button>
             </div>
           </>

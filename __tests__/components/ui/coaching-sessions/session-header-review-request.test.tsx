@@ -168,7 +168,7 @@ async function renderHeader(props: HeaderProps = {}) {
 const dialog = () => screen.queryByRole("dialog", { name: "James asked for a new time" });
 const button = (name: string) => screen.getByRole("button", { name });
 const moveButton = () => button("Move to Thu 3:00 PM");
-const startDecline = () => click("Decline");
+const startDecline = () => click("Decline…");
 const messageField = () => screen.getByLabelText("Message to James (optional)");
 const more = () => screen.getByRole("button", { name: "More", hidden: true });
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name, hidden: true }));
@@ -178,7 +178,7 @@ async function openReview(answer?: Answer) {
   const view = await renderHeader();
   mark()!.focus();
   fireEvent.click(mark()!);
-  await screen.findByText("Nothing else is booked at this time.");
+  await screen.findByText("You have no other session booked at this time.");
   expect(dialog()).toHaveFocus();
   return view;
 }
@@ -245,7 +245,7 @@ describe("the scheduler's own calendar", () => {
     await act(() => delay(20));
     expect(busyReads).toEqual([]);
     fireEvent.click(mark()!);
-    expect(await screen.findByText("Nothing else is booked at this time.")).toBeInTheDocument();
+    expect(await screen.findByText("You have no other session booked at this time.")).toBeInTheDocument();
     expect(busyReads.map((params) => Object.fromEntries(params))).toEqual([
       expect.objectContaining({ from_date: "2026-08-19", to_date: "2026-08-20", tz: ZONE, include: "relationship" }),
     ]);

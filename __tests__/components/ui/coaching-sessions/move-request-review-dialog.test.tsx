@@ -45,9 +45,7 @@ const line = () => screen.getByRole("status").textContent;
 describe("MoveRequestReviewDialog", () => {
   it("shows who asked, the session's title and both times at the session's length", () => {
     renderDialog();
-    expect(screen.getByRole("dialog", { name: "James asked for a new time" })).toHaveAccessibleDescription(
-      "Moves this session only and sends the new invite."
-    );
+    expect(screen.getByRole("dialog", { name: "James asked for a new time" })).toBeInTheDocument();
     expect(screen.getByText("Finding a rhythm")).toBeInTheDocument();
     expect(card("Current")).toHaveTextContent("CurrentWed, Aug 192:00 to 3:00 PM");
     expect(card("Requested")).toHaveTextContent("RequestedThu, Aug 203:00 to 4:00 PM");
@@ -73,7 +71,7 @@ describe("MoveRequestReviewDialog", () => {
   });
 
   it.each<[string, Partial<Props>, string]>([
-    ["free", {}, "Nothing else is booked at this time."],
+    ["free", {}, "You have no other session booked at this time."],
     ["busy", { busy: [PRIYA] }, "Overlaps with Priya, 3:30–4:20 PM"],
     ["loading", { availability: { kind: "loading" } }, "Checking your calendar…"],
     ["failed", { availability: { kind: "error" } }, "Couldn't check your calendar."],
@@ -99,12 +97,12 @@ describe("MoveRequestReviewDialog", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
-  const ANSWERS = ["Move to Thu 3:00 PM", "Pick another time…", "Decline"];
+  const ANSWERS = ["Move to Thu 3:00 PM", "Pick another time…", "Decline…"];
   const DECLINING = ["Decline request", "Back"];
 
   it("asks for a message in place of the answers, keeping both times", async () => {
     renderDialog({ note: Some("Dentist") });
-    await userEvent.click(button("Decline"));
+    await userEvent.click(button("Decline…"));
     expect(card("Current")).toBeInTheDocument();
     expect(card("Requested")).toBeInTheDocument();
     expect(screen.getByLabelText("Message to James (optional)")).toHaveAttribute("maxlength", "200");
@@ -119,7 +117,7 @@ describe("MoveRequestReviewDialog", () => {
     [MoveRequestAction.Decline, DECLINING],
   ])("while sending %s, holds every action and stays open", async (answer, names) => {
     const { onClose, update } = renderDialog();
-    if (answer === MoveRequestAction.Decline) await userEvent.click(button("Decline"));
+    if (answer === MoveRequestAction.Decline) await userEvent.click(button("Decline…"));
     update({ sending: Some(answer) });
     for (const name of names) {
       expect(button(name)).toBeDisabled();
@@ -135,8 +133,7 @@ describe("MoveRequestReviewDialog", () => {
     expect(line()).toBe("This time has passed.");
     expect(screen.queryByRole("button", { name: /^Move to/ })).not.toBeInTheDocument();
     expect(button("Pick another time…")).toBeEnabled();
-    expect(button("Decline")).toBeEnabled();
-    expect(screen.queryByText(/Moves this session only/)).not.toBeInTheDocument();
+    expect(button("Decline…")).toBeEnabled();
     expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-describedby");
     // Radix warns about a missing description.
     expect(warn).not.toHaveBeenCalled();
