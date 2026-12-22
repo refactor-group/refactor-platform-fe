@@ -141,7 +141,7 @@ export function headerStateLabel({ session, state, now, cancelled }: HeaderState
 }
 
 /** "2:30 to 3:08 PM", keeping both meridiems when they or the days differ. */
-function timeRange(start: DateTime, end: DateTime): string {
+export function timeRange(start: DateTime, end: DateTime): string {
   const shared = start.hasSame(end, "day") && sameMeridiem(start, end);
   return `${shared ? start.toFormat("h:mm") : timeOfDay(start)} to ${timeOfDay(end)}`;
 }

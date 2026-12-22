@@ -1,7 +1,11 @@
 import type { DateTime } from "ts-luxon";
-import { timeOfDay, weekdayDate } from "@/lib/session-window";
+import { timeRange } from "@/lib/coaching-session-countdown";
+import { type Availability, clashFor } from "@/lib/schedule-draft";
+import type { BusySession, WorkingHours } from "@/lib/scheduling";
+import { calendarDaysUntil, overlapLine } from "@/lib/scheduling-copy";
+import { shortDate, timeOfDay, weekdayDate, weekdayTime } from "@/lib/session-window";
 import { formatWeekdayDate } from "@/lib/utils/date";
-import { countOf } from "@/types/general";
+import { countOf, type Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
 /** Whether the person being coached can ask to move a session. */
@@ -86,4 +90,90 @@ export function trimmedNote(note: string): Option<string> {
 /** "James asked to move this to Thu, Aug 20 at 3:00 PM"; `asker` is "You" for the requester. */
 export function askedToMoveLine(asker: string, requested: DateTime): string {
   return `${asker} asked to move this to ${dateAtTime(requested)}`;
+}
+
+// ─── The Review dialog ───────────────────────────────────────────────
+
+/** The answers that are sent from the dialog itself. */
+export enum MoveRequestAnswer {
+  Move = "move",
+  Decline = "decline",
+}
+
+export const MOVE_REQUEST_CONSEQUENCE = "Moves this session only and sends the new invite.";
+
+const WEEKDAY_ONLY_DAYS = 6;
+
+export function reviewTitle(requesterFirstName: string): string {
+  return `${requesterFirstName} asked for a new time`;
+}
+
+export function sessionTimeText(start: DateTime, minutes: number): { day: string; time: string } {
+  return { day: weekdayDate(start), time: timeRange(start, start.plus({ minutes })) };
+}
+
+/** "Move to Thu 3:00 PM", or "Move to Aug 20 3:00 PM" once the weekday alone could mean another week. */
+export function moveToLabel(requested: DateTime, now: DateTime): string {
+  const soon = calendarDaysUntil(requested, now) <= WEEKDAY_ONLY_DAYS;
+  return `Move to ${soon ? weekdayTime(requested) : `${shortDate(requested)} ${timeOfDay(requested)}`}`;
+}
+
+export interface RequestedTimeInput {
+  /** The session being moved, which never counts as busy. */
+  sessionId: Id;
+  requested: DateTime;
+  minutes: number;
+  now: DateTime;
+  /** The scheduler's own sessions. */
+  busy: BusySession[];
+  availability: Availability;
+  hours: WorkingHours;
+}
+
+export type RequestedTimeCheck =
+  | { kind: "passed" }
+  | { kind: "checking" }
+  | { kind: "failed" }
+  | { kind: "free" }
+  | { kind: "busy"; clash: BusySession };
+
+export function checkRequestedTime(input: RequestedTimeInput): RequestedTimeCheck {
+  const { sessionId, requested, minutes, now, busy, availability, hours } = input;
+  if (requested <= now) return { kind: "passed" };
+  switch (availability.kind) {
+    case "loading":
+      return { kind: "checking" };
+    case "error":
+      return { kind: "failed" };
+    case "loaded": {
+      const others = busy.filter((session) => session.id !== sessionId);
+      const clash = clashFor({ start: requested, minutes }, others, hours);
+      return clash.some ? { kind: "busy", clash: clash.val.session } : { kind: "free" };
+    }
+    default: {
+      const _exhaustive: never = availability;
+      throw new Error(`Unhandled availability: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}
+
+export function requestedTimeLine(check: RequestedTimeCheck, zone: string): string {
+  switch (check.kind) {
+    case "passed":
+      return "This time has passed.";
+    case "checking":
+      return "Checking your calendar…";
+    case "failed":
+      return "Couldn't check your calendar.";
+    case "free":
+      return "Nothing else is booked at this time.";
+    case "busy": {
+      const { clash } = check;
+      return overlapLine({ ...clash, start: clash.start.setZone(zone), end: clash.end.setZone(zone) });
+    }
+    default: {
+      const _exhaustive: never = check;
+      throw new Error(`Unhandled requested time check: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
 }

@@ -151,7 +151,7 @@ function confirmOnEnter(lead: StepDialogLead) {
 }
 
 /** Focus the dialog itself on open so no control shows a ring until the user tabs. */
-function focusContent(event: Event) {
+export function focusContent(event: Event) {
   event.preventDefault();
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
 }
@@ -181,7 +181,7 @@ function isInsideToaster(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
 }
 
-function keepOpenForToasts(event: Event) {
+export function keepOpenForToasts(event: Event) {
   if (isInsideToaster(event.target)) event.preventDefault();
 }
 

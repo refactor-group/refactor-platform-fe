@@ -6,6 +6,7 @@ import {
   type MoveRequestInput,
   moveRequestHint,
   moveRequestTooLateText,
+  moveToLabel,
   trimmedNote,
 } from "@/lib/move-request";
 import { None, Some } from "@/types/option";
@@ -98,5 +99,19 @@ describe("the request dialog's rules", () => {
   it("trims the note, and an empty one is None", () => {
     expect(trimmedNote("  Dentist at two \n")).toEqual(Some("Dentist at two"));
     expect(trimmedNote(" \n ")).toEqual(None);
+  });
+});
+
+describe("moveToLabel", () => {
+  const now = at("2026-08-13T18:00");
+
+  it.each([
+    ["2026-08-13T19:00", "Move to Thu 7:00 PM"],
+    ["2026-08-19T23:00", "Move to Wed 11:00 PM"],
+    // Under 7 days away by the clock, but "Thu" would read as today.
+    ["2026-08-20T15:00", "Move to Aug 20 3:00 PM"],
+    ["2026-09-01T09:30", "Move to Sep 1 9:30 AM"],
+  ])("for %s is %s", (requested, label) => {
+    expect(moveToLabel(at(requested), now)).toBe(label);
   });
 });
