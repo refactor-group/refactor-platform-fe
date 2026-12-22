@@ -84,6 +84,8 @@ interface StepPosition {
 interface StepDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Overrides returning focus to what had it on open, for an opener that's gone by then, like a menu item. */
+  onCloseAutoFocus?: (event: Event) => void;
   title: string;
   railHeader?: ReactNode;
   rail: StepRail;
@@ -731,7 +733,7 @@ function StepDialogContent({
       style={aboveKeyboard}
       tabIndex={-1}
       onOpenAutoFocus={returnFocus.onOpenAutoFocus}
-      onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+      onCloseAutoFocus={props.onCloseAutoFocus ?? returnFocus.onCloseAutoFocus}
       onInteractOutside={keepOpenForToasts}
       aria-describedby={undefined}
       onKeyDown={single ? undefined : confirmOnEnter(props.lead)}

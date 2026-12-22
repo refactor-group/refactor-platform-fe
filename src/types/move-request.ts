@@ -40,6 +40,16 @@ export enum MoveRequestFailure {
   Other = "other",
 }
 
+function isMoveRequestStatus(value: unknown): value is MoveRequestStatus {
+  return (
+    value === MoveRequestStatus.Pending ||
+    value === MoveRequestStatus.Accepted ||
+    value === MoveRequestStatus.Declined ||
+    value === MoveRequestStatus.Withdrawn ||
+    value === MoveRequestStatus.Lapsed
+  );
+}
+
 /** None for a missing, null or unreadable request. */
 export function parseMoveRequest(raw: unknown): Option<MoveRequest> {
   if (typeof raw !== "object" || raw === null) return None;
@@ -47,14 +57,13 @@ export function parseMoveRequest(raw: unknown): Option<MoveRequest> {
     string,
     unknown
   >;
-  const known = Object.values(MoveRequestStatus).find((s) => s === status);
   if (
     typeof id !== "string" ||
     typeof coaching_session_id !== "string" ||
     typeof requester_id !== "string" ||
     typeof requested_start !== "string" ||
     typeof created_at !== "string" ||
-    !known
+    !isMoveRequestStatus(status)
   ) {
     return None;
   }
@@ -64,7 +73,7 @@ export function parseMoveRequest(raw: unknown): Option<MoveRequest> {
     requester_id,
     requested_start,
     note: typeof note === "string" ? Some(note) : None,
-    status: known,
+    status,
     created_at: DateTime.fromISO(created_at),
   });
 }

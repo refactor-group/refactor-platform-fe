@@ -64,6 +64,10 @@ const h = vi.hoisted(() => ({ desktop: true }));
 vi.mock("@/lib/hooks/use-media-query", () => ({
   useMediaQuery: () => Some(h.desktop),
 }));
+const requestNewTime = vi.fn();
+vi.mock("@/lib/hooks/use-request-new-time", () => ({
+  useRequestNewTime: () => ({ request: requestNewTime, dialog: None }),
+}));
 const moveRequest = vi.hoisted(() => ({ tooLate: false }));
 vi.mock("@/lib/move-request", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/move-request")>();
@@ -262,6 +266,30 @@ describe("SessionHeaderMenu actions", () => {
     await user.click(screen.getByRole("menuitem", { name: "Stop recording…" }));
     await user.click(screen.getByRole("button", { name: "Stop recording" }));
     expect(stopRecording).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SessionHeaderMenu request a new time", () => {
+  const withNotice = (hours: number) => ({ ...COACHEE, reschedule_notice_hours: Some(hours) });
+  const LABEL = "Request a new time…";
+
+  it("opens the request for the coachee, outside the notice period", async () => {
+    renderMenu({ relationship: withNotice(24), controlsRecording: false });
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: LABEL }));
+    expect(requestNewTime).toHaveBeenCalledTimes(1);
+  });
+
+  it("is off inside the relationship's own notice period", async () => {
+    renderMenu({ relationship: withNotice(72), controlsRecording: false });
+    await openMenu();
+    expect(screen.getByRole("menuitem", { name: LABEL })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("isn't offered to the coach", async () => {
+    renderMenu({ relationship: { ...COACH, reschedule_notice_hours: Some(24) } });
+    await openMenu();
+    expect(screen.queryByRole("menuitem", { name: LABEL })).not.toBeInTheDocument();
   });
 });
 

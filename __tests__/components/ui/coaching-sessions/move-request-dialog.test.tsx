@@ -23,6 +23,7 @@ function renderDialog(overrides: Partial<Props> = {}) {
   const onSend = vi.fn<Props["onSend"]>();
   const onClose = vi.fn();
   const onMonthChange = vi.fn<Props["onMonthChange"]>();
+  const onDayChange = vi.fn<Props["onDayChange"]>();
   render(
     <MoveRequestDialog
       start={at("2026-08-20T14:00").toUTC()}
@@ -30,16 +31,19 @@ function renderDialog(overrides: Partial<Props> = {}) {
       coachFirstName="Jim"
       busy={[BUSY]}
       availability={{ kind: "loaded" }}
+      coveredTo={Some(at("2026-10-01"))}
       hours={{ start: 9 * 60, end: 17 * 60 }}
       existing={None}
       submitting={false}
       onMonthChange={onMonthChange}
+      onDayChange={onDayChange}
       onSend={onSend}
       onClose={onClose}
+      onCloseAutoFocus={vi.fn()}
       {...overrides}
     />
   );
-  return { onSend, onClose, onMonthChange };
+  return { onSend, onClose, onMonthChange, onDayChange };
 }
 
 const pickDay = (name: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}(,|$)`) }));
@@ -166,6 +170,38 @@ describe("MoveRequestDialog", () => {
     expect(screen.queryByRole("button", { name: "10:00 AM" })).not.toBeInTheDocument();
     pickTime("10:00");
     expect(sendButton()).toBeEnabled();
+  });
+
+  it.each([
+    ["after the covered window", "2026-08-22T00:00", "Monday, August 24"],
+    ["only partly inside it", "2026-08-21T12:00", "Friday, August 21"],
+  ])("says a day %s isn't known, suggests nothing, and still sends it", (_, coveredTo, day) => {
+    const { onSend } = renderDialog({ busy: [], coveredTo: Some(at(coveredTo)) });
+    pickDay(day);
+    expect(screen.getByText("Jim's busy times aren't known this far ahead.")).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing booked/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "10:00 AM" })).not.toBeInTheDocument();
+    pickTime("10:00");
+    fireEvent.click(sendButton()!);
+    expect(onSend).toHaveBeenCalledTimes(1);
+  });
+
+  it("knows a day that ends exactly where the window does", () => {
+    renderDialog({ busy: [], coveredTo: Some(at("2026-08-22T00:00")) });
+    pickDay("Friday, August 21");
+    expect(screen.getByText("Nothing booked for Jim on Friday, August 21.")).toBeInTheDocument();
+  });
+
+  it("says nothing about the coach's calendar for a requested day that has passed", () => {
+    renderDialog({ existing: Some({ start: at("2026-08-14T10:00"), note: None }) });
+    expect(screen.queryByText(/busy times|Nothing booked/)).not.toBeInTheDocument();
+    expect(screen.getByText("That time has passed. Pick a later one.")).toBeInTheDocument();
+  });
+
+  it("tells the caller which day was picked", () => {
+    const { onDayChange } = renderDialog();
+    pickDay("Friday, August 21");
+    expect(onDayChange.mock.calls.map(([day]) => day.toISODate())).toEqual(["2026-08-21"]);
   });
 
   it("tells the caller which month is showing when it changes", () => {

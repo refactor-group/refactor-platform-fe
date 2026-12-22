@@ -1,3 +1,4 @@
+import { type MoveRequest, MoveRequestStatus } from "@/types/move-request";
 import { DateTime } from "ts-luxon";
 import { type WireInstant, wireInstantOf } from "@/types/wire-instant";
 import { Action } from "@/types/action";
@@ -181,6 +182,20 @@ export function createMockSession(
     move_request: None,
     created_at: now, // CoachingSession expects DateTime object
     updated_at: now,
+    ...overrides,
+  };
+}
+
+/** A request from user-2 to move session-1 to 3:00 PM on Aug 20 in Chicago. */
+export function createMockMoveRequest(overrides?: Partial<MoveRequest>): MoveRequest {
+  return {
+    id: "mr-1",
+    coaching_session_id: "session-1",
+    requester_id: "user-2",
+    requested_start: "2026-08-20T20:00:00",
+    note: None,
+    status: MoveRequestStatus.Pending,
+    created_at: DateTime.fromISO("2026-08-17T15:00:00Z"),
     ...overrides,
   };
 }

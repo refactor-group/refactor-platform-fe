@@ -17,15 +17,18 @@ import { SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/components/lib/utils";
 import { DeleteSessionDialog } from "@/components/ui/dashboard/delete-session-dialog";
 import { isDestructive, sessionActionIcon, sessionActionTestId } from "@/components/ui/dashboard/session-action-meta";
+import { MoveRequestDialog } from "@/components/ui/coaching-sessions/move-request-dialog";
 import { StopRecordingDialog } from "@/components/ui/coaching-sessions/stop-recording-dialog";
 import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
 import { useMeetingRecording } from "@/lib/api/meeting-recordings";
 import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
+import { useSessionHeaderMenuRef } from "@/lib/contexts/session-header-menu-context";
 import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
 import { useDeleteSessionAction } from "@/lib/hooks/use-delete-session-action";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
+import { useRequestNewTime } from "@/lib/hooks/use-request-new-time";
 import { useSessionHeaderNearest } from "@/lib/hooks/use-session-header-nearest";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { MOVE_REQUEST_TITLE, moveRequestTooLateText } from "@/lib/move-request";
@@ -96,7 +99,6 @@ interface MenuViewProps {
   trigger: ReactNode;
 }
 
-/** Session actions that need the list read's copy of the session. */
 /** The session as a list read with include=relationship returns it, from what the page already loaded. */
 function withRelationship(
   session: CoachingSession,
@@ -132,7 +134,7 @@ function LoadedSessionHeaderMenu({
   const openSchedule = useNewSessionDialogStore((s) => s.openSchedule);
   const openMoveSession = useNewSessionDialogStore((s) => s.openMoveSession);
   const [stopOpen, setStopOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const triggerRef = useSessionHeaderMenuRef();
   const desktop = unwrapOr(useMediaQuery(MODAL_DESKTOP_QUERY), false);
   // Opened from a click or menu item, not a dialog trigger, so Radix has nothing to refocus.
   const focusTrigger = (event: Event) => {
@@ -150,6 +152,8 @@ function LoadedSessionHeaderMenu({
     },
   });
 
+  const requestNewTime = useRequestNewTime({ session, relationship, now, isCancelled });
+
   const context = headerActionContext({
     session,
     relationship,
@@ -158,7 +162,7 @@ function LoadedSessionHeaderMenu({
     isCancelled,
     laterSessionBooked: nearest.laterSessionBooked,
     recordingStoppable: controlsRecording && !!recording && isRecordingStoppable(recording.status),
-    noticeHours: None,
+    noticeHours: relationship.reschedule_notice_hours,
   });
   const items = sessionHeaderActionsFor(context);
 
@@ -188,6 +192,8 @@ function LoadedSessionHeaderMenu({
         deleteAction.request(enriched);
         return;
       case SessionAction.RequestNewTime:
+        requestNewTime.request();
+        return;
       case SessionAction.OpenSession:
       case SessionAction.ViewSeries:
       case SessionAction.EditSeries:
@@ -223,6 +229,9 @@ function LoadedSessionHeaderMenu({
         onStop={stop}
       />
       <DeleteSessionDialog {...deleteAction.dialog} onCloseAutoFocus={focusTrigger} />
+      {requestNewTime.dialog.some && (
+        <MoveRequestDialog {...requestNewTime.dialog.val} onCloseAutoFocus={focusTrigger} />
+      )}
     </>
   );
 }

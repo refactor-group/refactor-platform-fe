@@ -15,6 +15,7 @@ import { type MoveRequestDialogInput, useMoveRequestDialog } from "@/lib/hooks/u
 import {
   coachBusyHeading,
   coachNothingBookedLine,
+  coachTimesUnknownLine,
   MOVE_REQUEST_NOTE_LIMIT,
   MOVE_REQUEST_TITLE,
 } from "@/lib/move-request";
@@ -26,16 +27,19 @@ interface MoveRequestDialogProps extends MoveRequestDialogInput {
   coachFirstName: string;
   submitting: boolean;
   onClose: () => void;
+  onCloseAutoFocus: (event: Event) => void;
 }
 
 /** Asks the coach for another day and time. The caller sends it. */
-export function MoveRequestDialog({ coachFirstName, submitting, onClose, ...input }: MoveRequestDialogProps) {
+export function MoveRequestDialog(props: MoveRequestDialogProps) {
+  const { coachFirstName, submitting, onClose, onCloseAutoFocus, ...input } = props;
   const model = useMoveRequestDialog(input);
   const desktop = unwrapOr(useMediaQuery(MODAL_DESKTOP_QUERY), false);
   return (
     <StepDialog
       open
       onClose={onClose}
+      onCloseAutoFocus={onCloseAutoFocus}
       title={MOVE_REQUEST_TITLE}
       height={StepDialogHeight.Tall}
       variant={StepDialogVariant.Single}
@@ -59,9 +63,10 @@ export function MoveRequestDialog({ coachFirstName, submitting, onClose, ...inpu
               onSelect={model.onSelectDay}
               onMonthChange={model.onMonthChange}
             />
-            {model.day.some && (
+            {model.upcomingDay.some && (
               <CoachDay
-                day={model.day.val}
+                day={model.upcomingDay.val}
+                known={model.dayKnown}
                 busy={model.dayBusy}
                 availability={input.availability}
                 coachFirstName={coachFirstName}
@@ -86,18 +91,20 @@ export function MoveRequestDialog({ coachFirstName, submitting, onClose, ...inpu
 
 interface CoachDayProps {
   day: DateTime;
+  known: boolean;
   busy: BusySession[];
   availability: Availability;
   coachFirstName: string;
 }
 
-function CoachDay({ day, busy, availability, coachFirstName }: CoachDayProps) {
+function CoachDay({ day, known, busy, availability, coachFirstName }: CoachDayProps) {
   switch (availability.kind) {
     case "loading":
       return <p className="text-xs text-muted-foreground">Checking {coachFirstName}&apos;s calendar…</p>;
     case "error":
       return <p className="text-xs text-muted-foreground">Couldn&apos;t check {coachFirstName}&apos;s calendar.</p>;
     case "loaded":
+      if (!known) return <p className="text-xs text-muted-foreground">{coachTimesUnknownLine(coachFirstName)}</p>;
       return busy.length > 0 ? (
         <div className="text-xs">
           <BusyList heading={coachBusyHeading(coachFirstName, day)} sessions={busy} />

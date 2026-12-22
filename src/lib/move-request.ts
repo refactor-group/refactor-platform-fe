@@ -3,9 +3,13 @@ import { timeRange } from "@/lib/coaching-session-countdown";
 import type { Availability } from "@/lib/schedule-draft";
 import { type BusySession, overlapping } from "@/lib/scheduling";
 import { calendarDaysUntil, overlapLine } from "@/lib/scheduling-copy";
-import { shortDate, timeOfDay, weekdayDate, weekdayTime } from "@/lib/session-window";
+import { sessionStartIn, shortDate, timeOfDay, weekdayDate, weekdayTime } from "@/lib/session-window";
 import { formatWeekdayDate } from "@/lib/utils/date";
+import { startedBy } from "@/lib/week-grid/card";
+import type { DateWindow } from "@/types/busy-times";
+import type { CoachingSession } from "@/types/coaching-session";
 import { countOf, type Id } from "@/types/general";
+import { type MoveRequest, MoveRequestFailure, MoveRequestStatus } from "@/types/move-request";
 import { type Option, None, Some } from "@/types/option";
 
 /** Whether the person being coached can ask to move a session. */
@@ -27,6 +31,7 @@ export interface MoveRequestInput {
 
 export const MOVE_REQUEST_TITLE = "Request a new time";
 export const MOVE_REQUEST_NOTE_LIMIT = 500;
+const SESSION_STARTED = "This session has already started.";
 
 const MINUTES_PER_HOUR = 60;
 
@@ -67,6 +72,27 @@ export function coachNothingBookedLine(coachFirstName: string, day: DateTime): s
   return `Nothing booked for ${coachFirstName} on ${formatWeekdayDate(day)}.`;
 }
 
+/** For a day past what the busy read covers. */
+export function coachTimesUnknownLine(coachFirstName: string): string {
+  return `${coachFirstName}'s busy times aren't known this far ahead.`;
+}
+
+/** How far ahead the backend gives busy times. */
+const BUSY_TIMES_DAYS_AHEAD = 90;
+
+/** The month to read busy times for; None when all of it is past or too far ahead, which the backend refuses. */
+export function busyTimesWindow(month: DateTime, now: DateTime): Option<DateWindow> {
+  const from = month.startOf("month");
+  const to = from.plus({ months: 1 });
+  const horizon = now.toUTC().plus({ days: BUSY_TIMES_DAYS_AHEAD });
+  return to > now && from < horizon ? Some({ from, to }) : None;
+}
+
+/** False when the busy read stops before the day ends, so its free time isn't known. */
+export function dayCovered(day: DateTime, coveredTo: Option<DateTime>): boolean {
+  return coveredTo.some && day.startOf("day").plus({ days: 1 }) <= coveredTo.val;
+}
+
 /** Why the picked time can't be asked for. */
 export function moveRequestHint(picked: Option<DateTime>, current: DateTime, now: DateTime): Option<string> {
   if (picked.none) return Some("Pick a date and time.");
@@ -80,7 +106,63 @@ export function trimmedNote(note: string): Option<string> {
   return text ? Some(text) : None;
 }
 
+/** What a refused request tells the person who sent it. */
+export function requestFailedMessage(reason: MoveRequestFailure): string {
+  switch (reason) {
+    case MoveRequestFailure.InsideNoticePeriod:
+      return "It's too late to request a new time for this session.";
+    case MoveRequestFailure.SessionStarted:
+      return SESSION_STARTED;
+    case MoveRequestFailure.RequestedStartInPast:
+      return "Pick a time in the future.";
+    case MoveRequestFailure.RequestedStartUnchanged:
+      return "That's the session's current time.";
+    case MoveRequestFailure.NotPending:
+    case MoveRequestFailure.ParticipantNotAMember:
+    case MoveRequestFailure.Other:
+      return "Couldn't send your request · Try again";
+    default: {
+      const _exhaustive: never = reason;
+      throw new Error(`Unhandled move request failure: ${_exhaustive}`);
+    }
+  }
+}
+
 // ─── While a request is open ─────────────────────────────────────────
+
+export interface OwnRequestInput {
+  session: CoachingSession;
+  userId: Id;
+  now: DateTime;
+  isCancelled: boolean;
+}
+
+/** The viewer's own unanswered request, until the session starts. */
+export function ownPendingRequest({ session, userId, now, isCancelled }: OwnRequestInput): Option<MoveRequest> {
+  const { move_request: request } = session;
+  if (request.none || request.val.status !== MoveRequestStatus.Pending) return None;
+  const over = isCancelled || startedBy(sessionStartIn(session.date, "utc"), now);
+  return request.val.requester_id === userId && !over ? request : None;
+}
+
+export function withdrawFailedMessage(reason: MoveRequestFailure): string {
+  switch (reason) {
+    case MoveRequestFailure.NotPending:
+      return "This request was already answered.";
+    case MoveRequestFailure.SessionStarted:
+      return SESSION_STARTED;
+    case MoveRequestFailure.InsideNoticePeriod:
+    case MoveRequestFailure.RequestedStartInPast:
+    case MoveRequestFailure.RequestedStartUnchanged:
+    case MoveRequestFailure.ParticipantNotAMember:
+    case MoveRequestFailure.Other:
+      return "Couldn't withdraw your request · Try again";
+    default: {
+      const _exhaustive: never = reason;
+      throw new Error(`Unhandled move request failure: ${_exhaustive}`);
+    }
+  }
+}
 
 /** "James asked to move this to Thu, Aug 20 at 3:00 PM"; `asker` is "You" for the requester. */
 export function askedToMoveLine(asker: string, requested: DateTime): string {

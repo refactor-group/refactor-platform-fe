@@ -3,19 +3,15 @@
 import { useState } from "react";
 import { DateTime } from "ts-luxon";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
-import { currentTimeLine, moveRequestHint, trimmedNote } from "@/lib/move-request";
+import { currentTimeLine, dayCovered, moveRequestHint, trimmedNote } from "@/lib/move-request";
 import { startAt } from "@/lib/new-session-dialog-model";
 import { type Availability, clashFor } from "@/lib/schedule-draft";
 import { type BusySession, type WorkingHours, busyOn, suggestTimes } from "@/lib/scheduling";
+import type { BusyInterval } from "@/types/busy-times";
 import { type Option, None, Some } from "@/types/option";
 
-/** A stretch the coach is taken, with nothing about why. */
-interface BusyInterval {
-  start: DateTime;
-  end: DateTime;
-}
-
-interface MoveRequest {
+/** What the dialog asks for, before it's sent. */
+export interface MoveRequestDraft {
   start: DateTime;
   note: Option<string>;
 }
@@ -24,14 +20,19 @@ export interface MoveRequestDialogInput {
   start: DateTime;
   minutes: number;
   busy: BusyInterval[];
+  /** Whether the busy times around the picked day have been read. */
   availability: Availability;
+  /** Where those busy times end; days past it aren't known. */
+  coveredTo: Option<DateTime>;
   /** The viewer's working hours, which the suggested times stay within. */
   hours: WorkingHours;
   /** The open request being changed. */
-  existing: Option<MoveRequest>;
+  existing: Option<MoveRequestDraft>;
   /** The calendar moved to another month, whose busy times the caller may need to load. */
   onMonthChange: (month: DateTime) => void;
-  onSend: (request: MoveRequest) => void;
+  /** Another day was picked; it keeps needing its busy times when the calendar moves on. */
+  onDayChange: (day: DateTime) => void;
+  onSend: (request: MoveRequestDraft) => void;
 }
 
 function unnamedBusy(intervals: BusyInterval[], timezone: string): BusySession[] {
@@ -44,7 +45,7 @@ function unnamedBusy(intervals: BusyInterval[], timezone: string): BusySession[]
 }
 
 export function useMoveRequestDialog(input: MoveRequestDialogInput) {
-  const { minutes, availability, hours, existing, onMonthChange, onSend } = input;
+  const { minutes, availability, coveredTo, hours, existing, onMonthChange, onDayChange, onSend } = input;
   const timezone = useUserTimezone();
   const now = DateTime.now().setZone(timezone);
   const current = input.start.setZone(timezone);
@@ -55,7 +56,8 @@ export function useMoveRequestDialog(input: MoveRequestDialogInput) {
   const [note, setNote] = useState(existing.some && existing.val.note.some ? existing.val.note.val : "");
 
   const busy = unnamedBusy(input.busy, timezone);
-  const checked = availability.kind === "loaded";
+  const dayKnown = day.some && dayCovered(day.val, coveredTo);
+  const checked = availability.kind === "loaded" && dayKnown;
   const picked = startAt(day, time);
   const hint = moveRequestHint(picked, current, now);
   const usual = Some({ weekday: current.weekday, minute: current.hour * 60 + current.minute });
@@ -66,8 +68,11 @@ export function useMoveRequestDialog(input: MoveRequestDialogInput) {
     today: now,
     day,
     busy,
+    /** The picked day, unless it's already over. */
+    upcomingDay: day.some && day.val >= now.startOf("day") ? day : None,
+    dayKnown,
     dayBusy: day.some ? busyOn(busy, day.val, None) : [],
-    // Until the coach's calendar is read, a taken time would be offered as free.
+    // Until the coach's calendar is known, a taken time would be offered as free.
     suggestions:
       day.some && checked
         ? suggestTimes({ day: day.val, minutes, usual, coachStarts: [], busy, hours, now }).filter(
@@ -78,7 +83,10 @@ export function useMoveRequestDialog(input: MoveRequestDialogInput) {
     coachBusy: checked && picked.some && clashFor({ start: picked.val, minutes }, busy, hours).some,
     note,
     hint,
-    onSelectDay: (next: DateTime) => setDay(Some(next)),
+    onSelectDay: (next: DateTime) => {
+      setDay(Some(next));
+      onDayChange(next);
+    },
     onMonthChange: (next: DateTime) => {
       setMonth(next);
       onMonthChange(next);
