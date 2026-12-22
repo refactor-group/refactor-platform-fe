@@ -34,6 +34,7 @@ import { EditorCacheProvider } from "@/components/ui/coaching-sessions/editor-ca
 import { CancelledSessionBanner } from "@/components/ui/coaching-sessions/cancelled-session-banner";
 import { CancelledSessionPage } from "@/components/ui/coaching-sessions/cancelled-session-page";
 import { CoachingSessionCancelledContext } from "@/lib/contexts/coaching-session-cancelled-context";
+import { SessionHeaderMenuRefProvider } from "@/lib/contexts/session-header-menu-context";
 import { CoachingSessionCountdownProvider } from "@/lib/contexts/coaching-session-countdown-context";
 import { useCancelledCoachingSession } from "@/lib/hooks/use-cancelled-coaching-session";
 
@@ -392,6 +393,7 @@ export default function CoachingSessionsPage() {
           callEndedAt={callEndedAt}
         >
           <div className="flex-col pl-4 md:flex">
+            <SessionHeaderMenuRefProvider>
             <div className="flex flex-col gap-4 pt-5 pb-4 px-4 md:flex-row md:items-center md:justify-between md:min-h-16">
               <CoachingSessionTitle />
               <div className="flex min-h-11 items-center gap-2 self-end md:min-h-0 md:self-auto">
@@ -406,6 +408,7 @@ export default function CoachingSessionsPage() {
                 <JoinMeetingButton session={loadedCoachingSession} controlsRecording={header.some && controlsRecording} />
               </div>
             </div>
+            </SessionHeaderMenuRefProvider>
           </div>
 
           {cancelReason.some && <CancelledSessionBanner reason={cancelReason.val} />}

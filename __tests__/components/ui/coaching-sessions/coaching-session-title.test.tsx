@@ -71,6 +71,7 @@ vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
       date: sessionDate,
       duration_minutes: 45,
       title: sessionTitle,
+      move_request: None,
     },
     get loadedCoachingSession() {
       return sessionLoaded ? Some(this.currentCoachingSession) : None;
