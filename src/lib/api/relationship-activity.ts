@@ -39,7 +39,8 @@ export const useRelationshipActivity = (
     open ? RELATIONSHIP_ACTIVITY_URL(organizationId, relationshipId) : null,
     () => RelationshipActivityApi.get(organizationId, relationshipId),
     UNUSED_DEFAULT,
-    { refreshInterval: 60_000 }
+    // Each open shows the cached value at once, then refetches it.
+    { refreshInterval: 60_000, revalidateIfStale: true }
   );
   if (loaded.some) return { kind: "loaded", activity: loaded.val };
   if (isError) return { kind: "failed" };

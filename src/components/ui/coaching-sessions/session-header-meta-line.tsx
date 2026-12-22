@@ -50,6 +50,7 @@ export function SessionHeaderMetaLine({
           participant={other}
           present={otherPresent}
           now={now}
+          zone={zone}
           organizationId={organizationId}
           relationshipId={relationshipId}
         />

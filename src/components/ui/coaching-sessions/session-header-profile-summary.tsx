@@ -21,6 +21,8 @@ interface SessionHeaderProfileSummaryProps {
   participant: Participant;
   present: boolean;
   now: DateTime;
+  /** The viewer's display zone, for Last seen. */
+  zone: string;
   organizationId: Id;
   relationshipId: Id;
 }
@@ -39,6 +41,7 @@ function lastSeen(
     case "loading":
       return { kind: "shown", text: None };
     case "loaded": {
+      if (activity.activity.user_id !== participant.id) return { kind: "hidden" };
       const lastActiveAt = activity.activity.last_active_at;
       return { kind: "shown", text: Some(lastSeenText({ here, lastActiveAt, now })) };
     }
@@ -56,14 +59,15 @@ export function SessionHeaderProfileSummary({
   participant,
   present,
   now,
+  zone,
   organizationId,
   relationshipId,
 }: SessionHeaderProfileSummaryProps) {
   const [open, setOpen] = useState(false);
   const activity = useRelationshipActivity(organizationId, relationshipId, open);
   const name = participantName(participant);
-  const seen = lastSeen(participant, present, activity, now);
-  const zone = participant.timezone;
+  const seen = lastSeen(participant, present, activity, now.setZone(zone));
+  const theirZone = participant.timezone;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -84,8 +88,8 @@ export function SessionHeaderProfileSummary({
         </div>
         <div className="my-3 h-px bg-hairline" />
         {seen.kind === "shown" && <SessionHeaderProfileRow label="Last seen" value={seen.text} />}
-        {zone.some && (
-          <SessionHeaderProfileRow label="Local time" value={Some(localTimeText(zone.val, now))} />
+        {theirZone.some && (
+          <SessionHeaderProfileRow label="Local time" value={Some(localTimeText(theirZone.val, now))} />
         )}
       </PopoverContent>
     </Popover>

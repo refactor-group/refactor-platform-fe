@@ -66,6 +66,32 @@ describe("useRelationshipActivity", () => {
     expect(result.current.activity.last_active_at.none).toBe(true);
   });
 
+  it("refetches on each open, showing the cached value meanwhile", async () => {
+    let lastActive: string | null = null;
+    const requested = vi.fn();
+    server.use(
+      http.get(URL, () => {
+        requested();
+        return ok({ user_id: "u2", last_active_at: lastActive });
+      })
+    );
+    const { result, rerender } = renderHook(
+      ({ open }) => useRelationshipActivity("org-1", "rel-1", open),
+      { wrapper: fresh, initialProps: { open: true } }
+    );
+    await waitFor(() => expect(result.current.kind).toBe("loaded"));
+
+    rerender({ open: false });
+    lastActive = LAST_ACTIVE;
+    rerender({ open: true });
+    expect(result.current.kind).toBe("loaded");
+    await waitFor(() => expect(requested).toHaveBeenCalledTimes(2));
+    await waitFor(() => {
+      if (result.current.kind !== "loaded") throw new Error("expected loaded");
+      expect(result.current.activity.last_active_at.some).toBe(true);
+    });
+  });
+
   it("reports failed on a 500", async () => {
     server.use(http.get(URL, () => HttpResponse.json({ status_code: 500 }, { status: 500 })));
     const { result } = renderHook(() => useRelationshipActivity("org-1", "rel-1", true), {

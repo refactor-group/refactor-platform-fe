@@ -29,12 +29,19 @@ const participant = (overrides: Partial<Participant> = {}): Participant => ({
   ...overrides,
 });
 
-function renderSummary({ present = false, ...overrides }: Partial<Participant> & { present?: boolean } = {}) {
+interface RenderOptions extends Partial<Participant> {
+  present?: boolean;
+  now?: DateTime;
+  zone?: string;
+}
+
+function renderSummary({ present = false, now = NOW, zone = "America/Chicago", ...overrides }: RenderOptions = {}) {
   render(
     <SessionHeaderProfileSummary
       participant={participant(overrides)}
       present={present}
-      now={NOW}
+      now={now}
+      zone={zone}
       organizationId="org-1"
       relationshipId="rel-1"
     />
@@ -111,6 +118,21 @@ describe("SessionHeaderProfileSummary", () => {
     it("shows the label with no value while loading", async () => {
       renderSummary();
       expect(lastSeenRow(await open()).textContent).toBe("Last seen");
+    });
+
+    it("reads the day in the viewer's zone", async () => {
+      // Noon Dec 21 in Los Angeles; seen 6 PM Dec 19 there, which is Dec 20 in UTC.
+      const now = DateTime.fromISO("2026-12-21T20:00:00Z", { zone: "utc" });
+      const at = DateTime.fromISO("2026-12-20T02:00:00Z", { zone: "utc" });
+      activity = { kind: "loaded", activity: { user_id: "coachee-1", last_active_at: Some(at) } };
+      renderSummary({ now, zone: "America/Los_Angeles" });
+      expect(lastSeenRow(await open())).toHaveTextContent("Dec 19");
+    });
+
+    it("hides the row for someone else's activity", async () => {
+      activity = { kind: "loaded", activity: { user_id: "someone-else", last_active_at: None } };
+      renderSummary();
+      expect(within(await open()).queryByText("Last seen")).not.toBeInTheDocument();
     });
 
     it("hides the row when the read fails", async () => {
