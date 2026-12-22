@@ -344,10 +344,6 @@ export function useSSECacheInvalidation(eventSource: EventSource | null, reconne
     invalidateEndpoint('/actions', 'coaching_relationship_kind_changed');
   });
 
-  useSSEEventHandler(eventSource, 'coaching_relationship_changed', () => {
-    invalidateEndpoint('/coaching_relationships', 'coaching_relationship_changed');
-  });
-
   // SCHEDULE EVENTS - Coarse: a session or series was scheduled, moved or cancelled,
   // or a request to move a session changed.
   // Goal progress carries each goal's linked session count and last session date.

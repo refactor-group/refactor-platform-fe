@@ -48,17 +48,6 @@ describe("coaching_sessions_changed", () => {
   });
 });
 
-describe("coaching_relationship_changed", () => {
-  it("refetches the relationship list and the session page's own read, and leaves sessions alone", () => {
-    renderHook(() => useSSECacheInvalidation(null, 0));
-    mutate.mockClear();
-    handlers.get("coaching_relationship_changed")!();
-    const list = [`${base}/organizations/o-1/coaching_relationships`, "o-1"];
-    const one = `${base}/organizations/o-1/coaching_relationships/r-1`;
-    expect(revalidated([list, one, `${base}/coaching_sessions/s-1`])).toEqual([list, one]);
-  });
-});
-
 describe("reconnect", () => {
   const sseBacked = [`${base}/coaching_sessions/s-1`, [`${base}/users/u-1/actions`, {}], [`${base}/agreements`, {}]];
   const notSseBacked = [`${base}/jwt/generate_collab_token?coaching_session_id=s-1`, `${base}/oauth_connections`, "https://elsewhere.example/thing"];

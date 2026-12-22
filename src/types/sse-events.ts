@@ -125,15 +125,6 @@ type CoachingRelationshipKindChangedEvent = BaseSSEEvent<
   }
 >;
 
-// Coarse: a setting on the relationship changed, such as its notice period. On receipt, refetch it.
-type CoachingRelationshipChangedEvent = BaseSSEEvent<
-  'coaching_relationship_changed',
-  {
-    coaching_relationship_id: Id;
-    organization_id: Id;
-  }
->;
-
 // ==================== SYSTEM EVENTS ====================
 
 type ForceLogoutEvent = BaseSSEEvent<
@@ -227,7 +218,6 @@ export type SSEEvent =
   | CoachingSessionGoalCreatedEvent
   | CoachingSessionGoalDeletedEvent
   | CoachingRelationshipKindChangedEvent
-  | CoachingRelationshipChangedEvent
   | ForceLogoutEvent
   | MeetingRecordingUpdatedEvent
   | TranscriptionUpdatedEvent
