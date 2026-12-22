@@ -1,6 +1,6 @@
-import { useEffect } from "react";
+import { type ReactNode, useEffect } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import CoachingSessionsPage from "@/app/coaching-sessions/[id]/page";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
@@ -29,7 +29,7 @@ vi.mock("@/components/providers", async () => {
   const { SWRConfig } = await import("swr");
   const { UiPreferencesStoreProvider } = await import("@/lib/providers/ui-preferences-state-store-provider");
   return {
-    Providers: ({ children }: { children: React.ReactNode }) => (
+    Providers: ({ children }: { children: ReactNode }) => (
       <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>
         <UiPreferencesStoreProvider>{children}</UiPreferencesStoreProvider>
       </SWRConfig>
@@ -65,7 +65,7 @@ vi.mock("@/lib/api/transcriptions", () => ({ useTranscription: () => ({ transcri
 vi.mock("@/lib/api/goals", () => ({ useGoalsBySession: () => ({ goals: [] }) }));
 vi.mock("@/lib/api/coaching-session-topics", () => ({ useCoachingSessionTopicList: () => ({ topics: [] }) }));
 vi.mock("@/components/ui/coaching-sessions/editor-cache-context", () => ({
-  EditorCacheProvider: ({ children }: { children: React.ReactNode }) => children,
+  EditorCacheProvider: ({ children }: { children: ReactNode }) => children,
   useEditorCache: () => ({ presenceState: null }),
 }));
 vi.mock("@/lib/hooks/use-media-query", () => ({ useMediaQuery: () => Some(true) }));
@@ -91,7 +91,8 @@ vi.mock("@/components/ui/coaching-sessions/coaching-tabs-container", () => ({
 }));
 
 const TITLE = "Quarterly goals";
-const START = new Date(Date.now() + 72 * 3_600_000).toISOString().slice(0, 19);
+const NOW = new Date("2026-08-17T15:00:00Z");
+const START = "2026-08-20T15:00:00";
 const PENDING = createMockMoveRequest({ coaching_session_id: "session-1", requested_start: START });
 
 let reads: number;
@@ -131,6 +132,8 @@ async function revisit(answer: () => Response) {
 }
 
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW);
   reads = 0;
   respond = () => served();
   server.use(
@@ -140,6 +143,8 @@ beforeEach(() => {
     })
   );
 });
+
+afterEach(() => vi.useRealTimers());
 
 describe("returning to a session page", () => {
   it("shows the cached session at once, then what changed while it was away, from one read", async () => {

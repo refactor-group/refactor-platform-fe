@@ -1,6 +1,6 @@
 // Interacts with the coaching_sessions/{sessionId}/move_requests and busy_times endpoints
 
-import { ResultAsync } from "neverthrow";
+import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { DateTime } from "ts-luxon";
 import { coachingSessionKey } from "@/lib/api/coaching-sessions";
 import { EntityApi } from "@/lib/api/entity-api";
@@ -42,10 +42,13 @@ export const MoveRequestApi = {
   /** The requester has read the answer; safe to repeat. */
   markSeen: postTo("seen"),
 
-  busyTimes: async (sessionId: Id, window: DateWindow): Promise<BusyTimes> => {
-    const times = parseBusyTimes(await EntityApi.getFn<unknown>(busyTimesUrl(sessionId, window)));
-    if (times.none) throw new Error("Unreadable busy times");
-    return times.val;
+  busyTimes: (sessionId: Id, window: DateWindow): ResultAsync<BusyTimes, EntityApiError> => {
+    const url = busyTimesUrl(sessionId, window);
+    const failed = (e: unknown) => EntityApiError.from("GET", url, e);
+    return ResultAsync.fromPromise(EntityApi.getFn<unknown>(url), failed).andThen((raw) => {
+      const times = parseBusyTimes(raw);
+      return times.some ? okAsync(times.val) : errAsync(failed(new Error("Unreadable busy times")));
+    });
   },
 };
 
@@ -58,9 +61,12 @@ const UNUSED_DEFAULT: BusyTimes = { from: DateTime.fromMillis(0), to: DateTime.f
 export function useBusyTimes(sessionId: Id, window: Option<DateWindow>): BusyTimesState {
   const { loaded, isError } = EntityApi.useEntity<BusyTimes>(
     window.some ? busyTimesUrl(sessionId, window.val) : null,
+    // SWR wants a rejecting promise; unwrap the Result at this boundary.
     async () => {
       if (window.none) throw new Error("No busy times window");
-      return MoveRequestApi.busyTimes(sessionId, window.val);
+      const result = await MoveRequestApi.busyTimes(sessionId, window.val);
+      if (result.isErr()) throw result.error;
+      return result.value;
     },
     UNUSED_DEFAULT,
     // Sessions with other people send the viewer no events, so each look refetches behind the cached one.

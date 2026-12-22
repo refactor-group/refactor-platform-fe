@@ -232,6 +232,27 @@ describe("sending a request", () => {
   });
 });
 
+describe("reopening before the refetch lands", () => {
+  it("shows what was just sent, and can't send again until then", async () => {
+    let land = () => {};
+    h.refreshSession.mockReturnValueOnce(new Promise<void>((resolve) => (land = resolve)));
+    mockBackend();
+    const user = await openDialog(Some(createMockMoveRequest({ note: Some("Old note") })));
+    pickFriday();
+    typeNote("New note");
+    clickSend();
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+    await user.click(more());
+    await user.click(screen.getByRole("menuitem", { name: "Request a new time…" }));
+    expect(noteField()).toHaveValue("New note");
+    expect(screen.getByLabelText("Start time")).toHaveValue("16:30");
+    clickSend();
+    expect(sent).toHaveLength(1);
+    await act(async () => land());
+    await waitFor(() => expect(sendButton()).toBeEnabled());
+  });
+});
+
 describe("from the mark", () => {
   it.each<[string, string, Partial<MoveRequest>, string]>([
     ["requested", "Change…", { note: Some("Later is better") }, "Later is better"],

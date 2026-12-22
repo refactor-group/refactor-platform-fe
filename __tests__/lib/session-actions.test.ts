@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import type { MoveRequestAvailability } from "@/lib/move-request";
-import { None, Some } from "@/types/option";
+import { Some } from "@/types/option";
 import {
   COACHEE_VIEWER,
   COLLEAGUE_VIEWER,

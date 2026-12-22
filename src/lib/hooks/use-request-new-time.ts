@@ -38,10 +38,14 @@ interface OpenDialog extends CalendarMonths {
   existing: Option<MoveRequestDraft>;
 }
 
-function openedFor(session: CoachingSession, pending: Option<MoveRequest>, zone: string): OpenDialog {
-  const start = sessionStartIn(pending.some ? pending.val.requested_start : session.date, zone);
+function draftOf({ requested_start, note }: MoveRequest, zone: string): MoveRequestDraft {
+  return { start: sessionStartIn(requested_start, zone), note };
+}
+
+function openedFor(session: CoachingSession, existing: Option<MoveRequestDraft>, zone: string): OpenDialog {
+  const start = existing.some ? existing.val.start.setZone(zone) : sessionStartIn(session.date, zone);
   const month = start.startOf("month");
-  return { shown: month, picked: month, existing: pending.some ? Some({ start, note: pending.val.note }) : None };
+  return { shown: month, picked: month, existing };
 }
 
 function requestBody({ start, note }: MoveRequestDraft): NewMoveRequest {
@@ -54,6 +58,7 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
   const zone = useUserTimezone();
   const hours = useWorkingHours();
   const [open, setOpen] = useState<Option<OpenDialog>>(None);
+  const [sent, setSent] = useState<Option<MoveRequestDraft>>(None);
   const calendar = useCoachBusyTimes(session.id, open, now);
   const coach = otherParticipantOf(relationship, userId);
   const close = () => setOpen(None);
@@ -61,7 +66,7 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
   const { refresh: refreshRelationship } = useCurrentCoachingRelationship();
   const { sending, send } = useSendMoveRequest({
     nameOf: () => Some(participantName(coach)),
-    refresh: () => void refreshSession(),
+    refresh: refreshSession,
     onClose: close,
     onRefused: (reason) => {
       if (reason === MoveRequestFailure.InsideNoticePeriod) void refreshRelationship();
@@ -74,8 +79,9 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
   return {
     request: () => {
       const current = headerRequest({ session, relationship, userId, now, isCancelled });
-      const pending = current.some && current.val.kind === "waiting" ? Some(current.val.request) : None;
-      setOpen(Some(openedFor(session, pending, zone)));
+      const pending = current.some && current.val.kind === "waiting" ? Some(draftOf(current.val.request, zone)) : None;
+      // Until the refetch lands, the session still holds the request the last one replaced.
+      setOpen(Some(openedFor(session, sending.some && sent.some ? sent : pending, zone)));
     },
     dialog: open.some
       ? Some({
@@ -88,12 +94,14 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
           submitting: sending.some,
           onMonthChange: (shown) => showMonths({ shown }),
           onDayChange: (day) => showMonths({ picked: day.startOf("month") }),
-          onSend: (draft) =>
+          onSend: (draft) => {
+            setSent(Some(draft));
             send(
               MoveRequestAction.Create,
               () => MoveRequestApi.create(session.id, requestBody(draft)),
               () => toast.success("Request sent")
-            ),
+            );
+          },
           onClose: close,
         })
       : None,
