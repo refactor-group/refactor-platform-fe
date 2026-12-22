@@ -2,6 +2,7 @@ import { render, screen, fireEvent, waitFor } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { DateTime, Settings } from "ts-luxon";
 import { Some, None, type Option } from "@/types/option";
+import type { CountdownState } from "@/lib/coaching-session-countdown";
 import { CoachingSessionTitle } from "@/components/ui/coaching-sessions/coaching-session-title";
 import { RelationshipKind } from "@/types/coaching-relationship";
 import { mockParticipants } from "../../../test-utils";
@@ -15,13 +16,32 @@ vi.mock("@/lib/toast", () => ({
   toast: Object.assign(vi.fn(), { error: (...args: unknown[]) => mockToastError(...args) }),
 }));
 
+// Tuesday Aug 18 2026, 2:30 to 3:15 PM in Chicago.
+const SESSION_DATE = "2026-08-18T19:30:00.000Z";
+const at = (iso: string) => DateTime.fromISO(iso, { zone: "utc" });
+const IDLE: CountdownState = { kind: "idle" };
+const DAY_BEFORE = "2026-08-17T17:00:00";
+
 let sessionTitle: Option<string> = None;
+let sessionDate = SESSION_DATE;
 let goalTitle = "";
 let topicBodies: string[] = [];
 let presenceUsers = new Map<string, unknown>();
 let displayZone = "America/Chicago";
 let zonesDiffer = false;
-let sessionDate = "2026-06-08T10:00:00.000Z";
+let sessionLoaded = true;
+let relationshipLoaded = true;
+let viewerId = "coach-1";
+let cancelled = false;
+let countdown: { state: CountdownState; now: DateTime } = { state: IDLE, now: at(DAY_BEFORE) };
+
+vi.mock("@/lib/contexts/coaching-session-countdown-context", () => ({
+  useCoachingSessionCountdown: () => countdown,
+}));
+
+vi.mock("@/lib/contexts/coaching-session-cancelled-context", () => ({
+  useIsCoachingSessionCancelled: () => cancelled,
+}));
 
 vi.mock("@/lib/hooks/use-user-timezone", () => ({
   useUserTimezone: () => displayZone,
@@ -43,11 +63,11 @@ vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
       id: "session-1",
       coaching_relationship_id: "rel-1",
       date: sessionDate,
-      duration_minutes: 60,
+      duration_minutes: 45,
       title: sessionTitle,
     },
     get loadedCoachingSession() {
-      return Some(this.currentCoachingSession);
+      return sessionLoaded ? Some(this.currentCoachingSession) : None;
     },
     isLoading: false,
     isError: false,
@@ -58,16 +78,18 @@ vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
 vi.mock("@/lib/hooks/use-current-coaching-relationship", () => ({
   useCurrentCoachingRelationship: vi.fn(() => ({
     currentCoachingRelationshipId: "rel-1",
-    currentCoachingRelationship: {
-      id: "rel-1",
-      coach_id: "coach-1",
-      coachee_id: "coachee-1",
-      organization_id: "org-1",
-      participants: mockParticipants("coach-1", "coachee-1", RelationshipKind.Coaching, {
-        coach: { first_name: "Jordan", last_name: "Smith" },
-        coachee: { first_name: "Alex", last_name: "Chen" },
-      }),
-    },
+    currentCoachingRelationship: relationshipLoaded
+      ? {
+          id: "rel-1",
+          coach_id: "coach-1",
+          coachee_id: "coachee-1",
+          organization_id: "org-1",
+          participants: mockParticipants("coach-1", "coachee-1", RelationshipKind.Coaching, {
+            coach: { first_name: "Jordan", last_name: "Smith" },
+            coachee: { first_name: "Alex", last_name: "Chen" },
+          }),
+        }
+      : null,
     isLoading: false,
     isError: false,
     setCurrentCoachingRelationshipId: vi.fn(),
@@ -106,89 +128,78 @@ vi.mock("@/components/ui/coaching-sessions/editor-cache-context", () => ({
 }));
 
 vi.mock("@/lib/providers/auth-store-provider", () => ({
-  useAuthStore: vi.fn((selector: (state: any) => any) =>
-    selector({ userSession: { timezone: "America/Chicago" } })
+  useAuthStore: vi.fn((selector: (state: unknown) => unknown) =>
+    selector({ userId: viewerId, userSession: { id: viewerId, timezone: "America/Chicago" } })
   ),
 }));
 
-describe("CoachingSessionTitle — fallback resolution", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    sessionTitle = None;
-    goalTitle = "";
-    topicBodies = [];
-    mockUpdateTitle.mockResolvedValue(undefined);
-    mockRefresh.mockResolvedValue(undefined);
-  });
+const originalNow = Settings.now;
 
+beforeEach(() => {
+  vi.clearAllMocks();
+  Settings.now = () => countdown.now.toMillis();
+  sessionTitle = None;
+  sessionDate = SESSION_DATE;
+  goalTitle = "";
+  topicBodies = [];
+  presenceUsers = new Map();
+  displayZone = "America/Chicago";
+  zonesDiffer = false;
+  sessionLoaded = true;
+  relationshipLoaded = true;
+  viewerId = "coach-1";
+  cancelled = false;
+  countdown = { state: IDLE, now: at(DAY_BEFORE) };
+  mockUpdateTitle.mockResolvedValue(undefined);
+  mockRefresh.mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+  Settings.now = originalNow;
+});
+
+describe("CoachingSessionTitle — fallback resolution", () => {
   it("shows the human title when set", () => {
     sessionTitle = Some("Quarterly planning");
-    render(<CoachingSessionTitle locale="en-US" />);
+    render(<CoachingSessionTitle />);
     expect(screen.getByText("Quarterly planning")).toBeInTheDocument();
   });
 
   it("falls back to the first topic (display order) ahead of the goal when unset", () => {
-    sessionTitle = None;
     topicBodies = ["Career direction", "Team conflict"];
     goalTitle = "Improve leadership";
-    render(<CoachingSessionTitle locale="en-US" />);
+    render(<CoachingSessionTitle />);
     expect(screen.getByText("Career direction")).toBeInTheDocument();
     expect(screen.queryByText("Improve leadership")).not.toBeInTheDocument();
   });
 
   it("falls back to the linked goal title when unset and no topics", () => {
-    sessionTitle = None;
     goalTitle = "Improve leadership";
-    render(<CoachingSessionTitle locale="en-US" />);
+    render(<CoachingSessionTitle />);
     expect(screen.getByText("Improve leadership")).toBeInTheDocument();
   });
 
   it("shows the 'Untitled' placeholder when unset and no topic/goal", () => {
-    sessionTitle = None;
-    goalTitle = "";
-    topicBodies = [];
-    render(<CoachingSessionTitle locale="en-US" />);
-    // Never an empty heading — the page shows the "Untitled" placeholder.
+    render(<CoachingSessionTitle />);
     expect(screen.getByText("Untitled")).toBeInTheDocument();
-    // The add-title affordance remains for an untitled session.
-    expect(
-      screen.getByRole("button", { name: "Add a title" })
-    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Add a title" })).toBeInTheDocument();
   });
 
   it("sets a non-empty document.title for an untitled session", () => {
-    sessionTitle = None;
-    goalTitle = "";
-    topicBodies = [];
-    render(<CoachingSessionTitle locale="en-US" />);
+    render(<CoachingSessionTitle />);
     expect(document.title).toBe("Untitled");
   });
 
   it("sets document.title to the human title when set", () => {
     sessionTitle = Some("Quarterly planning");
-    render(<CoachingSessionTitle locale="en-US" />);
+    render(<CoachingSessionTitle />);
     expect(document.title).toBe("Quarterly planning");
-  });
-
-  it("renders both participant names", () => {
-    render(<CoachingSessionTitle locale="en-US" />);
-    expect(screen.getByText("Jordan Smith")).toBeInTheDocument();
-    expect(screen.getByText("Alex Chen")).toBeInTheDocument();
   });
 });
 
 describe("CoachingSessionTitle — save wiring", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    sessionTitle = None;
-    goalTitle = "";
-    topicBodies = [];
-    mockUpdateTitle.mockResolvedValue(undefined);
-    mockRefresh.mockResolvedValue(undefined);
-  });
-
   it("commits a new title as Some and refreshes", async () => {
-    render(<CoachingSessionTitle locale="en-US" />);
+    render(<CoachingSessionTitle />);
     fireEvent.click(screen.getByRole("button", { name: /add a title/i }));
     const input = screen.getByRole("textbox", { name: /session title/i });
     fireEvent.change(input, { target: { value: "New plan" } });
@@ -201,7 +212,7 @@ describe("CoachingSessionTitle — save wiring", () => {
 
   it("commits an emptied title as None (clear)", async () => {
     sessionTitle = Some("Old title");
-    render(<CoachingSessionTitle locale="en-US" />);
+    render(<CoachingSessionTitle />);
     fireEvent.click(screen.getByRole("button", { name: /edit title/i }));
     const input = screen.getByRole("textbox", { name: /session title/i });
     fireEvent.change(input, { target: { value: "" } });
@@ -213,127 +224,173 @@ describe("CoachingSessionTitle — save wiring", () => {
 
   it("shows an error toast when the save fails", async () => {
     mockUpdateTitle.mockRejectedValue(new Error("network down"));
-    render(<CoachingSessionTitle locale="en-US" />);
+    render(<CoachingSessionTitle />);
     fireEvent.click(screen.getByRole("button", { name: /add a title/i }));
     const input = screen.getByRole("textbox", { name: /session title/i });
     fireEvent.change(input, { target: { value: "New plan" } });
     fireEvent.keyDown(input, { key: "Enter" });
 
-    await waitFor(() =>
-      expect(mockToastError).toHaveBeenCalledWith("Couldn't save the title")
-    );
-    // The save attempt still resolves (rejection is caught, not propagated).
+    await waitFor(() => expect(mockToastError).toHaveBeenCalledWith("Couldn't save the title"));
     expect(mockUpdateTitle).toHaveBeenCalledTimes(1);
   });
 });
 
-describe("CoachingSessionTitle — presence", () => {
+describe("CoachingSessionTitle — person pill", () => {
   type Status = "connected" | "disconnected";
-  const presence = (userId: string, relationshipRole: string, status: Status) => ({
+  const presence = (userId: string, status: Status) => ({
     userId,
     name: userId,
-    relationshipRole,
+    relationshipRole: "coach",
     color: "#000",
     lastSeen: new Date(),
     status,
     isConnected: status === "connected",
   });
-  const dot = (name: string) => screen.getByText(name).querySelector('[role="status"]');
+  const dot = () => document.querySelector("[data-presence-dot]");
 
-  beforeEach(() => {
-    presenceUsers = new Map();
-  });
-
-  // Each kind's roles as its participants announce them; a stale client may still
-  // announce the kind the relationship had before a switch.
-  const KINDS = [
-    { kind: "coaching", coachRole: "coach", coacheeRole: "coachee" },
-    { kind: "colleague", coachRole: "colleague", coacheeRole: "colleague" },
-    { kind: "switched to colleague, stale coaching roles", coachRole: "coach", coacheeRole: "coachee" },
-    { kind: "reversed, stale roles", coachRole: "coachee", coacheeRole: "coach" },
-  ];
-  const PRESENT: { here: Record<"coach" | "coachee", Status | "absent"> }[] = [
-    { here: { coach: "absent", coachee: "absent" } },
-    { here: { coach: "connected", coachee: "absent" } },
-    { here: { coach: "absent", coachee: "connected" } },
-    { here: { coach: "connected", coachee: "connected" } },
-    { here: { coach: "disconnected", coachee: "connected" } },
-    { here: { coach: "connected", coachee: "disconnected" } },
-  ];
-
-  describe.each(KINDS)("$kind", ({ coachRole, coacheeRole }) => {
-    it.each(PRESENT)("coach $here.coach, coachee $here.coachee", ({ here }) => {
-      if (here.coach !== "absent") presenceUsers.set("coach-1", presence("coach-1", coachRole, here.coach));
-      if (here.coachee !== "absent") presenceUsers.set("coachee-1", presence("coachee-1", coacheeRole, here.coachee));
-      render(<CoachingSessionTitle locale="en-US" />);
-      expect(dot("Jordan Smith")).toHaveAccessibleName(here.coach === "connected" ? "Online" : "Offline");
-      expect(dot("Alex Chen")).toHaveAccessibleName(here.coachee === "connected" ? "Online" : "Offline");
-    });
-  });
-
-  it("ignores someone who isn't a participant", () => {
-    presenceUsers.set("admin-1", presence("admin-1", "coach", "connected"));
-    render(<CoachingSessionTitle locale="en-US" />);
-    expect(dot("Jordan Smith")).toHaveAccessibleName("Offline");
-    expect(dot("Alex Chen")).toHaveAccessibleName("Offline");
-  });
-});
-
-describe("CoachingSessionTitle — date, time and zone", () => {
-  const originalNow = Settings.now;
-  // A week before the session: noon, Monday Jun 1 2026, in Chicago.
-  const NOW = DateTime.fromISO("2026-06-01T17:00:00Z").toMillis();
-  const metaLine = () => screen.getByText("Jordan Smith").closest("p") as HTMLElement;
-
-  beforeEach(() => {
-    Settings.now = () => NOW;
-    sessionTitle = None;
-    displayZone = "America/Chicago";
-    zonesDiffer = true;
-  });
-
-  afterEach(() => {
-    Settings.now = originalNow;
-    displayZone = "America/Chicago";
-    zonesDiffer = false;
-    sessionDate = "2026-06-08T10:00:00.000Z";
-  });
-
-  it("shows no separator and no chip without a usable date", () => {
-    sessionDate = "";
+  it.each([
+    ["coach", "coach-1", "Alex Chen", "Jordan Smith"],
+    ["coachee", "coachee-1", "Jordan Smith", "Alex Chen"],
+  ])("shows only the other participant to the %s", (_, viewer, other, own) => {
+    viewerId = viewer;
     render(<CoachingSessionTitle />);
-    expect(metaLine()).not.toHaveTextContent("·");
-    expect(screen.queryByRole("button", { name: /Time zone/ })).toBeNull();
+    expect(screen.getByText(other)).toBeInTheDocument();
+    expect(screen.queryByText(own)).not.toBeInTheDocument();
   });
 
-  it("reserves the chip's height on the meta line below the modal breakpoint", () => {
+  it("marks the other participant here now while they are connected", () => {
+    presenceUsers.set("coachee-1", presence("coachee-1", "connected"));
     render(<CoachingSessionTitle />);
-    expect(metaLine()).toHaveClass("min-h-11", "modal:min-h-0");
-  });
-
-  it("names no zone and reserves no chip height while the zones match", () => {
-    zonesDiffer = false;
-    render(<CoachingSessionTitle />);
-    expect(metaLine()).toHaveTextContent(/Scheduled for Jun 8 at 5:00 AM$/);
-    expect(screen.queryByRole("button", { name: /Time zone/ })).toBeNull();
-    expect(metaLine()).not.toHaveTextContent(/CDT|CST|Chicago/);
-    expect(metaLine()).not.toHaveClass("min-h-11");
+    expect(dot()).toHaveClass("bg-positive");
+    expect(dot()).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText("Alex Chen")).toHaveTextContent("Alex Chen, here now");
   });
 
   it.each([
-    ["America/Chicago", "Scheduled for Jun 8 at 5:00 AM", "Chicago", /CDT|CST/],
-    ["Europe/Lisbon", "Scheduled for Jun 8 at 11:00 AM", "Lisbon", /5:00 AM|Chicago/],
-  ])("reads the time in %s with the chip after it and no abbreviation", (zone, when, city, absent) => {
-    displayZone = zone;
+    ["they are disconnected", () => presenceUsers.set("coachee-1", presence("coachee-1", "disconnected"))],
+    ["they never opened the page", () => undefined],
+    ["only the viewer is connected", () => presenceUsers.set("coach-1", presence("coach-1", "connected"))],
+  ])("shows no dot when %s", (_, arrange) => {
+    arrange();
     render(<CoachingSessionTitle />);
-    const chip = screen.getByRole("button", { name: `Time zone: showing ${city} time` });
-    const clock = screen.getByText(when.slice(when.lastIndexOf("at ")));
-    // The clock time and chip wrap as one piece.
-    expect(clock).toContainElement(chip);
-    expect(clock).toHaveClass("whitespace-nowrap");
-    expect(clock.parentElement!.textContent).toBe(`${when}${city} time`);
-    expect((clock.firstChild as Node).compareDocumentPosition(chip) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(chip).toHaveTextContent(`${city} time`);
-    expect(metaLine()).not.toHaveTextContent(absent);
+    expect(dot()).toBeNull();
+    expect(screen.queryByText(/here now/)).toBeNull();
+  });
+});
+
+describe("CoachingSessionTitle — state and time", () => {
+  const middleDot = () => Array.from(document.querySelectorAll("span")).find((s) => s.textContent === "·");
+  const show = (state: CountdownState, nowIso: string) => {
+    countdown = { state, now: at(nowIso) };
+    render(<CoachingSessionTitle />);
+  };
+
+  it("shows Live, minutes in, and the end time while running", () => {
+    show({ kind: "running", minutesLeft: 27, elapsed: 0.4, minutesIn: 18 }, "2026-08-18T19:48:00");
+    const timer = screen.getByRole("timer");
+    expect(timer).toHaveTextContent("Live · 18 min in");
+    expect(timer).toHaveAttribute("aria-live", "off");
+    expect(timer).toHaveClass("text-brand", "font-medium", "tabular-nums");
+    expect(timer.querySelector(".animate-live-pulse")).toHaveClass("motion-reduce:animate-none");
+    expect(screen.getByText("Until 3:15 PM")).toHaveClass("tabular-nums");
+    expect(middleDot()).toHaveClass("hidden", "md:inline");
+    expect(middleDot()).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it.each<[string, CountdownState, string, string, string, string]>([
+    ["upcoming", { kind: "upcoming", minutes: 12 }, "2026-08-18T19:18:00", "Starts in 12 min", "text-brand", "Today at 2:30 PM"],
+    ["over", { kind: "over", minutes: 6 }, "2026-08-18T20:21:00", "Live · 6 min over", "text-warning-text", "Until 3:15 PM"],
+    [
+      "ended",
+      { kind: "endedEarly", minutes: 7, elapsed: 0.84, endedAt: at("2026-08-18T20:08:00") },
+      "2026-08-18T20:10:00",
+      "Ended",
+      "text-ink-2",
+      "Today, 2:30 to 3:08 PM",
+    ],
+    ["held", IDLE, "2026-08-18T21:00:00", "Held", "text-ink-2", "Today at 2:30 PM"],
+  ])("labels %s", (_, state, nowIso, label, tone, time) => {
+    show(state, nowIso);
+    expect(screen.getByRole("timer")).toHaveTextContent(label);
+    expect(screen.getByRole("timer")).toHaveClass(tone);
+    expect(screen.getByText(time)).toBeInTheDocument();
+  });
+
+  it("has no label and no middle dot long before the start", () => {
+    show(IDLE, DAY_BEFORE);
+    expect(screen.queryByRole("timer")).toBeNull();
+    expect(middleDot()).toBeUndefined();
+    expect(screen.getByText("Tomorrow at 2:30 PM")).toBeInTheDocument();
+  });
+
+  it("says Cancelled for a cancelled session", () => {
+    cancelled = true;
+    show(IDLE, DAY_BEFORE);
+    expect(screen.getByRole("timer")).toHaveTextContent("Cancelled");
+    expect(screen.getByText("Tomorrow at 2:30 PM")).toBeInTheDocument();
+  });
+
+  it("stacks pill and label above time and (i) below md", () => {
+    show({ kind: "upcoming", minutes: 12 }, "2026-08-18T19:18:00");
+    const line = screen.getByRole("timer").parentElement!.parentElement!;
+    expect(line).toHaveClass("flex-col", "md:flex-row");
+    expect(line.children).toHaveLength(2);
+    expect(line.children[1]).toHaveTextContent("Today at 2:30 PM");
+  });
+
+  it("reads the times in the display zone", () => {
+    displayZone = "Europe/Lisbon";
+    render(<CoachingSessionTitle />);
+    expect(screen.getByText("Tomorrow at 8:30 PM")).toBeInTheDocument();
+  });
+});
+
+describe("CoachingSessionTitle — session time info", () => {
+  const INFO = "Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes. Times are shown in Chicago time.";
+  const openInfo = () => fireEvent.click(screen.getByRole("button", { name: "About Session time" }));
+
+  it("explains the session time on click", () => {
+    render(<CoachingSessionTitle />);
+    expect(screen.queryByText(INFO)).toBeNull();
+    openInfo();
+    expect(screen.getByText(INFO)).toBeInTheDocument();
+    expect(screen.getByRole("dialog")).toHaveClass("w-72");
+  });
+
+  it("holds the zone chip while the viewer is away", () => {
+    zonesDiffer = true;
+    render(<CoachingSessionTitle />);
+    expect(screen.queryByRole("button", { name: /Time zone/ })).toBeNull();
+    openInfo();
+    expect(screen.getByRole("dialog")).toContainElement(screen.getByRole("button", { name: /Time zone/ }));
+  });
+
+  it("has no zone chip while the zones match", () => {
+    render(<CoachingSessionTitle />);
+    openInfo();
+    expect(screen.queryByRole("button", { name: /Time zone/ })).toBeNull();
+  });
+
+  it("has no time and no (i) without a usable date", () => {
+    sessionDate = "";
+    render(<CoachingSessionTitle />);
+    expect(screen.queryByRole("button", { name: "About Session time" })).toBeNull();
+    expect(screen.queryByText(/2:30 PM/)).toBeNull();
+  });
+});
+
+describe("CoachingSessionTitle — loading", () => {
+  it.each([
+    ["the session", () => (sessionLoaded = false)],
+    ["the relationship", () => (relationshipLoaded = false)],
+  ])("reserves the header's space until %s loads", (_, arrange) => {
+    arrange();
+    const { container } = render(<CoachingSessionTitle />);
+    const placeholder = container.querySelector("[data-session-header-placeholder]");
+    expect(placeholder).toHaveAttribute("aria-hidden", "true");
+    expect(placeholder).toHaveTextContent("");
+    expect(placeholder?.lastElementChild).toHaveClass("min-h-14", "md:min-h-7");
+    expect(screen.queryByText(/Jordan Smith|Alex Chen|2:30 PM/)).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
   });
 });
