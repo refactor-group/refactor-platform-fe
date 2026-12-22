@@ -29,6 +29,8 @@ export interface MoveRequestDialogInput {
   hours: WorkingHours;
   /** The open request being changed. */
   existing: Option<MoveRequest>;
+  /** The calendar moved to another month, whose busy times the caller may need to load. */
+  onMonthChange: (month: DateTime) => void;
   onSend: (request: MoveRequest) => void;
 }
 
@@ -42,7 +44,7 @@ function unnamedBusy(intervals: BusyInterval[], timezone: string): BusySession[]
 }
 
 export function useMoveRequestDialog(input: MoveRequestDialogInput) {
-  const { minutes, availability, hours, existing, onSend } = input;
+  const { minutes, availability, hours, existing, onMonthChange, onSend } = input;
   const timezone = useUserTimezone();
   const now = DateTime.now().setZone(timezone);
   const current = input.start.setZone(timezone);
@@ -77,7 +79,10 @@ export function useMoveRequestDialog(input: MoveRequestDialogInput) {
     note,
     hint,
     onSelectDay: (next: DateTime) => setDay(Some(next)),
-    onMonthChange: setMonth,
+    onMonthChange: (next: DateTime) => {
+      setMonth(next);
+      onMonthChange(next);
+    },
     onTimeChange: (next: string) => setTime(Some(next)),
     onNoteChange: setNote,
     send: () => {

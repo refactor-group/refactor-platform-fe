@@ -22,6 +22,7 @@ type Props = ComponentProps<typeof MoveRequestDialog>;
 function renderDialog(overrides: Partial<Props> = {}) {
   const onSend = vi.fn<Props["onSend"]>();
   const onClose = vi.fn();
+  const onMonthChange = vi.fn<Props["onMonthChange"]>();
   render(
     <MoveRequestDialog
       start={at("2026-08-20T14:00").toUTC()}
@@ -32,12 +33,13 @@ function renderDialog(overrides: Partial<Props> = {}) {
       hours={{ start: 9 * 60, end: 17 * 60 }}
       existing={None}
       submitting={false}
+      onMonthChange={onMonthChange}
       onSend={onSend}
       onClose={onClose}
       {...overrides}
     />
   );
-  return { onSend, onClose };
+  return { onSend, onClose, onMonthChange };
 }
 
 const pickDay = (name: string) => fireEvent.click(screen.getByRole("button", { name: new RegExp(`^${name}(,|$)`) }));
@@ -164,6 +166,16 @@ describe("MoveRequestDialog", () => {
     expect(screen.queryByRole("button", { name: "10:00 AM" })).not.toBeInTheDocument();
     pickTime("10:00");
     expect(sendButton()).toBeEnabled();
+  });
+
+  it("tells the caller which month is showing when it changes", () => {
+    const { onMonthChange } = renderDialog();
+    pickDay("Friday, August 21");
+    expect(onMonthChange).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(onMonthChange).toHaveBeenCalledTimes(1);
+    expect(onMonthChange.mock.calls[0][0].toISODate()).toBe("2026-09-01");
+    expect(screen.getByText("Sep 2026")).toBeInTheDocument();
   });
 
   it("holds the button while submitting, and closes from the shell", () => {
