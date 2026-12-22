@@ -404,6 +404,16 @@ describe("SchedulingPreferencesSection", () => {
       expect(mockToastSuccess).not.toHaveBeenCalled();
     });
 
+    it("saves while the hours are invalid, which stay as typed", async () => {
+      render(<SchedulingPreferencesSection />);
+      const start = screen.getByRole("combobox", { name: "Working hours start" });
+      fireEvent.change(start, { target: { value: "18:00" } });
+      await pick("48");
+      expect(mockUpdate).toHaveBeenCalledExactlyOnceWith("user-1", { reschedule_notice_hours: 48 });
+      expect(start).toHaveValue("18:00");
+      expect(screen.getByText("Start must be before end.")).toBeInTheDocument();
+    });
+
     it("saves None as zero hours", async () => {
       render(<SchedulingPreferencesSection />);
       expect(screen.getByRole("option", { name: "None" })).toHaveValue("0");

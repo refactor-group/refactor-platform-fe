@@ -81,6 +81,19 @@ function changedPreferences(shown: Preferences, saved: Preferences): UserPrefere
   };
 }
 
+// An invalid duration or pair of hours waits, without holding up the rest.
+function validChanges(changes: UserPreferencesUpdate, shown: Preferences): UserPreferencesUpdate {
+  const valid = { ...changes };
+  if (validateDurationMinutes(shown.default_coaching_session_duration_minutes).isErr()) {
+    delete valid.default_coaching_session_duration_minutes;
+  }
+  if (!startsBeforeEnd(shown)) {
+    delete valid.working_hours_start;
+    delete valid.working_hours_end;
+  }
+  return valid;
+}
+
 // Drops the edits a save sent, keeping any made while it was in flight.
 function withoutSent(edits: UserPreferencesUpdate, sent: UserPreferencesUpdate): UserPreferencesUpdate {
   const kept = { ...edits };
@@ -164,6 +177,7 @@ export const SchedulingPreferencesSection: FC = () => {
   const [edits, setEdits] = useState<UserPreferencesUpdate>({});
   const shown = useMemo<Preferences>(() => ({ ...saved, ...edits }), [saved, edits]);
   const changes = useMemo(() => changedPreferences(shown, saved), [shown, saved]);
+  const toSave = useMemo(() => validChanges(changes, shown), [changes, shown]);
   // Blocks a second PUT of the same values until the save settles.
   const sent = useRef<Option<Preferences>>(None);
 
@@ -171,32 +185,31 @@ export const SchedulingPreferencesSection: FC = () => {
   const durationValidation = validateDurationMinutes(durationMinutes);
   const durationDirty = "default_coaching_session_duration_minutes" in changes;
   const hoursValid = startsBeforeEnd(shown);
-  const isDirty = Object.keys(changes).length > 0;
-  const isValid = durationValidation.isOk() && hoursValid;
+  const canSave = Object.keys(toSave).length > 0;
   const edit = (patch: UserPreferencesUpdate) => setEdits((prev) => ({ ...prev, ...patch }));
 
   // Debounced so rapid edits coalesce into one PUT; `isSaving` stops a second
   // PUT when `update`'s identity changes mid-request and reruns the effect.
   useEffect(() => {
-    if (!user || !isDirty || !isValid || isSaving) return;
+    if (!user || !canSave || isSaving) return;
     if (sent.current.some && samePreferences(sent.current.val, shown)) return;
     const timer = setTimeout(() => {
       sent.current = Some(shown);
       void (async () => {
         try {
-          await update(userId, changes);
+          await update(userId, toSave);
           await refresh();
         } catch (error) {
-          toast.error(saveErrorMessage(error, changes));
+          toast.error(saveErrorMessage(error, toSave));
         } finally {
           // Settled either way: show the saved values, and let the same pick save again.
-          setEdits((prev) => withoutSent(prev, changes));
+          setEdits((prev) => withoutSent(prev, toSave));
           sent.current = None;
         }
       })();
     }, AUTOSAVE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [changes, shown, isDirty, isValid, isSaving, user, userId, update, refresh]);
+  }, [toSave, shown, canSave, isSaving, user, userId, update, refresh]);
 
   if (!canScheduleSessions) {
     return null;
