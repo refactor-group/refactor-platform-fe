@@ -86,7 +86,10 @@ export function useReviewMoveRequest(input: ReviewMoveRequestInput): ReviewMoveR
   });
 
   return {
-    review: (request) => setReviewed(Some(request)),
+    // The mark outlasts an answer until its refetch lands.
+    review: (request) => {
+      if (sending.none) setReviewed(Some(request));
+    },
     open: reviewed.some
       ? Some({
           reviewed: reviewed.val,

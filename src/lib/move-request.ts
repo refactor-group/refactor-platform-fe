@@ -176,6 +176,8 @@ interface HeaderRequestInput extends SessionStateInput {
   userId: Id;
 }
 
+const sameStart = (a: string, b: string) => +sessionStartIn(a, "utc") === +sessionStartIn(b, "utc");
+
 /** The request the header shows the viewer, until the session starts. */
 export function headerRequest({ userId, ...input }: HeaderRequestInput): Option<HeaderRequest> {
   const { session, relationship } = input;
@@ -183,6 +185,8 @@ export function headerRequest({ userId, ...input }: HeaderRequestInput): Option<
   const request = session.move_request.val;
   const own = request.requester_id === userId;
   const kind = headerRequestKind(request.status, own, canScheduleSessionsIn(relationship));
+  // The session can move again before an acceptance is seen.
+  if (request.status === MoveRequestStatus.Accepted && !sameStart(request.requested_start, session.date)) return None;
   const other = own ? Some(otherParticipantOf(relationship, userId)) : participantOf(relationship, request.requester_id);
   return kind.some && other.some ? Some({ kind: kind.val, request, other: other.val }) : None;
 }

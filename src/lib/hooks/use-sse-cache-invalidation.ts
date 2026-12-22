@@ -82,11 +82,12 @@ export function revalidateGoalProgressCaches(mutate: ScopedMutator, baseUrl: str
 }
 
 /** A stable callback that revalidates every coaching session cache. */
-export function useRefreshCoachingSessions(): () => void {
+export function useRefreshCoachingSessions(): () => Promise<unknown> {
   const { mutate } = useSWRConfig();
-  return useCallback(() => {
-    void revalidateEndpointCaches(mutate, siteConfig.env.backendServiceURL, '/coaching_sessions');
-  }, [mutate]);
+  return useCallback(
+    () => refetchEndpointCaches(mutate, siteConfig.env.backendServiceURL, '/coaching_sessions'),
+    [mutate]
+  );
 }
 
 /**

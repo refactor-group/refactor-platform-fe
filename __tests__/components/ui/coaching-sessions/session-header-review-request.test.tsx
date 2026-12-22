@@ -325,6 +325,20 @@ describe("answering", () => {
     expect(posts.map((p) => p.url)).toEqual([`${SESSION_URL}/move_requests/mr-1/accept`]);
   });
 
+  it("isn't opened again by the mark that waits for the refetch", async () => {
+    await openReview();
+    let land = () => {};
+    const landing = new Promise<void>((resolve) => (land = resolve));
+    server.use(http.get(SESSION_URL, () => landing.then(() => HttpResponse.json({ data: session }))));
+    fireEvent.click(moveButton());
+    await closed();
+    fireEvent.click(mark()!);
+    expect(dialog()).not.toBeInTheDocument();
+    land();
+    await waitFor(() => expect(mark()).not.toBeInTheDocument());
+    expect(allToasts()).toHaveLength(1);
+  });
+
   it("keeps only its own message when the live update lands before the reply", async () => {
     let reply = () => {};
     await openReview(async () => {

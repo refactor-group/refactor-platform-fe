@@ -23,21 +23,41 @@ function messageText(current: HeaderRequest, zone: string): string {
 
 const closedKey = (request: string) => `move-request-message-closed:${request}`;
 
+// Storage can be full or blocked, and then a closed message only returns sooner.
+function isClosed(request: string): boolean {
+  try {
+    return sessionStorage.getItem(closedKey(request)) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function rememberClosed(request: string): void {
+  try {
+    sessionStorage.setItem(closedKey(request), "true");
+  } catch {}
+}
+
 /** Says what the header's mark is about until it's closed, once per browser tab. Returns what closes it. */
 export function useRequestMessage({ request, zone, action }: RequestMessageInput): () => void {
   const toastId = useRef<Option<string | number>>(None);
   const key = request.some ? headerRequestKey(request.val) : "";
+  const text = request.some ? messageText(request.val, zone) : "";
 
   const dismiss = () => {
     if (toastId.current.some) toast.dismiss(toastId.current.val);
     toastId.current = None;
   };
-  const remember = () => sessionStorage.setItem(closedKey(key), "true");
+  const remember = () => {
+    toastId.current = None;
+    rememberClosed(key);
+  };
 
   const show = useEffectEvent(() => {
-    if (request.none || sessionStorage.getItem(closedKey(key))) return;
+    if (isClosed(key)) return;
     toastId.current = Some(
-      toast(messageText(request.val, zone), {
+      toast(text, {
+        ...(toastId.current.some && { id: toastId.current.val }),
         icon: CalendarClock,
         duration: Infinity,
         actionsLayout: ToastActionsLayout.WrapBelow,
@@ -57,8 +77,13 @@ export function useRequestMessage({ request, zone, action }: RequestMessageInput
     };
   }, [key]);
 
+  // A new time zone changes the words, not the message.
+  useEffect(() => {
+    if (toastId.current.some) show();
+  }, [text]);
+
   return () => {
-    remember();
     dismiss();
+    remember();
   };
 }

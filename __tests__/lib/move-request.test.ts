@@ -129,7 +129,10 @@ describe("headerRequest", () => {
   type HeaderInput = Parameters<typeof headerRequest>[0];
   const kindFor = (status: MoveRequestStatus, overrides: Partial<HeaderInput> = {}) => {
     const current = headerRequest({
-      session: createMockSession({ date: toSessionDate(START), move_request: Some(createMockMoveRequest({ status })) }),
+      session: createMockSession({
+        date: toSessionDate(START),
+        move_request: Some(createMockMoveRequest({ status, requested_start: toSessionDate(START) })),
+      }),
       relationship: relationship(),
       userId: "user-2",
       now: START.minus({ minutes: 1 }),

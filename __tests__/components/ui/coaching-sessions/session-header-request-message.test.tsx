@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { DateTime } from "ts-luxon";
 import { SessionHeaderMetaLine } from "@/components/ui/coaching-sessions/session-header-meta-line";
@@ -46,6 +46,7 @@ const REQUEST = {
 
 /** What the backend holds. */
 let request: object | null;
+let sessionDate: string;
 let seen: string[];
 let seenStatus: number;
 
@@ -56,9 +57,10 @@ function LiveUpdate() {
 interface HeaderProps {
   now?: DateTime;
   cancelled?: boolean;
+  zone?: string;
 }
 
-function Header({ now = START.minus({ days: 3 }), cancelled = false }: HeaderProps) {
+function Header({ now = START.minus({ days: 3 }), cancelled = false, zone = "America/Chicago" }: HeaderProps) {
   const { loadedCoachingSession: session } = useCoachingSession("session-1");
   const relationship = createMockRelationship({ viewer: h.userId === "user-1" ? COACH_VIEWER : COACHEE_VIEWER }, NAMES);
   if (session.none) return null;
@@ -72,7 +74,7 @@ function Header({ now = START.minus({ days: 3 }), cancelled = false }: HeaderPro
         otherPresent={false}
         state={{ kind: "idle" }}
         now={now}
-        zone="America/Chicago"
+        zone={zone}
         cancelled={cancelled}
         organizationId="org-1"
       />
@@ -128,17 +130,19 @@ const CLOSINGS: [string, () => void][] = [
   ],
 ];
 
+afterEach(() => vi.restoreAllMocks());
 beforeEach(() => {
   toast.dismiss();
   sessionStorage.clear();
   vi.spyOn(console, "error").mockImplementation(() => {});
   request = REQUEST;
+  sessionDate = "2026-08-20T19:00:00";
   seen = [];
   seenStatus = 204;
   server.use(
     http.get(SESSION_URL, () =>
       HttpResponse.json({
-        data: { id: "session-1", coaching_relationship_id: "rel-1", date: "2026-08-20T19:00:00", duration_minutes: 60, move_request: request },
+        data: { id: "session-1", coaching_relationship_id: "rel-1", date: sessionDate, duration_minutes: 60, move_request: request },
       })
     ),
     http.get("http://localhost:4000/users/user-1/coaching_sessions", () => HttpResponse.json({ data: [] })),
@@ -227,6 +231,7 @@ describe.each([
   const popover = () => screen.queryByRole("dialog", { name: "Your request for a new time" });
   beforeEach(() => {
     request = answered;
+    if (status === "accepted") sessionDate = REQUEST.requested_start;
   });
 
   it("says the same in the message and the mark's popover", async () => {
@@ -275,7 +280,7 @@ describe.each([
 
   it.each<[string, "user-1" | "user-2", HeaderProps]>([
     ["to the coach", "user-1", {}],
-    ["once the session has started", "user-2", { now: START }],
+    ["once the session has started", "user-2", { now: START.plus({ hours: 1 }) }],
     ["for a cancelled session", "user-2", { cancelled: true }],
   ])("isn't shown %s", async (_, userId, props) => {
     await visit(userId, props);
@@ -292,6 +297,47 @@ describe.each([
     );
     expect(mark(status)).toBeInTheDocument();
   });
+});
+
+it("drops an acceptance once the session moves again", async () => {
+  sessionDate = REQUEST.requested_start;
+  await visit("user-2");
+  liveUpdate({ ...REQUEST, status: "accepted" });
+  await waitFor(() => expect(mark("accepted")).toBeInTheDocument());
+  sessionDate = "2026-08-21T15:00:00";
+  liveUpdate({ ...REQUEST, status: "accepted" });
+  await gone();
+  expect(mark("accepted")).not.toBeInTheDocument();
+});
+
+it("brings the session up to date after OK, which can cut off a refetch", async () => {
+  request = { ...REQUEST, status: "declined" };
+  await visit("user-2");
+  sessionDate = "2026-08-21T19:00:00";
+  fireEvent.click(inMessage("OK"));
+  expect(await screen.findByText(/Aug 21/)).toBeInTheDocument();
+});
+
+it("follows a change of time zone, and stays closed after one", async () => {
+  const { change } = await visit("user-1");
+  expect(message()).toHaveTextContent("at 3:00 PM");
+  change({ zone: "Europe/London" });
+  await waitFor(() => expect(message()).toHaveTextContent("at 9:00 PM"));
+  fireEvent.click(message()!);
+  await gone();
+  change({ zone: "America/Chicago" });
+  await settle();
+  expect(message()).toBeNull();
+});
+
+it("still opens Review when the tab's storage is blocked", async () => {
+  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+    throw new DOMException("full", "QuotaExceededError");
+  });
+  await visit("user-1");
+  await userEvent.click(mark("requested")!);
+  expect(await screen.findByRole("dialog", { name: /asked for a new time/ })).toBeInTheDocument();
+  await gone();
 });
 
 it("shows the coach's message with a decline as literal text", async () => {
