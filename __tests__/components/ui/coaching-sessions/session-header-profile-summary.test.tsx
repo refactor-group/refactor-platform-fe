@@ -15,6 +15,11 @@ vi.mock("@/lib/api/relationship-activity", () => ({
   useRelationshipActivity: (...args: unknown[]) => mockUseRelationshipActivity(...args),
 }));
 
+const h = vi.hoisted(() => ({ desktop: true }));
+vi.mock("@/lib/hooks/use-media-query", () => ({
+  useMediaQuery: () => Some(h.desktop),
+}));
+
 // Monday Dec 21 2026, 2:18 PM in Chicago.
 const NOW = DateTime.fromISO("2026-12-21T20:18:00Z", { zone: "utc" });
 
@@ -59,6 +64,7 @@ const HERE_NOW = /^Alex Chen ?, here now$/;
 const lastSeenRow = (dialog: HTMLElement) => within(dialog).getByText("Last seen").parentElement!;
 
 beforeEach(() => {
+  h.desktop = true;
   activity = { kind: "loading" };
   mockUseRelationshipActivity.mockClear();
 });
@@ -166,5 +172,36 @@ describe("SessionHeaderProfileSummary", () => {
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     expect(screen.getByRole("button", { name: "Alex Chen" })).toHaveFocus();
+  });
+
+  it("opens as a popover at desktop width", async () => {
+    renderSummary();
+    const dialog = await open();
+    expect(dialog).toHaveAttribute("data-side");
+  });
+
+  describe("on a phone", () => {
+    beforeEach(() => {
+      h.desktop = false;
+    });
+
+    it("opens a sheet titled with their name, holding the same rows", async () => {
+      activity = { kind: "loaded", activity: { user_id: "coachee-1", last_active_at: None } };
+      renderSummary();
+      const sheet = await open();
+      expect(sheet).not.toHaveAttribute("data-side");
+      expect(within(sheet).getByRole("heading", { name: "Alex Chen" })).toBeInTheDocument();
+      expect(within(sheet).getByText("alex@example.com")).toBeInTheDocument();
+      expect(lastSeenRow(sheet)).toHaveTextContent("Not yet");
+      expect(within(sheet).getByText("Local time").parentElement).toHaveTextContent("2:18 PM · Chicago");
+    });
+
+    it("closes on Escape and returns focus to the pill", async () => {
+      renderSummary();
+      await open();
+      await userEvent.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+      expect(screen.getByRole("button", { name: "Alex Chen" })).toHaveFocus();
+    });
   });
 });
