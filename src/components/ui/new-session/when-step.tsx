@@ -6,6 +6,8 @@ import { DurationField } from "@/components/ui/new-session/duration-field";
 import { MonthGrid } from "@/components/ui/new-session/month-grid";
 import { TimeField } from "@/components/ui/new-session/time-field";
 import type { WhenModel } from "@/lib/new-session-dialog-model";
+import { busyOn } from "@/lib/scheduling";
+import { None } from "@/types/option";
 
 export function WhenStep(props: WhenModel) {
   const { day, clash, onTimeChange } = props;
@@ -16,7 +18,7 @@ export function WhenStep(props: WhenModel) {
           month={props.month}
           today={props.today}
           selected={day}
-          busy={props.busy}
+          busyOn={(date) => busyOn(props.busy, date, None)}
           tooltips={props.tooltips}
           onSelect={props.onSelectDay}
           onMonthChange={props.onMonthChange}

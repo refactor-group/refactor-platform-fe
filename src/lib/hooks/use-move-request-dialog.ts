@@ -6,7 +6,7 @@ import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { currentTimeLine, dayCovered, moveRequestHint, trimmedNote } from "@/lib/move-request";
 import { startAt } from "@/lib/new-session-dialog-model";
 import { type Availability, clashFor } from "@/lib/schedule-draft";
-import { type BusySession, type WorkingHours, busyOn, suggestTimes } from "@/lib/scheduling";
+import { type BusySession, type WorkingHours, busyDuring, suggestTimes } from "@/lib/scheduling";
 import type { BusyInterval } from "@/types/busy-times";
 import { type Option, None, Some } from "@/types/option";
 
@@ -22,7 +22,7 @@ export interface MoveRequestDialogInput {
   busy: BusyInterval[];
   /** Whether the busy times around the picked day have been read. */
   availability: Availability;
-  /** Where those busy times end; days past it aren't known. */
+  /** Where the known busy times end; days past it aren't known. */
   coveredTo: Option<DateTime>;
   /** The viewer's working hours, which the suggested times stay within. */
   hours: WorkingHours;
@@ -56,6 +56,8 @@ export function useMoveRequestDialog(input: MoveRequestDialogInput) {
   const [note, setNote] = useState(existing.some && existing.val.note.some ? existing.val.note.val : "");
 
   const busy = unnamedBusy(input.busy, timezone);
+  // A session can run past midnight into a day that isn't known, which then shows nothing.
+  const busyOn = (date: DateTime) => (dayCovered(date, coveredTo) ? busyDuring(busy, date) : []);
   const dayKnown = day.some && dayCovered(day.val, coveredTo);
   const checked = availability.kind === "loaded" && dayKnown;
   const picked = startAt(day, time);
@@ -67,11 +69,11 @@ export function useMoveRequestDialog(input: MoveRequestDialogInput) {
     month,
     today: now,
     day,
-    busy,
+    busyOn,
     /** The picked day, unless it's already over. */
     upcomingDay: day.some && day.val >= now.startOf("day") ? day : None,
     dayKnown,
-    dayBusy: day.some ? busyOn(busy, day.val, None) : [],
+    dayBusy: day.some ? busyOn(day.val) : [],
     // Until the coach's calendar is known, a taken time would be offered as free.
     suggestions:
       day.some && checked

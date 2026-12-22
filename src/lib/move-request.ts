@@ -2,7 +2,7 @@ import type { DateTime } from "ts-luxon";
 import { timeRange } from "@/lib/coaching-session-countdown";
 import { participantOf } from "@/lib/participants";
 import type { Availability } from "@/lib/schedule-draft";
-import { type BusySession, overlapping } from "@/lib/scheduling";
+import { type BusySession, dayEnd, overlapping } from "@/lib/scheduling";
 import { calendarDaysUntil, overlapLine } from "@/lib/scheduling-copy";
 import { sessionStartIn, shortDate, startedBy, timeOfDay, weekdayDate, weekdayTime } from "@/lib/session-window";
 import { formatWeekdayDate } from "@/lib/utils/date";
@@ -93,7 +93,7 @@ export function busyTimesWindow(month: DateTime, now: DateTime): Option<DateWind
 
 /** False when the busy read stops before the day ends, so its free time isn't known. */
 export function dayCovered(day: DateTime, coveredTo: Option<DateTime>): boolean {
-  return coveredTo.some && day.startOf("day").plus({ days: 1 }) <= coveredTo.val;
+  return coveredTo.some && dayEnd(day) <= coveredTo.val;
 }
 
 /** Why the picked time can't be asked for. */

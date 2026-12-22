@@ -1,8 +1,8 @@
-import type { DateTime } from "ts-luxon";
+import { DateTime } from "ts-luxon";
 import { type BusyTimesState, useBusyTimes } from "@/lib/api/move-requests";
-import { busyTimesWindow, dayCovered } from "@/lib/move-request";
+import { busyTimesWindow } from "@/lib/move-request";
 import type { Availability } from "@/lib/schedule-draft";
-import type { BusyInterval } from "@/types/busy-times";
+import type { BusyInterval, BusyTimes } from "@/types/busy-times";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
@@ -13,17 +13,16 @@ export interface CalendarMonths {
 }
 
 export interface CoachBusyTimes {
-  /** Across both months, on days whose busy times are fully known. */
+  /** Across both months. */
   busy: BusyInterval[];
   /** For the picked day's month. */
   availability: Availability;
+  /** Where the later read ends. */
   coveredTo: Option<DateTime>;
 }
 
-function knownBusy(read: BusyTimesState, zone: string): BusyInterval[] {
-  if (read.kind !== "loaded") return [];
-  const { busy, to } = read.times;
-  return busy.filter(({ start }) => dayCovered(start.setZone(zone), Some(to)));
+function loadedTimes(read: BusyTimesState): BusyTimes[] {
+  return read.kind === "loaded" ? [read.times] : [];
 }
 
 /** Two reads can hold the same stretch. */
@@ -35,15 +34,16 @@ function unique(busy: BusyInterval[]): BusyInterval[] {
 export function useCoachBusyTimes(
   sessionId: Id,
   months: Option<CalendarMonths>,
-  now: DateTime,
-  zone: string
+  now: DateTime
 ): CoachBusyTimes {
   const pickedWindow = months.some ? busyTimesWindow(months.val.picked, now) : None;
   const shown = useBusyTimes(sessionId, months.some ? busyTimesWindow(months.val.shown, now) : None);
   const picked = useBusyTimes(sessionId, pickedWindow);
+  const known = [...loadedTimes(shown), ...loadedTimes(picked)];
+  const latest = DateTime.max(...known.map(({ to }) => to));
   return {
-    busy: unique([...knownBusy(shown, zone), ...knownBusy(picked, zone)]),
+    busy: unique(known.flatMap(({ busy }) => busy)),
     availability: { kind: pickedWindow.some ? picked.kind : "loaded" },
-    coveredTo: picked.kind === "loaded" ? Some(picked.times.to) : None,
+    coveredTo: latest ? Some(latest) : None,
   };
 }

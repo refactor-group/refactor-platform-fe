@@ -116,7 +116,7 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
   const zone = useUserTimezone();
   const hours = useWorkingHours();
   const [open, setOpen] = useState<Option<OpenDialog>>(None);
-  const calendar = useCoachBusyTimes(session.id, open, now, zone);
+  const calendar = useCoachBusyTimes(session.id, open, now);
   const coach = otherParticipantOf(relationship, userId);
   const close = () => setOpen(None);
   const { submitting, send } = useSendRequest(session, coach, close);

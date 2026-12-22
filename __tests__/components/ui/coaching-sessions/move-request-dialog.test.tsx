@@ -1,5 +1,5 @@
 import { type ComponentProps } from "react";
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
 import { MoveRequestDialog } from "@/components/ui/coaching-sessions/move-request-dialog";
@@ -150,6 +150,26 @@ describe("MoveRequestDialog", () => {
     expect(document.body.textContent).not.toMatch(/session with|someone|undefined|null/i);
   });
 
+  it("lists a session that runs past midnight on both days, and marks both", () => {
+    renderDialog({ busy: [{ start: at("2026-08-20T23:30").toUTC(), end: at("2026-08-21T00:30").toUTC() }] });
+    for (const day of ["Thursday, August 20", "Friday, August 21"]) {
+      expect(screen.getByRole("button", { name: `${day}, 1 busy time` })).toBeInTheDocument();
+      pickDay(day);
+      expect(screen.getByRole("listitem")).toHaveTextContent(/^Busy11:30 PM–12:30 AM$/);
+    }
+    pickTime("00:00");
+    expect(screen.getByText("Jim is busy then.")).toBeInTheDocument();
+  });
+
+  it("doesn't mark a day it doesn't know, even when a session runs into it", () => {
+    renderDialog({
+      busy: [{ start: at("2026-08-21T23:30").toUTC(), end: at("2026-08-22T00:30").toUTC() }],
+      coveredTo: Some(at("2026-08-22T12:00")),
+    });
+    expect(screen.getByRole("button", { name: "Friday, August 21, 1 busy time" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Saturday, August 22" })).toBeInTheDocument();
+  });
+
   it("describes the day as the coach's calendar", () => {
     renderDialog();
     pickDay("Friday, August 21");
@@ -214,13 +234,30 @@ describe("MoveRequestDialog", () => {
     expect(screen.getByText("Sep 2026")).toBeInTheDocument();
   });
 
-  it("holds the button while submitting, and closes from the shell", () => {
+  const closings: [string, () => void][] = [
+    ["Close", () => fireEvent.click(screen.getByRole("button", { name: "Close" }))],
+    ["Escape", () => fireEvent.keyDown(document.activeElement!, { key: "Escape" })],
+    [
+      "a click outside",
+      () => {
+        act(() => vi.advanceTimersByTime(1));
+        fireEvent.pointerDown(document.body);
+        fireEvent.click(document.body);
+      },
+    ],
+  ];
+
+  it.each(closings)("closes with %s, but not while it's sending", (_, close) => {
     const { onClose } = renderDialog({
       submitting: true,
       existing: Some({ start: at("2026-08-21T10:00"), note: None }),
     });
     expect(sendButton()).toBeDisabled();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
-    expect(onClose).toHaveBeenCalledTimes(1);
+    close();
+    expect(onClose).not.toHaveBeenCalled();
+    cleanup();
+    const idle = renderDialog();
+    close();
+    expect(idle.onClose).toHaveBeenCalledTimes(1);
   });
 });

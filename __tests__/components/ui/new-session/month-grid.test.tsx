@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MonthGrid } from "@/components/ui/new-session/month-grid";
+import { busyOn } from "@/lib/scheduling";
+import type { DateTime } from "ts-luxon";
 import { None, Some } from "@/types/option";
 import { EHAB, PRIYA, TODAY, at } from "./fixtures";
 
@@ -9,7 +11,7 @@ function renderGrid(overrides: Partial<Parameters<typeof MonthGrid>[0]> = {}) {
     month: TODAY,
     today: TODAY,
     selected: None,
-    busy: [EHAB, PRIYA],
+    busyOn: (date: DateTime) => busyOn([EHAB, PRIYA], date, None),
     tooltips: true,
     onSelect: vi.fn(),
     onMonthChange: vi.fn(),

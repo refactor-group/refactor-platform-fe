@@ -75,6 +75,8 @@ const HORIZON = "2026-11-15T15:00:00";
 const BUSY = [
   { start: "2026-08-21T15:00:00", end: "2026-08-21T16:00:00" },
   { start: "2026-09-09T15:00:00", end: "2026-09-09T16:00:00" },
+  // 11:30 PM to 12:30 AM in Chicago, across the end of September.
+  { start: "2026-10-01T04:30:00", end: "2026-10-01T05:30:00" },
 ];
 
 function mockBackend(create: () => Response | Promise<Response> = () => HttpResponse.json({ data: {} }, { status: 201 })) {
@@ -87,7 +89,7 @@ function mockBackend(create: () => Response | Promise<Response> = () => HttpResp
       const params = new URL(request.url).searchParams;
       const [from, to] = [params.get("from")!, params.get("to")!];
       windows.push([from, to]);
-      const busy = BUSY.filter((b) => b.start >= from && b.start < to);
+      const busy = BUSY.filter((b) => b.end > from && b.start < to);
       return HttpResponse.json({ data: { from, to: to > HORIZON ? HORIZON : to, busy } });
     }),
     http.post(`${SESSION_URL}/move_requests`, async ({ request }) => {
@@ -180,6 +182,22 @@ describe("sending a request", () => {
     });
     await waitFor(() => expect(dialog()).not.toBeInTheDocument());
     expect(sent).toHaveLength(1);
+  });
+
+  it("stays open with the note while it's sending, then says why it failed", async () => {
+    let refuseNow = () => {};
+    const held = new Promise<void>((resolve) => (refuseNow = resolve));
+    mockBackend(() => held.then(refuse(500, "boom")));
+    const user = await openDialog();
+    pickDay("Friday, August 21");
+    pickTime("16:30");
+    typeNote("Dentist");
+    fireEvent.click(sendButton());
+    await waitFor(() => expect(sent).toHaveLength(1));
+    await user.keyboard("{Escape}");
+    refuseNow();
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
+    expect(screen.getByLabelText("Note (optional)")).toHaveValue("Dentist");
   });
 
   it("starts from the viewer's open request, in its month, and sends the change", async () => {
@@ -282,6 +300,16 @@ describe("the coach's busy times", () => {
     expect(screen.getByText("Jim's busy times on Friday, August 21")).toBeInTheDocument();
     expect(screen.getByLabelText("Start time")).toHaveValue("10:00");
     expect(screen.getByLabelText("Note (optional)")).toHaveValue("Dentist");
+  });
+
+  it("shows a session across two months once, on both days", async () => {
+    mockBackend();
+    await openDialog();
+    nextMonth();
+    fireEvent.click(await screen.findByRole("button", { name: "Wednesday, September 30, 1 busy time" }));
+    nextMonth();
+    fireEvent.click(await screen.findByRole("button", { name: "Thursday, October 1, 1 busy time" }));
+    expect(await screen.findByRole("listitem")).toHaveTextContent("Busy11:30 PM–12:30 AM");
   });
 
   it("knows days up to where the reply stops, and asks for nothing beyond 90 days", async () => {

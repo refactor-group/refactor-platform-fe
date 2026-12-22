@@ -38,7 +38,9 @@ export function MoveRequestDialog(props: MoveRequestDialogProps) {
   return (
     <StepDialog
       open
-      onClose={onClose}
+      onClose={() => {
+        if (!submitting) onClose();
+      }}
       onCloseAutoFocus={onCloseAutoFocus}
       title={MOVE_REQUEST_TITLE}
       height={StepDialogHeight.Tall}
@@ -58,7 +60,7 @@ export function MoveRequestDialog(props: MoveRequestDialogProps) {
               month={model.month}
               today={model.today}
               selected={model.day}
-              busy={model.busy}
+              busyOn={model.busyOn}
               tooltips={desktop}
               onSelect={model.onSelectDay}
               onMonthChange={model.onMonthChange}

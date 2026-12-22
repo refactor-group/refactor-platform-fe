@@ -8,7 +8,7 @@ import { DateTime, Info } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useHoverIntent } from "@/lib/hooks/use-hover-intent";
-import { type BusySession, busyOn } from "@/lib/scheduling";
+import type { BusySession } from "@/lib/scheduling";
 import { busyCount, busyLabel, busyRange, shortDay } from "@/lib/scheduling-copy";
 import { formatWeekdayDate } from "@/lib/utils/date";
 import { type Option, None, Some } from "@/types/option";
@@ -17,7 +17,7 @@ interface MonthGridProps {
   month: DateTime;
   today: DateTime;
   selected: Option<DateTime>;
-  busy: BusySession[];
+  busyOn: (day: DateTime) => BusySession[];
   tooltips: boolean;
   onSelect: (day: DateTime) => void;
   onMonthChange: (month: DateTime) => void;
@@ -42,14 +42,14 @@ interface GridDay {
 }
 
 function gridDays(props: MonthGridProps): GridDay[] {
-  const { month, today, selected, busy } = props;
+  const { month, today, selected, busyOn } = props;
   const first = month.startOf("month");
   const todayStart = today.startOf("day");
   return Array.from({ length: first.daysInMonth }, (_, index) => {
     const date = first.plus({ days: index });
     return {
       date,
-      sessions: busyOn(busy, date, None),
+      sessions: busyOn(date),
       past: date < todayStart,
       isToday: date.hasSame(today, "day"),
       isSelected: selected.some && selected.val.hasSame(date, "day"),

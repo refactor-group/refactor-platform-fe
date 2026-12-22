@@ -80,11 +80,22 @@ function endOf(slot: Slot): DateTime {
   return slot.start.plus({ minutes: slot.minutes });
 }
 
+/** The next local midnight, or the first instant after it where the clocks skip midnight. */
+export function dayEnd(day: DateTime): DateTime {
+  return day.startOf("day").plus({ days: 1 }).startOf("day");
+}
+
 export function busyOn(busy: BusySession[], day: DateTime, exclude: Option<Id>): BusySession[] {
   return busy
     .filter((b) => b.start.setZone(day.zone).hasSame(day, "day"))
     .filter((b) => !(exclude.some && b.id === exclude.val))
     .sort(byStart);
+}
+
+/** As {@link busyOn}, but with every session that touches the day, like one that began the evening before. */
+export function busyDuring(busy: BusySession[], day: DateTime): BusySession[] {
+  const start = day.startOf("day");
+  return busy.filter((b) => b.start < dayEnd(day) && b.end > start).sort(byStart);
 }
 
 export function overlapping(slot: Slot, busy: BusySession[]): BusySession[] {
