@@ -126,6 +126,7 @@ export function createMockRelationship(
     viewer: COACH_VIEWER,
     suggests_actions: true,
     scheduling_blocked_by: null,
+    reschedule_notice_hours: None,
     ...overrides,
   };
   return {
@@ -177,6 +178,7 @@ export function createMockSession(
     coaching_session_series_id: None,
     organization_id: None,
     ical_recurrence_id: None,
+    move_request: None,
     created_at: now, // CoachingSession expects DateTime object
     updated_at: now,
     ...overrides,
@@ -211,6 +213,7 @@ export function createMockEnrichedSession(
     coaching_session_series_id: None,
     organization_id: None,
     ical_recurrence_id: None,
+    move_request: None,
     created_at: now,
     updated_at: now,
     relationship: {
@@ -224,6 +227,7 @@ export function createMockEnrichedSession(
       viewer: COACH_VIEWER,
       suggests_actions: true,
       scheduling_blocked_by: null,
+      reschedule_notice_hours: None,
     },
     organization: {
       id: "org-1",

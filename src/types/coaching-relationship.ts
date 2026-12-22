@@ -25,6 +25,12 @@ export interface CoachingRelationship {
   suggests_actions: boolean;
   /** The participant whose leaving the organization blocks scheduling, or null. */
   scheduling_blocked_by: Id | null;
+  /** Read-only: how long before a session a request to move it must be made. None from an older backend. */
+  reschedule_notice_hours: Option<number>;
+}
+
+export function parseNoticeHours(raw: unknown): Option<number> {
+  return typeof raw === "number" ? Some(raw) : None;
 }
 
 /**
@@ -133,7 +139,11 @@ export function parseCoachingRelationship(value: unknown): CoachingRelationshipW
   ) {
     throw new Error("Unexpected coaching relationship shape");
   }
-  return { ...(value as CoachingRelationshipWithUserNames), participants: participants.val };
+  return {
+    ...(value as CoachingRelationshipWithUserNames),
+    participants: participants.val,
+    reschedule_notice_hours: parseNoticeHours(object.reschedule_notice_hours),
+  };
 }
 
 /** Placeholder until a relationship loads; its empty ids match no one. */
@@ -150,6 +160,7 @@ export function defaultCoachingRelationshipWithUserNames(): CoachingRelationship
     viewer: null,
     suggests_actions: true,
     scheduling_blocked_by: null,
+    reschedule_notice_hours: None,
     participants: [
       placeholderParticipant(RelationshipRole.Coach),
       placeholderParticipant(RelationshipRole.Coachee),
