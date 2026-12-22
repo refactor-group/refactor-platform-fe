@@ -42,8 +42,10 @@ vi.mock('@/lib/providers/auth-store-provider', () => ({
 
 // Header control stand-ins: disabled until the page hands them the loaded session.
 vi.mock('@/components/ui/coaching-sessions/join-meeting-button', () => ({
-  JoinMeetingButton: ({ session }: { session: Option<unknown> }) => (
-    <button disabled={session.none} data-testid="join-meeting-button">Join</button>
+  JoinMeetingButton: ({ session, controlsRecording }: { session: Option<unknown>; controlsRecording: boolean }) => (
+    <button disabled={session.none} data-testid="join-meeting-button" data-controls-recording={controlsRecording}>
+      Join
+    </button>
   ),
 }))
 vi.mock('@/components/ui/coaching-sessions/session-header-menu', () => ({
@@ -127,6 +129,7 @@ vi.mock('@/components/ui/coaching-sessions/coaching-tabs-container', () => ({
 function mockRoleAsCoach() {
   vi.mocked(useCurrentRelationshipRole).mockReturnValue({
     relationship_role: Some(RelationshipRole.Coach),
+    controlsRecording: true,
     isCoachInCurrentRelationship: true,
     isCoacheeInCurrentRelationship: false,
     hasActiveRelationship: true,
@@ -433,9 +436,11 @@ describe('CoachingSessionsPage - header controls', () => {
     screen.getByTestId('join-meeting-button'),
   ]
 
+  const replace = vi.fn()
+
   beforeEach(() => {
     vi.clearAllMocks()
-    ;(useRouter as any).mockReturnValue({ push: vi.fn(), replace: vi.fn() })
+    ;(useRouter as any).mockReturnValue({ push: vi.fn(), replace })
     ;(useParams as any).mockReturnValue({ id: 'session-123' })
     ;(useSearchParams as any).mockReturnValue(new URLSearchParams())
     ;(usePathname as any).mockReturnValue('/coaching-sessions/session-123')
@@ -460,16 +465,25 @@ describe('CoachingSessionsPage - header controls', () => {
     controls().forEach((control) => expect(control).toBeEnabled())
   })
 
-  it('disables them while the relationship loads', () => {
-    serveRelationship(null)
+  it('passes the role to Join once the relationship loads', () => {
+    serveRelationship('rel-123')
     renderPage()
-    controls().forEach((control) => expect(control).toBeDisabled())
+    expect(screen.getByTestId('join-meeting-button')).toHaveAttribute('data-controls-recording', 'true')
   })
 
-  it("disables them while the relationship hook still serves another relationship", () => {
-    serveRelationship('rel-other')
+  it.each([
+    ['loads or fails', null],
+    ['still serves another relationship', 'rel-other'],
+  ])('keeps Join and the transcript working, opening only, while the relationship %s', async (_, id) => {
+    serveRelationship(id)
     renderPage()
-    controls().forEach((control) => expect(control).toBeDisabled())
+    const [transcript, menu, join] = controls()
+    expect(menu).toBeDisabled()
+    expect(join).toBeEnabled()
+    expect(join).toHaveAttribute('data-controls-recording', 'false')
+    expect(transcript).toBeEnabled()
+    await userEvent.click(transcript)
+    expect(replace).toHaveBeenCalledWith(expect.stringContaining('transcript'), expect.anything())
   })
 
   it('no longer renders a share link', () => {

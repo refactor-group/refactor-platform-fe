@@ -399,13 +399,11 @@ export default function CoachingSessionsPage() {
                   isOpen={layout.isTranscriptOpen}
                   onToggle={layout.toggleTranscript}
                   indicatorStatus={indicatorStatus}
-                  disabled={header.none}
+                  disabled={loadedCoachingSession.none}
                 />
                 <SessionHeaderMenu loaded={header} controlsRecording={controlsRecording} />
-                <JoinMeetingButton
-                  session={header.some ? Some(header.val.session) : None}
-                  controlsRecording={controlsRecording}
-                />
+                {/* Until this session's relationship loads, the role is unknown, so Join only opens the meeting. */}
+                <JoinMeetingButton session={loadedCoachingSession} controlsRecording={header.some && controlsRecording} />
               </div>
             </div>
           </div>
