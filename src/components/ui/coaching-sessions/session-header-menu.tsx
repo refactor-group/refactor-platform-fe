@@ -1,7 +1,8 @@
 "use client";
 
-import { createElement, forwardRef, Fragment, useEffect, useRef, useState } from "react";
+import { createElement, forwardRef, Fragment, type ReactNode, useEffect, useRef, useState } from "react";
 import { MoreHorizontal } from "lucide-react";
+import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -10,16 +11,19 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/components/lib/utils";
 import { DeleteSessionDialog } from "@/components/ui/dashboard/delete-session-dialog";
 import { isDestructive, sessionActionIcon, sessionActionTestId } from "@/components/ui/dashboard/session-action-meta";
 import { StopRecordingDialog } from "@/components/ui/coaching-sessions/stop-recording-dialog";
 import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
 import { useMeetingRecording } from "@/lib/api/meeting-recordings";
+import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
 import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
 import { useDeleteSessionAction } from "@/lib/hooks/use-delete-session-action";
+import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useSessionHeaderNearest } from "@/lib/hooks/use-session-header-nearest";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { otherParticipantOf } from "@/lib/participants";
@@ -38,7 +42,7 @@ import { toast } from "@/lib/toast";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
 import { isRecordingStoppable } from "@/types/meeting-recording";
-import { None, Some, type Option } from "@/types/option";
+import { None, Some, unwrapOr, type Option } from "@/types/option";
 
 export interface SessionHeaderMenuLoaded {
   session: CoachingSession;
@@ -55,11 +59,27 @@ const TRIGGER_OPEN = "data-[state=open]:bg-brand-tint data-[state=open]:text-bra
 const ROW = "min-h-9 gap-2.5 rounded-input px-2.5 py-1.5 text-item font-medium";
 const ICON = "h-[15px] w-[15px] shrink-0 text-ink-2";
 const DESTRUCTIVE_ROW = "text-destructive focus:text-destructive focus:bg-destructive/10";
+const SHEET_ROW =
+  "flex min-h-12 w-full items-center gap-2.5 rounded-input px-2.5 text-left text-item font-medium outline-none transition-colors hover:bg-well focus-visible:bg-well";
+const SHEET_DESTRUCTIVE_ROW = "text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10";
 
 const SEPARATED_GROUPS: ReadonlySet<SessionActionGroup> = new Set([
   SessionActionGroup.Recording,
   SessionActionGroup.Destructive,
 ]);
+
+interface MenuRow {
+  item: SessionActionItem;
+  label: string;
+  /** A divider goes above it. */
+  separated: boolean;
+}
+
+interface MenuViewProps {
+  rows: MenuRow[];
+  onChoose: (row: MenuRow) => void;
+  trigger: ReactNode;
+}
 
 /** Session actions that need the list read's copy of the session. */
 /** The session as a list read with include=relationship returns it, from what the page already loaded. */
@@ -98,6 +118,7 @@ function LoadedSessionHeaderMenu({
   const openMoveSession = useNewSessionDialogStore((s) => s.openMoveSession);
   const [stopOpen, setStopOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const desktop = unwrapOr(useMediaQuery(MODAL_DESKTOP_QUERY), false);
   // Opened from a click or menu item, not a dialog trigger, so Radix has nothing to refocus.
   const focusTrigger = (event: Event) => {
     event.preventDefault();
@@ -163,27 +184,20 @@ function LoadedSessionHeaderMenu({
     }
   };
 
+  const rows: MenuRow[] = items.map((item, i) => ({
+    item,
+    label: sessionActionLabel(item.action, session, context),
+    separated: i > 0 && SEPARATED_GROUPS.has(item.group) && items[i - 1].group !== item.group,
+  }));
+  const view: MenuViewProps = {
+    rows,
+    onChoose: (row) => run(row.item.action),
+    trigger: <MenuTrigger ref={triggerRef} />,
+  };
+
   return (
     <>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <MenuTrigger ref={triggerRef} />
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={8} className="w-[220px] p-1.5">
-          {items.map((item, i) => (
-            <Fragment key={item.action}>
-              {i > 0 && SEPARATED_GROUPS.has(item.group) && items[i - 1].group !== item.group && (
-                <DropdownMenuSeparator className="-mx-1.5 bg-hairline" />
-              )}
-              <SessionHeaderMenuItem
-                item={item}
-                label={sessionActionLabel(item.action, session, context)}
-                onSelect={() => run(item.action)}
-              />
-            </Fragment>
-          ))}
-        </DropdownMenuContent>
-      </DropdownMenu>
+      {desktop ? <MenuDropdown {...view} /> : <MenuSheet {...view} />}
       <StopRecordingDialog
         open={stopOpen}
         onOpenChange={setStopOpen}
@@ -195,24 +209,72 @@ function LoadedSessionHeaderMenu({
   );
 }
 
-function SessionHeaderMenuItem({
-  item,
-  label,
-  onSelect,
-}: {
-  item: SessionActionItem;
-  label: string;
-  onSelect: () => void;
-}) {
-  const destructive = isDestructive(item.group);
+function MenuDropdown({ rows, onChoose, trigger }: MenuViewProps) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={8} className="w-[220px] p-1.5">
+        {rows.map((row) => (
+          <Fragment key={row.item.action}>
+            {row.separated && <DropdownMenuSeparator className="-mx-1.5 bg-hairline" />}
+            <SessionHeaderMenuItem row={row} onSelect={() => onChoose(row)} />
+          </Fragment>
+        ))}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function MenuSheet({ rows, onChoose, trigger }: MenuViewProps) {
+  const [open, setOpen] = useState(false);
+  const choose = (row: MenuRow) => {
+    setOpen(false);
+    onChoose(row);
+  };
+  return (
+    <BottomSheet open={open} onClose={() => setOpen(false)} trigger={Some({ element: trigger, onOpen: () => setOpen(true) })}>
+      <SheetTitle className="sr-only">More for this session</SheetTitle>
+      <div className="overflow-y-auto px-2.5 pb-4 pt-3">
+        {rows.map((row) => (
+          <Fragment key={row.item.action}>
+            {row.separated && <div aria-hidden className="mx-1 my-1 h-px bg-hairline" />}
+            <SheetMenuRow row={row} onClick={() => choose(row)} />
+          </Fragment>
+        ))}
+      </div>
+    </BottomSheet>
+  );
+}
+
+function SheetMenuRow({ row, onClick }: { row: MenuRow; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      data-testid={sessionActionTestId(row.item.action)}
+      className={cn(SHEET_ROW, isDestructive(row.item.group) && SHEET_DESTRUCTIVE_ROW)}
+    >
+      <ActionIcon item={row.item} />
+      {row.label}
+    </button>
+  );
+}
+
+function ActionIcon({ item }: { item: SessionActionItem }) {
+  return createElement(sessionActionIcon(item.action), {
+    className: cn(ICON, isDestructive(item.group) && "text-destructive"),
+  });
+}
+
+function SessionHeaderMenuItem({ row, onSelect }: { row: MenuRow; onSelect: () => void }) {
   return (
     <DropdownMenuItem
       onSelect={onSelect}
-      data-testid={sessionActionTestId(item.action)}
-      className={cn(ROW, destructive && DESTRUCTIVE_ROW)}
+      data-testid={sessionActionTestId(row.item.action)}
+      className={cn(ROW, isDestructive(row.item.group) && DESTRUCTIVE_ROW)}
     >
-      {createElement(sessionActionIcon(item.action), { className: cn(ICON, destructive && "text-destructive") })}
-      {label}
+      <ActionIcon item={row.item} />
+      {row.label}
     </DropdownMenuItem>
   );
 }
