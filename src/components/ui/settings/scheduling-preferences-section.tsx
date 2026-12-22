@@ -51,14 +51,6 @@ function hoursChanged(a: Preferences, b: Preferences): boolean {
   return a.working_hours_start !== b.working_hours_start || a.working_hours_end !== b.working_hours_end;
 }
 
-function samePreferences(a: Preferences, b: Preferences): boolean {
-  return (
-    a.default_coaching_session_duration_minutes === b.default_coaching_session_duration_minutes &&
-    a.reschedule_notice_hours === b.reschedule_notice_hours &&
-    !hoursChanged(a, b)
-  );
-}
-
 function startsBeforeEnd(prefs: Preferences): boolean {
   const start = parseClock(prefs.working_hours_start);
   const end = parseClock(prefs.working_hours_end);
@@ -179,7 +171,7 @@ export const SchedulingPreferencesSection: FC = () => {
   const changes = useMemo(() => changedPreferences(shown, saved), [shown, saved]);
   const toSave = useMemo(() => validChanges(changes, shown), [changes, shown]);
   // Blocks a second PUT of the same values until the save settles.
-  const sent = useRef<Option<Preferences>>(None);
+  const sent = useRef<Option<UserPreferencesUpdate>>(None);
 
   const durationMinutes = shown.default_coaching_session_duration_minutes;
   const durationValidation = validateDurationMinutes(durationMinutes);
@@ -192,9 +184,9 @@ export const SchedulingPreferencesSection: FC = () => {
   // PUT when `update`'s identity changes mid-request and reruns the effect.
   useEffect(() => {
     if (!user || !canSave || isSaving) return;
-    if (sent.current.some && samePreferences(sent.current.val, shown)) return;
+    if (sent.current.some && Object.keys(withoutSent(toSave, sent.current.val)).length === 0) return;
     const timer = setTimeout(() => {
-      sent.current = Some(shown);
+      sent.current = Some(toSave);
       void (async () => {
         try {
           await update(userId, toSave);
@@ -209,7 +201,7 @@ export const SchedulingPreferencesSection: FC = () => {
       })();
     }, AUTOSAVE_DEBOUNCE_MS);
     return () => clearTimeout(timer);
-  }, [toSave, shown, canSave, isSaving, user, userId, update, refresh]);
+  }, [toSave, canSave, isSaving, user, userId, update, refresh]);
 
   if (!canScheduleSessions) {
     return null;

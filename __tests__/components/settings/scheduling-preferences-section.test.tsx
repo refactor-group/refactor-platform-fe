@@ -414,6 +414,19 @@ describe("SchedulingPreferencesSection", () => {
       expect(screen.getByText("Start must be before end.")).toBeInTheDocument();
     });
 
+    it("isn't sent twice when invalid hours change while its save is settling", async () => {
+      mockRefresh.mockReturnValueOnce(new Promise(() => {}));
+      render(<SchedulingPreferencesSection />);
+      const start = screen.getByRole("combobox", { name: "Working hours start" });
+      fireEvent.change(start, { target: { value: "18:00" } });
+      await pick("48");
+      fireEvent.change(start, { target: { value: "19:00" } });
+      await act(async () => {
+        vi.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS * 2);
+      });
+      expect(mockUpdate).toHaveBeenCalledTimes(1);
+    });
+
     it("saves None as zero hours", async () => {
       render(<SchedulingPreferencesSection />);
       expect(screen.getByRole("option", { name: "None" })).toHaveValue("0");
