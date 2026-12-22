@@ -264,6 +264,17 @@ describe("JoinMeetingButton disabled", () => {
     expect((await screen.findAllByText("Set up a Google Meet link in Settings → Integrations")).length).toBeGreaterThan(0);
   });
 
+  it("treats a non-https link as no link and never opens it", async () => {
+    renderJoin({ session: Some({ ...SESSION, meeting_url: "javascript:alert(1)" }) });
+    expect(joinButton()).toBeDisabled();
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(joinButton());
+    await user.hover(joinButton().parentElement!);
+    expect((await screen.findAllByText("Set up a Google Meet link in Settings → Integrations")).length).toBeGreaterThan(0);
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(startRecording).not.toHaveBeenCalled();
+  });
+
   it("is disabled with no tooltip while loading", async () => {
     renderJoin({ session: None });
     expect(joinButton()).toBeDisabled();

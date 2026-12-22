@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import { type CountdownState, countdownStateAfterCall } from "@/lib/coaching-session-countdown";
-import { JoinIntent, isRecordingLive, isRejoin, joinIntent, joinLabel, joinShown } from "@/lib/join-meeting";
+import {
+  JoinIntent,
+  isRecordingLive,
+  isRejoin,
+  joinIntent,
+  joinLabel,
+  joinShown,
+  safeMeetingUrl,
+} from "@/lib/join-meeting";
 import { MeetingRecordingStatus } from "@/types/meeting-recording";
 import { None, Some } from "@/types/option";
 import { Provider } from "@/types/provider";
@@ -176,4 +184,17 @@ describe("a call that ended early in a long session", () => {
     expect(shown(iso)).toBe(false);
     expect(rejoin(true, iso)).toBe(false);
   });
+});
+
+describe("safeMeetingUrl", () => {
+  it("keeps an https link", () => {
+    expect(safeMeetingUrl("https://meet.google.com/abc-defg-hij")).toEqual(Some("https://meet.google.com/abc-defg-hij"));
+  });
+
+  it.each(["javascript:alert(1)", "http://meet.google.com/abc-defg-hij", "data:text/html,<script>alert(1)</script>", "", "not a url"])(
+    "drops %j",
+    (raw) => {
+      expect(safeMeetingUrl(raw)).toEqual(None);
+    }
+  );
 });

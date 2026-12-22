@@ -2,8 +2,18 @@ import type { DateTime } from "ts-luxon";
 import { type CountdownState, type SessionTiming, sessionHasEnded } from "@/lib/coaching-session-countdown";
 import { providerName } from "@/lib/scheduling-copy";
 import { MeetingRecordingStatus, isRecordingTerminal } from "@/types/meeting-recording";
-import type { Option } from "@/types/option";
+import { None, Some, type Option } from "@/types/option";
 import type { Provider } from "@/types/provider";
+
+/** The stored meeting link, only when it is an https URL; anything else is never opened. */
+export function safeMeetingUrl(raw: string): Option<string> {
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" ? Some(url.toString()) : None;
+  } catch {
+    return None;
+  }
+}
 
 export enum JoinIntent {
   OpenOnly = "open-only",

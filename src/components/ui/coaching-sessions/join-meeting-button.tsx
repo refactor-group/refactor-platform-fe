@@ -11,7 +11,15 @@ import { useMeetingRecording } from "@/lib/api/meeting-recordings";
 import { useTranscription } from "@/lib/api/transcriptions";
 import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
-import { JoinIntent, isRecordingLive, isRejoin, joinIntent, joinLabel, joinShown } from "@/lib/join-meeting";
+import {
+  JoinIntent,
+  isRecordingLive,
+  isRejoin,
+  joinIntent,
+  joinLabel,
+  joinShown,
+  safeMeetingUrl,
+} from "@/lib/join-meeting";
 import type { CoachingSession } from "@/types/coaching-session";
 import { None, Some, type Option } from "@/types/option";
 import { TranscriptionStatus } from "@/types/transcription";
@@ -55,8 +63,9 @@ export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingBut
   if (!joinShown({ session: timing, state, now, cancelled, recordingLive: isRecordingLive(status) })) return null;
 
   const label = joinLabel(timing.provider ? Some(timing.provider) : None);
-  const meetingUrl = timing.meeting_url;
-  if (!meetingUrl) return <NoLinkJoinButton label={label} />;
+  const checked = timing.meeting_url ? safeMeetingUrl(timing.meeting_url) : None;
+  if (checked.none) return <NoLinkJoinButton label={label} />;
+  const meetingUrl = checked.val;
 
   const openMeeting = () => {
     window.open(meetingUrl, "_blank", "noopener,noreferrer");
