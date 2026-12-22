@@ -369,5 +369,56 @@ describe("SchedulingPreferencesSection", () => {
       expect(end()).toHaveValue("16:00");
     });
   });
-});
 
+  describe("reschedule notice", () => {
+    beforeEach(() => {
+      mockUpdate.mockResolvedValue(undefined);
+      mockAuthStore.mockReturnValue({ isACoach: true, canScheduleSessions: true, userId: "user-1" });
+    });
+
+    const notice = () => screen.getByRole("combobox", { name: "Notice needed" });
+    const pick = async (hours: string) => {
+      fireEvent.change(notice(), { target: { value: hours } });
+      await act(async () => {
+        vi.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS);
+      });
+    };
+
+    it("shows the saved notice, even one that isn't a usual choice", () => {
+      mockUserState = { ...mockUserState, user: createMockUser({ id: "user-1", reschedule_notice_hours: 36 }) };
+      render(<SchedulingPreferencesSection />);
+      expect(notice()).toHaveDisplayValue("36 hours");
+    });
+
+    it("is hidden from someone who schedules but coaches no one", () => {
+      mockAuthStore.mockReturnValue({ isACoach: false, canScheduleSessions: true, userId: "user-1" });
+      render(<SchedulingPreferencesSection />);
+      expect(screen.getByRole("combobox", { name: "Working hours start" })).toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Notice needed" })).not.toBeInTheDocument();
+    });
+
+    it("saves only the notice, with no success toast", async () => {
+      render(<SchedulingPreferencesSection />);
+      await pick("48");
+      expect(mockUpdate).toHaveBeenCalledExactlyOnceWith("user-1", { reschedule_notice_hours: 48 });
+      expect(mockToastSuccess).not.toHaveBeenCalled();
+    });
+
+    it("saves None as zero hours", async () => {
+      render(<SchedulingPreferencesSection />);
+      expect(screen.getByRole("option", { name: "None" })).toHaveValue("0");
+      await pick("0");
+      expect(mockUpdate).toHaveBeenCalledExactlyOnceWith("user-1", { reschedule_notice_hours: 0 });
+    });
+
+    it("shows the saved notice again when a save fails, blaming no other field", async () => {
+      mockUpdate.mockRejectedValue(
+        makeApiError(422, { status_code: 422, error: "validation_error", message: "out of range" })
+      );
+      render(<SchedulingPreferencesSection />);
+      await pick("48");
+      expect(mockToastError).toHaveBeenCalledWith("Couldn't save your preferences · Try again");
+      expect(notice()).toHaveDisplayValue("24 hours");
+    });
+  });
+});

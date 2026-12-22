@@ -1,5 +1,6 @@
 import type { DateTime } from "ts-luxon";
 import { otherParticipantOf, participantOf } from "@/lib/participants";
+import { noticeText } from "@/lib/reschedule-notice";
 import type { Availability } from "@/lib/schedule-draft";
 import { type BusySession, dayEnd, overlapping } from "@/lib/scheduling";
 import { calendarDaysUntil, overlapLine } from "@/lib/scheduling-copy";
@@ -62,7 +63,7 @@ export function moveRequestTooLateText({
   startsIn,
   noticeHours,
 }: Extract<MoveRequestAvailability, { kind: "tooLate" }>): string {
-  return `Available until ${countOf(noticeHours, "hour")} before the session starts. This session starts in ${startsIn}.`;
+  return `Available until ${noticeText(noticeHours)} before the session starts. This session starts in ${startsIn}.`;
 }
 
 // ─── Sending ─────────────────────────────────────────────────────────

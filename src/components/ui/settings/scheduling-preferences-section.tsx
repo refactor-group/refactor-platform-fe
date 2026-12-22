@@ -28,15 +28,13 @@ import {
   PERMISSION_DENIED_MESSAGE,
 } from "@/types/entity-api-error";
 import { type Option, None, Some } from "@/types/option";
-import type { User, UserPreferencesUpdate } from "@/types/user";
+import { RESCHEDULE_NOTICE_HOURS_FALLBACK, type User, type UserPreferencesUpdate } from "@/types/user";
+import { noticeChoices, noticeText } from "@/lib/reschedule-notice";
 import { clockLabel, formatClock, halfHourClocks, parseClock, workingHoursOf } from "@/lib/working-hours";
 
 const AUTOSAVE_DEBOUNCE_MS = 400;
 
-type Preferences = Pick<
-  User,
-  "default_coaching_session_duration_minutes" | "working_hours_start" | "working_hours_end"
->;
+type Preferences = Required<UserPreferencesUpdate>;
 
 function savedPreferences(user: User | undefined): Preferences {
   const hours = workingHoursOf(user ? Some(user) : None);
@@ -45,6 +43,7 @@ function savedPreferences(user: User | undefined): Preferences {
       user?.default_coaching_session_duration_minutes ?? FALLBACK_DURATION_MINUTES,
     working_hours_start: formatClock(hours.start),
     working_hours_end: formatClock(hours.end),
+    reschedule_notice_hours: user?.reschedule_notice_hours ?? RESCHEDULE_NOTICE_HOURS_FALLBACK,
   };
 }
 
@@ -54,7 +53,9 @@ function hoursChanged(a: Preferences, b: Preferences): boolean {
 
 function samePreferences(a: Preferences, b: Preferences): boolean {
   return (
-    a.default_coaching_session_duration_minutes === b.default_coaching_session_duration_minutes && !hoursChanged(a, b)
+    a.default_coaching_session_duration_minutes === b.default_coaching_session_duration_minutes &&
+    a.reschedule_notice_hours === b.reschedule_notice_hours &&
+    !hoursChanged(a, b)
   );
 }
 
@@ -64,7 +65,7 @@ function startsBeforeEnd(prefs: Preferences): boolean {
   return start.some && end.some && start.val < end.val;
 }
 
-// The duration if it changed, and both hours together if either did.
+// The duration and notice if they changed, and both hours together if either did.
 function changedPreferences(shown: Preferences, saved: Preferences): UserPreferencesUpdate {
   const duration = shown.default_coaching_session_duration_minutes;
   return {
@@ -73,6 +74,9 @@ function changedPreferences(shown: Preferences, saved: Preferences): UserPrefere
       : {}),
     ...(hoursChanged(shown, saved)
       ? { working_hours_start: shown.working_hours_start, working_hours_end: shown.working_hours_end }
+      : {}),
+    ...(shown.reschedule_notice_hours !== saved.reschedule_notice_hours
+      ? { reschedule_notice_hours: shown.reschedule_notice_hours }
       : {}),
   };
 }
@@ -94,26 +98,40 @@ function saveErrorMessage(error: unknown, sent: UserPreferencesUpdate): string {
     const duration = "default_coaching_session_duration_minutes" in sent;
     const hours = "working_hours_start" in sent;
     if (duration && hours) return "Your preferences didn't save · Check the duration and hours";
-    return hours
-      ? "Those hours didn't save · Start must be before end"
-      : "That length isn't allowed · Pick a different duration";
+    if (hours) return "Those hours didn't save · Start must be before end";
+    if (duration) return "That length isn't allowed · Pick a different duration";
   }
   return "Couldn't save your preferences · Try again";
 }
 
-const CLOCKS = halfHourClocks();
+interface SelectOption {
+  value: string;
+  label: string;
+}
+
+const CLOCKS: SelectOption[] = halfHourClocks().map((m) => ({ value: formatClock(m), label: clockLabel(m) }));
+
+function noticeOptions(savedHours: number): SelectOption[] {
+  return noticeChoices(savedHours).map((hours) => ({
+    value: String(hours),
+    label: hours === 0 ? "None" : noticeText(hours),
+  }));
+}
+
 // Labels differ in length, so a fixed width keeps the controls lined up.
 const CONTROL_WIDTH = "w-36 flex-none sm:w-72";
 
-interface ClockSelectProps {
+interface PreferenceSelectProps {
   id: string;
-  label: string;
+  /** Its accessible name, when the visible label is too short alone. */
+  label?: string;
+  options: SelectOption[];
   value: string;
   disabled: boolean;
   onChange: (value: string) => void;
 }
 
-const ClockSelect: FC<ClockSelectProps> = ({ id, label, value, disabled, onChange }) => (
+const PreferenceSelect: FC<PreferenceSelectProps> = ({ id, label, options, value, disabled, onChange }) => (
   <div className="relative">
     <select
       id={id}
@@ -123,9 +141,9 @@ const ClockSelect: FC<ClockSelectProps> = ({ id, label, value, disabled, onChang
       onChange={(e) => onChange(e.target.value)}
       className="flex h-10 w-full appearance-none rounded-input border border-input bg-background py-2 pl-3 pr-9 text-base ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50 md:text-sm"
     >
-      {CLOCKS.map((m) => (
-        <option key={m} value={formatClock(m)}>
-          {clockLabel(m)}
+      {options.map((option) => (
+        <option key={option.value} value={option.value}>
+          {option.label}
         </option>
       ))}
     </select>
@@ -137,7 +155,7 @@ const ClockSelect: FC<ClockSelectProps> = ({ id, label, value, disabled, onChang
 );
 
 export const SchedulingPreferencesSection: FC = () => {
-  const { canScheduleSessions, userId } = useAuthStore((state) => state);
+  const { canScheduleSessions, isACoach, userId } = useAuthStore((state) => state);
   const { user, isLoading, refresh } = useUser(userId);
   const { update, isLoading: isSaving } = useUserPreferencesMutation();
 
@@ -223,7 +241,8 @@ export const SchedulingPreferencesSection: FC = () => {
         <Field orientation="horizontal">
           <FieldLabel htmlFor="working-hours-start">Start</FieldLabel>
           <FieldContent className={CONTROL_WIDTH}>
-            <ClockSelect
+            <PreferenceSelect
+              options={CLOCKS}
               id="working-hours-start"
               label="Working hours start"
               value={shown.working_hours_start}
@@ -236,7 +255,8 @@ export const SchedulingPreferencesSection: FC = () => {
         <Field orientation="horizontal">
           <FieldLabel htmlFor="working-hours-end">End</FieldLabel>
           <FieldContent className={CONTROL_WIDTH}>
-            <ClockSelect
+            <PreferenceSelect
+              options={CLOCKS}
               id="working-hours-end"
               label="Working hours end"
               value={shown.working_hours_end}
@@ -248,6 +268,29 @@ export const SchedulingPreferencesSection: FC = () => {
 
         {!hoursValid && <FieldError>Start must be before end.</FieldError>}
       </FieldGroup>
+
+      {isACoach && (
+        <FieldGroup>
+          <FieldTitle className="text-base">Requests for a new time</FieldTitle>
+          <FieldDescription>
+            The people you coach can ask to move a session until this long
+            before it starts.
+          </FieldDescription>
+
+          <Field orientation="horizontal">
+            <FieldLabel htmlFor="reschedule-notice">Notice needed</FieldLabel>
+            <FieldContent className={CONTROL_WIDTH}>
+              <PreferenceSelect
+                id="reschedule-notice"
+                options={noticeOptions(saved.reschedule_notice_hours)}
+                value={String(shown.reschedule_notice_hours)}
+                disabled={isLoading}
+                onChange={(value) => edit({ reschedule_notice_hours: Number(value) })}
+              />
+            </FieldContent>
+          </Field>
+        </FieldGroup>
+      )}
     </FieldSet>
   );
 };

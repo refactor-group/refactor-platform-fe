@@ -31,6 +31,7 @@ export function createMockUser(overrides?: Partial<User>): User {
     default_coaching_session_duration_minutes: 60,
     working_hours_start: "08:00",
     working_hours_end: "17:30",
+    reschedule_notice_hours: 24,
     roles: [],
     invite_status: null,
     created_at: now.toISO() ?? '', // User expects string, handle null case
