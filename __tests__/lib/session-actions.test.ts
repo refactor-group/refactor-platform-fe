@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { DateTime } from "ts-luxon";
 import { Some } from "@/types/option";
-import { createMockEnrichedSession } from "../test-utils";
+import { COACHEE_VIEWER, createMockEnrichedSession, createMockRelationship, createMockSession } from "../test-utils";
 import {
   SessionAction,
   SessionActionGroup,
   SessionRemoval,
+  headerActionContext,
   sessionActionLabel,
   sessionActionsFor,
   sessionHeaderActionsFor,
@@ -196,5 +198,28 @@ describe("sessionHeaderActionsFor", () => {
       SessionActionGroup.Recording,
       SessionActionGroup.Destructive,
     ]);
+  });
+});
+
+describe("headerActionContext", () => {
+  const NOW = DateTime.fromISO("2026-08-18T18:00:00Z");
+  const header = { now: NOW, timezone: "America/Chicago", ...HEADER_ONLY };
+
+  it("lets the coach schedule an upcoming session", () => {
+    const session = createMockSession({ date: "2026-08-20T15:00:00" });
+    expect(headerActionContext({ session, relationship: createMockRelationship(), ...header })).toEqual(COACH_UPCOMING);
+  });
+
+  it("locks a session that ended on an earlier day", () => {
+    const session = createMockSession({ date: "2026-08-10T15:00:00" });
+    expect(headerActionContext({ session, relationship: createMockRelationship(), ...header })).toEqual(COACH_PAST);
+  });
+
+  it("closes scheduling when the other person left, and gives the coachee no scheduling", () => {
+    const session = createMockSession({ date: "2026-08-20T15:00:00" });
+    const blocked = createMockRelationship({ scheduling_blocked_by: "user-2" });
+    expect(headerActionContext({ session, relationship: blocked, ...header })).toEqual(COACH_COACHEE_NOT_MEMBER);
+    const coachee = createMockRelationship({ viewer: COACHEE_VIEWER });
+    expect(headerActionContext({ session, relationship: coachee, ...header })).toEqual(COACHEE_UPCOMING);
   });
 });

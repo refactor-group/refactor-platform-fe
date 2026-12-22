@@ -3,7 +3,7 @@ import { minutesUntil, relativeStartText, sessionStartIn } from "@/lib/session-w
 import { calculateSessionUrgency, getSessionParticipantInfo } from "@/lib/utils/session";
 import { nowLineProgress } from "@/lib/week-grid/week";
 import { PreparationKind, preparationOf } from "@/lib/session-readiness";
-import type { EnrichedCoachingSession } from "@/types/coaching-session";
+import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
 import { type Id, countOf } from "@/types/general";
 import { None, type Option } from "@/types/option";
 import { SessionUrgency } from "@/types/session-display";
@@ -83,7 +83,7 @@ export function cardView(session: EnrichedCoachingSession, context: CardContext)
 }
 
 /** Ended, and not started on today's date in the zone: only Open session and Remove remain. */
-export function sessionLocked(session: EnrichedCoachingSession, now: DateTime, timezone: string): boolean {
+export function sessionLocked(session: CoachingSession, now: DateTime, timezone: string): boolean {
   const ended = calculateSessionUrgency(session, now) === SessionUrgency.Past;
   return ended && !sessionStartIn(session.date, timezone).hasSame(now.setZone(timezone), "day");
 }

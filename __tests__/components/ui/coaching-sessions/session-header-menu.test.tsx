@@ -1,0 +1,255 @@
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
+import { act, render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { DateTime } from "ts-luxon";
+
+import { SessionHeaderMenu } from "@/components/ui/coaching-sessions/session-header-menu";
+import { CoachingSessionCancelledContext } from "@/lib/contexts/coaching-session-cancelled-context";
+import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
+import { EntityApiError } from "@/types/entity-api-error";
+import { MeetingRecordingStatus } from "@/types/meeting-recording";
+import { None, Some } from "@/types/option";
+import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
+import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
+import {
+  COACHEE_VIEWER,
+  createMockEnrichedSession,
+  createMockRelationship,
+  createMockSession,
+} from "../../../test-utils";
+
+const NOW = DateTime.fromISO("2026-08-18T18:00:00Z");
+
+vi.mock("@/lib/providers/auth-store-provider", () => ({
+  useAuthStore: (select: (s: unknown) => unknown) => select({ userId: "user-1", userSession: { id: "user-1" } }),
+}));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => "America/Chicago" }));
+vi.mock("@/lib/contexts/coaching-session-countdown-context", () => ({
+  useCoachingSessionCountdown: () => ({ state: { kind: "idle" }, now: NOW }),
+}));
+const refreshSession = vi.fn(() => Promise.resolve(undefined));
+vi.mock("@/lib/hooks/use-current-coaching-session", () => ({
+  useCurrentCoachingSession: () => ({ refresh: refreshSession }),
+}));
+const recordingState: { recording: { status: MeetingRecordingStatus } | null } = { recording: null };
+const stopRecording = vi.fn(() => Promise.resolve({}));
+vi.mock("@/lib/api/meeting-recordings", () => ({
+  useMeetingRecording: () => ({ recording: recordingState.recording, stopRecording }),
+}));
+const nearestState: { sessions: EnrichedCoachingSession[]; isLoading: boolean } = { sessions: [], isLoading: false };
+const refreshNearest = vi.fn();
+vi.mock("@/lib/api/coaching-sessions", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api/coaching-sessions")>();
+  return {
+    ...actual,
+    useNearestCoachingSessions: () => ({ ...nearestState, isError: undefined, refresh: refreshNearest }),
+    CoachingSessionApi: { ...actual.CoachingSessionApi, delete: vi.fn() },
+  };
+});
+const openSchedule = vi.fn();
+const openMoveSession = vi.fn();
+vi.mock("@/lib/providers/new-session-dialog-store-provider", () => ({
+  useNewSessionDialogStore: (select: (s: unknown) => unknown) =>
+    select({ openSchedule, openMoveSession, open: None }),
+}));
+const copyLink = vi.fn();
+vi.mock("@/lib/session-link", () => ({
+  copyCoachingSessionLinkWithToast: (...args: unknown[]) => copyLink(...args),
+}));
+const toastError = vi.fn();
+vi.mock("@/lib/toast", () => ({
+  toast: Object.assign(vi.fn(), { success: vi.fn(), error: (...args: unknown[]) => toastError(...args) }),
+}));
+
+const deleteSession = vi.mocked(CoachingSessionApi.delete);
+
+const UPCOMING_DATE = "2026-08-20T15:00:00";
+const PAST_DATE = "2026-08-10T15:00:00";
+const COACH = createMockRelationship();
+const COACHEE = createMockRelationship({ viewer: COACHEE_VIEWER });
+
+function sessionOn(date: string): CoachingSession {
+  return createMockSession({ id: "s-1", date, coaching_relationship_id: COACH.id });
+}
+
+function enrichedOf(session: CoachingSession): EnrichedCoachingSession {
+  return createMockEnrichedSession({ ...session });
+}
+
+const LATER = createMockEnrichedSession({ id: "s-2", date: "2026-08-27T15:00:00" });
+
+interface RenderOptions {
+  session?: CoachingSession;
+  relationship?: CoachingRelationshipWithUserNames;
+  cancelled?: boolean;
+  controlsRecording?: boolean;
+}
+
+function renderMenu({
+  session = sessionOn(UPCOMING_DATE),
+  relationship = COACH,
+  cancelled = false,
+  controlsRecording = true,
+}: RenderOptions = {}) {
+  return render(
+    <CoachingSessionCancelledContext.Provider value={cancelled}>
+      <SessionHeaderMenu loaded={Some({ session, relationship })} controlsRecording={controlsRecording} />
+    </CoachingSessionCancelledContext.Provider>
+  );
+}
+
+async function openMenu() {
+  const user = userEvent.setup();
+  await user.click(screen.getByRole("button", { name: "More for this session" }));
+  return user;
+}
+
+const itemNames = () => screen.getAllByRole("menuitem").map((item) => item.textContent);
+
+function conflict(): EntityApiError {
+  const axiosLike = Object.assign(new Error("Request failed"), {
+    isAxiosError: true,
+    response: { status: 409, statusText: "Conflict", data: { details: { reason: "sessions_have_content" } } },
+  });
+  return new EntityApiError("DELETE", "/coaching_sessions/s-1", axiosLike);
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW.toJSDate());
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  recordingState.recording = null;
+  nearestState.sessions = [enrichedOf(sessionOn(UPCOMING_DATE))];
+  nearestState.isLoading = false;
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+});
+
+describe("SessionHeaderMenu trigger", () => {
+  it("is disabled until the session and relationship load", () => {
+    render(<SessionHeaderMenu loaded={None} controlsRecording={false} />);
+    expect(screen.getByRole("button", { name: "More for this session" })).toBeDisabled();
+  });
+});
+
+describe("SessionHeaderMenu items", () => {
+  it("offers the coach Copy, Reschedule, Schedule next and Cancel on an upcoming session", async () => {
+    renderMenu();
+    await openMenu();
+    expect(itemNames()).toEqual([
+      "Copy session link",
+      "Reschedule…",
+      "Schedule next session…",
+      "Cancel session…",
+    ]);
+  });
+
+  it("offers the coachee only Copy", async () => {
+    renderMenu({ relationship: COACHEE, controlsRecording: false });
+    await openMenu();
+    expect(itemNames()).toEqual(["Copy session link"]);
+  });
+
+  it("offers Copy and Remove on a past, locked session", async () => {
+    const past = sessionOn(PAST_DATE);
+    nearestState.sessions = [enrichedOf(past), LATER];
+    renderMenu({ session: past });
+    await openMenu();
+    expect(itemNames()).toEqual(["Copy session link", "Remove session…"]);
+  });
+
+  it("offers only Copy once cancelled", async () => {
+    nearestState.sessions = [];
+    renderMenu({ cancelled: true });
+    await openMenu();
+    expect(itemNames()).toEqual(["Copy session link"]);
+  });
+
+  it("offers Stop recording after a divider while a recording can be stopped", async () => {
+    recordingState.recording = { status: MeetingRecordingStatus.Recording };
+    nearestState.sessions = [enrichedOf(sessionOn(UPCOMING_DATE)), LATER];
+    renderMenu();
+    await openMenu();
+    expect(itemNames()).toEqual(["Copy session link", "Reschedule…", "Stop recording…", "Cancel session…"]);
+    const stop = screen.getByRole("menuitem", { name: "Stop recording…" });
+    expect(stop.previousElementSibling).toHaveAttribute("role", "separator");
+  });
+
+  it("hides Schedule next while the nearest read loads", async () => {
+    nearestState.sessions = [];
+    nearestState.isLoading = true;
+    renderMenu();
+    await openMenu();
+    expect(screen.queryByRole("menuitem", { name: "Schedule next session…" })).not.toBeInTheDocument();
+  });
+
+  it("hides Schedule next when a later session is booked", async () => {
+    nearestState.sessions = [enrichedOf(sessionOn(UPCOMING_DATE)), LATER];
+    renderMenu();
+    await openMenu();
+    expect(screen.queryByRole("menuitem", { name: "Schedule next session…" })).not.toBeInTheDocument();
+  });
+});
+
+describe("SessionHeaderMenu actions", () => {
+  it("copies the session link", async () => {
+    renderMenu();
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Copy session link" }));
+    expect(copyLink).toHaveBeenCalledWith("s-1");
+  });
+
+  it("reschedules the list read's copy of the session", async () => {
+    renderMenu();
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Reschedule…" }));
+    expect(openMoveSession).toHaveBeenCalledWith(nearestState.sessions[0]);
+  });
+
+  it("schedules the next session with the other person picked", async () => {
+    renderMenu();
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Schedule next session…" }));
+    expect(openSchedule).toHaveBeenCalledWith(None, Some("user-2"));
+  });
+
+  it("stops the recording after confirming", async () => {
+    recordingState.recording = { status: MeetingRecordingStatus.InMeeting };
+    renderMenu();
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Stop recording…" }));
+    await user.click(screen.getByRole("button", { name: "Stop recording" }));
+    expect(stopRecording).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SessionHeaderMenu cancel", () => {
+  it("deletes on confirm, then refreshes the session", async () => {
+    deleteSession.mockResolvedValueOnce(sessionOn(UPCOMING_DATE));
+    renderMenu();
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Cancel session…" }));
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: "Cancel session" }));
+    });
+    expect(deleteSession).toHaveBeenCalledWith("s-1");
+    expect(refreshSession).toHaveBeenCalledTimes(1);
+    expect(deleteSession.mock.invocationCallOrder[0]).toBeLessThan(refreshSession.mock.invocationCallOrder[0]);
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
+  it("shows the shipped toast when the session has content", async () => {
+    deleteSession.mockRejectedValueOnce(conflict());
+    renderMenu();
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Cancel session…" }));
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: "Cancel session" }));
+    });
+    expect(toastError).toHaveBeenCalledWith("Couldn't cancel the session · It has notes, actions or agreements");
+    expect(refreshSession).not.toHaveBeenCalled();
+  });
+});

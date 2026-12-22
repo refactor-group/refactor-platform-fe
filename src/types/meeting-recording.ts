@@ -129,6 +129,11 @@ export function isRecordingTerminal(status: MeetingRecordingStatus): boolean {
   );
 }
 
+/** The bot is joining or in the call: a stop can still clear it. */
+export function isRecordingStoppable(status: MeetingRecordingStatus): boolean {
+  return !isRecordingTerminal(status) && status !== MeetingRecordingStatus.Processing;
+}
+
 const CALL_ENDED_REASONS: ReadonlySet<MeetingRecordingEndReason> = new Set([
   MeetingRecordingEndReason.EveryoneLeft,
   MeetingRecordingEndReason.HostEnded,
