@@ -132,7 +132,7 @@ From Case 4.1, with the page open, have both participants leave the call.
 **Pass:**
 - Once the bot leaves (3 minutes after the last person), the label reads `Ended` in the quiet gray, with no dot, and the time reads `Today, <start> to <end>`, ending at the minute the last person left, not counting the bot's wait.
 - The divider keeps its full warning fill.
-- 30 minutes after the call ended, the label still reads `Ended`, the time reads the scheduled range, and the divider is plain gray.
+- 30 minutes after the call ended, the label and the time stay as they were, and the divider turns plain gray.
 - `end_reason` is `everyone_left`.
 
 ### Case 6.2: everyone leaves early (`everyone_left`)
@@ -142,7 +142,7 @@ Seed a 60-minute session that starts now. With the page open, join with transcri
 **Pass:**
 - The label reads `Ended`, in the quiet gray, with no dot, and the time reads `Today, <start> to <the minute the call ended>`.
 - The divider keeps the fill it had when the call ended.
-- 30 minutes after the call ended, the label still reads `Ended` while the session's slot has time left, then the time reads the scheduled range once the scheduled end passes.
+- 30 minutes after the call ended, and after the scheduled end, the label and the time stay as they were.
 
 ### Case 6.3: the host ends the call for everyone (`host_ended`)
 
@@ -192,7 +192,7 @@ Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4
 
 | Case | Simulator command | Pass |
 | --- | --- | --- |
-| 7.1 | `end <url> everyone_left` | `Ended`, no dot, the time ending at `ended_at`; the scheduled range once the scheduled end has passed and 30 minutes have gone since `ended_at` |
+| 7.1 | `end <url> everyone_left` | `Ended`, no dot, the time ending at `ended_at`, still after 30 minutes and after the scheduled end |
 | 7.2 | `end <url> host_ended` | `Ended`, no dot |
 | 7.3 | `end <url> removed_by_host` | Countdown keeps running, with the dot |
 | 7.4 | `end <url> no_one_joined` | Countdown keeps running, with the dot |

@@ -140,11 +140,14 @@ describe("countdownStateAfterCall", () => {
     expect(afterCall("2026-12-03T16:12:00", "2026-12-03T16:41:59.999")).toMatchObject({
       kind: "endedOver",
     });
-    expect(afterCall("2026-12-03T16:12:00", "2026-12-03T16:42:00")).toEqual({ kind: "held" });
+    expect(afterCall("2026-12-03T16:12:00", "2026-12-03T16:42:00")).toEqual({ kind: "held", endedAt: at("2026-12-03T16:12:00") });
   });
 
   it("is held 30 minutes after an early end, though still inside the slot", () => {
-    expect(afterCall("2026-12-03T15:20:00", "2026-12-03T15:50:00")).toEqual({ kind: "held" });
+    expect(afterCall("2026-12-03T15:20:00", "2026-12-03T15:50:00")).toEqual({
+      kind: "held",
+      endedAt: at("2026-12-03T15:20:00"),
+    });
   });
 
   it("reads a call that ended exactly at the end as 1 min over", () => {
@@ -185,7 +188,7 @@ describe("header copy", () => {
   const SESSION = { date: "2026-08-18T19:30:00", duration_minutes: 45 };
   const NOON = at("2026-08-18T17:00:00");
   const IDLE: CountdownState = { kind: "idle" };
-  const HELD: CountdownState = { kind: "held" };
+  const HELD: CountdownState = { kind: "held", endedAt: at("2026-08-18T20:08:00") };
   const UPCOMING: CountdownState = { kind: "upcoming", minutes: 12 };
   const RUNNING: CountdownState = { kind: "running", minutesLeft: 27, elapsed: 0.4, minutesIn: 18 };
   const OVER: CountdownState = { kind: "over", minutes: 6 };
@@ -296,20 +299,22 @@ describe("header copy", () => {
       );
     });
 
-    it("reads the scheduled range for a session held today", () => {
-      expect(time(HELD, at("2026-08-18T21:00:00"))).toEqual(Some("Today, 2:30 to 3:15 PM"));
+    it("reads the call's range for a session held today", () => {
+      expect(time(HELD, at("2026-08-18T21:00:00"))).toEqual(Some("Today, 2:30 to 3:08 PM"));
     });
 
-    it("dates the scheduled range of a session held yesterday", () => {
-      expect(time(HELD, NOON, startingAt("2026-08-17T19:30:00"))).toEqual(Some("Aug 17, 2:30 to 3:15 PM"));
+    it("dates the call's range of a session held yesterday", () => {
+      const heldYesterday: CountdownState = { kind: "held", endedAt: at("2026-08-17T20:08:00") };
+      expect(time(heldYesterday, NOON, startingAt("2026-08-17T19:30:00"))).toEqual(Some("Aug 17, 2:30 to 3:08 PM"));
     });
 
     it("reads the scheduled range while idle after the end", () => {
       expect(time(IDLE, at("2026-08-18T21:00:00"))).toEqual(Some("Today, 2:30 to 3:15 PM"));
     });
 
-    it("names the day while held before the scheduled end", () => {
-      expect(time(HELD, NOON)).toEqual(Some("Today at 2:30 PM"));
+    it("reads the call's range while held before the scheduled end", () => {
+      const heldEarly: CountdownState = { kind: "held", endedAt: at("2026-08-18T19:40:00") };
+      expect(time(heldEarly, at("2026-08-18T20:10:00"))).toEqual(Some("Today, 2:30 to 2:40 PM"));
     });
 
     it("names the day for a cancelled session, whatever the state", () => {
@@ -367,24 +372,36 @@ describe("header copy", () => {
   });
 });
 
-describe("header copy for a call that ended early in a long session", () => {
-  // 2:00 to 4:00 PM in Chicago; the call ended at 2:20.
-  const LONG = { date: "2026-08-18T19:00:00", duration_minutes: 120 };
-  const stateAt = (iso: string) =>
-    countdownStateAfterCall(LONG, at("2026-08-18T18:55:00"), at("2026-08-18T19:20:00"), at(iso));
-  const label = (iso: string) => headerStateLabel({ session: LONG, state: stateAt(iso), now: at(iso), cancelled: false });
-  const time = (iso: string) =>
-    headerTimeText({ session: LONG, state: stateAt(iso), now: at(iso), zone: "America/Chicago", cancelled: false });
+describe("header copy for a call that ended early", () => {
+  // 2:00 to 3:00 PM in Chicago; the call ended at 2:20.
+  const SHORT = { date: "2026-08-18T19:00:00", duration_minutes: 60 };
+  const ENDED = Some({ text: "Ended", tone: HeaderTone.Ink2, live: false });
+  const stateAt = (iso: string, session = SHORT, callEndedAt = at("2026-08-18T19:20:00")) =>
+    countdownStateAfterCall(session, at("2026-08-18T18:55:00"), callEndedAt, at(iso));
+  const copyAt = (iso: string, session = SHORT, callEndedAt = at("2026-08-18T19:20:00")) => {
+    const state = stateAt(iso, session, callEndedAt);
+    const input = { session, state, now: at(iso), cancelled: false };
+    return { kind: state.kind, label: headerStateLabel(input), time: headerTimeText({ ...input, zone: "America/Chicago" }) };
+  };
 
-  it("says Ended at 2:51, before the scheduled end", () => {
-    expect(stateAt("2026-08-18T19:51:00")).toEqual({ kind: "held" });
-    expect(label("2026-08-18T19:51:00")).toEqual(Some({ text: "Ended", tone: HeaderTone.Ink2, live: false }));
-    expect(time("2026-08-18T19:51:00")).toEqual(Some("Today at 2:00 PM"));
+  it("reads the call's range at 2:25, while ended early", () => {
+    expect(copyAt("2026-08-18T19:25:00")).toEqual({ kind: "endedEarly", label: ENDED, time: Some("Today, 2:00 to 2:20 PM") });
   });
 
-  it.each(["2026-08-18T21:00:00", "2026-08-18T21:30:00"])("says Ended with the scheduled range from the end (%s)", (iso) => {
-    expect(label(iso)).toEqual(Some({ text: "Ended", tone: HeaderTone.Ink2, live: false }));
-    expect(time(iso)).toEqual(Some("Today, 2:00 to 4:00 PM"));
+  it.each(["2026-08-18T19:50:00", "2026-08-18T20:00:00", "2026-08-18T20:30:00"])(
+    "keeps the call's range once held (%s)",
+    (iso) => {
+      expect(copyAt(iso)).toEqual({ kind: "held", label: ENDED, time: Some("Today, 2:00 to 2:20 PM") });
+    }
+  );
+
+  it("dates the call's range of a session held on an earlier day", () => {
+    const yesterday = { date: "2026-08-17T19:00:00", duration_minutes: 60 };
+    expect(copyAt("2026-08-18T17:00:00", yesterday, at("2026-08-17T19:20:00"))).toEqual({
+      kind: "held",
+      label: ENDED,
+      time: Some("Aug 17, 2:00 to 2:20 PM"),
+    });
   });
 });
 
@@ -392,7 +409,7 @@ describe("header copy for a past session", () => {
   // 2:00 to 2:45 PM, Tuesday Aug 18 2026, in Chicago.
   const PAST = { date: "2026-08-18T19:00:00", duration_minutes: 45 };
   const IDLE: CountdownState = { kind: "idle" };
-  const HELD: CountdownState = { kind: "held" };
+  const HELD: CountdownState = { kind: "held", endedAt: at("2026-08-18T19:40:00") };
   const ENDED = Some({ text: "Ended", tone: HeaderTone.Ink2, live: false });
   const label = (state: CountdownState, iso: string, session = PAST) =>
     headerStateLabel({ session, state, now: at(iso), cancelled: false });
@@ -409,9 +426,9 @@ describe("header copy for a past session", () => {
     expect(time(IDLE, "2026-08-24T17:00:00")).toEqual(Some("Aug 18, 2:00 to 2:45 PM"));
   });
 
-  it("says Ended and reads the range once held after the end", () => {
+  it("says Ended and reads the call's range once held after the end", () => {
     expect(label(HELD, "2026-08-18T21:00:00")).toEqual(ENDED);
-    expect(time(HELD, "2026-08-18T21:00:00")).toEqual(Some("Today, 2:00 to 2:45 PM"));
+    expect(time(HELD, "2026-08-18T21:00:00")).toEqual(Some("Today, 2:00 to 2:40 PM"));
   });
 
   it("keeps both meridiems for a range crossing noon", () => {

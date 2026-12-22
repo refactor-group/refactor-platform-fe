@@ -13,7 +13,7 @@ export type CountdownState =
   // Frozen at the moment the call ended.
   | { kind: "endedEarly"; minutes: number; elapsed: number; endedAt: DateTime }
   | { kind: "endedOver"; minutes: number; endedAt: DateTime }
-  | { kind: "held" }
+  | { kind: "held"; endedAt: DateTime }
   | { kind: "idle" };
 
 export type SessionTiming = Pick<CoachingSession, "date" | "duration_minutes">;
@@ -73,7 +73,9 @@ export function countdownStateAfterCall(
   if (atCallEnd.kind !== "running" && atCallEnd.kind !== "over") {
     return countdownState(session, arrivedAt, now);
   }
-  if (now >= callEndedAt.plus({ minutes: HELD_AFTER_CALL_MINUTES })) return { kind: "held" };
+  if (now >= callEndedAt.plus({ minutes: HELD_AFTER_CALL_MINUTES })) {
+    return { kind: "held", endedAt: callEndedAt };
+  }
   return atCallEnd.kind === "running"
     ? { kind: "endedEarly", minutes: atCallEnd.minutesLeft, elapsed: atCallEnd.elapsed, endedAt: callEndedAt }
     : { kind: "endedOver", minutes: atCallEnd.minutes, endedAt: callEndedAt };
@@ -168,7 +170,6 @@ export function headerTimeText({ session, state, now, zone, cancelled }: HeaderT
   if (cancelled) return Some(dayAndTime(start.val, localNow));
   switch (state.kind) {
     case "idle":
-    case "held":
       return Some(
         sessionHasEnded(session, now)
           ? endedText(start.val, start.val.plus({ minutes: session.duration_minutes }), localNow)
@@ -181,6 +182,7 @@ export function headerTimeText({ session, state, now, zone, cancelled }: HeaderT
       return Some(`Until ${timeOfDay(start.val.plus({ minutes: session.duration_minutes }))}`);
     case "endedEarly":
     case "endedOver":
+    case "held":
       return Some(endedText(start.val, state.endedAt, localNow));
     default: {
       const unhandled: never = state;

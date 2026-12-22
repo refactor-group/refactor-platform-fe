@@ -11,7 +11,7 @@ const IDLE: CountdownState = { kind: "idle" };
 const ENDED_AT = DateTime.fromISO("2026-12-03T15:50:00Z");
 const ENDED_EARLY: CountdownState = { kind: "endedEarly", minutes: 10, elapsed: 0.8, endedAt: ENDED_AT };
 const ENDED_OVER: CountdownState = { kind: "endedOver", minutes: 12, endedAt: ENDED_AT };
-const HELD: CountdownState = { kind: "held" };
+const HELD: CountdownState = { kind: "held", endedAt: ENDED_AT };
 
 describe("CoachingSessionProgressLine", () => {
   const fillOf = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-countdown-fill]");

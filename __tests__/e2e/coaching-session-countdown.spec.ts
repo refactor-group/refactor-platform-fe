@@ -157,7 +157,7 @@ test.describe('Coaching session countdown', () => {
     await expect(fill(page)).toHaveCount(0)
   })
 
-  test('freezes the overtime when everyone leaves the call, then shows the scheduled range', async ({
+  test('freezes the overtime when everyone leaves the call, then keeps the call range', async ({
     page,
   }) => {
     await mockBackend(page)
@@ -177,7 +177,7 @@ test.describe('Coaching session countdown', () => {
 
     await page.clock.runFor(20 * 60_000)
     await expect(timer(page)).toHaveText('Ended')
-    await expect(timeText(page, RANGE_TEXT)).toBeVisible()
+    await expect(timeText(page, 'Today, 9:00 to 10:12 AM')).toBeVisible()
     await expect(fill(page)).toHaveCount(0)
   })
 
