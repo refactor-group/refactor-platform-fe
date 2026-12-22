@@ -510,6 +510,20 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
 - **State label**: `font-medium tabular-nums`, `role="timer"`. Accent (`text-brand`) before
   and while live; live adds a 6px `bg-brand animate-live-pulse` dot; over time is
   `text-warning-text`; Ended, Held and Cancelled are `text-ink-2`.
+- **Request line** (`session-header-move-request.tsx`): takes the state label's place while a
+  request for a new time is open. `text-item text-ink-2 tabular-nums`, then a 28px button:
+  `tertiary` Withdraw for whoever asked, `secondary` Review for whoever schedules, each with a
+  44px tap area below `modal`. It wraps, and its middle dot shows only from `lg`.
+- **Request a new time** (`move-request-dialog.tsx`): a `Single` [stepped modal](#stepped-modal)
+  with the current time in the rail, the month grid and the coach's unnamed busy times, a time
+  field, a note, and a footer that holds a hint until the request can be sent.
+- **Review** (`move-request-review-dialog.tsx`): a `Dialog`. Current and Requested are two
+  `rounded-xl border px-3.5 py-3` cards, side by side from `sm`; Requested is
+  `border-brand bg-brand-tint` with a `text-brand-strong` label. Under them, the calendar check
+  in `text-muted-foreground`, or `text-warning-text` with a triangle for an overlap; the note in
+  a `rounded-input border` box; then Move (`default`), Pick another time… (`secondary`) and
+  Decline (`tertiary`), full width below `sm`.
+- **Declined message**: a neutral [toast](#toasts) with no countdown, up until it's closed.
 - **Time and (i)**: the time text, then an `InfoButton` at Label size with a `w-72` popover,
   "Session time": the info, the zone note, and the `TimezoneChip` at Inline size while away.
 - **Join**: a `Button` pill, 40px, 44px below `md`. `default` (Accent) to join;
@@ -607,7 +621,8 @@ Containers, overlays and the stepped modal.
 - **Session card**: `rounded-xl p-[11px]`, upcoming `bg-card shadow-card`, past `bg-well`
   with `text-faint` meta. Under way it fills top-down with `brand-elapsed` and shows a 6px
   `bg-brand` now dot on its left edge. Filtered out `opacity-[.28]`; dragging
-  `opacity-[.35]` with a dashed `faint` outline.
+  `opacity-[.35]` with a dashed `faint` outline. While a request for a new time is open, its note
+  line starts with "Requested" in `font-medium text-brand`, until the session starts.
 
 ### Hero wash
 
