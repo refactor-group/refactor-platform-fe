@@ -55,6 +55,7 @@ export function MoveRequestReviewDialog({
   const { minutes, now } = requestedTime;
   const requested = requestedTime.requested.setZone(zone);
   const check = checkRequestedTime({ ...requestedTime, requested });
+  const passed = check.kind === "passed";
   return (
     <Dialog
       open={open}
@@ -67,6 +68,8 @@ export function MoveRequestReviewDialog({
         onOpenAutoFocus={focusContent}
         onCloseAutoFocus={onCloseAutoFocus}
         onInteractOutside={keepOpenForToasts}
+        // Radix warns about a missing description unless this is cleared explicitly.
+        {...(passed && { "aria-describedby": undefined })}
       >
         <DialogHeader className="min-w-0 px-4 sm:pl-0">
           <DialogTitle className="leading-snug [overflow-wrap:anywhere]">{reviewTitle(requesterFirstName)}</DialogTitle>
@@ -84,9 +87,9 @@ export function MoveRequestReviewDialog({
             {note.val}
           </blockquote>
         )}
-        <DialogDescription>{MOVE_REQUEST_CONSEQUENCE}</DialogDescription>
+        {!passed && <DialogDescription>{MOVE_REQUEST_CONSEQUENCE}</DialogDescription>}
         <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
-          {check.kind !== "passed" && (
+          {!passed && (
             <AnswerButton answer={MoveRequestAnswer.Move} sending={sending} onClick={onMove}>
               {moveToLabel(requested, now)}
             </AnswerButton>

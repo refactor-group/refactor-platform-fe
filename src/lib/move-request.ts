@@ -1,7 +1,7 @@
 import type { DateTime } from "ts-luxon";
 import { timeRange } from "@/lib/coaching-session-countdown";
-import { type Availability, clashFor } from "@/lib/schedule-draft";
-import type { BusySession, WorkingHours } from "@/lib/scheduling";
+import type { Availability } from "@/lib/schedule-draft";
+import { type BusySession, overlapping } from "@/lib/scheduling";
 import { calendarDaysUntil, overlapLine } from "@/lib/scheduling-copy";
 import { shortDate, timeOfDay, weekdayDate, weekdayTime } from "@/lib/session-window";
 import { formatWeekdayDate } from "@/lib/utils/date";
@@ -53,14 +53,9 @@ export function moveRequestTooLateText({
 
 // ─── The request dialog ──────────────────────────────────────────────
 
-/** "Thu, Aug 20 at 2:00 PM". */
-function dateAtTime(start: DateTime): string {
-  return `${weekdayDate(start)} at ${timeOfDay(start)}`;
-}
-
 /** "Now Thu, Aug 20 at 2:00 PM, 60 minutes". */
 export function currentTimeLine(start: DateTime, minutes: number): string {
-  return `Now ${dateAtTime(start)}, ${countOf(minutes, "minute")}`;
+  return `Now ${weekdayDate(start)} at ${timeOfDay(start)}, ${countOf(minutes, "minute")}`;
 }
 
 export function coachBusyHeading(coachFirstName: string, day: DateTime): string {
@@ -89,7 +84,9 @@ export function trimmedNote(note: string): Option<string> {
 
 /** "James asked to move this to Thu, Aug 20 at 3:00 PM"; `asker` is "You" for the requester. */
 export function askedToMoveLine(asker: string, requested: DateTime): string {
-  return `${asker} asked to move this to ${dateAtTime(requested)}`;
+  // Non-breaking, so a narrow line never leaves "PM" alone.
+  const time = timeOfDay(requested).replace(" ", "\u00a0");
+  return `${asker} asked to move this to ${weekdayDate(requested)} at ${time}`;
 }
 
 // ─── The Review dialog ───────────────────────────────────────────────
@@ -127,7 +124,6 @@ export interface RequestedTimeInput {
   /** The scheduler's own sessions. */
   busy: BusySession[];
   availability: Availability;
-  hours: WorkingHours;
 }
 
 export type RequestedTimeCheck =
@@ -138,7 +134,7 @@ export type RequestedTimeCheck =
   | { kind: "busy"; clash: BusySession };
 
 export function checkRequestedTime(input: RequestedTimeInput): RequestedTimeCheck {
-  const { sessionId, requested, minutes, now, busy, availability, hours } = input;
+  const { sessionId, requested, minutes, now, busy, availability } = input;
   if (requested <= now) return { kind: "passed" };
   switch (availability.kind) {
     case "loading":
@@ -147,8 +143,8 @@ export function checkRequestedTime(input: RequestedTimeInput): RequestedTimeChec
       return { kind: "failed" };
     case "loaded": {
       const others = busy.filter((session) => session.id !== sessionId);
-      const clash = clashFor({ start: requested, minutes }, others, hours);
-      return clash.some ? { kind: "busy", clash: clash.val.session } : { kind: "free" };
+      const [clash] = overlapping({ start: requested, minutes }, others);
+      return clash ? { kind: "busy", clash } : { kind: "free" };
     }
     default: {
       const _exhaustive: never = availability;

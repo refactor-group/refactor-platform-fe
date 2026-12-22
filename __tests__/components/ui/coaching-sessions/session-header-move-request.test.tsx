@@ -54,6 +54,11 @@ describe("SessionHeaderMoveRequest", () => {
     expect(screen.getByText(`You asked to move this to ${when}`)).toBeInTheDocument();
   });
 
+  it("keeps the time on one line", () => {
+    renderRequester();
+    expect(screen.getByText(/^You asked/).textContent).toContain("3:00\u00a0PM");
+  });
+
   it("holds Withdraw while it is being sent", () => {
     const onWithdraw = renderRequester({ withdrawing: true });
     const withdraw = screen.getByRole("button", { name: "Withdraw" });

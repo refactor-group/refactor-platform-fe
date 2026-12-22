@@ -24,7 +24,6 @@ function props(overrides: Partial<Props> = {}) {
     zone: "America/Chicago",
     busy: [],
     availability: { kind: "loaded" },
-    hours: { start: 9 * 60, end: 17 * 60 },
     note: None,
     sending: None,
     onMove: vi.fn(),
@@ -92,6 +91,26 @@ describe("MoveRequestReviewDialog", () => {
       busy: [busy("s-moving", "James Hodapp", "2026-08-19T14:00", "2026-08-19T15:00")],
     });
     expect(line()).toBe("Nothing else is booked at this time.");
+  });
+
+  it("names the first of several overlapping sessions", () => {
+    const earlier = busy("s-ehab", "Ehab Badawi", "2026-08-20T14:30", "2026-08-20T15:20");
+    renderDialog({ busy: [PRIYA, earlier] });
+    expect(line()).toBe("Overlaps with Ehab, 2:30–3:20 PM");
+  });
+
+  it("says what moving does, except once the time has passed", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const consequence = "Moves this session only and sends the new invite.";
+    const { rerender } = render(<MoveRequestReviewDialog {...props()} />);
+    expect(screen.getByText(consequence)).toBeInTheDocument();
+    rerender(<MoveRequestReviewDialog {...props({ requested: NOW })} />);
+    expect(screen.queryByText(consequence)).not.toBeInTheDocument();
+    expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-describedby");
+    rerender(<MoveRequestReviewDialog {...props({ open: false })} />);
+    rerender(<MoveRequestReviewDialog {...props({ requested: NOW })} />);
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it("shows the note as plain text", () => {
