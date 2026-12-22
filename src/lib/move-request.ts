@@ -49,9 +49,14 @@ export function moveRequestTooLateText({
 
 // ─── The request dialog ──────────────────────────────────────────────
 
+/** "Thu, Aug 20 at 2:00 PM". */
+function dateAtTime(start: DateTime): string {
+  return `${weekdayDate(start)} at ${timeOfDay(start)}`;
+}
+
 /** "Now Thu, Aug 20 at 2:00 PM, 60 minutes". */
 export function currentTimeLine(start: DateTime, minutes: number): string {
-  return `Now ${weekdayDate(start)} at ${timeOfDay(start)}, ${countOf(minutes, "minute")}`;
+  return `Now ${dateAtTime(start)}, ${countOf(minutes, "minute")}`;
 }
 
 export function coachBusyHeading(coachFirstName: string, day: DateTime): string {
@@ -74,4 +79,11 @@ export function moveRequestHint(picked: Option<DateTime>, current: DateTime, now
 export function trimmedNote(note: string): Option<string> {
   const text = note.trim();
   return text ? Some(text) : None;
+}
+
+// ─── While a request is open ─────────────────────────────────────────
+
+/** "James asked to move this to Thu, Aug 20 at 3:00 PM"; `asker` is "You" for the requester. */
+export function askedToMoveLine(asker: string, requested: DateTime): string {
+  return `${asker} asked to move this to ${dateAtTime(requested)}`;
 }
