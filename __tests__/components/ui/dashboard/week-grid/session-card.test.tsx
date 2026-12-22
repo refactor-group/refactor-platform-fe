@@ -6,7 +6,7 @@ import { type Option, None, Some } from "@/types/option";
 import { defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
 import { cardView, CardTense, markMoved, type CardContext } from "@/lib/week-grid/card";
 import { SessionAction } from "@/lib/session-actions";
-import { SessionCard } from "@/components/ui/dashboard/week-grid/session-card";
+import { SessionCard, SessionCardLayout } from "@/components/ui/dashboard/week-grid/session-card";
 import { type MoveRequest, MoveRequestStatus } from "@/types/move-request";
 import { createMockEnrichedSession, createMockMoveRequest, COACH_VIEWER, COACHEE_VIEWER } from "../../../../test-utils";
 
@@ -45,11 +45,11 @@ function view(utc: string, topicCount: number, context = COACH, series = false, 
   );
 }
 
-function renderCard(v = view("2026-08-19T15:00:00", 3)) {
+function renderCard(v = view("2026-08-19T15:00:00", 3), layout = SessionCardLayout.Grid) {
   const onAction = vi.fn();
   const onOpen = vi.fn();
   const onPrepare = vi.fn();
-  render(<SessionCard view={v} onAction={onAction} onOpen={onOpen} onPrepare={onPrepare} />);
+  render(<SessionCard view={v} layout={layout} onAction={onAction} onOpen={onOpen} onPrepare={onPrepare} />);
   return { onAction, onOpen, onPrepare, card: screen.getByTestId("session-card-s-1") };
 }
 
@@ -381,6 +381,13 @@ describe("a card whose session has a request for a new time", () => {
     expect(screen.getByText("New time requested")).toHaveClass("text-brand", "font-medium");
     expect(card).toHaveAccessibleName(/, 50 min, Alex Chen, new time requested$/);
     expect(card.querySelectorAll(".text-warning-text")).toHaveLength(topicCount === 0 ? 1 : 0);
+  });
+
+  it("shows only the icon on a phone's card, and still names it", () => {
+    const { card } = renderCard(requested(TOMORROW, 3), SessionCardLayout.Agenda);
+    expect(card).not.toHaveTextContent("New time requested");
+    expect(card.querySelector(".lucide-calendar-clock")).toBeInTheDocument();
+    expect(card).toHaveAccessibleName(/, new time requested$/);
   });
 
   it("says so to the person being coached too", () => {

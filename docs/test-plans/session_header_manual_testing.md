@@ -438,6 +438,7 @@ As E, ask to move R1 and R3. Open the dashboard as C and as E, on their week.
 
 **Pass:**
 - Both people's cards read `New time requested` in the accent color, with `3 topics` (R1) or `No topics yet` (R3) on the line below as before.
+- At 360px the cards show the calendar icon after the time instead of the words.
 - A screen reader hears `new time requested` at the end of each card's name.
 - As C, drag R1 to another free day: its card reads `Moved`, not `New time requested`, at any point.
 - As E, ask to move R1 again while C stays on the dashboard: C's card reads `New time requested` again.

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DateTime } from "ts-luxon";
 import { useDraggable } from "@dnd-kit/core";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, CalendarClock, Check } from "lucide-react";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PulsingDot, PulsingDotTone } from "@/components/ui/pulsing-dot";
@@ -172,6 +172,11 @@ export function SessionCard({
             )}
           >
             <span>{time}</span> <span className="whitespace-nowrap">· {length}</span>
+            {view.newTimeRequested && isAgenda && (
+              <span className="-my-1 ml-1 grid h-6 w-6 place-items-center rounded-full bg-brand-tint text-brand-strong">
+                <CalendarClock aria-hidden className="h-3.5 w-3.5" />
+              </span>
+            )}
           </span>
           <span
             className={cn(
@@ -182,7 +187,7 @@ export function SessionCard({
             {view.name}
           </span>
           <div className="flex flex-col gap-0.5">
-            {view.newTimeRequested && (
+            {view.newTimeRequested && !isAgenda && (
               <span className="text-tiny font-medium text-brand">New time requested</span>
             )}
             <CardNoteLine note={view.note} />

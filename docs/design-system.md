@@ -633,7 +633,8 @@ Containers, overlays and the stepped modal.
   with `text-faint` meta. Under way it fills top-down with `brand-elapsed` and shows a 6px
   `bg-brand` now dot on its left edge. Filtered out `opacity-[.28]`; dragging
   `opacity-[.35]` with a dashed `faint` outline. While a request for a new time is open, "New
-  time requested" sits above its note line in `text-tiny font-medium text-brand`, until the session starts.
+  time requested" sits above its note line in `text-tiny font-medium text-brand`, or on the phone's
+  agenda `CalendarClock` alone in a 24px `bg-brand-tint` circle after the time, until the session starts.
 
 ### Hero wash
 
