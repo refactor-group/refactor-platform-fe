@@ -297,7 +297,8 @@ export function ToastPill({
       className={cn(
         "pointer-events-auto flex w-full max-w-[min(100vw-32px,560px)] items-center gap-2.5 bg-inverse",
         "px-4 py-2.5 text-[13px] text-inverse-foreground shadow-toast cursor-pointer select-none sm:mx-auto sm:w-fit",
-        wrap ? "flex-wrap gap-y-1.5 rounded-3xl" : "rounded-full"
+        // It can stay for good, so it steps aside for a phone's sheets, which it would cover.
+        wrap ? "flex-wrap gap-y-1.5 rounded-3xl max-modal:[[data-scroll-locked]_&]:invisible" : "rounded-full"
       )}
       style={swipeStyle}
       onClick={handleClick}
