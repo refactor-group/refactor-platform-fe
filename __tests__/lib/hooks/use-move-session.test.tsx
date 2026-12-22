@@ -63,6 +63,15 @@ describe("useMoveSession", () => {
     expect(options.action.label).toBe("Undo");
   });
 
+  it("confirms the move without waiting for the refetch", async () => {
+    revalidate.mockReturnValueOnce(new Promise(() => {}));
+    const { result } = setup();
+    act(() => result.current.move({ session, name: "Ehab Bandar", to: TO }));
+    await flush();
+    expect(result.current.moved).toHaveLength(1);
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
   it("remembers the request the move closed", async () => {
     const { result } = setup();
     const asked = { ...session, move_request: Some(createMockMoveRequest()) };

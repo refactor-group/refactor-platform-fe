@@ -276,6 +276,15 @@ describe("useYourTasksDialog", () => {
     expect(h.markViewed).toHaveBeenCalledWith("ehab");
   });
 
+  it("moves on once the session is viewed, without waiting for the refetch", async () => {
+    h.refresh.mockReturnValueOnce(new Promise(() => {}));
+    const { model } = open();
+    confirm(model());
+    await flush();
+    advance(600);
+    expect(model().dialog.focusKey).toBe(STEP_A1);
+  });
+
   it("retries a topics step's Mark reviewed from the stage that failed", async () => {
     h.markViewed.mockRejectedValueOnce(new Error("boom"));
     const { model } = open();

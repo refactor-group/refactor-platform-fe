@@ -339,6 +339,25 @@ describe("answering", () => {
     expect(allToasts()).toHaveLength(1);
   });
 
+  it("opens a new request from its message while the last answer is still refetching", async () => {
+    await openReview(refuse(409, "move_request_not_pending"));
+    let land = () => {};
+    const landing = new Promise<void>((resolve) => (land = resolve));
+    server.use(
+      http.get(SESSION_URL, () => landing.then(() => HttpResponse.json({ data: session })), { once: true })
+    );
+    fireEvent.click(moveButton());
+    await closed();
+    liveUpdate({ move_request: { ...REQUEST, id: "mr-2", requested_start: "2026-08-20T21:00:00" } });
+    const message = () => h.toast.mock.calls.find(([text]) => String(text).includes("4:00"));
+    await waitFor(() => expect(message()).toBeDefined());
+    act(() => message()![1].action.onClick());
+    expect(dialog()).toBeInTheDocument();
+    land();
+    await waitFor(() => expect(button("Move to Thu 4:00 PM")).toBeEnabled());
+    expect(dialog()).toBeInTheDocument();
+  });
+
   it("keeps only its own message when the live update lands before the reply", async () => {
     let reply = () => {};
     await openReview(async () => {

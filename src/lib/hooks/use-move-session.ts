@@ -40,7 +40,7 @@ export function useMoveSession(): (input: MoveSessionInput) => void {
       };
       const write = (start: DateTime) =>
         ResultAsync.fromPromise(writeSessionMove(session.id, start, session.duration_minutes), (error) => error).map(
-          () => refreshCoachingSessions()
+          () => void refreshCoachingSessions()
         );
       // The original start in the target's zone, so Undo writes back the same instant.
       const undo = () =>

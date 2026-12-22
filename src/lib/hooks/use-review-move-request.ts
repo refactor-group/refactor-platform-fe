@@ -14,6 +14,7 @@ import { sessionStartIn } from "@/lib/session-window";
 import { toast } from "@/lib/toast";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import { type CoachingSession, withRelationship } from "@/types/coaching-session";
+import type { Id } from "@/types/general";
 import type { NameLookup } from "@/types/membership";
 import { type Option, None, Some } from "@/types/option";
 
@@ -47,6 +48,7 @@ export function useReviewMoveRequest(input: ReviewMoveRequestInput): ReviewMoveR
   const { session, relationship, zone } = input;
   const refresh = useRefreshCoachingSessions();
   const [reviewed, setReviewed] = useState<Option<HeaderRequest>>(None);
+  const [answered, setAnswered] = useState<Option<Id>>(None);
   const [interrupted, setInterrupted] = useState<Option<string>>(None);
   const close = () => setReviewed(None);
   const nameOf: NameLookup = (userId) => {
@@ -71,24 +73,29 @@ export function useReviewMoveRequest(input: ReviewMoveRequestInput): ReviewMoveR
   }, [interrupted]);
 
   const answer = ({ request, other }: HeaderRequest): Pick<OpenReview, "onMove" | "onDecline"> => ({
-    onMove: () =>
+    onMove: () => {
+      setAnswered(Some(request.id));
       send(
         MoveRequestAction.Accept,
         () => MoveRequestApi.accept(request.coaching_session_id, request.id),
         () => toast(movedMessage(participantName(other), sessionStartIn(request.requested_start, zone)))
-      ),
-    onDecline: (note) =>
+      );
+    },
+    onDecline: (note) => {
+      setAnswered(Some(request.id));
       send(
         MoveRequestAction.Decline,
         () => MoveRequestApi.decline(request.coaching_session_id, request.id, note),
         () => toast.success("Request declined")
-      ),
+      );
+    },
   });
 
   return {
-    // The mark outlasts an answer until its refetch lands.
-    review: (request) => {
-      if (sending.none) setReviewed(Some(request));
+    // The mark outlasts an answer until its refetch lands, by when a new request may be here.
+    review: (next) => {
+      const answering = sending.some && answered.some && answered.val === next.request.id;
+      if (!answering) setReviewed(Some(next));
     },
     open: reviewed.some
       ? Some({

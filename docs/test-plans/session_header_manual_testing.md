@@ -371,6 +371,7 @@ As E, open the dialog on R1. Pick B1's day, then B1's time, then each of B2's tw
 
 **Pass:**
 - B1's day has a dot, and lists the time C is busy with no name or title. At B1's time: `<C's first name> is busy then.` The request can still be sent.
+- R1 itself never counts: on its own day, a time that overlaps only R1 doesn't say `<C's first name> is busy then.`
 - Both of B2's days have a dot and list `11:30 PM–12:30 AM`.
 - The free day reads `Nothing booked for <C's first name> on <day>.`
 - The far day reads `<C's first name>'s busy times aren't known this far ahead.`, never that C is free.
