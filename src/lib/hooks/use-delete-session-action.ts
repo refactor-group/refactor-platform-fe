@@ -44,7 +44,7 @@ function removalVerb(removal: SessionRemoval): string {
   }
 }
 
-export function removalFailedMessage(removal: SessionRemoval, error: unknown): string {
+function removalFailedMessage(removal: SessionRemoval, error: unknown): string {
   const next = hasSessionContent(error) ? "It has notes, actions or agreements" : "Try again";
   return `Couldn't ${removalVerb(removal)} the session · ${next}`;
 }
