@@ -26,6 +26,7 @@ import {
 } from "@/lib/utils/transcript-indicator-status";
 import { useMeetingRecording } from "@/lib/api/meeting-recordings";
 import { useTranscription } from "@/lib/api/transcriptions";
+import { useDeclinedRequestToast } from "@/lib/hooks/use-declined-request-toast";
 import { useTranscriptionToasts } from "@/lib/hooks/use-transcription-toasts";
 import { useUiPreferencesStore } from "@/lib/providers/ui-preferences-state-store-provider";
 import { TranscriptionStatus } from "@/types/transcription";
@@ -206,6 +207,7 @@ export default function CoachingSessionsPage() {
     currentCoachingRelationship.id === loadedCoachingSession.val.coaching_relationship_id
       ? Some({ session: loadedCoachingSession.val, relationship: currentCoachingRelationship })
       : None;
+  useDeclinedRequestToast(header, isCancelled);
 
   const { controlsRecording, relationship_role } = useCurrentRelationshipRole();
   const afterSessionLock = currentCoachingSession
