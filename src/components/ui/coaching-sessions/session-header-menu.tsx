@@ -91,6 +91,12 @@ function LoadedSessionHeaderMenu({
   const openSchedule = useNewSessionDialogStore((s) => s.openSchedule);
   const openMoveSession = useNewSessionDialogStore((s) => s.openMoveSession);
   const [stopOpen, setStopOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  // Opened from a click or menu item, not a dialog trigger, so Radix has nothing to refocus.
+  const focusTrigger = (event: Event) => {
+    event.preventDefault();
+    triggerRef.current?.focus();
+  };
   useRefreshWhenScheduleDialogCloses(nearest.refresh);
 
   const deleteAction = useDeleteSessionAction({
@@ -153,7 +159,7 @@ function LoadedSessionHeaderMenu({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <MenuTrigger />
+          <MenuTrigger ref={triggerRef} />
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" sideOffset={8} className="w-[220px] p-1.5">
           {items.map((item, i) => (
@@ -171,8 +177,13 @@ function LoadedSessionHeaderMenu({
           ))}
         </DropdownMenuContent>
       </DropdownMenu>
-      <StopRecordingDialog open={stopOpen} onOpenChange={setStopOpen} onStop={stop} />
-      <DeleteSessionDialog {...deleteAction.dialog} />
+      <StopRecordingDialog
+        open={stopOpen}
+        onOpenChange={setStopOpen}
+        onCloseAutoFocus={focusTrigger}
+        onStop={stop}
+      />
+      <DeleteSessionDialog {...deleteAction.dialog} onCloseAutoFocus={focusTrigger} />
     </>
   );
 }

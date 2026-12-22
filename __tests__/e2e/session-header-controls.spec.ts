@@ -96,7 +96,7 @@ test.describe('Session header controls', () => {
     await setupAuthentication(page, context)
   })
 
-  test('the coach sees Copy, Reschedule and Cancel in the ⋯ menu', async ({ page }) => {
+  test('the coach sees Copy, Reschedule and Cancel in the ⋯ menu, and keeping returns focus to it', async ({ page }) => {
     await mockBackend(page)
     await openSession(page)
 
@@ -105,6 +105,10 @@ test.describe('Session header controls', () => {
     await expect(menu.getByRole('menuitem', { name: 'Copy session link' })).toBeVisible()
     await expect(menu.getByRole('menuitem', { name: 'Reschedule…' })).toBeVisible()
     await expect(menu.getByRole('menuitem', { name: 'Cancel session…' })).toBeVisible()
+
+    await menu.getByRole('menuitem', { name: 'Cancel session…' }).click()
+    await page.getByRole('alertdialog').getByRole('button', { name: 'Keep session' }).click()
+    await expect(moreButton(page)).toBeFocused()
   })
 
   test('Join opens the meeting and starts one recording', async ({ page }) => {

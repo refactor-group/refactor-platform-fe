@@ -15,15 +15,16 @@ import { buttonVariants } from "@/components/ui/button";
 interface ReplaceTranscriptionDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus: (event: Event) => void;
   /** Opens the meeting without starting a recording. */
   onJoinOnly: () => void;
   onReplace: () => void;
 }
 
-export function ReplaceTranscriptionDialog({ open, onOpenChange, onJoinOnly, onReplace }: ReplaceTranscriptionDialogProps) {
+export function ReplaceTranscriptionDialog({ open, onOpenChange, onCloseAutoFocus, onJoinOnly, onReplace }: ReplaceTranscriptionDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Replace existing transcription?</AlertDialogTitle>
           <AlertDialogDescription>

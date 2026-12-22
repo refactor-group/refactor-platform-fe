@@ -14,13 +14,14 @@ import {
 interface StopRecordingDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onCloseAutoFocus: (event: Event) => void;
   onStop: () => void;
 }
 
-export function StopRecordingDialog({ open, onOpenChange, onStop }: StopRecordingDialogProps) {
+export function StopRecordingDialog({ open, onOpenChange, onCloseAutoFocus, onStop }: StopRecordingDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <AlertDialogHeader>
           <AlertDialogTitle>Stop recording?</AlertDialogTitle>
           <AlertDialogDescription>

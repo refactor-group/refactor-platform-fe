@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, act } from "@testing-library/react";
+import { render, screen, act, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { DateTime } from "ts-luxon";
@@ -195,6 +195,20 @@ describe("JoinMeetingButton with an existing transcription", () => {
     expect(openSpy).toHaveBeenCalledTimes(1);
     expect(startRecording).toHaveBeenCalledTimes(1);
     expect(openSpy.mock.invocationCallOrder[0]).toBeLessThan(startRecording.mock.invocationCallOrder[0]);
+  });
+
+  it("returns focus to Join when the dialog is kept", async () => {
+    renderJoin();
+    await click(joinButton());
+    await click(screen.getByRole("button", { name: "Keep existing transcript" }));
+    await waitFor(() => expect(document.activeElement).toBe(joinButton()));
+  });
+
+  it("returns focus to the pill after joining without recording", async () => {
+    renderJoin();
+    await click(joinButton());
+    await click(screen.getByRole("button", { name: "Join without recording" }));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Rejoin" })));
   });
 
   it("starts straight away when the existing one failed", async () => {

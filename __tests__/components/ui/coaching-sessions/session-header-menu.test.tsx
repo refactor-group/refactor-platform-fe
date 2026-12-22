@@ -1,5 +1,5 @@
 import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
-import { act, render, screen } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { DateTime } from "ts-luxon";
 
@@ -251,5 +251,51 @@ describe("SessionHeaderMenu cancel", () => {
     });
     expect(toastError).toHaveBeenCalledWith("Couldn't cancel the session · It has notes, actions or agreements");
     expect(refreshSession).not.toHaveBeenCalled();
+  });
+});
+
+describe("SessionHeaderMenu focus", () => {
+  const expectTriggerFocused = () =>
+    waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "More for this session" })));
+
+  it("returns focus to ⋯ when the cancel dialog is kept", async () => {
+    renderMenu();
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Cancel session…" }));
+    await user.click(screen.getByRole("button", { name: "Keep session" }));
+    await expectTriggerFocused();
+  });
+
+  it("returns focus to ⋯ when the cancel dialog is dismissed with Escape", async () => {
+    renderMenu();
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Cancel session…" }));
+    await user.keyboard("{Escape}");
+    await expectTriggerFocused();
+  });
+
+  it("returns focus to ⋯ after a confirmed cancel", async () => {
+    deleteSession.mockResolvedValueOnce(sessionOn(UPCOMING_DATE));
+    renderMenu();
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Cancel session…" }));
+    await act(async () => {
+      await user.click(screen.getByRole("button", { name: "Cancel session" }));
+    });
+    await expectTriggerFocused();
+  });
+
+  it("returns focus to ⋯ when the stop dialog closes, kept or confirmed", async () => {
+    recordingState.recording = { status: MeetingRecordingStatus.Recording };
+    renderMenu();
+    let user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Stop recording…" }));
+    await user.click(screen.getByRole("button", { name: "Keep recording" }));
+    await expectTriggerFocused();
+
+    user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Stop recording…" }));
+    await user.click(screen.getByRole("button", { name: "Stop recording" }));
+    await expectTriggerFocused();
   });
 });

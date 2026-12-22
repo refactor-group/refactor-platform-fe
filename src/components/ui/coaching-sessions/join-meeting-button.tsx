@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Video } from "lucide-react";
 import { toast } from "@/lib/toast";
 
@@ -34,6 +34,12 @@ export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingBut
   const [joined, setJoined] = useState(false);
   const [startInFlight, setStartInFlight] = useState(false);
   const [confirmReplace, setConfirmReplace] = useState(false);
+  const joinRef = useRef<HTMLButtonElement>(null);
+  // Opened from a click or menu item, not a dialog trigger, so Radix has nothing to refocus.
+  const focusJoin = (event: Event) => {
+    event.preventDefault();
+    joinRef.current?.focus();
+  };
 
   if (session.none) {
     return (
@@ -97,13 +103,14 @@ export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingBut
 
   return (
     <>
-      <Button className={PILL} variant={rejoin ? "secondary" : "default"} onClick={handleClick}>
+      <Button ref={joinRef} className={PILL} variant={rejoin ? "secondary" : "default"} onClick={handleClick}>
         <Video />
         {rejoin ? "Rejoin" : label}
       </Button>
       <ReplaceTranscriptionDialog
         open={confirmReplace}
         onOpenChange={setConfirmReplace}
+        onCloseAutoFocus={focusJoin}
         onJoinOnly={openMeeting}
         onReplace={openAndRecord}
       />
