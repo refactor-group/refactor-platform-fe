@@ -191,8 +191,18 @@ export default function CoachingSessionsPage() {
   useSyncOrganizationFromSession(currentCoachingSession ? Some(currentCoachingSession) : None);
 
   // Get current coaching relationship state and data
-  const { currentCoachingRelationshipId, setCurrentCoachingRelationshipId, refresh } =
-    useCurrentCoachingRelationship();
+  const {
+    currentCoachingRelationshipId,
+    currentCoachingRelationship,
+    setCurrentCoachingRelationshipId,
+    refresh,
+  } = useCurrentCoachingRelationship();
+  // The relationship hook serves a default while its read is in flight.
+  const headerSession =
+    loadedCoachingSession.some &&
+    currentCoachingRelationship?.id === loadedCoachingSession.val.coaching_relationship_id
+      ? loadedCoachingSession
+      : None;
 
   const { controlsRecording, relationship_role } = useCurrentRelationshipRole();
   const afterSessionLock = currentCoachingSession
@@ -387,13 +397,7 @@ export default function CoachingSessionsPage() {
             <div className="flex flex-col items-start justify-between space-y-2 pt-5 pb-4 px-4 sm:flex-row sm:items-center sm:space-y-0 md:min-h-16">
               <CoachingSessionTitle />
               <div className="ml-auto flex items-center gap-3 sm:justify-end md:justify-start">
-                {!isCancelled && (
-                  <JoinMeetingButton
-                    sessionId={currentCoachingSessionId ?? null}
-                    meetingUrl={currentCoachingSession?.meeting_url}
-                    controlsRecording={controlsRecording}
-                  />
-                )}
+                <JoinMeetingButton session={headerSession} controlsRecording={controlsRecording} />
                 <TranscriptToggleButton
                   isOpen={layout.isTranscriptOpen}
                   onToggle={layout.toggleTranscript}
