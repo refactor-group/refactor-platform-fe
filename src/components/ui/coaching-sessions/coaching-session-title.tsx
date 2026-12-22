@@ -2,18 +2,11 @@
 
 import { useEffect, useState } from "react";
 import type { FC } from "react";
-import type { DateTime } from "ts-luxon";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
 import { useGoalsBySession } from "@/lib/api/goals";
 import { useCoachingSessionTopicList } from "@/lib/api/coaching-session-topics";
 import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
-import {
-  countdownLabel,
-  sessionDateText,
-  sessionWhenText,
-  type CountdownState,
-} from "@/lib/coaching-session-countdown";
 import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import {
   coachingSessionTitle,
@@ -21,77 +14,26 @@ import {
 } from "@/types/coaching-session-title";
 import { Some, None, type Option } from "@/types/option";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
-import { useTimezoneDisplay } from "@/lib/hooks/use-timezone-display";
-import { cn } from "@/components/lib/utils";
-import { getCoachName, getCoacheeName } from "@/lib/utils/relationship";
+import { otherParticipantOf } from "@/lib/participants";
+import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { toast as sonnerToast } from "@/lib/toast";
 import { useEditorCache } from "./editor-cache-context";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { EditableSessionTitle } from "./editable-session-title";
-import { CoachingSessionCountdown } from "./coaching-session-countdown";
-import { PresenceIndicator } from "@/components/ui/presence-indicator";
-import { TimezoneChip } from "@/components/ui/timezone/timezone-chip";
-import { TimezoneChipSize } from "@/lib/timezone-menu";
-import { UserPresence } from "@/types/presence";
-import type { CoachingSession } from "@/types/coaching-session";
-import { type Id, isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general";
+import { SessionHeaderMetaLine } from "./session-header-meta-line";
+import { isForbiddenError, PERMISSION_DENIED_MESSAGE } from "@/types/general";
 
-const MetaSeparator = () => (
-  <span aria-hidden="true" className="hidden text-muted-foreground/40 sm:inline">
-    ·
-  </span>
+// Holds the title and line's height until the session and relationship load.
+const SessionHeaderPlaceholder: FC = () => (
+  <div aria-hidden="true" data-session-header-placeholder>
+    <div className="min-h-[32.5px]" />
+    <div className="mt-2.5 min-h-14 md:min-h-7" />
+  </div>
 );
-
-// The zone chip's 44px tap target below modal.
-const CHIP_ROW_HEIGHT = "min-h-11 modal:min-h-0";
-
-// Phones put the timing on its own row; hold it so the line doesn't grow on load.
-const SessionTimingPlaceholder: FC<{ chipShown: boolean }> = ({ chipShown }) => (
-  <span
-    aria-hidden="true"
-    data-session-timing-placeholder
-    className={cn("basis-full sm:hidden", chipShown ? CHIP_ROW_HEIGHT : "min-h-5")}
-  />
-);
-
-const SessionTiming: FC<{
-  session: CoachingSession;
-  state: CountdownState;
-  now: DateTime;
-  timezone: string;
-  isCancelled: boolean;
-}> = ({ session, state, now, timezone, isCancelled }) => {
-  const when = isCancelled
-    ? sessionDateText(session, now, timezone)
-    : sessionWhenText(session, state, now, timezone);
-  if (when.none) return null;
-  // The time and chip wrap as one piece, so a narrow line breaks before "at", never between them.
-  const at = when.val.lastIndexOf(" at ");
-  return (
-    <>
-      <MetaSeparator />
-      <span className="basis-full tabular-nums sm:basis-auto">
-        {when.val.slice(0, at)}{" "}
-        <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
-          {when.val.slice(at + 1)}
-          <TimezoneChip size={TimezoneChipSize.Inline} />
-        </span>
-      </span>
-      {countdownLabel(state).some && (
-        <>
-          <MetaSeparator />
-          <span className="flex basis-full sm:basis-auto">
-            <CoachingSessionCountdown state={state} />
-          </span>
-        </>
-      )}
-    </>
-  );
-};
 
 const CoachingSessionTitle: FC = () => {
-  const timezone = useUserTimezone();
-  const chipShown = useTimezoneDisplay().awayZone.some;
+  const zone = useUserTimezone();
+  const userId = useAuthStore((s) => s.userId);
 
   const { currentCoachingSession, loadedCoachingSession, refresh } = useCurrentCoachingSession();
   const { currentCoachingRelationship } = useCurrentCoachingRelationship();
@@ -141,52 +83,34 @@ const CoachingSessionTitle: FC = () => {
     }
   };
 
-  // By account, not announced role: colleagues both announce "colleague".
-  const presenceOf = (userId: Id): Option<UserPresence> => {
-    const presence = presenceState?.users.get(userId);
-    return presence ? Some(presence) : None;
-  };
+  // The relationship hook serves a default (empty ids) while its read is in flight.
+  if (
+    loadedCoachingSession.none ||
+    !relationship ||
+    relationship.id !== loadedCoachingSession.val.coaching_relationship_id
+  ) {
+    return <SessionHeaderPlaceholder />;
+  }
 
-  if (!session || !relationship) return null;
-
-  const coachName = getCoachName(relationship);
-  const coacheeName = getCoacheeName(relationship);
+  const other = otherParticipantOf(relationship, userId);
 
   return (
-    <div>
+    <div className="min-w-0">
       <EditableSessionTitle
         title={effectiveTitle}
         fallbackTitle={fallback}
         onSave={handleSave}
         readOnly={isCancelled}
       />
-      <p
-        className={cn(
-          "mt-1.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-sm text-muted-foreground",
-          chipShown && CHIP_ROW_HEIGHT
-        )}
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <PresenceIndicator presence={presenceOf(relationship.coach_id)} />
-          {coachName}
-        </span>
-        <span className="text-muted-foreground/40">/</span>
-        <span className="inline-flex items-center gap-1.5">
-          <PresenceIndicator presence={presenceOf(relationship.coachee_id)} />
-          {coacheeName}
-        </span>
-        {loadedCoachingSession.some ? (
-          <SessionTiming
-            session={loadedCoachingSession.val}
-            state={state}
-            now={now}
-            timezone={timezone}
-            isCancelled={isCancelled}
-          />
-        ) : (
-          <SessionTimingPlaceholder chipShown={chipShown} />
-        )}
-      </p>
+      <SessionHeaderMetaLine
+        session={loadedCoachingSession.val}
+        other={other}
+        otherPresent={presenceState?.users.get(other.id)?.status === "connected"}
+        state={state}
+        now={now}
+        zone={zone}
+        cancelled={isCancelled}
+      />
     </div>
   );
 };

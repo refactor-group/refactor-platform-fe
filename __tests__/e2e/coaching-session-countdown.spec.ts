@@ -7,7 +7,7 @@ import {
   mockRelationship,
 } from './helpers'
 
-// The countdown under the session title and the progress fill on the divider.
+// The state and time under the session title and the progress fill on the divider.
 
 test.use({ timezoneId: 'America/Chicago', locale: 'en-US' })
 
@@ -29,7 +29,8 @@ const SESSION = {
   updated_at: '2026-01-01T12:00:00Z',
 }
 
-const DATE_TEXT = 'Dec 3 at 9:00 AM'
+const START_TEXT = 'Today at 9:00 AM'
+const UNTIL_TEXT = 'Until 10:00 AM'
 
 const json = (data: unknown) => ({
   status: 200,
@@ -89,8 +90,13 @@ async function openSessionAt(page: Page, time: string) {
   await page.goto(`/coaching-sessions/${SESSION_ID}`)
 }
 
-const metaLine = (page: Page): Locator =>
-  page.locator('p').filter({ hasText: DATE_TEXT })
+const timeText = (page: Page, text: string): Locator => page.getByText(text, { exact: true })
+
+async function expectSummary(page: Page, sentence: string) {
+  await page.getByRole('button', { name: 'About Session time' }).click()
+  await expect(page.getByRole('dialog').filter({ hasText: 'Times are shown in' })).toContainText(sentence)
+  await page.keyboard.press('Escape')
+}
 const timer = (page: Page): Locator => page.getByRole('timer')
 const fill = (page: Page): Locator => page.locator('[data-countdown-fill]')
 
@@ -110,7 +116,7 @@ test.describe('Coaching session countdown', () => {
     await openSessionAt(page, '2026-12-03T14:50:00Z')
 
     await expect(timer(page)).toHaveText('Starts in 10 min')
-    await expect(metaLine(page)).toContainText(`Today, ${DATE_TEXT}`)
+    await expect(timeText(page, START_TEXT)).toBeVisible()
     await expect(fill(page)).toHaveCount(0)
   })
 
@@ -120,64 +126,68 @@ test.describe('Coaching session countdown', () => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:59:30Z')
 
-    await expect(timer(page)).toHaveText('Under 1 min left')
+    await expect(timer(page)).toHaveText('Live · 59 min in')
+    await expect(timeText(page, UNTIL_TEXT)).toBeVisible()
     await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
     const width = await inlineWidth(fill(page))
     expect(width).toMatch(/^[\d.]+%$/)
     const percent = parseFloat(width)
     expect(percent).toBeGreaterThan(90)
     expect(percent).toBeLessThan(100)
-    await expect(metaLine(page)).not.toContainText('Scheduled for')
-    await expect(metaLine(page)).not.toContainText('Held')
 
     await page.clock.runFor(45_000)
-    await expect(timer(page)).toHaveText('1 min over')
+    await expect(timer(page)).toHaveText('Live · 1 min over')
     await expect(timer(page)).toHaveClass(/\btext-warning-text\b/)
     await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(1)
     await expect(fill(page)).toHaveClass(/\bbg-warning\b/)
     expect(await inlineWidth(fill(page))).toBe('100%')
-    await expect(metaLine(page)).not.toContainText('Held')
+    await expect(timeText(page, UNTIL_TEXT)).toBeVisible()
 
     await page.clock.runFor(2 * 60_000)
-    await expect(timer(page)).toHaveText('2 min over')
+    await expect(timer(page)).toHaveText('Live · 2 min over')
   })
 
-  test('shows only the held date to someone who comes back after the end', async ({ page }) => {
+  test('shows Ended and the start to someone who comes back after the end', async ({ page }) => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:59:30Z')
-    await expect(timer(page)).toHaveText('Under 1 min left')
+    await expect(timer(page)).toHaveText('Live · 59 min in')
     await page.clock.runFor(45_000)
-    await expect(timer(page)).toHaveText('1 min over')
+    await expect(timer(page)).toHaveText('Live · 1 min over')
 
     await page.reload()
 
-    await expect(metaLine(page)).toContainText(`Held ${DATE_TEXT}`)
-    await expect(timer(page)).toHaveCount(0)
+    await expect(timer(page)).toHaveText('Ended')
+    await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(0)
+    await expect(timeText(page, START_TEXT)).toBeVisible()
     await expect(fill(page)).toHaveCount(0)
   })
 
-  test('freezes the overtime when everyone leaves the call, then shows it held', async ({
+  test('freezes the overtime when everyone leaves the call, then summarizes it in the info', async ({
     page,
   }) => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:59:30Z')
     await page.clock.runFor(12 * 60_000 + 45_000)
-    await expect(timer(page)).toHaveText('12 min over')
+    await expect(timer(page)).toHaveText('Live · 12 min over')
 
     recording = recordingFor('processing', '2026-12-03T16:12:00Z', 'everyone_left')
     await refetchRecording(page)
-    await expect(timer(page)).toHaveText('Ended 12 min over')
+    await expect(timer(page)).toHaveText('Ended')
+    await expect(timeText(page, START_TEXT)).toBeVisible()
     await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(0)
     await expect(fill(page)).toHaveClass(/\bbg-warning\b/)
 
     await page.clock.runFor(10 * 60_000)
-    await expect(timer(page)).toHaveText('Ended 12 min over')
-    await expect(metaLine(page)).not.toContainText('Held')
+    await expect(timer(page)).toHaveText('Ended')
 
     await page.clock.runFor(20 * 60_000)
-    await expect(metaLine(page)).toContainText(`Held ${DATE_TEXT}`)
-    await expect(timer(page)).toHaveCount(0)
+    await expect(timer(page)).toHaveText('Ended')
+    await expect(timeText(page, START_TEXT)).toBeVisible()
     await expect(fill(page)).toHaveCount(0)
+    await expectSummary(
+      page,
+      'This session was held on Thursday, Dec 3, 9:00 to 10:00 AM. It was set for 60 minutes and ended 12 minutes over.'
+    )
   })
 
   test('freezes the countdown when the call ends early', async ({ page }) => {
@@ -185,8 +195,10 @@ test.describe('Coaching session countdown', () => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:30:00Z')
 
-    await expect(timer(page)).toHaveText('Ended 40 min early')
-    await expect(timer(page)).not.toHaveClass(/\btext-warning-text\b/)
+    await expect(timer(page)).toHaveText('Ended')
+    await expect(timer(page)).toHaveClass(/\btext-ink-2\b/)
+    await expect(timeText(page, START_TEXT)).toBeVisible()
+    await expectSummary(page, 'It was set for 60 minutes and ended 40 minutes early.')
     await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
     expect(parseFloat(await inlineWidth(fill(page)))).toBeCloseTo(100 / 3, 1)
   })
@@ -195,12 +207,12 @@ test.describe('Coaching session countdown', () => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:59:30Z')
     await page.clock.runFor(2 * 60_000 + 45_000)
-    await expect(timer(page)).toHaveText('2 min over')
+    await expect(timer(page)).toHaveText('Live · 2 min over')
 
     recording = recordingFor('processing', '2026-12-03T16:02:00Z', 'removed_by_host')
     await refetchRecording(page)
     await page.clock.runFor(60_000)
-    await expect(timer(page)).toHaveText('3 min over')
+    await expect(timer(page)).toHaveText('Live · 3 min over')
     await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(1)
   })
 
@@ -226,15 +238,15 @@ test.describe('Coaching session countdown', () => {
 
     release()
     await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
-    await expect(timer(page)).toHaveText('30 min left')
+    await expect(timer(page)).toHaveText('Live · 30 min in')
   })
 
-  test('lines the countdown up with the date', { tag: '@cross-browser' }, async ({ page }) => {
+  test('lines the state up with the time', { tag: '@cross-browser' }, async ({ page }) => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:30:00Z')
-    await expect(timer(page)).toHaveText('30 min left')
+    await expect(timer(page)).toHaveText('Live · 30 min in')
 
-    const date = metaLine(page).getByText(DATE_TEXT)
+    const date = timeText(page, UNTIL_TEXT)
     const textCenter = (el: Element) => {
       const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
       let node = walker.nextNode()
@@ -258,22 +270,22 @@ test.describe('Coaching session countdown on a phone', { tag: '@phone' }, () => 
     await setupAuthentication(page, context)
   })
 
-  test('puts the date and the countdown on their own lines', async ({ page }) => {
+  test('puts the time on its own line below the state', async ({ page }) => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:30:00Z')
 
     await expect(timer(page)).toBeVisible()
-    await expect(timer(page)).toHaveText('30 min left')
+    await expect(timer(page)).toHaveText('Live · 30 min in')
 
-    const dots = metaLine(page).getByText('·', { exact: true })
-    await expect(dots).toHaveCount(2)
-    for (const dot of await dots.all()) await expect(dot).toBeHidden()
+    const dots = page.getByText('·', { exact: true })
+    await expect(dots).toHaveCount(1)
+    await expect(dots).toBeHidden()
 
-    const date = metaLine(page).getByText(DATE_TEXT)
+    const date = timeText(page, UNTIL_TEXT)
     const dateBox = await date.boundingBox()
     const timerBox = await timer(page).boundingBox()
     expect(dateBox).not.toBeNull()
     expect(timerBox).not.toBeNull()
-    expect(timerBox!.y).toBeGreaterThan(dateBox!.y + dateBox!.height / 2)
+    expect(dateBox!.y).toBeGreaterThan(timerBox!.y + timerBox!.height / 2)
   })
 })

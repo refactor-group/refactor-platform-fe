@@ -1,6 +1,6 @@
 # Test Plan: Manually Testing the Session Countdown
 
-This plan checks the countdown on the coaching session page: the segment after the date in the line under the title, and the header divider that fills as the session runs.
+This plan checks the countdown on the coaching session page: the state label and time in the line under the title, and the header divider that fills as the session runs.
 
 Results go in the PR, not in this plan.
 
@@ -36,7 +36,8 @@ The countdown updates every 15 seconds, so allow up to 15 seconds after a minute
 Open S1's page as the coach about 20 minutes before it starts.
 
 **Pass:**
-- The line reads `Coach / Coachee · Today, <date> at <time> <zone chip>`, with no countdown segment: for example `Today, Aug 18 at 2:30 PM` followed by the **Chicago time** chip. No zone abbreviation. A session on another day reads `Scheduled for Aug 20 at 2:30 PM`; the year follows the date only when it isn't this year.
+- The line reads `<coachee pill> Today at <time> (i)`, with no state label and no `·`: for example `Today at 2:30 PM`. No zone abbreviation, and no zone chip on the line. A session tomorrow reads `Tomorrow at 2:30 PM`, a later one `Aug 20 at 2:30 PM`; the year follows the date only when it isn't this year.
+- The (i) opens **Session time**: the weekday, date, start to end and length, then "Times are shown in <city> time." on its own line. The zone chip sits under that only while you are away from your profile zone (Part 10).
 - The divider under the header is plain gray.
 
 ### Case 2.2: within 15 minutes
@@ -44,7 +45,7 @@ Open S1's page as the coach about 20 minutes before it starts.
 Keep the page open until S1 is 15 minutes or less away.
 
 **Pass:**
-- Without a reload, `· Starts in N min` appears after the zone chip. "Today," stays.
+- Without a reload, `Starts in N min` appears after the pill, in the accent color, then `·` and `Today at <time>`.
 - N counts down by one each minute, rounded up: at 4 minutes 30 seconds before, it reads "Starts in 5 min".
 - No live dot. The divider stays plain gray.
 
@@ -55,16 +56,15 @@ Keep the page open until S1 is 15 minutes or less away.
 Keep the page open as S1 starts.
 
 **Pass:**
-- Within 15 seconds of the start time, the segment becomes a pulsing dot and `10 min left`.
-- "Today," stays while the session started today; a session that started on an earlier day shows the date alone.
+- Within 15 seconds of the start time, the label becomes a pulsing dot and `Live · 1 min in`, and the time reads `Until <end time>`.
 - The divider starts filling in the accent color from the left.
 
 ### Case 3.2: counting down
 
 **Pass:**
-- The minutes drop by one each minute, rounded up.
-- The divider's fill tracks the share of the session gone: about halfway at `5 min left`.
-- In the last minute, the segment reads `Under 1 min left`.
+- The minutes since the start rise by one each minute, rounded down.
+- The divider's fill tracks the share of the session gone: about halfway at `Live · 5 min in`.
+- In the last minute, the label reads `Live · 9 min in`.
 - Numbers don't shift the line sideways as they change (tabular figures).
 
 ## 4. Overtime
@@ -74,10 +74,10 @@ Keep the page open as S1 starts.
 Keep S1's page open, without reloading, as the session's scheduled end passes.
 
 **Pass:**
-- Within 15 seconds of the end, the segment becomes `1 min over` in the warning color (the overdue orange). The pulsing dot stays.
+- Within 15 seconds of the end, the label becomes `Live · 1 min over` in the warning color (the overdue orange). The pulsing dot stays.
 - The divider fills the full width in the warning color.
-- The date reads as in Case 3.1; it doesn't say "Held".
-- The minutes count up: `2 min over`, `3 min over`.
+- The time still reads `Until <end time>`.
+- The minutes count up: `Live · 2 min over`, `Live · 3 min over`.
 
 ### Case 4.2: other tabs don't count as leaving
 
@@ -89,7 +89,7 @@ While in overtime, switch to another browser tab for two minutes, then come back
 
 Leave the page open 35 minutes past the end.
 
-**Pass:** it still shows `35 min over`.
+**Pass:** it still shows `Live · 35 min over`.
 
 ## 5. Leaving and coming back
 
@@ -97,13 +97,13 @@ Start each case from S1's page in overtime (Case 4.1).
 
 ### Case 5.1: reload
 
-**Pass:** after the reload, the line reads `Held <date> at <time>` with no segment, and the divider is plain gray.
+**Pass:** after the reload, the label reads `Ended` in the quiet gray, with no dot, then `·` and the start (`Today at <start>`), and the divider is plain gray. The (i) reads "This session was held on <weekday>, <date>, <start> to <end>. It was set for 10 minutes.", with nothing about how it ended.
 
 ### Case 5.2: going elsewhere in the app
 
 Go to the dashboard, then back to S1's page.
 
-**Pass:** `Held <date> at <time>`, no segment, plain gray divider.
+**Pass:** `Ended`, `Today at <start>`, plain gray divider.
 
 ### Case 5.3: switching sessions
 
@@ -111,13 +111,13 @@ Open S2 from the Join session menu, then come back to S1 the same way.
 
 **Pass:**
 - S2 shows its own state (Case 2.1 or 2.2), never S1's overtime.
-- Back on S1: `Held`, no segment.
+- Back on S1: `Ended`, `Today at <start>`.
 
 ### Case 5.4: arriving after the end
 
 Close S1's page. Open it fresh after its end.
 
-**Pass:** `Held`, no segment, plain gray divider.
+**Pass:** `Ended`, `Today at <start>`, plain gray divider.
 
 ## 6. When the call ends (real call)
 
@@ -130,10 +130,9 @@ To see why the bot left, open DevTools › Network and read `end_reason` in the 
 From Case 4.1, with the page open, have both participants leave the call.
 
 **Pass:**
-- Once the bot leaves (3 minutes after the last person), the segment reads `Ended N min over`, frozen at the minute the last person left, not counting the bot's wait. The pulsing dot goes away; the warning color stays.
+- Once the bot leaves (3 minutes after the last person), the label reads `Ended` in the quiet gray, with no dot, and the time reads `Today at <start>`. The (i) reads "This session was held on <weekday>, <date>, <start> to <end>. It was set for 10 minutes and ended N minutes over.", where N counts to the minute the last person left, not the bot's wait.
 - The divider keeps its full warning fill.
-- The number stops counting. The date still has no prefix.
-- 30 minutes after the call ended, the line reads `Held <date> at <time>`, with no segment and a plain gray divider.
+- 30 minutes after the call ended, the label and the time stay as they were, and the divider turns plain gray.
 - `end_reason` is `everyone_left`.
 
 ### Case 6.2: everyone leaves early (`everyone_left`)
@@ -141,15 +140,15 @@ From Case 4.1, with the page open, have both participants leave the call.
 Seed a 60-minute session that starts now. With the page open, join with transcription, then have both participants leave the call about 10 minutes in.
 
 **Pass:**
-- The segment reads `Ended N min early`, in the regular text color, with no dot.
+- The label reads `Ended`, in the quiet gray, with no dot, and the time reads `Today at <start>`. The (i) reads "This session was held on … It was set for 60 minutes and ended N minutes early."
 - The divider keeps the fill it had when the call ended.
-- 30 minutes after the call ended, `Held <date> at <time>`, though the session's slot still has about 20 minutes left.
+- 30 minutes after the call ended, and after the scheduled end, the label and the time stay as they were.
 
 ### Case 6.3: the host ends the call for everyone (`host_ended`)
 
 Reseed S1 and wait until it runs. Join with transcription, then the host chooses End call for everyone.
 
-**Pass:** within seconds, `Ended N min early` with no dot, frozen at the minute the call ended. `end_reason` is `host_ended`.
+**Pass:** within seconds, `Ended` with no dot, and the (i) says how many minutes early it ended. `end_reason` is `host_ended`.
 
 ### Case 6.4: stopping the recording isn't ending the call (`stopped`)
 
@@ -185,7 +184,7 @@ Seed a 60-minute session that starts now. Start transcription from the Join menu
 
 Reseed S1 and wait until it runs. Join with transcription. Both participants leave for longer than the bot's wait (3 minutes), then rejoin without starting transcription again.
 
-**Pass:** the countdown freezes at `Ended N min early` when the bot leaves and stays frozen after the rejoin. Nothing can see a call resume without a bot. Starting transcription again makes a new recording, and the countdown runs again.
+**Pass:** the label freezes at `Ended` when the bot leaves and stays frozen after the rejoin. Nothing can see a call resume without a bot. Starting transcription again makes a new recording, and the countdown runs again.
 
 ## 7. Every end reason (simulated)
 
@@ -193,8 +192,8 @@ Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4
 
 | Case | Simulator command | Pass |
 | --- | --- | --- |
-| 7.1 | `end <url> everyone_left` | `Ended N min early`, no dot; `Held <date> at <time>` 30 minutes after the time shown in `ended_at` |
-| 7.2 | `end <url> host_ended` | `Ended N min early`, no dot |
+| 7.1 | `end <url> everyone_left` | `Ended`, no dot; the (i) says how many minutes early it ended, counted to `ended_at`, still after 30 minutes and after the scheduled end |
+| 7.2 | `end <url> host_ended` | `Ended`, no dot |
 | 7.3 | `end <url> removed_by_host` | Countdown keeps running, with the dot |
 | 7.4 | `end <url> no_one_joined` | Countdown keeps running, with the dot |
 | 7.5 | `end <url> inactivity` | Countdown keeps running, with the dot |
@@ -208,9 +207,9 @@ Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4
 
 ### Case 7.9: overtime with each freezing reason
 
-Seed a 10-minute session that starts now and keep its page open past the end, as in Case 4.1. Four or more minutes past the end, run 7.1's steps; the backend dates `everyone_left` back by the bot's 3-minute wait, so an earlier run reads `early`. Then repeat with a fresh session for 7.2, which isn't dated back.
+Seed a 10-minute session that starts now and keep its page open past the end, as in Case 4.1. Four or more minutes past the end, run 7.1's steps; the backend dates `everyone_left` back by the bot's 3-minute wait, so an earlier run has no "over" in the (i). Then repeat with a fresh session for 7.2, which isn't dated back.
 
-**Pass:** `Ended N min over` in the warning color, with no dot, and a full warning-colored divider. For `everyone_left`, N counts to when the last person left: the bot's wait isn't counted.
+**Pass:** `Ended` with no dot, the (i) reads "… It was set for 10 minutes and ended N minutes over.", and the divider is full and warning-colored. For `everyone_left`, the time is when the last person left: the bot's wait isn't counted.
 
 ## 8. Two participants
 
@@ -220,7 +219,7 @@ Reseed S1. The coach opens it before the start; the coachee doesn't open it yet.
 
 The coachee opens S1 while it runs.
 
-**Pass:** both see the same minutes left (allowing 15 seconds) and the same divider fill.
+**Pass:** both see the same `Live · N min in` (allowing 15 seconds) and the same divider fill. Each sees the other's pill with the green presence dot.
 
 ### Case 8.2: overtime is per viewer
 
@@ -228,20 +227,20 @@ Both stay on the page past the end. Then the coachee reloads.
 
 **Pass:**
 - Both see overtime until the reload.
-- After the reload, the coachee sees `Held`; the coach still sees overtime.
+- After the reload, the coachee sees `Ended` and `Today at <start>`; the coach still sees overtime.
 
 ## 9. Canceled session
 
 Open S3's page.
 
-**Pass:** the date and time alone, with no "Today", "Scheduled for" or "Held"; no countdown segment and a plain gray divider, whatever the time.
+**Pass:** the label reads `Cancelled` in the quiet gray, then the day and time (`Today at <time>`, `Tomorrow at <time>` or the date), with no dot and a plain gray divider, whatever the time.
 
 ## 10. Time zone
 
 With the profile zone differing from the machine's (Prerequisite 5), run Case 3.1 again.
 
 **Pass:**
-- The date and time show the profile zone, and the chip after them names it.
+- The times show the profile zone. The (i)'s **Session time** names it, and under its text the zone chip names it too; the chip switches the times to the machine's zone and back.
 - The countdown starts at the session's real start, not shifted by the zone difference.
 
 ## 11. Phone and Dark
@@ -251,8 +250,8 @@ With the profile zone differing from the machine's (Prerequisite 5), run Case 3.
 At 360×740, run Cases 2.2, 3.2 and 4.1.
 
 **Pass:**
-- The countdown sits on its own line under the date, the zone chip stays on the date's line, with no `·` before it and none left at the end of the date's line.
-- The date isn't cut off, and the divider fills as on desktop.
+- The line takes two rows: the pill and the label, then the time and the (i). No `·`.
+- Nothing is cut off, and the divider fills as on desktop.
 - No horizontal scroll.
 
 ### Case 11.2: Dark
@@ -266,5 +265,6 @@ Run Cases 3.2 and 4.1 in Dark.
 With VoiceOver (macOS) on, move to the countdown while S1 runs.
 
 **Pass:**
-- It reads the countdown text, for example "7 min left". The dot isn't read.
+- It reads the label, for example "Live · 7 min in". The dot isn't read.
+- The pill reads the other person's name, then "here now" while they have the page open.
 - Minute changes aren't announced on their own while focus is elsewhere.

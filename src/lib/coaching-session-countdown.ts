@@ -13,7 +13,7 @@ export type CountdownState =
   // Frozen at the moment the call ended.
   | { kind: "endedEarly"; minutes: number; elapsed: number; endedAt: DateTime }
   | { kind: "endedOver"; minutes: number; endedAt: DateTime }
-  | { kind: "held" }
+  | { kind: "held"; endedAt: DateTime }
   | { kind: "idle" };
 
 export type SessionTiming = Pick<CoachingSession, "date" | "duration_minutes">;
@@ -73,57 +73,12 @@ export function countdownStateAfterCall(
   if (atCallEnd.kind !== "running" && atCallEnd.kind !== "over") {
     return countdownState(session, arrivedAt, now);
   }
-  if (now >= callEndedAt.plus({ minutes: HELD_AFTER_CALL_MINUTES })) return { kind: "held" };
+  if (now >= callEndedAt.plus({ minutes: HELD_AFTER_CALL_MINUTES })) {
+    return { kind: "held", endedAt: callEndedAt };
+  }
   return atCallEnd.kind === "running"
     ? { kind: "endedEarly", minutes: atCallEnd.minutesLeft, elapsed: atCallEnd.elapsed, endedAt: callEndedAt }
     : { kind: "endedOver", minutes: atCallEnd.minutes, endedAt: callEndedAt };
-}
-
-export function countdownLabel(state: CountdownState): Option<string> {
-  switch (state.kind) {
-    case "upcoming":
-      return Some(`Starts in ${state.minutes} min`);
-    case "running":
-      return Some(state.minutesLeft <= 1 ? "Under 1 min left" : `${state.minutesLeft} min left`);
-    case "over":
-      return Some(`${state.minutes} min over`);
-    case "endedEarly":
-      return Some(`Ended ${state.minutes} min early`);
-    case "endedOver":
-      return Some(`Ended ${state.minutes} min over`);
-    case "held":
-    case "idle":
-      return None;
-    default: {
-      const unhandled: never = state;
-      throw new Error(`Unhandled countdown state: ${JSON.stringify(unhandled)}`);
-    }
-  }
-}
-
-enum SessionPhase {
-  Upcoming = "upcoming",
-  Underway = "underway",
-  Held = "held",
-}
-
-function startOnlyPhase(start: DateTime, now: DateTime): SessionPhase {
-  return now >= start ? SessionPhase.Held : SessionPhase.Upcoming;
-}
-
-function sessionPhase(
-  session: SessionTiming,
-  state: CountdownState,
-  start: DateTime,
-  now: DateTime
-): SessionPhase {
-  const showsCountdown = ["running", "over", "endedEarly", "endedOver"].includes(state.kind);
-  if (showsCountdown) return SessionPhase.Underway;
-  if (state.kind === "held") return SessionPhase.Held;
-  const sessionSpan = sessionWindow(session);
-  if (sessionSpan.none) return startOnlyPhase(start, now);
-  if (now < sessionSpan.val.start) return SessionPhase.Upcoming;
-  return now < sessionSpan.val.end ? SessionPhase.Underway : SessionPhase.Held;
 }
 
 function startIn(session: SessionTiming, zone: string): Option<DateTime> {
@@ -133,42 +88,6 @@ function startIn(session: SessionTiming, zone: string): Option<DateTime> {
 
 function dateAndTime(start: DateTime, now: DateTime): string {
   return `${shortDateWithYear(start, now)} at ${timeOfDay(start)}`;
-}
-
-/** The session's date and time, as read in `zone`, with no prefix and no zone name; None without a usable date. */
-export function sessionDateText(session: SessionTiming, now: DateTime, zone: string): Option<string> {
-  const start = startIn(session, zone);
-  return start.some ? Some(dateAndTime(start.val, now.setZone(zone))) : None;
-}
-
-function whenText(session: SessionTiming, state: CountdownState, start: DateTime, now: DateTime): string {
-  const localNow = now.setZone(start.zone);
-  const when = dateAndTime(start, localNow);
-  const today = start.hasSame(localNow, "day");
-  const phase = sessionPhase(session, state, start, now);
-  switch (phase) {
-    case SessionPhase.Upcoming:
-      return today ? `Today, ${when}` : `Scheduled for ${when}`;
-    case SessionPhase.Underway:
-      return today ? `Today, ${when}` : when;
-    case SessionPhase.Held:
-      return `Held ${when}`;
-    default: {
-      const unhandled: never = phase;
-      throw new Error(`Unhandled session phase: ${unhandled}`);
-    }
-  }
-}
-
-/** The session page's date and time, as read in `zone`, without any zone name; None without a usable date. */
-export function sessionWhenText(
-  session: SessionTiming,
-  state: CountdownState,
-  now: DateTime,
-  zone: string
-): Option<string> {
-  const start = startIn(session, zone);
-  return start.some ? Some(whenText(session, state, start.val, now)) : None;
 }
 
 export enum HeaderTone {
@@ -203,7 +122,7 @@ export function headerStateLabel({ session, state, now, cancelled }: HeaderState
   if (cancelled) return quietLabel("Cancelled");
   switch (state.kind) {
     case "idle":
-      return sessionHasEnded(session, now) ? quietLabel("Held") : None;
+      return sessionHasEnded(session, now) ? quietLabel("Ended") : None;
     case "upcoming":
       return Some({ text: `Starts in ${state.minutes} min`, tone: HeaderTone.Accent, live: false });
     case "running":
@@ -212,9 +131,8 @@ export function headerStateLabel({ session, state, now, cancelled }: HeaderState
       return Some({ text: `Live · ${state.minutes} min over`, tone: HeaderTone.Warning, live: true });
     case "endedEarly":
     case "endedOver":
-      return quietLabel("Ended");
     case "held":
-      return quietLabel(sessionHasEnded(session, now) ? "Held" : "Ended");
+      return quietLabel("Ended");
     default: {
       const unhandled: never = state;
       throw new Error(`Unhandled countdown state: ${JSON.stringify(unhandled)}`);
@@ -235,11 +153,6 @@ function dayAndTime(start: DateTime, now: DateTime): string {
   return dateAndTime(start, now);
 }
 
-function endedText(start: DateTime, endedAt: DateTime, now: DateTime): string {
-  const day = calendarDaysUntil(start, now) === 0 ? "Today" : shortDateWithYear(start, now);
-  return `${day}, ${timeRange(start, endedAt.setZone(start.zone))}`;
-}
-
 export interface HeaderTimeInput extends HeaderStateInput {
   zone: string;
 }
@@ -251,16 +164,34 @@ export function headerTimeText({ session, state, now, zone, cancelled }: HeaderT
   const localNow = now.setZone(zone);
   if (cancelled) return Some(dayAndTime(start.val, localNow));
   switch (state.kind) {
-    case "idle":
-    case "upcoming":
-    case "held":
-      return Some(dayAndTime(start.val, localNow));
     case "running":
     case "over":
       return Some(`Until ${timeOfDay(start.val.plus({ minutes: session.duration_minutes }))}`);
+    case "idle":
+    case "upcoming":
     case "endedEarly":
     case "endedOver":
-      return Some(endedText(start.val, state.endedAt, localNow));
+    case "held":
+      return Some(dayAndTime(start.val, localNow));
+    default: {
+      const unhandled: never = state;
+      throw new Error(`Unhandled countdown state: ${JSON.stringify(unhandled)}`);
+    }
+  }
+}
+
+/** When the call ended, for the states that remember it. */
+export function callEndedAt(state: CountdownState): Option<DateTime> {
+  switch (state.kind) {
+    case "endedEarly":
+    case "endedOver":
+    case "held":
+      return Some(state.endedAt);
+    case "idle":
+    case "upcoming":
+    case "running":
+    case "over":
+      return None;
     default: {
       const unhandled: never = state;
       throw new Error(`Unhandled countdown state: ${JSON.stringify(unhandled)}`);
@@ -272,15 +203,37 @@ export interface SessionTimeInfoInput {
   session: SessionTiming;
   now: DateTime;
   zone: string;
+  state: CountdownState;
+  cancelled: boolean;
 }
 
-/** "Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes. Times are shown in Chicago time." */
-export function sessionTimeInfo({ session, now, zone }: SessionTimeInfoInput): Option<string> {
+/** "12 minutes over", "15 minutes early" or "on time", by whole minutes. */
+function endedHow(callEnd: DateTime, scheduledEnd: DateTime): string {
+  const over = Math.floor(minutesBetween(scheduledEnd, callEnd));
+  if (over > 0) return `${countOf(over, "minute")} over`;
+  const early = Math.floor(minutesBetween(callEnd, scheduledEnd));
+  return early > 0 ? `${countOf(early, "minute")} early` : "on time";
+}
+
+export function timesShownIn(zone: string): string {
+  return `Times are shown in ${zoneLabel(zone)}.`;
+}
+
+/**
+ * "Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes."; once ended, "This session was held on
+ * Tuesday, Aug 18, 2:30 to 3:15 PM. It was set for 45 minutes and ended 5 minutes over."
+ */
+export function sessionTimeInfo({ session, now, zone, state, cancelled }: SessionTimeInfoInput): Option<string> {
   const sessionSpan = sessionWindow(session);
   if (sessionSpan.none) return None;
   const start = sessionSpan.val.start.setZone(zone);
   const end = sessionSpan.val.end.setZone(zone);
-  const day = `${start.toFormat("cccc")}, ${shortDateWithYear(start, now.setZone(zone))}`;
+  const when = `${start.toFormat("cccc")}, ${shortDateWithYear(start, now.setZone(zone))}, ${timeRange(start, end)}`;
   const length = countOf(session.duration_minutes, "minute");
-  return Some(`${day}, ${timeRange(start, end)}, ${length}. Times are shown in ${zoneLabel(zone)}.`);
+  const callEnd = callEndedAt(state);
+  const ended = callEnd.some || (state.kind === "idle" && sessionHasEnded(session, now));
+  if (cancelled || !ended) return Some(`${when}, ${length}.`);
+  const held = `This session was held on ${when}. It was set for ${length}`;
+  const how = callEnd.some ? ` and ended ${endedHow(callEnd.val, sessionSpan.val.end)}` : "";
+  return Some(`${held}${how}.`);
 }

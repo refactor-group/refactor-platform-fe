@@ -18,4 +18,29 @@ describe("InfoButton", () => {
     render(<InfoButton title="Coach" info="Runs the sessions." size={size} />);
     expect(screen.getByRole("button", { name: "About Coach" })).toHaveClass(height);
   });
+
+  it("renders children below the text once open", () => {
+    render(
+      <InfoButton title="Session time" info="Tuesday, 2:30 PM." size={InfoButtonSize.Label}>
+        <button type="button">Chicago time</button>
+      </InfoButton>
+    );
+    expect(screen.queryByRole("button", { name: "Chicago time" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "About Session time" }));
+    const text = screen.getByText("Tuesday, 2:30 PM.");
+    const child = screen.getByRole("button", { name: "Chicago time" });
+    expect(text.compareDocumentPosition(child) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(child.parentElement).toHaveClass("mt-3");
+  });
+
+  it("keeps the default width without a content class and merges one when given", () => {
+    const { unmount } = render(<InfoButton title="Coach" info="Runs the sessions." size={InfoButtonSize.Label} />);
+    fireEvent.click(screen.getByRole("button", { name: "About Coach" }));
+    expect(screen.getByRole("dialog")).toHaveClass("w-64");
+    unmount();
+    render(<InfoButton title="Coach" info="Runs the sessions." size={InfoButtonSize.Label} contentClassName="w-72" />);
+    fireEvent.click(screen.getByRole("button", { name: "About Coach" }));
+    expect(screen.getByRole("dialog")).toHaveClass("w-72");
+    expect(screen.getByRole("dialog")).not.toHaveClass("w-64");
+  });
 });

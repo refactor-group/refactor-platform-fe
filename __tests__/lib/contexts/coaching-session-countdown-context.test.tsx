@@ -138,7 +138,7 @@ describe("CoachingSessionCountdownProvider", () => {
     advance(29 * MINUTE);
     expect(result.current.state).toEqual({ kind: "endedOver", minutes: 12, endedAt: endedAt.val });
     advance(MINUTE);
-    expect(result.current.state).toEqual({ kind: "held" });
+    expect(result.current.state).toEqual({ kind: "held", endedAt: endedAt.val });
   });
 
   it("is idle for a canceled session whose call ended", () => {

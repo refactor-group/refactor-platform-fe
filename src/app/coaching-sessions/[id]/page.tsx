@@ -384,7 +384,7 @@ export default function CoachingSessionsPage() {
           callEndedAt={callEndedAt}
         >
           <div className="flex-col pl-4 md:flex">
-            <div className="flex flex-col items-start justify-between space-y-2 py-5 px-4 sm:flex-row sm:items-center sm:space-y-0 md:min-h-16">
+            <div className="flex flex-col items-start justify-between space-y-2 pt-5 pb-4 px-4 sm:flex-row sm:items-center sm:space-y-0 md:min-h-16">
               <CoachingSessionTitle />
               <div className="ml-auto flex items-center gap-3 sm:justify-end md:justify-start">
                 {!isCancelled && (

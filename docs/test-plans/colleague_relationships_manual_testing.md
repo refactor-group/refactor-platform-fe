@@ -112,12 +112,12 @@ open it for R1 as COACH and COACHEE and check the coaching words are unchanged.
 | COL-20 | Members page: By relationship's **Colleague** pills and summaries ("1 colleague"), All people's **Coached by**, **Pair with other member** sublines ("Already Member's colleague") | Colleague wording; **Coached by** never lists a colleague | REL-05 |
 | COL-21 | New session dialog **Who** list, week filter (group "Active"), open session menu | The other colleague by name, no role word | REL-01 |
 | COL-22 | Actions page relationship filter and kanban card header | "You and {Other}" for RC; "You → {Coachee}" for R1 | ACT-08 |
-| COL-23 | Session page: header presence slots, goals card heading, action assignee picker | Goals heading "Active goals with {Other}"; both colleagues offered as assignees, named without a role | ACT-36 |
+| COL-23 | Session page: header person pill, goals card heading, action assignee picker | Goals heading "Active goals with {Other}"; both colleagues offered as assignees, named without a role | ACT-36 |
 | COL-24 | Actions page view toggle | MEMBER (colleague only): My Actions \| Colleagues' Actions. COACH (coach of R1, colleague in RC): My Actions \| Coachee Actions \| Colleagues' Actions. COACHEE: no toggle | ACT-01 |
 | COL-25 | Dashboard upcoming card, no session today | MEMBER: the scheduling button, not "Your coach will schedule" | SES-27 |
 | COL-26 | Cancel and remove toasts, Pair with other member and Add member toasts | Name the other person; no coach or coachee word | |
 | COL-27 | Open an RC session URL as ADMIN (not a participant) | Denial copy names no role ("Only the people meeting in it can view this session.") | SES-05 |
-| COL-28 | Session page header presence dots, with the other colleague in a second browser context | Each dot follows its own person: yours turns green when you open the page, the other's only while they're on it, and grey again within a few seconds of them leaving. Run it as COACH and as MEMBER, then the same on an R1 session (coach and coachee dots) | |
+| COL-28 | Session page header person pill, with the other colleague in a second browser context | The pill shows only the other colleague, never you. Its avatar gets a green dot only while they're on the page, and loses it within a few seconds of them leaving. Run it as COACH and as MEMBER, then the same on an R1 session (each sees the other seat) | |
 | COL-29 | Header **Open session** switcher, per organization | Shown to anyone who coaches or is a colleague there, even with one relationship: MEMBER (colleague of one), COACH. Never to someone only ever coached there (COACHEE), however many coaches they have, nor to ADMIN with no relationship | |
 
 ### 3.4 Scheduling between colleagues (`COL-3x`)

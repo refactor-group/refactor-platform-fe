@@ -804,7 +804,6 @@ none:
 - `text-amber-500` in `coaching-sessions/transcript-status-indicator.tsx` and
   `transcript-empty-state.tsx`.
 - `bg-yellow-200` in `search/search-snippet.tsx`.
-- `bg-green-500` / `bg-gray-900` in `presence-indicator.tsx`.
 - Raw palette classes in the auth and entry pages: `app/page.tsx`,
   `app/setup/[token]/page.tsx`, `app/forgot-password/page.tsx`,
   `app/reset-password/[token]/page.tsx`, `app/organizations/[id]/members/page.tsx`.

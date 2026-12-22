@@ -12,7 +12,7 @@ const SESSION = { date: "2026-08-18T19:30:00", duration_minutes: 45 };
 const ENDED_AT = at("2026-08-18T20:08:00");
 
 const IDLE: CountdownState = { kind: "idle" };
-const HELD: CountdownState = { kind: "held" };
+const HELD: CountdownState = { kind: "held", endedAt: ENDED_AT };
 const STATES: [string, CountdownState][] = [
   ["upcoming", { kind: "upcoming", minutes: 12 }],
   ["running", { kind: "running", minutesLeft: 27, elapsed: 0.4, minutesIn: 18 }],
@@ -165,14 +165,14 @@ describe("a call that ended early in a long session", () => {
   const rejoin = (joined: boolean, iso: string) => isRejoin({ joined, state: stateAt(iso), session: LONG, now: at(iso) });
 
   it("is held, yet keeps Join and a rejoin before the scheduled end", () => {
-    expect(stateAt("2026-08-18T19:51:00")).toEqual(HELD);
+    expect(stateAt("2026-08-18T19:51:00")).toEqual({ kind: "held", endedAt: CALL_ENDED });
     expect(shown("2026-08-18T19:51:00")).toBe(true);
     expect(rejoin(true, "2026-08-18T19:51:00")).toBe(true);
     expect(rejoin(false, "2026-08-18T19:51:00")).toBe(false);
   });
 
   it.each(["2026-08-18T21:00:00", "2026-08-18T21:30:00"])("hides Join and isn't a rejoin from the end (%s)", (iso) => {
-    expect(stateAt(iso)).toEqual(HELD);
+    expect(stateAt(iso)).toEqual({ kind: "held", endedAt: CALL_ENDED });
     expect(shown(iso)).toBe(false);
     expect(rejoin(true, iso)).toBe(false);
   });

@@ -175,6 +175,8 @@ nowhere else.
   short sentences in `text-muted-foreground`. No links, no actions.
 - **One component:** `InfoButton` in `components/ui/info-button.tsx`, used by `RadioCardItem` and
   by field labels.
+- **The one exception to "no actions":** the session header's (i) holds the time zone chip, the
+  only place the zone switch lives on that page.
 
 Examples: the role cards in Pair with other member, Add member and Change relationship type; Time zone in Add member.
 

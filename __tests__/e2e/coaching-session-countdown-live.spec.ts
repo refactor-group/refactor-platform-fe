@@ -113,7 +113,7 @@ test.afterEach(async ({ page }) => {
   sessionId = ''
 })
 
-test('freezes the overtime when the host ends the call, then shows it held', async ({ page }) => {
+test('freezes the overtime when the host ends the call, then stays Ended', async ({ page }) => {
   test.setTimeout(6 * MINUTE)
   await login(page)
   // The backend keeps whole minutes, so end on the minute after next: the page opens before it.
@@ -122,20 +122,19 @@ test('freezes the overtime when the host ends the call, then shows it held', asy
   // Installed at the real time, so the page's clock and the backend's agree until runFor.
   await page.clock.install({ time: Date.now() })
   await page.goto(`/coaching-sessions/${sessionId}`)
-  await expect(timer(page)).toHaveText(/^(2 min|Under 1 min) left$/)
+  await expect(timer(page)).toHaveText(/^Live · 5[89] min in$/)
 
   // Real waiting: the backend stamps ended_at with its own clock.
-  await expect(timer(page)).toHaveText('1 min over', { timeout: 3 * MINUTE })
+  await expect(timer(page)).toHaveText('Live · 1 min over', { timeout: 3 * MINUTE })
   await joinThenBotLeaves(page.request, sessionId, 'host_ended')
 
-  await expect(timer(page)).toHaveText('Ended 1 min over')
+  await expect(timer(page)).toHaveText('Ended')
   await expect(liveDot(page)).toHaveCount(0)
   await expect(fill(page)).toHaveClass(/\bbg-warning\b/)
 
   // One tick past: the page's clock can trail the backend's by a few ms.
   await page.clock.runFor(30 * MINUTE + 15_000)
-  await expect(page.locator('p').filter({ hasText: /\bHeld / })).toBeVisible()
-  await expect(timer(page)).toHaveCount(0)
+  await expect(timer(page)).toHaveText('Ended')
   await expect(fill(page)).toHaveCount(0)
 })
 
@@ -148,7 +147,7 @@ for (const reason of REASONS) {
     await login(page)
     sessionId = await createSession(page.request, Date.now() - 30 * MINUTE)
     await page.goto(`/coaching-sessions/${sessionId}`)
-    await expect(timer(page)).toHaveText(/^\d+ min left$/)
+    await expect(timer(page)).toHaveText(/^Live · \d+ min in$/)
 
     // The page must have read the reason before we check what it shows.
     const pageReadReason = page.waitForResponse(
@@ -168,11 +167,11 @@ for (const reason of REASONS) {
     await pageReadReason
 
     if (FREEZES.has(reason)) {
-      await expect(timer(page)).toHaveText(/^Ended \d+ min early$/)
+      await expect(timer(page)).toHaveText('Ended')
       await expect(liveDot(page)).toHaveCount(0)
       await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
     } else {
-      await expect(timer(page)).toHaveText(/^\d+ min left$/)
+      await expect(timer(page)).toHaveText(/^Live · \d+ min in$/)
       await expect(liveDot(page)).toHaveCount(1)
     }
   })
