@@ -515,7 +515,8 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
   tap area. Beside a state label the text waits for `lg`. "New time requested" is `CalendarClock` on
   `bg-brand-tint text-brand-strong`, for both people; the requester also sees the answer until they
   choose OK: "New time accepted", `CalendarCheck` on `bg-positive-tint text-positive`, or "New time
-  declined", `CalendarX` on `bg-fill text-ink-2`.
+  declined", `CalendarX` on `bg-fill text-ink-2`. When the coach picked another time it's "Session moved",
+  `CalendarArrowUp`, on the same gray.
 - **Request popover** (`session-header-own-request.tsx`): what the mark opens for the requester. A
   `w-72` popover with one sentence, the message that came with a decline in a `rounded-input border`
   box, then a `secondary` Change… or Request another time…, and a `tertiary` Withdraw or OK. For the

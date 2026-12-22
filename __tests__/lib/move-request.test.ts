@@ -148,7 +148,7 @@ describe("headerRequest", () => {
     [MoveRequestStatus.Accepted, "accepted", "none"],
     [MoveRequestStatus.Declined, "declined", "none"],
     [MoveRequestStatus.Withdrawn, "none", "none"],
-    [MoveRequestStatus.Lapsed, "none", "none"],
+    [MoveRequestStatus.Lapsed, "moved", "none"],
   ])("%s is %s for the requester and %s for the scheduler, until the start", (status, own, scheduler) => {
     expect([kindFor(status), kindFor(status, asScheduler)]).toEqual([own, scheduler]);
     for (const over of [{ now: START }, { isCancelled: true }]) {

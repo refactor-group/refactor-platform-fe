@@ -223,10 +223,11 @@ describe("the scheduler's message", () => {
 });
 
 describe.each([
-  ["accepted", "Jim moved this session to Thu, Aug 20 at 3:00 PM, as you asked."],
-  ["declined", "Jim declined your request to move this session to Thu, Aug 20 at 3:00 PM."],
-])("an %s request", (status, text) => {
-  const answered = { ...REQUEST, status };
+  ["accepted", "accepted", "Jim moved this session to Thu, Aug 20 at 3:00 PM, as you asked."],
+  ["declined", "declined", "Jim declined your request to move this session to Thu, Aug 20 at 3:00 PM."],
+  ["moved", "lapsed", "Jim moved this session to Thu, Aug 20 at 2:00 PM instead."],
+])("a request that was %s", (status, wireStatus, text) => {
+  const answered = { ...REQUEST, status: wireStatus };
   const openMark = () => userEvent.click(mark(status)!);
   const popover = () => screen.queryByRole("dialog", { name: "Your request for a new time" });
   beforeEach(() => {

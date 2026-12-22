@@ -411,6 +411,8 @@ As E, ask to move R3 again. As C, open Review and choose `Pick another time…`.
 **Pass:**
 - Review closes and the reschedule dialog opens for R3. Close it: the request is still open and focus is on ⋯.
 - Do it again and save a different time: the session moves and the `New time requested` mark goes from both windows.
+- E gets a gray `Session moved` mark and a message, which both say `<C's first name> moved this session to <day> at <time> instead.`, with the time C picked. `OK` in either one clears both.
+- Do it once more from the dashboard, and choose `Undo` in C's toast: E's mark and message go, and don't return.
 
 ### Case 14.11: decline
 As E, ask to move R3 again, and stay on R3. As C, open Review and choose `Decline`.

@@ -1,5 +1,5 @@
 import { forwardRef, useLayoutEffect } from "react";
-import { CalendarCheck, CalendarClock, CalendarX, type LucideIcon } from "lucide-react";
+import { CalendarArrowUp, CalendarCheck, CalendarClock, CalendarX, type LucideIcon } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { cn } from "@/components/lib/utils";
 import { useSessionHeaderControls } from "@/lib/contexts/session-header-controls-context";
@@ -26,6 +26,7 @@ const LOOK: Record<HeaderRequestKind, MarkLook> = {
     tone: "bg-positive-tint text-positive hover:bg-positive-wash",
   },
   declined: { label: "New time declined", icon: CalendarX, tone: "bg-fill text-ink-2 hover:bg-fill-hover" },
+  moved: { label: "Session moved", icon: CalendarArrowUp, tone: "bg-fill text-ink-2 hover:bg-fill-hover" },
 };
 
 // Below md, a 28px circle with a 44px tap area that stops short of the (i) beside it.

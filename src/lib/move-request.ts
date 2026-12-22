@@ -143,13 +143,15 @@ export function requestIdOf({ move_request: request }: CoachingSession): Option<
 }
 
 /** What the header shows about a request; all but `toReview` are the requester's own. */
-export type HeaderRequestKind = "toReview" | "waiting" | "accepted" | "declined";
+export type HeaderRequestKind = "toReview" | "waiting" | "accepted" | "declined" | "moved";
 
 export interface HeaderRequest {
   kind: HeaderRequestKind;
   request: MoveRequest;
   /** The other person in it: the requester when it's `toReview`, whoever answers otherwise. */
   other: Participant;
+  /** The time it's about, as naive UTC: the session's own once it `moved` elsewhere, the requested one otherwise. */
+  start: string;
 }
 
 function headerRequestKind(status: MoveRequestStatus, own: boolean, canSchedule: boolean): Option<HeaderRequestKind> {
@@ -161,8 +163,9 @@ function headerRequestKind(status: MoveRequestStatus, own: boolean, canSchedule:
       return own ? Some("accepted") : None;
     case MoveRequestStatus.Declined:
       return own ? Some("declined") : None;
-    case MoveRequestStatus.Withdrawn:
     case MoveRequestStatus.Lapsed:
+      return own ? Some("moved") : None;
+    case MoveRequestStatus.Withdrawn:
       return None;
     default: {
       const _exhaustive: never = status;
@@ -188,16 +191,18 @@ export function headerRequest({ userId, ...input }: HeaderRequestInput): Option<
   // The session can move again before an acceptance is seen.
   if (request.status === MoveRequestStatus.Accepted && !sameStart(request.requested_start, session.date)) return None;
   const other = own ? Some(otherParticipantOf(relationship, userId)) : participantOf(relationship, request.requester_id);
-  return kind.some && other.some ? Some({ kind: kind.val, request, other: other.val }) : None;
+  if (kind.none || other.none) return None;
+  const start = kind.val === "moved" ? session.date : request.requested_start;
+  return Some({ kind: kind.val, request, other: other.val, start });
 }
 
 /** Changes whenever there's something new to say. */
 export const headerRequestKey = ({ kind, request }: HeaderRequest): string => `${kind}:${request.id}`;
 
-export function headerRequestText({ kind, request, other }: HeaderRequest, zone: string): string {
-  const requested = sessionStartIn(request.requested_start, zone);
+export function headerRequestText({ kind, other, start }: HeaderRequest, zone: string): string {
+  const time = sessionStartIn(start, zone);
   // Non-breaking, so a narrow line never leaves "PM" alone.
-  const when = `${weekdayDate(requested)} at ${timeOfDay(requested).replace(" ", "\u00a0")}`;
+  const when = `${weekdayDate(time)} at ${timeOfDay(time).replace(" ", "\u00a0")}`;
   switch (kind) {
     case "toReview":
       return `${other.first_name} asked to move this session to ${when}.`;
@@ -207,6 +212,8 @@ export function headerRequestText({ kind, request, other }: HeaderRequest, zone:
       return `${other.first_name} moved this session to ${when}, as you asked.`;
     case "declined":
       return `${other.first_name} declined your request to move this session to ${when}.`;
+    case "moved":
+      return `${other.first_name} moved this session to ${when} instead.`;
     default: {
       const _exhaustive: never = kind;
       throw new Error(`Unhandled request: ${_exhaustive}`);

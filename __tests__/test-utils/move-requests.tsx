@@ -32,7 +32,7 @@ export function MoreButton() {
 
 /** The header's mark, also while a dialog hides it. */
 export const mark = (state = "requested") =>
-  screen.queryByRole("button", { name: `New time ${state}`, hidden: true });
+  screen.queryByRole("button", { name: state === "moved" ? "Session moved" : `New time ${state}`, hidden: true });
 
 // The request dialog's fields.
 export const pickDay = (name: string) =>
