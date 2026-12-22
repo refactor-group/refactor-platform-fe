@@ -105,6 +105,14 @@ vi.mock("@/lib/hooks/use-current-coaching-relationship", () => ({
   })),
 }));
 
+vi.mock("@/lib/hooks/use-current-organization", () => ({
+  useCurrentOrganization: () => ({ currentOrganizationId: "org-1" }),
+}));
+
+vi.mock("@/lib/api/relationship-activity", () => ({
+  useRelationshipActivity: () => ({ kind: "loading" }),
+}));
+
 vi.mock("@/lib/api/goals", () => ({
   useGoalsBySession: vi.fn(() => ({
     goals: goalTitle ? [{ title: goalTitle }] : [],
