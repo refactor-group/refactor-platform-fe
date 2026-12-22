@@ -3,6 +3,7 @@
 import { type ComponentProps, useRef, useState } from "react";
 import type { DateTime } from "ts-luxon";
 import type { MoveRequestDialog } from "@/components/ui/coaching-sessions/move-request-dialog";
+import { cancelReasonOf } from "@/lib/api/coaching-session-errors";
 import { MoveRequestApi } from "@/lib/api/move-requests";
 import { AddBackPurpose } from "@/lib/api/membership-errors";
 import { type CalendarMonths, useCoachBusyTimes } from "@/lib/hooks/use-coach-busy-times";
@@ -56,7 +57,7 @@ interface SendRequest {
   send: (draft: MoveRequestDraft) => void;
 }
 
-function useSendRequest(session: CoachingSession, coach: Participant, onSent: () => void): SendRequest {
+function useSendRequest(session: CoachingSession, coach: Participant, onClose: () => void): SendRequest {
   const { refresh: refreshSession } = useCurrentCoachingSession();
   const { refresh: refreshRelationship } = useCurrentCoachingRelationship();
   const showNotAMember = useNotAMemberToast();
@@ -66,13 +67,24 @@ function useSendRequest(session: CoachingSession, coach: Participant, onSent: ()
   const onFailed = (error: unknown) => {
     const notAMember = notAMemberRefusalOf(error);
     if (notAMember.some) {
-      return showNotAMember(notAMember.val, AddBackPurpose.ScheduleSessions, () => Some(participantName(coach)));
+      showNotAMember(notAMember.val, AddBackPurpose.ScheduleSessions, () => Some(participantName(coach)));
+      return onClose();
+    }
+    if (cancelReasonOf(error).some) {
+      // The refetch answers 410 too, and the page's own banner explains it.
+      onClose();
+      void refreshSession();
+      return;
     }
     const reason = moveRequestFailureOf(error);
     // The error itself holds the note, so only its reason is logged.
     console.error("Failed to request a new time:", reason);
     if (reason === MoveRequestFailure.InsideNoticePeriod) void refreshRelationship();
     toast.error(requestFailedMessage(reason));
+    if (reason === MoveRequestFailure.SessionStarted) {
+      onClose();
+      void refreshSession();
+    }
   };
 
   const send = (draft: MoveRequestDraft) => {
@@ -83,7 +95,7 @@ function useSendRequest(session: CoachingSession, coach: Participant, onSent: ()
       () => {
         inFlight.current = false;
         setSubmitting(false);
-        onSent();
+        onClose();
         toast.success("Request sent");
         void refreshSession();
       },

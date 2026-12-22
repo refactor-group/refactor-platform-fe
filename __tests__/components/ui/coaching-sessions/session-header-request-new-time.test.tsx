@@ -6,6 +6,7 @@ import { http, HttpResponse } from "msw";
 import { SWRConfig } from "swr";
 import { DateTime } from "ts-luxon";
 import { SessionHeaderMenu } from "@/components/ui/coaching-sessions/session-header-menu";
+import { useCoachingSession } from "@/lib/api/coaching-sessions";
 import { server } from "@/test-utils/msw-server";
 import type { MoveRequest } from "@/types/move-request";
 import { type Option, None, Some } from "@/types/option";
@@ -68,6 +69,7 @@ const RELATIONSHIP = createMockRelationship(
 /** Every window asked for, as [from, to]. */
 let windows: (string | null)[][];
 let sent: unknown[];
+let sessionReads: number;
 /** Where the backend stops covering, 90 days ahead. */
 const HORIZON = "2026-11-15T15:00:00";
 const BUSY = [
@@ -77,6 +79,10 @@ const BUSY = [
 
 function mockBackend(create: () => Response | Promise<Response> = () => HttpResponse.json({ data: {} }, { status: 201 })) {
   server.use(
+    http.get(SESSION_URL, () => {
+      sessionReads += 1;
+      return HttpResponse.json({ data: createMockSession() });
+    }),
     http.get(`${SESSION_URL}/busy_times`, ({ request }) => {
       const params = new URL(request.url).searchParams;
       const [from, to] = [params.get("from")!, params.get("to")!];
@@ -98,11 +104,22 @@ const fresh = ({ children }: { children: ReactNode }) => (
   <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0 }}>{children}</SWRConfig>
 );
 
+/** Reads the session as the page does, so a refetch of its cache shows. */
+function SessionReader() {
+  useCoachingSession("session-1");
+  return null;
+}
+
 async function openDialog(moveRequest: Option<MoveRequest> = None) {
   const session = createMockSession({ date: "2026-08-20T19:00:00", move_request: moveRequest });
-  render(<SessionHeaderMenu loaded={Some({ session, relationship: RELATIONSHIP })} controlsRecording={false} />, {
-    wrapper: fresh,
-  });
+  render(
+    <>
+      <SessionReader />
+      <SessionHeaderMenu loaded={Some({ session, relationship: RELATIONSHIP })} controlsRecording={false} />
+    </>,
+    { wrapper: fresh }
+  );
+  await waitFor(() => expect(sessionReads).toBe(1));
   const user = userEvent.setup();
   await user.click(more());
   await user.click(screen.getByRole("menuitem", { name: "Request a new time…" }));
@@ -124,6 +141,7 @@ beforeEach(() => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   windows = [];
   sent = [];
+  sessionReads = 0;
 });
 afterEach(() => vi.useRealTimers());
 
@@ -178,19 +196,21 @@ describe("sending a request", () => {
 });
 
 describe("a refused request", () => {
-  const sendAndFail = async (create: () => Response) => {
+  const fillAndSend = async (create: () => Response) => {
     mockBackend(create);
     await openDialog();
     pickDay("Friday, August 21");
     pickTime("16:30");
     typeNote("Private reason");
     fireEvent.click(sendButton());
+  };
+  const sendAndFail = async (create: () => Response) => {
+    await fillAndSend(create);
     await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
   };
 
   it.each([
     [409, "inside_notice_period", "It's too late to request a new time for this session."],
-    [409, "session_started", "This session has already started."],
     [422, "requested_start_in_past", "Pick a time in the future."],
     [422, "requested_start_unchanged", "That's the session's current time."],
     [500, "boom", "Couldn't send your request · Try again"],
@@ -211,7 +231,22 @@ describe("a refused request", () => {
     expect(h.toastError.mock.calls[0][0]).toBe(
       "Jim Hodapp is no longer in this organization · Ask an admin to add Jim Hodapp back"
     );
-    expect(dialog()).toBeInTheDocument();
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+    await waitFor(() => expect(sessionReads).toBe(2));
+  });
+
+  it("closes and refetches once the session has started", async () => {
+    await sendAndFail(refuse(409, "session_started"));
+    expect(h.toastError).toHaveBeenCalledWith("This session has already started.");
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+    expect(h.refreshSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes and refetches a cancelled session, leaving the page to explain it", async () => {
+    await fillAndSend(refuse(410, "cancelled"));
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+    expect(h.refreshSession).toHaveBeenCalledTimes(1);
+    expect(h.toastError).not.toHaveBeenCalled();
   });
 
   it("never logs the note", async () => {

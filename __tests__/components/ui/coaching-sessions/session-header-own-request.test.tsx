@@ -73,12 +73,12 @@ const renderHeader = (request: Option<MoveRequest> = Some(createMockMoveRequest(
   return { ...view, passStart };
 };
 
-const refused = (reason: string) =>
+const refused = (reason: string, status = 409) =>
   errAsync(
     new EntityApiError(
       "POST",
       "/x",
-      Object.assign(new Error("no"), { isAxiosError: true, response: { status: 409, data: { details: { reason } } } })
+      Object.assign(new Error("no"), { isAxiosError: true, response: { status, data: { details: { reason } } } })
     )
   );
 
@@ -159,14 +159,27 @@ describe("Withdraw", () => {
     expect(h.error).toHaveBeenCalledWith("This request was already answered.");
   });
 
-  it.each([
-    ["session_started", "This session has already started."],
-    ["boom", "Couldn't withdraw your request · Try again"],
-  ])("explains a %s, and keeps the button and its focus", async (reason, message) => {
-    withdraw.mockReturnValue(refused(reason));
+  it("refreshes once the session has started", async () => {
+    withdraw.mockReturnValue(refused("session_started"));
     renderHeader();
     await clickWithdraw();
-    await waitFor(() => expect(h.error).toHaveBeenCalledWith(message));
+    await waitFor(() => expect(h.refresh).toHaveBeenCalledTimes(1));
+    expect(h.error).toHaveBeenCalledWith("This session has already started.");
+  });
+
+  it("refreshes a cancelled session, leaving the page to explain it", async () => {
+    withdraw.mockReturnValue(refused("cancelled", 410));
+    renderHeader();
+    await clickWithdraw();
+    await waitFor(() => expect(h.refresh).toHaveBeenCalledTimes(1));
+    expect(h.error).not.toHaveBeenCalled();
+  });
+
+  it("explains any other failure, and keeps the button and its focus", async () => {
+    withdraw.mockReturnValue(refused("boom"));
+    renderHeader();
+    await clickWithdraw();
+    await waitFor(() => expect(h.error).toHaveBeenCalledWith("Couldn't withdraw your request · Try again"));
     await waitFor(() => expect(withdrawButton()).toBeEnabled());
     expect(withdrawButton()).toHaveFocus();
     expect(h.refresh).not.toHaveBeenCalled();

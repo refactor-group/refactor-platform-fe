@@ -394,20 +394,20 @@ export default function CoachingSessionsPage() {
         >
           <div className="flex-col pl-4 md:flex">
             <SessionHeaderMenuRefProvider>
-            <div className="flex flex-col gap-4 pt-5 pb-4 px-4 md:flex-row md:items-center md:justify-between md:min-h-16">
-              <CoachingSessionTitle />
-              <div className="flex min-h-11 items-center gap-2 self-end md:min-h-0 md:self-auto">
-                <TranscriptToggleButton
-                  isOpen={layout.isTranscriptOpen}
-                  onToggle={layout.toggleTranscript}
-                  indicatorStatus={indicatorStatus}
-                  disabled={loadedCoachingSession.none}
-                />
-                <SessionHeaderMenu loaded={header} controlsRecording={controlsRecording} />
-                {/* Until this session's relationship loads, the role is unknown, so Join only opens the meeting. */}
-                <JoinMeetingButton session={loadedCoachingSession} controlsRecording={header.some && controlsRecording} />
+              <div className="flex flex-col gap-4 pt-5 pb-4 px-4 md:flex-row md:items-center md:justify-between md:min-h-16">
+                <CoachingSessionTitle />
+                <div className="flex min-h-11 items-center gap-2 self-end md:min-h-0 md:self-auto">
+                  <TranscriptToggleButton
+                    isOpen={layout.isTranscriptOpen}
+                    onToggle={layout.toggleTranscript}
+                    indicatorStatus={indicatorStatus}
+                    disabled={loadedCoachingSession.none}
+                  />
+                  <SessionHeaderMenu loaded={header} controlsRecording={controlsRecording} />
+                  {/* Until this session's relationship loads, the role is unknown, so Join only opens the meeting. */}
+                  <JoinMeetingButton session={loadedCoachingSession} controlsRecording={header.some && controlsRecording} />
+                </div>
               </div>
-            </div>
             </SessionHeaderMenuRefProvider>
           </div>
 
