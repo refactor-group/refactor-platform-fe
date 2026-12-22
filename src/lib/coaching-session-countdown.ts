@@ -117,6 +117,11 @@ export function sessionHasEnded(session: SessionTiming, now: DateTime): boolean 
   return sessionSpan.some && now >= sessionSpan.val.end;
 }
 
+/** Time gone in the first half, time left from halfway on. */
+function runningMinutes({ elapsed, minutesIn, minutesLeft }: Extract<CountdownState, { kind: "running" }>): string {
+  return elapsed < 0.5 ? `${minutesIn} min in` : `${minutesLeft} min left`;
+}
+
 /** The header's state pill; None while nothing is worth saying. */
 export function headerStateLabel({ session, state, now, cancelled }: HeaderStateInput): Option<HeaderStateLabel> {
   if (cancelled) return quietLabel("Cancelled");
@@ -126,7 +131,7 @@ export function headerStateLabel({ session, state, now, cancelled }: HeaderState
     case "upcoming":
       return Some({ text: `Starts in ${state.minutes} min`, tone: HeaderTone.Accent, live: false });
     case "running":
-      return Some({ text: `Live · ${state.minutesIn} min in`, tone: HeaderTone.Accent, live: true });
+      return Some({ text: `Live · ${runningMinutes(state)}`, tone: HeaderTone.Accent, live: true });
     case "over":
       return Some({ text: `Live · ${state.minutes} min over`, tone: HeaderTone.Warning, live: true });
     case "endedEarly":

@@ -122,7 +122,7 @@ test('freezes the overtime when the host ends the call, then stays Ended', async
   // Installed at the real time, so the page's clock and the backend's agree until runFor.
   await page.clock.install({ time: Date.now() })
   await page.goto(`/coaching-sessions/${sessionId}`)
-  await expect(timer(page)).toHaveText(/^Live · 5[89] min in$/)
+  await expect(timer(page)).toHaveText(/^Live · [12] min left$/)
 
   // Real waiting: the backend stamps ended_at with its own clock.
   await expect(timer(page)).toHaveText('Live · 1 min over', { timeout: 3 * MINUTE })
@@ -147,7 +147,7 @@ for (const reason of REASONS) {
     await login(page)
     sessionId = await createSession(page.request, Date.now() - 30 * MINUTE)
     await page.goto(`/coaching-sessions/${sessionId}`)
-    await expect(timer(page)).toHaveText(/^Live · \d+ min in$/)
+    await expect(timer(page)).toHaveText(/^Live · \d+ min left$/)
 
     // The page must have read the reason before we check what it shows.
     const pageReadReason = page.waitForResponse(
@@ -171,7 +171,7 @@ for (const reason of REASONS) {
       await expect(liveDot(page)).toHaveCount(0)
       await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
     } else {
-      await expect(timer(page)).toHaveText(/^Live · \d+ min in$/)
+      await expect(timer(page)).toHaveText(/^Live · \d+ min left$/)
       await expect(liveDot(page)).toHaveCount(1)
     }
   })

@@ -126,7 +126,7 @@ test.describe('Coaching session countdown', () => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:59:30Z')
 
-    await expect(timer(page)).toHaveText('Live · 59 min in')
+    await expect(timer(page)).toHaveText('Live · 1 min left')
     await expect(timeText(page, UNTIL_TEXT)).toBeVisible()
     await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
     const width = await inlineWidth(fill(page))
@@ -150,7 +150,7 @@ test.describe('Coaching session countdown', () => {
   test('shows Ended and the start to someone who comes back after the end', async ({ page }) => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:59:30Z')
-    await expect(timer(page)).toHaveText('Live · 59 min in')
+    await expect(timer(page)).toHaveText('Live · 1 min left')
     await page.clock.runFor(45_000)
     await expect(timer(page)).toHaveText('Live · 1 min over')
 
@@ -238,13 +238,13 @@ test.describe('Coaching session countdown', () => {
 
     release()
     await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
-    await expect(timer(page)).toHaveText('Live · 30 min in')
+    await expect(timer(page)).toHaveText('Live · 30 min left')
   })
 
   test('lines the state up with the time', { tag: '@cross-browser' }, async ({ page }) => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:30:00Z')
-    await expect(timer(page)).toHaveText('Live · 30 min in')
+    await expect(timer(page)).toHaveText('Live · 30 min left')
 
     const date = timeText(page, UNTIL_TEXT)
     const textCenter = (el: Element) => {
@@ -275,7 +275,7 @@ test.describe('Coaching session countdown on a phone', { tag: '@phone' }, () => 
     await openSessionAt(page, '2026-12-03T15:30:00Z')
 
     await expect(timer(page)).toBeVisible()
-    await expect(timer(page)).toHaveText('Live · 30 min in')
+    await expect(timer(page)).toHaveText('Live · 30 min left')
 
     const dots = page.getByText('·', { exact: true })
     await expect(dots).toHaveCount(1)

@@ -236,6 +236,20 @@ describe("header copy", () => {
       expect(label(RUNNING)).toEqual(Some({ text: "Live · 18 min in", tone: HeaderTone.Accent, live: true }));
     });
 
+    it.each([
+      ["2026-12-03T15:00:00", 60, "Live · 1 min in"],
+      ["2026-12-03T15:29:59.999", 60, "Live · 29 min in"],
+      ["2026-12-03T15:30:00", 60, "Live · 30 min left"],
+      ["2026-12-03T15:59:59.999", 60, "Live · 1 min left"],
+      ["2026-12-03T15:22:29.999", 45, "Live · 22 min in"],
+      ["2026-12-03T15:22:30", 45, "Live · 23 min left"],
+    ])("switches to the minutes left halfway: %s of %i minutes", (iso, minutes, text) => {
+      const timing = { ...session, duration_minutes: minutes };
+      expect(label(countdownState(timing, early, at(iso)), at(iso), false, timing)).toEqual(
+        Some({ text, tone: HeaderTone.Accent, live: true })
+      );
+    });
+
     it("warns while over", () => {
       expect(label(OVER)).toEqual(Some({ text: "Live · 6 min over", tone: HeaderTone.Warning, live: true }));
     });

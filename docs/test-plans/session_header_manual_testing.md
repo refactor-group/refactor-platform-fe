@@ -50,12 +50,14 @@ Open S1 as C and keep it open through the session. Compare with the table:
 |---|---|---|
 | More than 15 minutes before | none | `Today at <start>` |
 | Within 15 minutes | `Starts in N min`, accent | `Today at <start>` |
-| Running | pulsing dot, `Live · N min in`, accent | `Until <end>` |
+| Running, first half | pulsing dot, `Live · N min in`, accent | `Until <end>` |
+| Running, from halfway | pulsing dot, `Live · N min left`, accent | `Until <end>` |
 | After the end, still on the page | pulsing dot, `Live · N min over`, warning color | `Until <end>` |
 
 **Pass:**
 - Each row appears without a reload, within 15 seconds of the minute turning.
 - `N min in` counts minutes since the start, rounded down, never 0: 30 seconds in reads `Live · 1 min in`.
+- `N min left` counts minutes to the end, rounded up: halfway through 60 minutes reads `Live · 30 min left`, the last minute `Live · 1 min left`.
 - A middle dot sits between the state label and the time, and only then.
 - The pulsing dot shows only while live. Under reduced motion it holds still.
 
@@ -285,7 +287,7 @@ Stop the backend after the page loads, then click E's pill.
 **Pass:**
 - Tab reaches, in order: the title, the pill, the (i), the transcript button, ⋯, Join.
 - Enter or Space opens each popover and the menu. Arrow keys move through menu items. Escape closes and returns focus to the opener.
-- The state label (`Live · N min in`) is a timer that doesn't announce each tick (`role="timer"`, `aria-live="off"`).
+- The state label (`Live · N min in` or `Live · N min left`) is a timer that doesn't announce each tick (`role="timer"`, `aria-live="off"`).
 - Focus returns to its opener after each dialog: Replace existing transcription (Join), Stop recording and Cancel session (⋯).
 - The pill, (i) and ⋯ announce that they open a popup and whether it is expanded.
 
