@@ -17,7 +17,6 @@ import {
   CardTense,
   cardNoteText,
   liveTopicsText,
-  type CardNote,
   type CardView,
 } from "@/lib/week-grid/card";
 import { type Option, None, Some } from "@/types/option";
@@ -142,7 +141,7 @@ export function SessionCard({
           data-highlighted={String(highlighted)}
           data-draggable={String(draggable)}
           tabIndex={0}
-          aria-label={`${time}, ${length}, ${view.name}`}
+          aria-label={`${time}, ${length}, ${view.name}${view.newTimeRequested ? ", new time requested" : ""}`}
           aria-describedby={[
             ...(dimmed ? [hintIds.filteredOut] : []),
             hintIds.hint,
@@ -182,7 +181,7 @@ export function SessionCard({
           >
             {view.name}
           </span>
-          <CardNoteLine note={view.note} />
+          <CardNoteLine note={view.note} newTimeRequested={view.newTimeRequested} />
           {view.elapsed.some && <NowDot elapsed={view.elapsed.val} />}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5">
             <CardFooterLine view={view} onPrepare={onPrepare} justDragged={justDragged} />
@@ -229,7 +228,7 @@ function CardButton({ label, name, onClick }: { label: string; name: string; onC
   );
 }
 
-function CardNoteLine({ note }: { note: CardNote }) {
+function CardNoteLine({ note, newTimeRequested }: Pick<CardView, "note" | "newTimeRequested">) {
   return (
     <span
       className={cn(
@@ -238,9 +237,21 @@ function CardNoteLine({ note }: { note: CardNote }) {
       )}
     >
       {note.kind === "relative" && note.pulse && (
-        <PulsingDot tone={PulsingDotTone.Accent} className="h-1.5 w-1.5" />
+        <PulsingDot tone={PulsingDotTone.Accent} className="mt-1 h-1.5 w-1.5 self-start" />
       )}
-      {note.kind === "relative" ? <RelativeNote text={note.text} topicCount={note.topicCount} /> : cardNoteText(note)}
+      <span>
+        {newTimeRequested && (
+          <>
+            <span className="font-medium text-brand">Requested</span>
+            <span className="text-muted-foreground"> ·</span>{" "}
+          </>
+        )}
+        {note.kind === "relative" ? (
+          <RelativeNote text={note.text} topicCount={note.topicCount} />
+        ) : (
+          <span className="whitespace-nowrap">{cardNoteText(note)}</span>
+        )}
+      </span>
     </span>
   );
 }
@@ -248,8 +259,10 @@ function CardNoteLine({ note }: { note: CardNote }) {
 function RelativeNote({ text, topicCount }: { text: string; topicCount: number }) {
   return (
     <span>
-      {text} ·{" "}
-      <span className={cn(topicCount === 0 && "text-warning-text")}>{liveTopicsText(topicCount)}</span>
+      <span className="whitespace-nowrap">{text} ·</span>{" "}
+      <span className={cn("whitespace-nowrap", topicCount === 0 && "text-warning-text")}>
+        {liveTopicsText(topicCount)}
+      </span>
     </span>
   );
 }

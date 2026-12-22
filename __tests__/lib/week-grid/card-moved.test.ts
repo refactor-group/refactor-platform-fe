@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
-import { createMockEnrichedSession } from "../../test-utils";
+import { Some } from "@/types/option";
+import { createMockEnrichedSession, createMockMoveRequest } from "../../test-utils";
 import { CardTense, cardNoteText, cardView, markMoved } from "@/lib/week-grid/card";
 
 const NOW = DateTime.fromISO("2026-08-18T18:45:00Z", { zone: "utc" });
@@ -21,5 +22,12 @@ describe("markMoved", () => {
     const moved = markMoved(view);
     expect(moved.tense).toBe(CardTense.Upcoming);
     expect({ ...moved, note: view.note }).toEqual(view);
+  });
+
+  it("wins over a request for a new time", () => {
+    const session = createMockEnrichedSession({ date: "2026-08-20T15:00:00", move_request: Some(createMockMoveRequest()) });
+    const view = cardView(session, CONTEXT);
+    expect(view.newTimeRequested).toBe(true);
+    expect(markMoved(view).newTimeRequested).toBe(false);
   });
 });

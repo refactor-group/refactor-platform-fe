@@ -1,4 +1,5 @@
 import { DateTime } from "ts-luxon";
+import { pendingRequest } from "@/lib/move-request";
 import { minutesUntil, relativeStartText, sessionStartIn, startedBy } from "@/lib/session-window";
 import { calculateSessionUrgency, getSessionParticipantInfo } from "@/lib/utils/session";
 import { nowLineProgress } from "@/lib/week-grid/week";
@@ -42,6 +43,8 @@ export interface CardView {
   /** How far through the session now is, while it's under way. */
   elapsed: Option<number>;
   note: CardNote;
+  /** Someone has asked for a new time and is still waiting for an answer. */
+  newTimeRequested: boolean;
   footer: CardFooter;
   canManage: boolean;
   /** Not ended, or started today: still open to reschedule, drag and Move. */
@@ -71,6 +74,7 @@ export function cardView(session: EnrichedCoachingSession, context: CardContext)
     started: startedBy(start, context.now),
     elapsed: nowLineProgress(start, session.duration_minutes, context.now),
     note: noteOf(urgency, minutesUntil(start, context.now), topicCount),
+    newTimeRequested: pendingRequest({ session, now: context.now, isCancelled: false }).some,
     footer: footerOf(urgency, session, context.viewerId),
     canManage: participant?.canSchedule ?? false,
     editable: !sessionLocked(session, context.now, context.timezone),
@@ -108,7 +112,7 @@ export function liveTopicsText(count: number): string {
 
 export function markMoved(view: CardView): CardView {
   const tense = view.tense === CardTense.Live ? CardTense.Upcoming : view.tense;
-  return { ...view, tense, elapsed: None, note: { kind: "moved" } };
+  return { ...view, tense, elapsed: None, note: { kind: "moved" }, newTimeRequested: false };
 }
 
 /** A card nobody can change: no reschedule, no drag, and a menu of Open session only. */
