@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef } from "react";
+import { CalendarClock } from "lucide-react";
 import { useSWRConfig } from "swr";
 import { coachingSessionKey } from "@/lib/api/coaching-sessions";
 import { MoveRequestApi } from "@/lib/api/move-requests";
@@ -21,7 +22,7 @@ interface DeclinedRequestInput {
   relationship: CoachingRelationshipWithUserNames;
 }
 
-/** Marks a request seen, and drops it from the cached session, which isn't refetched on the next visit. */
+/** Marks a request seen, and drops it from the cached session, which the next visit shows until its refetch lands. */
 function useMarkRequestSeen(): (request: MoveRequest) => void {
   const { mutate } = useSWRConfig();
   return ({ id, coaching_session_id }) => {
@@ -51,6 +52,7 @@ export function useDeclinedRequestToast(loaded: Option<DeclinedRequestInput>, is
     const message = declinedMessage(coach.first_name, sessionStartIn(request.requested_start, zone));
     return Some(
       toast(message, {
+        icon: CalendarClock,
         duration: Infinity,
         actionsLayout: ToastActionsLayout.WrapBelow,
         // The toast closes itself after its action, which runs onDismiss.

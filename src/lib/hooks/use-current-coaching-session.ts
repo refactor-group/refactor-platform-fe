@@ -1,6 +1,7 @@
 "use client";
 
 import { useParams } from "next/navigation";
+import type { SWRConfiguration } from "swr";
 import { useCoachingSession } from "@/lib/api/coaching-sessions";
 import { Id } from "@/types/general";
 import type { CoachingSession } from "@/types/coaching-session";
@@ -31,16 +32,17 @@ export interface UseCurrentCoachingSessionResult {
  *
  * URL structure: /coaching-sessions/[id]
  *
+ * @param options SWR options for the session read
  * @returns Object containing current session ID, full session data, loading state, and error state
  */
-export const useCurrentCoachingSession = (): UseCurrentCoachingSessionResult => {
+export const useCurrentCoachingSession = (options?: SWRConfiguration): UseCurrentCoachingSessionResult => {
   const params = useParams();
   
   // Extract coaching session ID from URL path params (/coaching-sessions/123)
   const currentCoachingSessionId = params.id as Id | undefined;
 
   // Fetch coaching session data using SWR (only if ID exists)
-  const { coachingSession, loadedCoachingSession, isLoading, isError, refresh } = useCoachingSession(currentCoachingSessionId || "");
+  const { coachingSession, loadedCoachingSession, isLoading, isError, refresh } = useCoachingSession(currentCoachingSessionId || "", options);
 
   const hasSessionId = !!currentCoachingSessionId;
 

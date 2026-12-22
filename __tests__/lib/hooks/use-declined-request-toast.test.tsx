@@ -1,6 +1,7 @@
 import { StrictMode, type ReactNode } from "react";
 import { act, fireEvent, render, renderHook, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { CalendarClock } from "lucide-react";
 import { http, HttpResponse } from "msw";
 import { SWRConfig } from "swr";
 import { Toaster } from "@/components/ui/sonner";
@@ -80,6 +81,7 @@ describe("useDeclinedRequestToast", () => {
       [
         MESSAGE,
         {
+          icon: CalendarClock,
           duration: Infinity,
           actionsLayout: ToastActionsLayout.WrapBelow,
           action: { label: "Got it", onClick: expect.any(Function) },
@@ -180,23 +182,23 @@ describe("closing the message", () => {
 
 describe("the cached session", () => {
   function Page() {
-    const { loadedCoachingSession: session } = useCoachingSession("session-1");
+    const { loadedCoachingSession: session } = useCoachingSession("session-1", { revalidateOnMount: true });
     useDeclinedRequestToast(session.some ? Some({ session: session.val, relationship: RELATIONSHIP }) : None, false);
     return <p>{session.some && session.val.move_request.some ? "declined" : "clear"}</p>;
   }
 
-  it("forgets a seen request, so the next visit doesn't show it from the cache", async () => {
-    let reads = 0;
+  it("forgets a seen request, so the next visit doesn't flash it before its refetch lands", async () => {
+    let refetchHeld = false;
     server.use(
-      http.get(SESSION_URL, () => {
-        reads += 1;
+      http.get(SESSION_URL, async () => {
+        if (refetchHeld) await new Promise(() => {});
         const request = { ...DECLINED, note: null, created_at: "2026-08-17T15:00:00Z" };
         return HttpResponse.json({ data: { ...createMockSession(), title: null, move_request: request } });
       })
     );
     const cache = new Map();
     const wrapper = ({ children }: { children: ReactNode }) => (
-      <SWRConfig value={{ provider: () => cache }}>{children}</SWRConfig>
+      <SWRConfig value={{ provider: () => cache, dedupingInterval: 0 }}>{children}</SWRConfig>
     );
     const { unmount } = render(<Page />, { wrapper });
     await screen.findByText("declined");
@@ -204,10 +206,10 @@ describe("the cached session", () => {
     await closeToast();
     await screen.findByText("clear");
     unmount();
+    refetchHeld = true;
     render(<Page />, { wrapper });
     await settle();
     expect(screen.getByText("clear")).toBeInTheDocument();
     expect(h.toast).toHaveBeenCalledTimes(1);
-    expect(reads).toBe(1);
   });
 });

@@ -143,6 +143,9 @@ function computeGridColumns(
   return `${panelColumn} ${FLEX_COL}`;
 }
 
+// Live updates skip sessions no page is showing, so a cached one can be out of date on return.
+const REFETCH_ON_VISIT = { revalidateOnMount: true };
+
 export default function CoachingSessionsPage() {
   const searchParams = useSearchParams();
   const replaceSearchParams = useReplaceSearchParams();
@@ -183,7 +186,7 @@ export default function CoachingSessionsPage() {
 
   // Get current coaching session from URL
   const { currentCoachingSession, currentCoachingSessionId, loadedCoachingSession, isError } =
-    useCurrentCoachingSession();
+    useCurrentCoachingSession(REFETCH_ON_VISIT);
   const cancelReason = useCancelledCoachingSession(
     currentCoachingSessionId ? Some(currentCoachingSessionId) : None,
     isError
