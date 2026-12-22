@@ -121,7 +121,7 @@ Close S1's page. Open it fresh after its end.
 
 ## 6. When the call ends (real call)
 
-Join S1 with transcription on, so Recall's bot is in the call. The bot waits 3 minutes after everyone else leaves before it leaves itself; only then, or when the host ends the call for everyone, does the page treat the call as ended.
+As the coach, click **Join** on S1, which starts transcription, so Recall's bot is in the call. The bot waits 3 minutes after everyone else leaves before it leaves itself; only then, or when the host ends the call for everyone, does the page treat the call as ended.
 
 To see why the bot left, open DevTools › Network and read `end_reason` in the latest `meeting_recording` response.
 
@@ -137,7 +137,7 @@ From Case 4.1, with the page open, have both participants leave the call.
 
 ### Case 6.2: everyone leaves early (`everyone_left`)
 
-Seed a 60-minute session that starts now. With the page open, join with transcription, then have both participants leave the call about 10 minutes in.
+Seed a 60-minute session that starts now. With the page open, click **Join** (it starts transcription), then have both participants leave the call about 10 minutes in.
 
 **Pass:**
 - The label reads `Ended`, in the quiet gray, with no dot, and the time reads `Today at <start>`. The (i) reads "This session was held on … It was set for 60 minutes and ended N minutes early."
@@ -146,49 +146,49 @@ Seed a 60-minute session that starts now. With the page open, join with transcri
 
 ### Case 6.3: the host ends the call for everyone (`host_ended`)
 
-Reseed S1 and wait until it runs. Join with transcription, then the host chooses End call for everyone.
+Reseed S1 and wait until it runs. Click **Join**, then the host chooses End call for everyone.
 
 **Pass:** within seconds, `Ended` with no dot, and the (i) says how many minutes early it ended. `end_reason` is `host_ended`.
 
 ### Case 6.4: stopping the recording isn't ending the call (`stopped`)
 
-Reseed S1 and wait until it runs. Join with transcription, then stop the recording from the Join menu while the call goes on.
+Reseed S1 and wait until it runs. Click **Join**, then choose ⋯ › **Stop recording…** while the call goes on.
 
 **Pass:** the countdown keeps running as in Part 3 or 4. The recording is `cancelled` with `end_reason` `stopped`.
 
 ### Case 6.5: removing the bot isn't ending the call (`removed_by_host`)
 
-Reseed S1 and wait until it runs. Join with transcription, then remove the bot from the meeting as the host while the call goes on.
+Reseed S1 and wait until it runs. Click **Join**, then remove the bot from the meeting as the host while the call goes on.
 
 **Pass:** the countdown keeps running as in Part 3 or 4, with the pulsing dot. `end_reason` is `removed_by_host`.
 
 ### Case 6.6: a short drop doesn't end the call
 
-Reseed S1 and wait until it runs. Join with transcription. Both participants leave the call and rejoin within a minute.
+Reseed S1 and wait until it runs. Click **Join**. Both participants leave the call and rejoin within a minute.
 
 **Pass:** the bot stays in the call, the countdown keeps running, and `end_reason` stays null.
 
 ### Case 6.7: a call before the start doesn't count
 
-Reseed S1. About 10 minutes before it starts, join with transcription, then have everyone leave. Wait for S1 to start.
+Reseed S1. About 10 minutes before it starts, click **Join**, then have everyone leave. Wait for S1 to start.
 
 **Pass:** at the start, the countdown runs as in Part 3, with the pulsing dot, and never reads `Ended`.
 
 ### Case 6.8: no one joins (`no_one_joined`, about 20 minutes)
 
-Seed a 60-minute session that starts now. Start transcription from the Join menu, but have no one join the call. Wait for the bot to give up (Recall's no-one-joined wait, 20 minutes by default).
+Seed a 60-minute session that starts now. Click **Join** to start transcription, but have no one join the call. Wait for the bot to give up (Recall's no-one-joined wait, 20 minutes by default).
 
 **Pass:** the countdown keeps running, with the pulsing dot. `end_reason` is `no_one_joined`.
 
 ### Case 6.9: a long drop (known limit)
 
-Reseed S1 and wait until it runs. Join with transcription. Both participants leave for longer than the bot's wait (3 minutes), then rejoin without starting transcription again.
+Reseed S1 and wait until it runs. Click **Join**. Both participants leave for longer than the bot's wait (3 minutes), then rejoin from the call's own link, not the page.
 
-**Pass:** the label freezes at `Ended` when the bot leaves and stays frozen after the rejoin. Nothing can see a call resume without a bot. Starting transcription again makes a new recording, and the countdown runs again.
+**Pass:** the label freezes at `Ended` when the bot leaves and stays frozen after the rejoin. Nothing can see a call resume without a bot. Clicking **Rejoin** on the page starts a new recording, and the countdown runs again.
 
 ## 7. Every end reason (simulated)
 
-Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4's page open as the coach, choose Join › with transcription (the bot is created at the simulator), then in the simulator type `join <S4's page URL>`, then the row's command. To run the next row, start transcription again; if the Join menu won't start a new one, seed another session like S4.
+Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4's page open as the coach, click **Join** (the bot is created at the simulator), then in the simulator type `join <S4's page URL>`, then the row's command. To run the next row, click **Join** or **Rejoin** again; if it won't start a new recording, seed another session like S4.
 
 | Case | Simulator command | Pass |
 | --- | --- | --- |
@@ -198,12 +198,12 @@ Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4
 | 7.4 | `end <url> no_one_joined` | Countdown keeps running, with the dot |
 | 7.5 | `end <url> inactivity` | Countdown keeps running, with the dot |
 | 7.6 | `end <url> time_limit` | Countdown keeps running, with the dot |
-| 7.7 | none: stop the recording from the Join menu | Countdown keeps running; recording `cancelled`, `end_reason` `stopped` |
+| 7.7 | none: ⋯ › **Stop recording…** | Countdown keeps running; recording `cancelled`, `end_reason` `stopped` |
 | 7.8 | `end <url> other` | Countdown keeps running, with the dot |
 
 **Pass for every row:**
 - `end_reason` in the `meeting_recording` response matches the row (for 7.8, `other`), and the page updated without a reload.
-- No error toast, and the Join button and transcript indicator still work.
+- No error toast, and Join, ⋯ and the transcript indicator still work.
 
 ### Case 7.9: overtime with each freezing reason
 

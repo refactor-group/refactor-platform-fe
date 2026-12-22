@@ -98,10 +98,10 @@ Each of these has produced a false result before:
 | ID | Control | Viewer | Expected | BE |
 |---|---|---|---|---|
 | HDR-01 | Title edit | COACH, COACHEE | Both can edit; the change persists after reload | SES-19 |
-| HDR-02 | Join, no meeting URL | COACH, COACHEE | Disabled icon, tooltip "Set up a Google Meet link in Settings → Integrations" | |
-| HDR-03 | Join, with URL, idle | COACH | Dropdown: **Join with transcription**, **Join without transcription** | TRN-19 |
-| HDR-04 | Join, with URL, idle | COACHEE | Plain camera button that opens the URL; no recording controls | MEET-04 |
-| HDR-05 | Join while recording | COACH, COACHEE | COACH: **Open meeting**, **Stop recording** (confirm first). COACHEE: camera button with a red recording dot | TRN-18, TRN-20 |
+| HDR-02 | Join, no meeting URL | COACH, COACHEE | Disabled **Join** pill, tooltip "Set up a Google Meet link in Settings → Integrations" | |
+| HDR-03 | Join, with URL, idle | COACH | **Join on Google Meet** opens the meeting and starts transcription in one click. With an existing transcription, "Replace existing transcription?" first, with **Join without recording** | TRN-19 |
+| HDR-04 | Join, with URL, idle | COACHEE | **Join on Google Meet** only opens the URL; no recording controls, and ⋯ has only **Copy session link** | MEET-04 |
+| HDR-05 | Join while recording | COACH, COACHEE | Join only opens the meeting, and reads **Rejoin** after your own click while the session runs. COACH: ⋯ › **Stop recording…** (confirm first). COACHEE: no Stop recording | TRN-18, TRN-20 |
 | HDR-06 | Transcript panel and download | COACH, COACHEE | Both see and download TR1 | TRN-01, TRN-03 |
 | HDR-07 | Person pill, with the other participant in a second browser context | COACH, COACHEE | The pill under the title shows only the other participant. A green dot sits on its avatar only while they have the page open. Clicking the pill opens their summary with Last seen and Local time | |
 
