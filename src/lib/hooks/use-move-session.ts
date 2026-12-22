@@ -6,6 +6,7 @@ import type { DateTime } from "ts-luxon";
 import { movedMessage } from "@/components/ui/dashboard/session-change-message";
 import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import { useWeekGridStore } from "@/lib/providers/week-grid-store-provider";
+import { requestIdOf } from "@/lib/move-request";
 import { writeSessionMove } from "@/lib/session-move";
 import { sessionStartIn } from "@/lib/session-window";
 import { toast } from "@/lib/toast";
@@ -39,7 +40,7 @@ export function useMoveSession(): (input: MoveSessionInput) => void {
       };
       const write = (start: DateTime) =>
         ResultAsync.fromPromise(writeSessionMove(session.id, start, session.duration_minutes), (error) => error).map(
-          () => refreshCoachingSessions()
+          () => void refreshCoachingSessions()
         );
       // The original start in the target's zone, so Undo writes back the same instant.
       const undo = () =>
@@ -47,7 +48,7 @@ export function useMoveSession(): (input: MoveSessionInput) => void {
 
       void write(to).match(
         () => {
-          markMoved(session.id);
+          markMoved({ id: session.id, closedRequest: requestIdOf(session) });
           toast(movedMessage(name, to), { action: { label: "Undo", onClick: undo } });
         },
         failed

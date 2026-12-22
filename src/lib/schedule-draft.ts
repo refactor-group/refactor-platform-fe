@@ -19,7 +19,7 @@ import {
   overlapping,
   usualSlot,
 } from "@/lib/scheduling";
-import { firstNameOf, moveScopeTitle, repeatLabel, shortDay, whoSubline } from "@/lib/scheduling-copy";
+import { busyPersonName, firstNameOf, moveScopeTitle, repeatLabel, shortDay, whoSubline } from "@/lib/scheduling-copy";
 import { seriesSlotStart, sessionEndIn, sessionStartIn, timeOfDay, toSessionDate, weekdayDate } from "@/lib/session-window";
 import { zoneLabel } from "@/lib/timezone-names";
 import { formatWeekdayDate } from "@/lib/utils/date";
@@ -56,6 +56,11 @@ const MISSING_HINT = "Choose a person, date and time to schedule.";
 
 /** Whether the busy read for the shown range has come back. */
 export type Availability = { kind: "loading" } | { kind: "error" } | { kind: "loaded" };
+
+export function availabilityOf({ isError, isLoading }: { isError: unknown; isLoading: boolean }): Availability {
+  if (isError) return { kind: "error" };
+  return { kind: isLoading ? "loading" : "loaded" };
+}
 
 /** Until the busy read is in, an empty calendar would read as free. */
 export function availabilityHint(availability: Availability): Option<string> {
@@ -101,7 +106,7 @@ export function busySessions(
 ): BusySession[] {
   return sessions.map((session) => ({
     id: session.id,
-    personName: otherName(session, userId),
+    personName: Some(otherName(session, userId)),
     start: sessionStartIn(session.date, timezone),
     end: sessionEndIn(session, timezone),
   }));
@@ -283,7 +288,7 @@ export function resolveSlots(input: ResolveSlotsInput): DateTime[] {
   const { day, clash, newSlot, busy, hours, now } = input;
   const asBusy: BusySession = {
     id: `new:${newSlot.start.toMillis()}`,
-    personName: "",
+    personName: None,
     start: newSlot.start,
     end: newSlot.start.plus({ minutes: newSlot.minutes }),
   };
@@ -508,7 +513,7 @@ function resolutionValue(input: StepRailInput): string {
   const { clash, keepOnly, several, resolution, start } = input;
   const kept = keptWord(several);
   if (clash.none) return "Choose a new time";
-  const first = firstNameOf(clash.val.personName);
+  const first = firstNameOf(busyPersonName(clash.val));
   switch (resolution.kind) {
     case "unresolved":
       return keepOnly ? `Keep ${kept} or pick another time` : `Choose a new time for ${first}`;
@@ -566,7 +571,7 @@ export function resolveHint({ clash, keepOnly, several, resolution }: ClashState
   return Some(
     keepOnly
       ? `Keep ${keptWord(several)}, or go back and pick another time.`
-      : `Pick a new time for ${firstNameOf(clash.val.personName)}, or keep both.`
+      : `Pick a new time for ${firstNameOf(busyPersonName(clash.val))}, or keep both.`
   );
 }
 

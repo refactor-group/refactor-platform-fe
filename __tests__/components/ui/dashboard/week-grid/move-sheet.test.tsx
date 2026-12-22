@@ -18,7 +18,7 @@ const NOW = at("2026-08-18T13:00");
 const CURRENT = at("2026-08-18T14:30");
 const days = Array.from({ length: 7 }, (_, i) => ({ day: at("2026-08-17T00:00").plus({ days: i }), past: i === 0 }));
 
-const PRIYA: BusySession = { id: "priya", personName: "Priya", start: at("2026-08-20T09:00"), end: at("2026-08-20T10:00") };
+const PRIYA: BusySession = { id: "priya", personName: Some("Priya"), start: at("2026-08-20T09:00"), end: at("2026-08-20T10:00") };
 
 const MODEL: MoveSheetModel = {
   name: "Ehab",

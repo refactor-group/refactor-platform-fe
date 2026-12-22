@@ -24,6 +24,7 @@ export function createMockCoachingSession(
     date: now,
     duration_minutes: 60,
     organization_id: None,
+    move_request: None,
     created_at: now,
     updated_at: now,
     ...overrides,

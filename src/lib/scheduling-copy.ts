@@ -2,7 +2,7 @@ import { DateTime, Info } from "ts-luxon";
 import { type BusySession, type Cadence, MoveScope, type RepeatChoice, type UsualSlot } from "@/lib/scheduling";
 import { shortDate, timeOfDay } from "@/lib/session-window";
 import { formatWeekdayDate } from "@/lib/utils/date";
-import { type Option, None, Some } from "@/types/option";
+import { type Option, None, Some, unwrapOr } from "@/types/option";
 import { Provider } from "@/types/provider";
 import type { SeriesRecurrence } from "@/types/coaching-session-series";
 import { Frequency, type RecurrenceEnd, WEEKDAYS_ORDERED, type Weekday, frequencySupportsWeekdays } from "@/types/recurrence";
@@ -83,6 +83,21 @@ export function nothingElseLine(day: DateTime): string {
   return `Nothing else on ${formatWeekdayDate(day)}.`;
 }
 
+/** Who a busy time is with, for sentences that need a name. */
+export function busyPersonName({ personName }: BusySession): string {
+  return unwrapOr(personName, "Someone");
+}
+
+/** The name on a busy time's own row. */
+export function busyLabel({ personName }: BusySession): string {
+  return unwrapOr(personName, "Busy");
+}
+
+/** "2 sessions", or "2 busy times" when nobody is named. */
+export function busyCount(busy: BusySession[]): string {
+  return busy.some((b) => b.personName.some) ? sessionCount(busy.length) : countOf(busy.length, "busy time");
+}
+
 export function busyRange(session: BusySession): string {
   return `${timeOfDay(session.start)}–${timeOfDay(session.end)}`;
 }
@@ -98,7 +113,8 @@ function compactRange(start: DateTime, end: DateTime): string {
 }
 
 export function overlapLine(clash: BusySession): string {
-  return `Overlaps with ${firstNameOf(clash.personName)}, ${compactRange(clash.start, clash.end)}`;
+  const holder = clash.personName.some ? firstNameOf(clash.personName.val) : "a busy time";
+  return `Overlaps with ${holder}, ${compactRange(clash.start, clash.end)}`;
 }
 
 export function insteadLabel(start: DateTime): string {
@@ -250,18 +266,20 @@ export function relativeDayText(start: DateTime, now: DateTime): string {
   return `In ${Math.floor(days / 7)} weeks`;
 }
 
-export function currentlyLine(start: DateTime): string {
-  return `Currently ${start.toFormat("ccc")}, ${shortDate(start)}, ${timeOfDay(start)}`;
-}
+const dayAndTime = (start: DateTime) => `${start.toFormat("ccc")}, ${shortDate(start)}, ${timeOfDay(start)}`;
+
+export const currentlyLine = (start: DateTime): string => `Currently ${dayAndTime(start)}`;
+
+export const requestedLine = (start: DateTime): string => `Requested ${dayAndTime(start)}`;
 
 /** For a session the user can't move: "Ehab's session on Tue 18 at 2:30 PM overlaps the new one." */
 export function overlapsNewLine(clash: BusySession): string {
-  return `${firstNameOf(clash.personName)}'s session on ${shortDay(clash.start)} at ${timeOfDay(clash.start)} overlaps the new one.`;
+  return `${firstNameOf(busyPersonName(clash))}'s session on ${shortDay(clash.start)} at ${timeOfDay(clash.start)} overlaps the new one.`;
 }
 
 /** For several sessions: "Ehab's and Priya's sessions overlap the new one." */
 export function overlapsNewLines(clashes: BusySession[]): string {
-  const owners = clashes.map((c) => `${firstNameOf(c.personName)}'s`);
+  const owners = clashes.map((c) => `${firstNameOf(busyPersonName(c))}'s`);
   const named = owners.length > 1 ? `${owners.slice(0, -1).join(", ")} and ${owners[owners.length - 1]}` : owners[0];
   return `${named} sessions overlap the new one.`;
 }

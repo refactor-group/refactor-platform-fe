@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   StepKind,
+  busyDuring,
   busyOn,
   currentStep,
   freeSlots,
@@ -13,6 +14,7 @@ import {
   suggestTimes,
   usualSlot,
 } from "@/lib/scheduling";
+import { DateTime } from "ts-luxon";
 import { None, Some } from "@/types/option";
 import { ALEX_WED, EHAB, NOW, PRIYA, TUESDAY, at, busy, hhmm } from "./fixtures";
 
@@ -43,6 +45,38 @@ describe("busyOn", () => {
 
   it("accepts any time on the day", () => {
     expect(busyOn(all, at("2026-08-18T21:45"), None)).toEqual([EHAB, PRIYA]);
+  });
+});
+
+describe("busyDuring", () => {
+  const over = (zone: string, start: string, end: string) => ({
+    ...EHAB,
+    start: DateTime.fromISO(start, { zone }),
+    end: DateTime.fromISO(end, { zone }),
+  });
+
+  it("lists a session on both days it touches, sorted by start", () => {
+    const late = busy("s-late", "Sarah Kim", "2026-08-17T23:30", "2026-08-18T00:20");
+    expect(busyDuring([PRIYA, late, ALEX_WED], TUESDAY)).toEqual([late, PRIYA]);
+    expect(busyDuring([late], TUESDAY.minus({ days: 1 }))).toEqual([late]);
+  });
+
+  it("leaves out one that ends as the day starts, or starts as it ends", () => {
+    const before = busy("s-1", "Sarah Kim", "2026-08-17T23:00", "2026-08-18T00:00");
+    const after = busy("s-2", "Sarah Kim", "2026-08-19T00:00", "2026-08-19T01:00");
+    expect(busyDuring([before, after], TUESDAY)).toEqual([]);
+  });
+
+  it.each([
+    ["23 hours long", "America/Chicago", "2026-03-08"],
+    ["25 hours long", "America/Chicago", "2026-11-01"],
+    ["without a midnight", "America/Santiago", "2026-09-06"],
+  ])("covers exactly a day %s", (_, zone, date) => {
+    const day = DateTime.fromISO(date, { zone });
+    const next = day.plus({ days: 1 }).toISODate();
+    const lastHour = over(zone, `${date}T23:00`, `${next}T00:00`);
+    const nextDay = over(zone, `${next}T00:00`, `${next}T00:30`);
+    expect(busyDuring([lastHour, nextDay], day)).toEqual([lastHour]);
   });
 });
 

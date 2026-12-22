@@ -2,12 +2,13 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useRouter } from "next/navigation";
 import { DateTime } from "ts-luxon";
-import { Some } from "@/types/option";
+import { type Option, None, Some } from "@/types/option";
 import { defaultCoachingSessionTopic } from "@/types/coaching-session-topic";
-import { cardView, CardTense, type CardContext } from "@/lib/week-grid/card";
+import { cardView, CardTense, markMoved, type CardContext } from "@/lib/week-grid/card";
 import { SessionAction } from "@/lib/session-actions";
-import { SessionCard } from "@/components/ui/dashboard/week-grid/session-card";
-import { createMockEnrichedSession, COACH_VIEWER, COACHEE_VIEWER } from "../../../../test-utils";
+import { SessionCard, SessionCardLayout } from "@/components/ui/dashboard/week-grid/session-card";
+import { type MoveRequest, MoveRequestStatus } from "@/types/move-request";
+import { createMockEnrichedSession, createMockMoveRequest, COACH_VIEWER, COACHEE_VIEWER } from "../../../../test-utils";
 
 const TZ = "America/Chicago";
 // 1:45 PM in Chicago.
@@ -29,13 +30,14 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-function view(utc: string, topicCount: number, context = COACH, series = false) {
+function view(utc: string, topicCount: number, context = COACH, series = false, move_request: Option<MoveRequest> = None) {
   return cardView(
     createMockEnrichedSession({
       relationship: { ...BASE.relationship!, viewer: context === COACHEE ? COACHEE_VIEWER : COACH_VIEWER },
       id: "s-1",
       date: utc,
       duration_minutes: 50,
+      move_request,
       topics: Some(topics(topicCount, context.viewerId)),
       ...(series && { coaching_session_series_id: Some("series-1") }),
     }),
@@ -43,11 +45,11 @@ function view(utc: string, topicCount: number, context = COACH, series = false) 
   );
 }
 
-function renderCard(v = view("2026-08-19T15:00:00", 3)) {
+function renderCard(v = view("2026-08-19T15:00:00", 3), layout = SessionCardLayout.Grid) {
   const onAction = vi.fn();
   const onOpen = vi.fn();
   const onPrepare = vi.fn();
-  render(<SessionCard view={v} onAction={onAction} onOpen={onOpen} onPrepare={onPrepare} />);
+  render(<SessionCard view={v} layout={layout} onAction={onAction} onOpen={onOpen} onPrepare={onPrepare} />);
   return { onAction, onOpen, onPrepare, card: screen.getByTestId("session-card-s-1") };
 }
 
@@ -362,3 +364,49 @@ describe("SessionCard clicks", () => {
   });
 });
 
+
+describe("a card whose session has a request for a new time", () => {
+  const TOMORROW = "2026-08-19T15:00:00";
+  const PENDING = Some(createMockMoveRequest());
+  const requested = (utc: string, topicCount: number, context = COACH) => view(utc, topicCount, context, false, PENDING);
+
+  it.each([
+    ["with topics", TOMORROW, 3, "New time requested3 topics"],
+    ["with none", TOMORROW, 0, "New time requestedNo topics yet"],
+    ["minutes away", "2026-08-18T18:57:00", 3, "New time requestedin 12 min · 3 topics"],
+    ["minutes away with none", "2026-08-18T18:57:00", 0, "New time requestedin 12 min · No topics yet"],
+  ])("says so %s", (_, utc, topicCount, text) => {
+    const { card } = renderCard(requested(utc, topicCount));
+    expect(card).toHaveTextContent(text);
+    expect(screen.getByText("New time requested")).toHaveClass("text-brand", "font-medium");
+    expect(card).toHaveAccessibleName(/, 50 min, Alex Chen, new time requested$/);
+    expect(card.querySelectorAll(".text-warning-text")).toHaveLength(topicCount === 0 ? 1 : 0);
+  });
+
+  it("shows only the icon on a phone's card, and still names it", () => {
+    const { card } = renderCard(requested(TOMORROW, 3), SessionCardLayout.Agenda);
+    expect(card).not.toHaveTextContent("New time requested");
+    expect(card.querySelector(".lucide-calendar-clock")).toBeInTheDocument();
+    expect(card).toHaveAccessibleName(/, new time requested$/);
+  });
+
+  it("says so to the person being coached too", () => {
+    const { card } = renderCard(requested(TOMORROW, 3, COACHEE));
+    expect(card).toHaveTextContent("New time requested3 topics");
+    expect(card).toHaveAccessibleName("10:00 AM, 50 min, Jim Hodapp, new time requested");
+  });
+
+  it.each([
+    ["past", () => requested("2026-08-17T15:00:00", 3)],
+    ["under way", () => requested("2026-08-18T18:30:00", 3)],
+    ["just moved", () => markMoved(requested(TOMORROW, 3), Some("mr-1"))],
+    [
+      "whose request was declined",
+      () => view(TOMORROW, 3, COACHEE, false, Some(createMockMoveRequest({ status: MoveRequestStatus.Declined }))),
+    ],
+  ])("doesn't say so on a card %s", (_, make) => {
+    const { card } = renderCard(make());
+    expect(card).not.toHaveTextContent("New time requested");
+    expect(card).toHaveAccessibleName(/, 50 min, (Alex Chen|Jim Hodapp)$/);
+  });
+});

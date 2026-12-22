@@ -8,8 +8,8 @@ import { DateTime, Info } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { useHoverIntent } from "@/lib/hooks/use-hover-intent";
-import { type BusySession, busyOn } from "@/lib/scheduling";
-import { busyRange, sessionCount, shortDay } from "@/lib/scheduling-copy";
+import type { BusySession } from "@/lib/scheduling";
+import { busyCount, busyLabel, busyRange, shortDay } from "@/lib/scheduling-copy";
 import { formatWeekdayDate } from "@/lib/utils/date";
 import { type Option, None, Some } from "@/types/option";
 
@@ -17,7 +17,7 @@ interface MonthGridProps {
   month: DateTime;
   today: DateTime;
   selected: Option<DateTime>;
-  busy: BusySession[];
+  busyOn: (day: DateTime) => BusySession[];
   tooltips: boolean;
   onSelect: (day: DateTime) => void;
   onMonthChange: (month: DateTime) => void;
@@ -42,14 +42,14 @@ interface GridDay {
 }
 
 function gridDays(props: MonthGridProps): GridDay[] {
-  const { month, today, selected, busy } = props;
+  const { month, today, selected, busyOn } = props;
   const first = month.startOf("month");
   const todayStart = today.startOf("day");
   return Array.from({ length: first.daysInMonth }, (_, index) => {
     const date = first.plus({ days: index });
     return {
       date,
-      sessions: busyOn(busy, date, None),
+      sessions: busyOn(date),
       past: date < todayStart,
       isToday: date.hasSame(today, "day"),
       isSelected: selected.some && selected.val.hasSame(date, "day"),
@@ -73,7 +73,7 @@ function dayKey(day: GridDay): string {
 
 function dayLabel(day: GridDay): string {
   const label = formatWeekdayDate(day.date);
-  return day.sessions.length > 0 ? `${label}, ${sessionCount(day.sessions.length)}` : label;
+  return day.sessions.length > 0 ? `${label}, ${busyCount(day.sessions)}` : label;
 }
 
 interface MonthHeaderProps {
@@ -145,7 +145,7 @@ function DayTooltipContent({ day }: { day: GridDay }) {
         <p className="text-tiny opacity-70 tabular-nums">{shortDay(day.date)}</p>
         {day.sessions.map((session) => (
           <p key={session.id} className="flex justify-between gap-4 tabular-nums">
-            <span>{session.personName}</span>
+            <span>{busyLabel(session)}</span>
             <span>{busyRange(session)}</span>
           </p>
         ))}

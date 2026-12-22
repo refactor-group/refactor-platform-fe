@@ -157,6 +157,10 @@ export function seriesSlotStart(
   return sessionStartIn(slot.some ? slot.val : session.date, timezone);
 }
 
+export function startedBy(start: DateTime, now: DateTime): boolean {
+  return start.toMillis() <= now.toMillis();
+}
+
 export function sessionEndIn(
   session: { date: string; duration_minutes: number },
   timezone: string

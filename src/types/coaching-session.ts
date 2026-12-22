@@ -1,6 +1,7 @@
 import { DateTime } from "ts-luxon";
 import { Id, parseViewerMarker } from "@/types/general";
-import { CoachingRelationship } from "@/types/coaching-relationship";
+import { CoachingRelationship, type CoachingRelationshipWithUserNames, parseNoticeHours } from "@/types/coaching-relationship";
+import { type MoveRequest, parseMoveRequest } from "@/types/move-request";
 import { parseParticipants, type Participants } from "@/types/participant";
 import { Organization } from "@/types/organization";
 import { Goal } from "@/types/goal";
@@ -32,6 +33,8 @@ export interface CoachingSession {
   organization_id: Option<Id>;
   // The series slot this session occupies (naive UTC, like `date`); kept when moved alone.
   ical_recurrence_id: Option<string>;
+  // Read-only: the pending request, or the requester's own answered one until they've seen it.
+  move_request: Option<MoveRequest>;
   created_at: DateTime;
   updated_at: DateTime;
 }
@@ -94,10 +97,18 @@ export interface EnrichedCoachingSession extends CoachingSession {
   viewer_last_viewed_at: Option<DateTime>;
 }
 
+/** The session as a list read with include=relationship returns it, from what the page already loaded. */
+export function withRelationship(
+  session: CoachingSession,
+  { participants, ...relationship }: CoachingRelationshipWithUserNames
+): EnrichedCoachingSession {
+  return { ...session, relationship, participants: Some(participants), topics: None, viewer_last_viewed_at: None };
+}
+
 /** Wire shape where Option fields are unwrapped to string | null for JSON. */
 export type CoachingSessionWire = Omit<
   CoachingSession,
-  "title" | "coaching_session_series_id" | "display_title" | "organization_id" | "ical_recurrence_id"
+  "title" | "coaching_session_series_id" | "display_title" | "organization_id" | "ical_recurrence_id" | "move_request"
 > & {
   title: string | null;
   ical_recurrence_id: string | null;
@@ -117,6 +128,7 @@ export function transformCoachingSession(raw: any): EnrichedCoachingSession {
   }
   return {
     ...raw,
+    relationship: transformRelationship(raw.relationship),
     participants: transformParticipants(raw),
     title: typeof raw.title === "string" ? Some(raw.title) : None,
     // string -> Some, null -> None, absent (single read) -> undefined.
@@ -134,12 +146,17 @@ export function transformCoachingSession(raw: any): EnrichedCoachingSession {
       typeof raw.organization_id === "string" ? Some(raw.organization_id) : None,
     ical_recurrence_id:
       typeof raw.ical_recurrence_id === "string" ? Some(raw.ical_recurrence_id) : None,
+    move_request: parseMoveRequest(raw.move_request),
     series: transformSeriesSummary(raw.series),
     topics: Array.isArray(raw.topics)
       ? Some(raw.topics.map(transformCoachingSessionTopic))
       : None,
     viewer_last_viewed_at: parseViewerMarker(raw.viewer_last_viewed_at),
   };
+}
+
+function transformRelationship(raw: any): CoachingRelationship | undefined {
+  return raw ? { ...raw, reschedule_notice_hours: parseNoticeHours(raw.reschedule_notice_hours) } : undefined;
 }
 
 function transformParticipants(raw: any): Option<Participants> {
@@ -164,11 +181,12 @@ export function serializeCoachingSession(
   session: CoachingSession &
     Partial<Pick<EnrichedCoachingSession, "series" | "topics" | "viewer_last_viewed_at">>
 ): CoachingSessionWire {
-  // display_title, series, organization_id, topics and viewer_last_viewed_at are read-only — never send them back.
+  // display_title, series, organization_id, move_request, topics and viewer_last_viewed_at are read-only — never send them back.
   const {
     display_title: _displayTitle,
     series: _series,
     organization_id: _organizationId,
+    move_request: _moveRequest,
     topics: _topics,
     viewer_last_viewed_at: _viewerLastViewedAt,
     ...rest
@@ -194,6 +212,7 @@ export function defaultCoachingSession(): CoachingSession {
     coaching_session_series_id: None,
     organization_id: None,
     ical_recurrence_id: None,
+    move_request: None,
     created_at: now,
     updated_at: now,
   };

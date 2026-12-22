@@ -46,4 +46,19 @@ describe("BusyNote", () => {
     expect(screen.getByText(/Overlaps with Ehab, 2:30–3:20 PM/)).toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("names nobody for a busy time it knows nothing about", () => {
+    const unnamed = { ...EHAB, personName: None };
+    const { rerender } = render(<BusyNote day={TUESDAY} sessions={[unnamed]} clash={None} onUseInstead={vi.fn()} />);
+    expect(screen.getByRole("listitem")).toHaveTextContent("Busy2:30 PM–3:20 PM");
+    rerender(
+      <BusyNote
+        day={TUESDAY}
+        sessions={[unnamed]}
+        clash={Some({ session: unnamed, others: [], instead: None })}
+        onUseInstead={vi.fn()}
+      />
+    );
+    expect(screen.getByText("Overlaps with a busy time, 2:30–3:20 PM")).toBeInTheDocument();
+  });
 });

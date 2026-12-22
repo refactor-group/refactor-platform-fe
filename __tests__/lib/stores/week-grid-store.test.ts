@@ -1,8 +1,10 @@
 import { beforeEach, describe, expect, it } from "vitest";
-import { None, Some } from "@/types/option";
+import { type Option, None, Some } from "@/types/option";
 import { createWeekGridStore } from "@/lib/stores/week-grid-store";
 
 beforeEach(() => sessionStorage.clear());
+
+const moved = (id: string, closedRequest: Option<string> = None) => ({ id, closedRequest });
 
 describe("week grid store", () => {
   it("starts on the current week with no filter", () => {
@@ -90,24 +92,24 @@ describe("week grid store", () => {
 
   it("remembers moved sessions until cleared, and never stores them", () => {
     const store = createWeekGridStore();
-    store.getState().markMoved("s-1");
-    store.getState().markMoved("s-2");
-    store.getState().markMoved("s-1");
-    expect(store.getState().recentlyMoved).toEqual(["s-1", "s-2"]);
+    store.getState().markMoved(moved("s-1"));
+    store.getState().markMoved(moved("s-2"));
+    store.getState().markMoved(moved("s-1", Some("mr-1")));
+    expect(store.getState().recentlyMoved).toEqual([moved("s-2"), moved("s-1", Some("mr-1"))]);
     expect(createWeekGridStore().getState().recentlyMoved).toEqual([]);
     store.getState().clearMoved();
     expect(store.getState().recentlyMoved).toEqual([]);
-    store.getState().markMoved("s-3");
+    store.getState().markMoved(moved("s-3"));
     store.getState().resetWeekGrid();
     expect(store.getState().recentlyMoved).toEqual([]);
   });
 
   it("forgets one moved session when its move is undone", () => {
     const store = createWeekGridStore();
-    store.getState().markMoved("s-1");
-    store.getState().markMoved("s-2");
+    store.getState().markMoved(moved("s-1"));
+    store.getState().markMoved(moved("s-2"));
     store.getState().unmarkMoved("s-1");
-    expect(store.getState().recentlyMoved).toEqual(["s-2"]);
+    expect(store.getState().recentlyMoved).toEqual([moved("s-2")]);
   });
 
   it("gives each store its own week", () => {

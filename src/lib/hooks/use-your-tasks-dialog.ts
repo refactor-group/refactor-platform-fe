@@ -472,7 +472,7 @@ function useSaver({ topics, refresh, latestViews, latestStates, dispatch, clearD
         const sessionId = step.session.id;
         return text.some
           ? fromPromise(() => topics.create(sessionId, text.val)).map(() => clearDraft(step.id))
-          : fromPromise(() => CoachingSessionViewApi.markViewed(sessionId)).map(() => refresh());
+          : fromPromise(() => CoachingSessionViewApi.markViewed(sessionId)).map(() => void refresh());
       }
       case ChangeKind.MarkReviewed: {
         const { id } = liveActionOf(latestViews(), step);

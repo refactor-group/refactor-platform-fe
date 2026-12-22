@@ -82,11 +82,12 @@ export function revalidateGoalProgressCaches(mutate: ScopedMutator, baseUrl: str
 }
 
 /** A stable callback that revalidates every coaching session cache. */
-export function useRefreshCoachingSessions(): () => void {
+export function useRefreshCoachingSessions(): () => Promise<unknown> {
   const { mutate } = useSWRConfig();
-  return useCallback(() => {
-    void revalidateEndpointCaches(mutate, siteConfig.env.backendServiceURL, '/coaching_sessions');
-  }, [mutate]);
+  return useCallback(
+    () => refetchEndpointCaches(mutate, siteConfig.env.backendServiceURL, '/coaching_sessions'),
+    [mutate]
+  );
 }
 
 /**
@@ -344,7 +345,8 @@ export function useSSECacheInvalidation(eventSource: EventSource | null, reconne
     invalidateEndpoint('/actions', 'coaching_relationship_kind_changed');
   });
 
-  // SCHEDULE EVENTS - Coarse: a session or series was scheduled, moved or cancelled.
+  // SCHEDULE EVENTS - Coarse: a session or series was scheduled, moved or cancelled,
+  // or a request to move a session changed.
   // Goal progress carries each goal's linked session count and last session date.
   useSSEEventHandler(eventSource, 'coaching_sessions_changed', () => {
     invalidateEndpoint('/coaching_sessions', 'coaching_sessions_changed');

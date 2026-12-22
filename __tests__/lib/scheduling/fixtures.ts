@@ -1,5 +1,6 @@
 import { DateTime } from "ts-luxon";
 import type { BusySession } from "@/lib/scheduling";
+import { Some } from "@/types/option";
 
 const ZONE = "America/Chicago";
 
@@ -7,7 +8,7 @@ export const at = (iso: string) => DateTime.fromISO(iso, { zone: ZONE });
 
 export const busy = (id: string, personName: string, start: string, end: string): BusySession => ({
   id,
-  personName,
+  personName: Some(personName),
   start: at(start),
   end: at(end),
 });

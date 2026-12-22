@@ -6,19 +6,17 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { DateTime } from "ts-luxon";
 import { useDraggable } from "@dnd-kit/core";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, CalendarClock, Check } from "lucide-react";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PulsingDot, PulsingDotTone } from "@/components/ui/pulsing-dot";
 import { durationText } from "@/lib/scheduling-copy";
-import { timeOfDay } from "@/lib/session-window";
+import { startedBy, timeOfDay } from "@/lib/session-window";
 import {
   CardFooter,
   CardTense,
   cardNoteText,
   liveTopicsText,
-  startedBy,
-  type CardNote,
   type CardView,
 } from "@/lib/week-grid/card";
 import { type Option, None, Some } from "@/types/option";
@@ -143,7 +141,7 @@ export function SessionCard({
           data-highlighted={String(highlighted)}
           data-draggable={String(draggable)}
           tabIndex={0}
-          aria-label={`${time}, ${length}, ${view.name}`}
+          aria-label={`${time}, ${length}, ${view.name}${view.newTimeRequested ? ", new time requested" : ""}`}
           aria-describedby={[
             ...(dimmed ? [hintIds.filteredOut] : []),
             hintIds.hint,
@@ -174,6 +172,11 @@ export function SessionCard({
             )}
           >
             <span>{time}</span> <span className="whitespace-nowrap">· {length}</span>
+            {view.newTimeRequested && isAgenda && (
+              <span className="-my-1 ml-1 grid h-6 w-6 place-items-center rounded-full bg-brand-tint text-brand-strong">
+                <CalendarClock aria-hidden className="h-3.5 w-3.5" />
+              </span>
+            )}
           </span>
           <span
             className={cn(
@@ -183,7 +186,12 @@ export function SessionCard({
           >
             {view.name}
           </span>
-          <CardNoteLine note={view.note} />
+          <div className="flex flex-col gap-0.5">
+            {view.newTimeRequested && !isAgenda && (
+              <span className="text-tiny font-medium text-brand">New time requested</span>
+            )}
+            <CardNoteLine note={view.note} />
+          </div>
           {view.elapsed.some && <NowDot elapsed={view.elapsed.val} />}
           <div className="mt-auto flex flex-wrap items-center justify-between gap-1.5">
             <CardFooterLine view={view} onPrepare={onPrepare} justDragged={justDragged} />
@@ -230,7 +238,7 @@ function CardButton({ label, name, onClick }: { label: string; name: string; onC
   );
 }
 
-function CardNoteLine({ note }: { note: CardNote }) {
+function CardNoteLine({ note }: Pick<CardView, "note">) {
   return (
     <span
       className={cn(
@@ -239,9 +247,13 @@ function CardNoteLine({ note }: { note: CardNote }) {
       )}
     >
       {note.kind === "relative" && note.pulse && (
-        <PulsingDot tone={PulsingDotTone.Accent} className="h-1.5 w-1.5" />
+        <PulsingDot tone={PulsingDotTone.Accent} className="mt-1 h-1.5 w-1.5 self-start" />
       )}
-      {note.kind === "relative" ? <RelativeNote text={note.text} topicCount={note.topicCount} /> : cardNoteText(note)}
+      {note.kind === "relative" ? (
+        <RelativeNote text={note.text} topicCount={note.topicCount} />
+      ) : (
+        <span className="whitespace-nowrap">{cardNoteText(note)}</span>
+      )}
     </span>
   );
 }
@@ -249,8 +261,10 @@ function CardNoteLine({ note }: { note: CardNote }) {
 function RelativeNote({ text, topicCount }: { text: string; topicCount: number }) {
   return (
     <span>
-      {text} ·{" "}
-      <span className={cn(topicCount === 0 && "text-warning-text")}>{liveTopicsText(topicCount)}</span>
+      <span className="whitespace-nowrap">{text} ·</span>{" "}
+      <span className={cn("whitespace-nowrap", topicCount === 0 && "text-warning-text")}>
+        {liveTopicsText(topicCount)}
+      </span>
     </span>
   );
 }

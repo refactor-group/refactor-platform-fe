@@ -84,6 +84,8 @@ interface StepPosition {
 interface StepDialogProps {
   open: boolean;
   onClose: () => void;
+  /** Overrides returning focus to what had it on open, for an opener that's gone by then, like a menu item. */
+  onCloseAutoFocus?: (event: Event) => void;
   title: string;
   railHeader?: ReactNode;
   rail: StepRail;
@@ -151,7 +153,7 @@ function confirmOnEnter(lead: StepDialogLead) {
 }
 
 /** Focus the dialog itself on open so no control shows a ring until the user tabs. */
-function focusContent(event: Event) {
+export function focusContent(event: Event) {
   event.preventDefault();
   if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus();
 }
@@ -181,7 +183,7 @@ function isInsideToaster(target: EventTarget | null): boolean {
   return target instanceof Element && target.closest("[data-sonner-toaster]") !== null;
 }
 
-function keepOpenForToasts(event: Event) {
+export function keepOpenForToasts(event: Event) {
   if (isInsideToaster(event.target)) event.preventDefault();
 }
 
@@ -731,7 +733,7 @@ function StepDialogContent({
       style={aboveKeyboard}
       tabIndex={-1}
       onOpenAutoFocus={returnFocus.onOpenAutoFocus}
-      onCloseAutoFocus={returnFocus.onCloseAutoFocus}
+      onCloseAutoFocus={props.onCloseAutoFocus ?? returnFocus.onCloseAutoFocus}
       onInteractOutside={keepOpenForToasts}
       aria-describedby={undefined}
       onKeyDown={single ? undefined : confirmOnEnter(props.lead)}

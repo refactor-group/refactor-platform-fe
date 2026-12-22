@@ -1,7 +1,17 @@
 "use client";
 
-import { createElement, forwardRef, Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { MoreHorizontal } from "lucide-react";
+import {
+  type ComponentProps,
+  createElement,
+  forwardRef,
+  Fragment,
+  type ReactNode,
+  useId,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import { Info, MoreHorizontal } from "lucide-react";
 import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import {
@@ -11,21 +21,28 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { InfoPopoverContent } from "@/components/ui/info-popover-content";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 import { SheetTitle } from "@/components/ui/sheet";
 import { cn } from "@/components/lib/utils";
 import { DeleteSessionDialog } from "@/components/ui/dashboard/delete-session-dialog";
 import { isDestructive, sessionActionIcon, sessionActionTestId } from "@/components/ui/dashboard/session-action-meta";
+import { MoveRequestDialog } from "@/components/ui/coaching-sessions/move-request-dialog";
 import { StopRecordingDialog } from "@/components/ui/coaching-sessions/stop-recording-dialog";
 import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
 import { useMeetingRecording } from "@/lib/api/meeting-recordings";
 import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
+import { useSessionHeaderControls } from "@/lib/contexts/session-header-controls-context";
 import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
 import { useDeleteSessionAction } from "@/lib/hooks/use-delete-session-action";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
+import { useOnClose } from "@/lib/hooks/use-on-close";
+import { useRequestNewTime } from "@/lib/hooks/use-request-new-time";
 import { useSessionHeaderNearest } from "@/lib/hooks/use-session-header-nearest";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { MOVE_REQUEST_TITLE, moveRequestTooLateText } from "@/lib/move-request";
 import { otherParticipantOf } from "@/lib/participants";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { useNewSessionDialogStore } from "@/lib/providers/new-session-dialog-store-provider";
@@ -35,12 +52,13 @@ import {
   headerActionContext,
   sessionActionLabel,
   sessionHeaderActionsFor,
+  type SessionActionContext,
   type SessionActionItem,
 } from "@/lib/session-actions";
 import { copyCoachingSessionLinkWithToast } from "@/lib/session-link";
 import { toast } from "@/lib/toast";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
-import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
+import { type CoachingSession, withRelationship } from "@/types/coaching-session";
 import { isRecordingStoppable } from "@/types/meeting-recording";
 import { None, Some, unwrapOr, type Option } from "@/types/option";
 
@@ -63,6 +81,9 @@ const SHEET_ROW =
   "flex min-h-12 w-full items-center gap-2.5 rounded-input px-2.5 text-left text-item font-medium outline-none transition-colors hover:bg-well focus-visible:bg-well";
 const SHEET_DESTRUCTIVE_ROW = "text-destructive hover:bg-destructive/10 focus-visible:bg-destructive/10";
 
+const TOO_LATE_ROW = "min-w-0 flex-1 whitespace-nowrap pr-1 text-faint focus:text-faint";
+const INFO_LABEL = `About ${MOVE_REQUEST_TITLE}`;
+
 const SEPARATED_GROUPS: ReadonlySet<SessionActionGroup> = new Set([
   SessionActionGroup.Recording,
   SessionActionGroup.Destructive,
@@ -73,21 +94,20 @@ interface MenuRow {
   label: string;
   /** A divider goes above it. */
   separated: boolean;
+  /** Why it can't be chosen; None when it can. */
+  tooLate: Option<string>;
+}
+
+function tooLateFor(action: SessionAction, { moveRequest }: SessionActionContext): Option<string> {
+  return action === SessionAction.RequestNewTime && moveRequest.kind === "tooLate"
+    ? Some(moveRequestTooLateText(moveRequest))
+    : None;
 }
 
 interface MenuViewProps {
   rows: MenuRow[];
   onChoose: (row: MenuRow) => void;
   trigger: ReactNode;
-}
-
-/** Session actions that need the list read's copy of the session. */
-/** The session as a list read with include=relationship returns it, from what the page already loaded. */
-function withRelationship(
-  session: CoachingSession,
-  { participants, ...relationship }: CoachingRelationshipWithUserNames
-): EnrichedCoachingSession {
-  return { ...session, relationship, participants: Some(participants), topics: None, viewer_last_viewed_at: None };
 }
 
 export function SessionHeaderMenu({ loaded, controlsRecording }: SessionHeaderMenuProps) {
@@ -117,14 +137,16 @@ function LoadedSessionHeaderMenu({
   const openSchedule = useNewSessionDialogStore((s) => s.openSchedule);
   const openMoveSession = useNewSessionDialogStore((s) => s.openMoveSession);
   const [stopOpen, setStopOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  const { menu: triggerRef, requestNewTime: requestFromMark, focusMark } = useSessionHeaderControls();
+  const openedFromMark = useRef(false);
   const desktop = unwrapOr(useMediaQuery(MODAL_DESKTOP_QUERY), false);
   // Opened from a click or menu item, not a dialog trigger, so Radix has nothing to refocus.
   const focusTrigger = (event: Event) => {
     event.preventDefault();
     triggerRef.current?.focus();
   };
-  useRefreshWhenScheduleDialogCloses(nearest.refresh);
+  // A later session booked from the scheduling dialog hides Schedule next without a reload.
+  useOnClose(useNewSessionDialogStore((s) => s.open.some), nearest.refresh);
 
   const deleteAction = useDeleteSessionAction({
     userTimezone: timezone,
@@ -134,6 +156,14 @@ function LoadedSessionHeaderMenu({
       await refreshSession();
     },
   });
+
+  const requestNewTime = useRequestNewTime({ session, relationship, now, isCancelled });
+
+  const openRequest = (fromMark: boolean) => {
+    openedFromMark.current = fromMark;
+    requestNewTime.request();
+  };
+  useImperativeHandle(requestFromMark, () => () => openRequest(true));
 
   const context = headerActionContext({
     session,
@@ -171,6 +201,9 @@ function LoadedSessionHeaderMenu({
       case SessionAction.DeleteSession:
         deleteAction.request(enriched);
         return;
+      case SessionAction.RequestNewTime:
+        openRequest(false);
+        return;
       case SessionAction.OpenSession:
       case SessionAction.ViewSeries:
       case SessionAction.EditSeries:
@@ -188,6 +221,7 @@ function LoadedSessionHeaderMenu({
     item,
     label: sessionActionLabel(item.action, session, context),
     separated: i > 0 && SEPARATED_GROUPS.has(item.group) && items[i - 1].group !== item.group,
+    tooLate: tooLateFor(item.action, context),
   }));
   const view: MenuViewProps = {
     rows,
@@ -205,6 +239,15 @@ function LoadedSessionHeaderMenu({
         onStop={stop}
       />
       <DeleteSessionDialog {...deleteAction.dialog} onCloseAutoFocus={focusTrigger} />
+      {requestNewTime.dialog.some && (
+        <MoveRequestDialog
+          {...requestNewTime.dialog.val}
+          onCloseAutoFocus={(event) => {
+            focusTrigger(event);
+            if (openedFromMark.current) focusMark();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -217,7 +260,11 @@ function MenuDropdown({ rows, onChoose, trigger }: MenuViewProps) {
         {rows.map((row) => (
           <Fragment key={row.item.action}>
             {row.separated && <DropdownMenuSeparator className="-mx-1.5 bg-hairline" />}
-            <SessionHeaderMenuItem row={row} onSelect={() => onChoose(row)} />
+            {row.tooLate.some ? (
+              <TooLateMenuItems row={row} info={row.tooLate.val} />
+            ) : (
+              <SessionHeaderMenuItem row={row} onSelect={() => onChoose(row)} />
+            )}
           </Fragment>
         ))}
       </DropdownMenuContent>
@@ -238,7 +285,11 @@ function MenuSheet({ rows, onChoose, trigger }: MenuViewProps) {
         {rows.map((row) => (
           <Fragment key={row.item.action}>
             {row.separated && <div aria-hidden className="mx-1 my-1 h-px bg-hairline" />}
-            <SheetMenuRow row={row} onClick={() => choose(row)} />
+            {row.tooLate.some ? (
+              <TooLateSheetRow row={row} info={row.tooLate.val} />
+            ) : (
+              <SheetMenuRow row={row} onClick={() => choose(row)} />
+            )}
           </Fragment>
         ))}
       </div>
@@ -246,45 +297,99 @@ function MenuSheet({ rows, onChoose, trigger }: MenuViewProps) {
   );
 }
 
-function SheetMenuRow({ row, onClick }: { row: MenuRow; onClick: () => void }) {
+function SheetMenuRow({ row, className, ...props }: { row: MenuRow } & ComponentProps<"button">) {
   return (
     <button
       type="button"
-      onClick={onClick}
       data-testid={sessionActionTestId(row.item.action)}
-      className={cn(SHEET_ROW, isDestructive(row.item.group) && SHEET_DESTRUCTIVE_ROW)}
+      className={cn(SHEET_ROW, isDestructive(row.item.group) && SHEET_DESTRUCTIVE_ROW, className)}
+      {...props}
     >
-      <ActionIcon item={row.item} />
-      {row.label}
+      <RowContent row={row} />
     </button>
   );
 }
 
-function ActionIcon({ item }: { item: SessionActionItem }) {
-  return createElement(sessionActionIcon(item.action), {
-    className: cn(ICON, isDestructive(item.group) && "text-destructive"),
-  });
+function TooLateSheetRow({ row, info }: { row: MenuRow; info: string }) {
+  const [explained, setExplained] = useState(false);
+  const infoId = useId();
+  return (
+    <>
+      <div className="flex items-center">
+        <SheetMenuRow row={row} aria-disabled className="min-w-0 flex-1 text-faint hover:bg-transparent" />
+        <button
+          type="button"
+          aria-label={INFO_LABEL}
+          aria-expanded={explained}
+          aria-controls={infoId}
+          onClick={() => setExplained((shown) => !shown)}
+          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-ink-2 outline-none transition-colors hover:bg-fill focus-visible:bg-fill"
+        >
+          <Info aria-hidden className="h-4 w-4" />
+        </button>
+      </div>
+      <p id={infoId} hidden={!explained} className="px-2.5 pb-2 text-sm text-muted-foreground">
+        {info}
+      </p>
+    </>
+  );
 }
 
-function SessionHeaderMenuItem({ row, onSelect }: { row: MenuRow; onSelect: () => void }) {
+function RowContent({ row: { item, label, tooLate } }: { row: MenuRow }) {
+  const icon = createElement(sessionActionIcon(item.action), {
+    className: cn(ICON, isDestructive(item.group) && "text-destructive", tooLate.some && "text-faint"),
+  });
+  return (
+    <>
+      {icon}
+      {label}
+    </>
+  );
+}
+
+function SessionHeaderMenuItem({ row, className, ...props }: { row: MenuRow } & ComponentProps<typeof DropdownMenuItem>) {
   return (
     <DropdownMenuItem
-      onSelect={onSelect}
       data-testid={sessionActionTestId(row.item.action)}
-      className={cn(ROW, isDestructive(row.item.group) && DESTRUCTIVE_ROW)}
+      className={cn(ROW, isDestructive(row.item.group) && DESTRUCTIVE_ROW, className)}
+      {...props}
     >
-      <ActionIcon item={row.item} />
-      {row.label}
+      <RowContent row={row} />
     </DropdownMenuItem>
   );
 }
 
-/** A later session booked from the scheduling dialog hides Schedule next without a reload. */
-function useRefreshWhenScheduleDialogCloses(refresh: () => void) {
-  const dialogOpen = useNewSessionDialogStore((s) => s.open.some);
-  const wasOpen = useRef(dialogOpen);
-  useEffect(() => {
-    if (wasOpen.current && !dialogOpen) refresh();
-    wasOpen.current = dialogOpen;
-  }, [dialogOpen, refresh]);
+const keepMenuOpen = (event: Event) => event.preventDefault();
+
+/** Hovering the menu moves focus to it, which would otherwise close the popover. */
+function ignoreFocusInMenu(event: Event) {
+  if (event.target instanceof Element && event.target.closest('[role="menu"]')) event.preventDefault();
+}
+
+/** Two menu items side by side, so the arrow keys reach both; a button can't sit inside an item. */
+function TooLateMenuItems({ row, info }: { row: MenuRow; info: string }) {
+  return (
+    <div role="none" className="flex items-center">
+      {/* Radix's own `disabled` would take it out of the arrow keys' path. */}
+      <SessionHeaderMenuItem row={row} aria-disabled onSelect={keepMenuOpen} className={TOO_LATE_ROW} />
+      <Popover>
+        <PopoverTrigger asChild>
+          <DropdownMenuItem
+            aria-label={INFO_LABEL}
+            onSelect={keepMenuOpen}
+            className="h-8 w-8 shrink-0 justify-center rounded-full p-0 text-ink-2"
+          >
+            <Info aria-hidden className="h-4 w-4" />
+          </DropdownMenuItem>
+        </PopoverTrigger>
+        <InfoPopoverContent
+          title={MOVE_REQUEST_TITLE}
+          info={info}
+          align="end"
+          sideOffset={8}
+          onFocusOutside={ignoreFocusInMenu}
+        />
+      </Popover>
+    </div>
+  );
 }

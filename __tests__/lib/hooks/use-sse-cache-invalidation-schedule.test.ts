@@ -36,14 +36,15 @@ describe("coaching_sessions_changed", () => {
     handlers.get("coaching_sessions_changed")!();
     const week = [`${base}/users/u-1/coaching_sessions`, { from_date: "2026-08-17" }];
     const session = `${base}/coaching_sessions/s-1`;
+    const busyTimes = `${session}/busy_times?from=2026-08-01T05%3A00%3A00`;
     const series = `${base}/coaching_session_series/ser-1`;
     const goalProgress = `${base}/goals/g-1/progress`;
     const relationshipProgress = `${base}/organizations/o-1/coaching_relationships/r-1/goal_progress?status=active`;
     const goals = `${base}/goals`;
     const actions = `${base}/users/u-1/actions`;
     expect(
-      revalidated([week, session, series, goalProgress, relationshipProgress, goals, actions])
-    ).toEqual([week, session, series, goalProgress, relationshipProgress]);
+      revalidated([week, session, busyTimes, series, goalProgress, relationshipProgress, goals, actions])
+    ).toEqual([week, session, busyTimes, series, goalProgress, relationshipProgress]);
   });
 });
 

@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
+import type { MoveRequestAvailability } from "@/lib/move-request";
 import { Some } from "@/types/option";
-import { COACHEE_VIEWER, createMockEnrichedSession, createMockRelationship, createMockSession } from "../test-utils";
+import {
+  COACHEE_VIEWER,
+  COLLEAGUE_VIEWER,
+  createMockEnrichedSession,
+  createMockRelationship,
+  createMockSession,
+} from "../test-utils";
 import {
   SessionAction,
   SessionActionGroup,
@@ -16,7 +23,9 @@ import {
 const oneOff = createMockEnrichedSession();
 const inSeries = createMockEnrichedSession({ coaching_session_series_id: Some("series-1") });
 
-const HEADER_ONLY = { isCancelled: false, laterSessionBooked: false, recordingStoppable: false };
+const HIDDEN: MoveRequestAvailability = { kind: "hidden" };
+const HEADER_FLAGS = { isCancelled: false, laterSessionBooked: false, recordingStoppable: false };
+const HEADER_ONLY = { ...HEADER_FLAGS, moveRequest: HIDDEN };
 const COACH_UPCOMING = { canSchedule: true, isLocked: false, hasStarted: false, schedulingOpen: true, ...HEADER_ONLY };
 const COACH_PAST = { canSchedule: true, isLocked: true, hasStarted: true, schedulingOpen: true, ...HEADER_ONLY };
 const COACHEE_UPCOMING = { canSchedule: false, isLocked: false, hasStarted: false, schedulingOpen: true, ...HEADER_ONLY };
@@ -93,6 +102,7 @@ describe("sessionActionLabel", () => {
   it.each([
     [SessionAction.OpenSession, oneOff, COACH_UPCOMING, "Open session"],
     [SessionAction.Reschedule, oneOff, COACH_UPCOMING, "Reschedule…"],
+    [SessionAction.RequestNewTime, oneOff, COACHEE_UPCOMING, "Request a new time…"],
     [SessionAction.ViewSeries, inSeries, COACH_UPCOMING, "View series"],
     [SessionAction.EditSeries, inSeries, COACH_UPCOMING, "Edit series…"],
     [SessionAction.ShareLink, oneOff, COACH_UPCOMING, "Copy session link"],
@@ -203,7 +213,7 @@ describe("sessionHeaderActionsFor", () => {
 
 describe("headerActionContext", () => {
   const NOW = DateTime.fromISO("2026-08-18T18:00:00Z");
-  const header = { now: NOW, timezone: "America/Chicago", ...HEADER_ONLY };
+  const header = { now: NOW, timezone: "America/Chicago", ...HEADER_FLAGS };
 
   it("lets the coach schedule an upcoming session", () => {
     const session = createMockSession({ date: "2026-08-20T15:00:00" });
@@ -221,5 +231,45 @@ describe("headerActionContext", () => {
     expect(headerActionContext({ session, relationship: blocked, ...header })).toEqual(COACH_COACHEE_NOT_MEMBER);
     const coachee = createMockRelationship({ viewer: COACHEE_VIEWER });
     expect(headerActionContext({ session, relationship: coachee, ...header })).toEqual(COACHEE_UPCOMING);
+  });
+});
+
+describe("Request a new time", () => {
+  const NOW = DateTime.fromISO("2026-08-18T18:00:00Z");
+  const COACHEE = createMockRelationship({ viewer: COACHEE_VIEWER, reschedule_notice_hours: Some(24) });
+  const FAR = "2026-08-20T15:00:00";
+  const NEAR = "2026-08-18T21:00:00";
+
+  const contextFor = (date: string, overrides: Partial<Parameters<typeof headerActionContext>[0]> = {}) =>
+    headerActionContext({
+      session: createMockSession({ date }),
+      relationship: COACHEE,
+      now: NOW,
+      timezone: "America/Chicago",
+      ...HEADER_FLAGS,
+      ...overrides,
+    });
+  const header = (...args: Parameters<typeof contextFor>) =>
+    sessionHeaderActionsFor(contextFor(...args)).map((i) => i.action);
+
+  it("is offered to a coachee, both in time and too late", () => {
+    expect(contextFor(FAR).moveRequest).toEqual({ kind: "open" });
+    expect(contextFor(NEAR).moveRequest).toMatchObject({ kind: "tooLate", startsIn: "3 hours" });
+    for (const date of [FAR, NEAR]) {
+      expect(header(date)).toEqual([SessionAction.ShareLink, SessionAction.RequestNewTime]);
+    }
+  });
+
+  it("is never offered to a scheduler, or on a cancelled session", () => {
+    expect(header(FAR, { relationship: createMockRelationship({ reschedule_notice_hours: Some(24) }) })).not.toContain(SessionAction.RequestNewTime);
+    const colleague = createMockRelationship({ viewer: COLLEAGUE_VIEWER, reschedule_notice_hours: Some(24) });
+    expect(header(FAR, { relationship: colleague })).not.toContain(SessionAction.RequestNewTime);
+    expect(header(FAR, { isCancelled: true })).toEqual([SessionAction.ShareLink]);
+  });
+
+  it("never reaches the dashboard's menu", () => {
+    for (const date of [FAR, NEAR]) {
+      expect(sessionActionsFor(inSeries, contextFor(date)).map((i) => i.action)).toEqual([SessionAction.OpenSession]);
+    }
   });
 });

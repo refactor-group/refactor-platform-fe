@@ -148,6 +148,7 @@ Pills with lucide icons, no border. Variants, sizes and classes:
   background. Not `ghost`: ghost hover-fills and is for icon buttons in menus.
 - Sizes by place: `default` in content, `sm` dense (header), `lg` modal confirm, `xl` mobile
   footer.
+- In dialogs and popovers the buttons sit on the right, the main one last.
 - **Icon-sizing gotcha:** `buttonVariants` forces `[&_svg]:size-4`; override with the important
   prefix (e.g. `!h-6 !w-6`).
 

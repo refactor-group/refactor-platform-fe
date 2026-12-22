@@ -124,9 +124,10 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
   const days = useMemo(() => {
     const cards = sessions.map((s): GridCard => {
       const base = cardView(s, { viewerId, now, timezone });
+      const moved = recentlyMoved.find((m) => m.id === s.id);
       const view = readOnly ? readOnlyView(base) : base;
       return {
-        ...(recentlyMoved.includes(s.id) ? markMoved(view) : view),
+        ...(moved ? markMoved(view, moved.closedRequest) : view),
         dimmed: isFilteredOut(s, selected),
         highlighted: highlighted.some && highlighted.val === s.id,
       };
@@ -185,7 +186,9 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
   const closeMove = () => setMoveTarget(None);
   const confirmMove = (to: DateTime) => {
     if (moveTarget.none) return;
-    const { session, name } = moveTarget.val;
+    const { name } = moveTarget.val;
+    // As it is now: a request can arrive while the sheet is open.
+    const session = sessions.find((s) => s.id === moveTarget.val.session.id) ?? moveTarget.val.session;
     moveSession({ session, name, to });
     selectDay(to.toFormat(ISO_DATE));
     closeMove();

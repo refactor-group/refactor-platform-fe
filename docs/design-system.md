@@ -319,6 +319,9 @@ ring `ring-2 ring-ring ring-offset-2`, disabled `opacity-50`.
 | `icon` / `icon-sm` / `icon-md` / `icon-lg` | 40 / 36 / 44 / 48 circle | `icon-lg` icon 18px |
 | `icon-menu` | 28 circle, 14px icon | With `ghost`: `hover:bg-fill`, disabled `text-disabled-icon` |
 
+A dialog's or popover's buttons sit on the right (`DialogFooter`, `AlertDialogFooter`, or
+`justify-end gap-2`), the main one last. On phones a dialog stacks them with the main one on top.
+
 The "Schedule session" button (`dashboard/week-grid/week-panel-header.tsx`) overrides its
 fill to `bg-brand`, so in dark mode it is `#7b7ff0` rather than the `primary` `#5b5fe8`.
 
@@ -510,6 +513,32 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
 - **State label**: `font-medium tabular-nums`, `role="timer"`. Accent (`text-brand`) before
   and while live; live adds a 6px `bg-brand animate-live-pulse` dot; over time is
   `text-warning-text`; Ended, Held and Cancelled are `text-ink-2`.
+- **Request mark** (`session-header-request-mark.tsx`): a 28px `rounded-full` button between the
+  time and the (i). From `md` an icon and a label; below it the icon alone in a circle with a 44px
+  tap area. Beside a state label the text waits for `lg`. "New time requested" is `CalendarClock` on
+  `bg-brand-tint text-brand-strong`, for both people; the requester also sees the answer until they
+  choose OK: "New time accepted", `CalendarCheck` on `bg-positive-tint text-positive`, or "New time
+  declined", `CalendarX` on `bg-fill text-ink-2`. When the coach picked another time it's "Session moved",
+  `CalendarArrowUp`, on the same gray.
+- **Request popover** (`session-header-own-request.tsx`): what the mark opens for the requester. A
+  `w-72` popover with one sentence, the message that came with a decline in a `rounded-input border`
+  box, then, on the right, `tertiary` Withdraw and
+  `secondary` Change…, or `tertiary` Request another time… and `secondary` OK. For the
+  scheduler the mark opens Review.
+- **Request a new time** (`move-request-dialog.tsx`): a `Single` [stepped modal](#stepped-modal)
+  with the current time in the rail, the month grid and the coach's unnamed busy times, a time
+  field, a note, and a footer that holds a hint until the request can be sent.
+- **Review** (`move-request-review-dialog.tsx`): a `Dialog`. Current and Requested are two
+  `rounded-xl border px-3.5 py-3` cards, side by side from `sm`; Requested is
+  `border-brand bg-brand-tint` with a `text-brand-strong` label. Under them, the calendar check
+  in `text-muted-foreground`, or `text-warning-text` with a triangle for an overlap; the note in
+  a `rounded-input border` box; then a `DialogFooter` with Decline… (`tertiary`), Pick
+  another time… (`secondary`) and Move (`default`), full width below `sm`, Move on top. Decline… swaps everything under the cards for an
+  optional message field, Back (`tertiary`) and Decline request (`default`).
+- **Request message** (`use-request-message.ts`): a neutral [toast](#toasts) with a `CalendarClock`
+  icon and no countdown, in the `WrapBelow` layout, so a phone never cuts off the time. Its action is
+  Review for the scheduler's new request, OK for the requester's answer. Once closed it stays away
+  for that browser tab; the mark stays.
 - **Time and (i)**: the time text, then an `InfoButton` at Label size with a `w-72` popover,
   "Session time": the info, the zone note, and the `TimezoneChip` at Inline size while away.
 - **Join**: a `Button` pill, 40px, 44px below `md`. `default` (Accent) to join;
@@ -520,7 +549,7 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
   `rounded-input px-2.5 text-item font-medium`, a 15px `text-ink-2` icon then the label. A
   `bg-hairline` separator sets off Stop recording and the destructive row, which is
   `text-destructive` with a `bg-destructive/10` focus.
-- **Phones**: below `md` the title, the meta line (pill and state, then time and (i)) and the
+- **Phones**: below `md` the title, the meta line (pill and state, then time, request mark and (i)) and the
   controls each take a row, the controls right-aligned. Below `modal` the profile summary,
   the ⋯ menu and the session time info open as [bottom sheets](#bottom-sheet); the menu's
   rows are 48px buttons, hover or focus `bg-well`, with the same icons, order and dividers.
@@ -607,7 +636,9 @@ Containers, overlays and the stepped modal.
 - **Session card**: `rounded-xl p-[11px]`, upcoming `bg-card shadow-card`, past `bg-well`
   with `text-faint` meta. Under way it fills top-down with `brand-elapsed` and shows a 6px
   `bg-brand` now dot on its left edge. Filtered out `opacity-[.28]`; dragging
-  `opacity-[.35]` with a dashed `faint` outline.
+  `opacity-[.35]` with a dashed `faint` outline. While a request for a new time is open, "New
+  time requested" sits above its note line in `text-tiny font-medium text-brand`, or on the phone's
+  agenda `CalendarClock` alone in a 24px `bg-brand-tint` circle after the time, until the session starts.
 
 ### Hero wash
 

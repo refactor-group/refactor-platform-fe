@@ -34,6 +34,7 @@ import { EditorCacheProvider } from "@/components/ui/coaching-sessions/editor-ca
 import { CancelledSessionBanner } from "@/components/ui/coaching-sessions/cancelled-session-banner";
 import { CancelledSessionPage } from "@/components/ui/coaching-sessions/cancelled-session-page";
 import { CoachingSessionCancelledContext } from "@/lib/contexts/coaching-session-cancelled-context";
+import { SessionHeaderControlsProvider } from "@/lib/contexts/session-header-controls-context";
 import { CoachingSessionCountdownProvider } from "@/lib/contexts/coaching-session-countdown-context";
 import { useCancelledCoachingSession } from "@/lib/hooks/use-cancelled-coaching-session";
 
@@ -141,6 +142,9 @@ function computeGridColumns(
   return `${panelColumn} ${FLEX_COL}`;
 }
 
+// Live updates skip sessions no page is showing, so a cached one can be out of date on return.
+const REFETCH_ON_VISIT = { revalidateOnMount: true };
+
 export default function CoachingSessionsPage() {
   const searchParams = useSearchParams();
   const replaceSearchParams = useReplaceSearchParams();
@@ -181,7 +185,7 @@ export default function CoachingSessionsPage() {
 
   // Get current coaching session from URL
   const { currentCoachingSession, currentCoachingSessionId, loadedCoachingSession, isError } =
-    useCurrentCoachingSession();
+    useCurrentCoachingSession(REFETCH_ON_VISIT);
   const cancelReason = useCancelledCoachingSession(
     currentCoachingSessionId ? Some(currentCoachingSessionId) : None,
     isError
@@ -392,20 +396,22 @@ export default function CoachingSessionsPage() {
           callEndedAt={callEndedAt}
         >
           <div className="flex-col pl-4 md:flex">
-            <div className="flex flex-col gap-4 pt-5 pb-4 px-4 md:flex-row md:items-center md:justify-between md:min-h-16">
-              <CoachingSessionTitle />
-              <div className="flex min-h-11 items-center gap-2 self-end md:min-h-0 md:self-auto">
-                <TranscriptToggleButton
-                  isOpen={layout.isTranscriptOpen}
-                  onToggle={layout.toggleTranscript}
-                  indicatorStatus={indicatorStatus}
-                  disabled={loadedCoachingSession.none}
-                />
-                <SessionHeaderMenu loaded={header} controlsRecording={controlsRecording} />
-                {/* Until this session's relationship loads, the role is unknown, so Join only opens the meeting. */}
-                <JoinMeetingButton session={loadedCoachingSession} controlsRecording={header.some && controlsRecording} />
+            <SessionHeaderControlsProvider>
+              <div className="flex flex-col gap-4 pt-5 pb-4 px-4 md:flex-row md:items-center md:justify-between md:min-h-16">
+                <CoachingSessionTitle />
+                <div className="flex min-h-11 items-center gap-2 self-end md:min-h-0 md:self-auto">
+                  <TranscriptToggleButton
+                    isOpen={layout.isTranscriptOpen}
+                    onToggle={layout.toggleTranscript}
+                    indicatorStatus={indicatorStatus}
+                    disabled={loadedCoachingSession.none}
+                  />
+                  <SessionHeaderMenu loaded={header} controlsRecording={controlsRecording} />
+                  {/* Until this session's relationship loads, the role is unknown, so Join only opens the meeting. */}
+                  <JoinMeetingButton session={loadedCoachingSession} controlsRecording={header.some && controlsRecording} />
+                </div>
               </div>
-            </div>
+            </SessionHeaderControlsProvider>
           </div>
 
           {cancelReason.some && <CancelledSessionBanner reason={cancelReason.val} />}

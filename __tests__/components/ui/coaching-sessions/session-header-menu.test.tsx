@@ -64,6 +64,21 @@ const h = vi.hoisted(() => ({ desktop: true }));
 vi.mock("@/lib/hooks/use-media-query", () => ({
   useMediaQuery: () => Some(h.desktop),
 }));
+const requestNewTime = vi.fn();
+vi.mock("@/lib/hooks/use-request-new-time", () => ({
+  useRequestNewTime: () => ({ request: requestNewTime, dialog: None }),
+}));
+const moveRequest = vi.hoisted(() => ({ tooLate: false }));
+vi.mock("@/lib/move-request", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/move-request")>();
+  return {
+    ...actual,
+    moveRequestAvailability: (input: Parameters<typeof actual.moveRequestAvailability>[0]) =>
+      moveRequest.tooLate
+        ? { kind: "tooLate", startsIn: "3 hours", noticeHours: 24 }
+        : actual.moveRequestAvailability(input),
+  };
+});
 const toastError = vi.fn();
 vi.mock("@/lib/toast", () => ({
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: (...args: unknown[]) => toastError(...args) }),
@@ -127,6 +142,7 @@ beforeEach(() => {
   vi.setSystemTime(NOW.toJSDate());
   vi.clearAllMocks();
   h.desktop = true;
+  moveRequest.tooLate = false;
   vi.spyOn(console, "error").mockImplementation(() => {});
   recordingState.recording = null;
   nearestState.sessions = [enrichedOf(sessionOn(UPCOMING_DATE))];
@@ -250,6 +266,30 @@ describe("SessionHeaderMenu actions", () => {
     await user.click(screen.getByRole("menuitem", { name: "Stop recording…" }));
     await user.click(screen.getByRole("button", { name: "Stop recording" }));
     expect(stopRecording).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("SessionHeaderMenu request a new time", () => {
+  const withNotice = (hours: number) => ({ ...COACHEE, reschedule_notice_hours: Some(hours) });
+  const LABEL = "Request a new time…";
+
+  it("opens the request for the coachee, outside the notice period", async () => {
+    renderMenu({ relationship: withNotice(24), controlsRecording: false });
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: LABEL }));
+    expect(requestNewTime).toHaveBeenCalledTimes(1);
+  });
+
+  it("is off inside the relationship's own notice period", async () => {
+    renderMenu({ relationship: withNotice(72), controlsRecording: false });
+    await openMenu();
+    expect(screen.getByRole("menuitem", { name: LABEL })).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("isn't offered to the coach", async () => {
+    renderMenu({ relationship: { ...COACH, reschedule_notice_hours: Some(24) } });
+    await openMenu();
+    expect(screen.queryByRole("menuitem", { name: LABEL })).not.toBeInTheDocument();
   });
 });
 
@@ -396,5 +436,77 @@ describe("SessionHeaderMenu on a phone", () => {
     await waitFor(() =>
       expect(document.activeElement).toBe(screen.getByRole("button", { name: "More for this session" }))
     );
+  });
+});
+
+describe("SessionHeaderMenu when it's too late to request a new time", () => {
+  const INFO = "Available until 24 hours before the session starts. This session starts in 3 hours.";
+  const LABEL = "Request a new time…";
+  const ABOUT = "About Request a new time";
+
+  beforeEach(() => {
+    moveRequest.tooLate = true;
+  });
+
+  const openAsCoachee = () => {
+    renderMenu({ relationship: COACHEE, controlsRecording: false });
+    return openMenu();
+  };
+
+  it.each([
+    ["at desktop width", true, "menuitem", "menu"],
+    ["on a phone", false, "button", "dialog"],
+  ] as const)("%s, disables the row and explains why from the info button, staying open", async (_, desktop, item, menu) => {
+    h.desktop = desktop;
+    const user = await openAsCoachee();
+    const row = screen.getByRole(item, { name: LABEL });
+    const info = screen.getByRole(item, { name: ABOUT });
+    // A phone keeps the hidden explanation in the page.
+    const explanation = () => screen.queryAllByText(INFO).filter((line) => !line.hidden);
+    expect(row).toHaveAttribute("aria-disabled", "true");
+    expect(info).not.toHaveAttribute("aria-disabled");
+    await user.click(row);
+    expect(explanation()).toHaveLength(0);
+    expect(info).toHaveAttribute("aria-expanded", "false");
+    await user.click(info);
+    expect(explanation()).toHaveLength(1);
+    expect(info).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole(menu, { name: "More for this session" })).toBeInTheDocument();
+  });
+
+  describe("at desktop width", () => {
+    const row = () => screen.getByRole("menuitem", { name: LABEL });
+    const infoItem = () => screen.getByRole("menuitem", { name: ABOUT });
+
+    it("keeps the explanation open while the pointer moves over the menu", async () => {
+      const user = await openAsCoachee();
+      await user.click(infoItem());
+      await user.hover(screen.getByRole("menuitem", { name: "Copy session link" }));
+      expect(screen.getByText(INFO)).toBeInTheDocument();
+      await user.hover(screen.getByText(INFO));
+      expect(screen.getByText(INFO)).toBeInTheDocument();
+    });
+
+    it("reaches both by arrow keys, and Escape closes the explanation before the menu", async () => {
+      const user = userEvent.setup();
+      renderMenu({ relationship: COACHEE, controlsRecording: false });
+      screen.getByRole("button", { name: "More for this session" }).focus();
+      await user.keyboard("{Enter}");
+      await waitFor(() => expect(screen.getByRole("menuitem", { name: "Copy session link" })).toHaveFocus());
+      await user.keyboard("{ArrowDown}");
+      await waitFor(() => expect(row()).toHaveFocus());
+      await user.keyboard("{Enter}");
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      await user.keyboard("{ArrowDown}");
+      await waitFor(() => expect(infoItem()).toHaveFocus());
+      await user.keyboard("{Enter}");
+      expect(screen.getByText(INFO)).toBeInTheDocument();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByText(INFO)).not.toBeInTheDocument());
+      expect(screen.getByRole("menu")).toBeInTheDocument();
+      await waitFor(() => expect(infoItem()).toHaveFocus());
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
+    });
   });
 });

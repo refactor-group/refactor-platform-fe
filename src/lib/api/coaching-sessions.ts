@@ -372,6 +372,7 @@ export const useCoachingSessionList = (
  * It does not automatically revalidate the data on window focus, reconnect, or when data becomes stale.
  *
  * @param id The ID of the coaching session to fetch. If null or undefined, no fetch will occur.
+ * @param options SWR options over the defaults, which never refetch a cached session.
  * @returns An object containing:
  *
  * * coachingSession: The fetched CoachingSession object, or a default coaching session if not yet loaded
@@ -382,7 +383,7 @@ export const useCoachingSessionList = (
 /** The SWR key of a single session read. */
 export const coachingSessionKey = (id: Id): string => `${COACHING_SESSIONS_BASEURL}/${id}`;
 
-export const useCoachingSession = (id: Id) => {
+export const useCoachingSession = (id: Id, options?: SWRConfiguration) => {
   const url = id ? coachingSessionKey(id) : null;
   const fetcher = () => CoachingSessionApi.get(id);
 
@@ -390,7 +391,8 @@ export const useCoachingSession = (id: Id) => {
     EntityApi.useEntity<CoachingSession>(
       url,
       fetcher,
-      defaultCoachingSession()
+      defaultCoachingSession(),
+      options
     );
 
   return {

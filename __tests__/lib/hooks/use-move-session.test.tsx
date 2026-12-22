@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { DateTime } from "ts-luxon";
 import { WeekGridStoreProvider, useWeekGridStore } from "@/lib/providers/week-grid-store-provider";
 import { useMoveSession } from "@/lib/hooks/use-move-session";
-import { createMockEnrichedSession } from "../../test-utils";
+import { None, Some } from "@/types/option";
+import { createMockEnrichedSession, createMockMoveRequest } from "../../test-utils";
 
 const move = vi.fn();
 vi.mock("@/lib/api/coaching-sessions", async (importOriginal) => {
@@ -56,10 +57,27 @@ describe("useMoveSession", () => {
     act(() => result.current.move({ session, name: "Ehab Bandar", to: TO }));
     await flush();
     expect(revalidate).toHaveBeenCalledWith(expect.anything(), expect.any(String), "/coaching_sessions");
-    expect(result.current.moved).toEqual(["s-1"]);
+    expect(result.current.moved).toEqual([{ id: "s-1", closedRequest: None }]);
     const [message, options] = toast.mock.calls[0];
     expect(message).toBe("Moved Ehab to Thu, 10:00 AM · this session only");
     expect(options.action.label).toBe("Undo");
+  });
+
+  it("confirms the move without waiting for the refetch", async () => {
+    revalidate.mockReturnValueOnce(new Promise(() => {}));
+    const { result } = setup();
+    act(() => result.current.move({ session, name: "Ehab Bandar", to: TO }));
+    await flush();
+    expect(result.current.moved).toHaveLength(1);
+    expect(toast).toHaveBeenCalledTimes(1);
+  });
+
+  it("remembers the request the move closed", async () => {
+    const { result } = setup();
+    const asked = { ...session, move_request: Some(createMockMoveRequest()) };
+    act(() => result.current.move({ session: asked, name: "Ehab Bandar", to: TO }));
+    await flush();
+    expect(result.current.moved).toEqual([{ id: "s-1", closedRequest: Some("mr-1") }]);
   });
 
   it("Undo writes the previous start back and refreshes again", async () => {

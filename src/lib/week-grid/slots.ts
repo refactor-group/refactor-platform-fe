@@ -8,7 +8,7 @@ import {
   type WorkingHours,
 } from "@/lib/scheduling";
 import { busySessions } from "@/lib/schedule-draft";
-import { firstNameOf } from "@/lib/scheduling-copy";
+import { busyPersonName, firstNameOf } from "@/lib/scheduling-copy";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
 import type { Option } from "@/types/option";
@@ -53,7 +53,7 @@ function stateOf(slot: Slot, input: DaySlotsInput, others: BusySession[]): SlotS
   if (slot.start.toMillis() === input.moving.start.toMillis()) return { kind: "current" };
   if (slot.start < input.now) return { kind: "past" };
   const [holder] = overlapping(slot, others);
-  return holder ? { kind: "taken", holder: firstNameOf(holder.personName) } : { kind: "free" };
+  return holder ? { kind: "taken", holder: firstNameOf(busyPersonName(holder)) } : { kind: "free" };
 }
 
 export function daySlots(input: DaySlotsInput): DaySlot[] {

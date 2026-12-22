@@ -297,7 +297,8 @@ export function ToastPill({
       className={cn(
         "pointer-events-auto flex w-full max-w-[min(100vw-32px,560px)] items-center gap-2.5 bg-inverse",
         "px-4 py-2.5 text-[13px] text-inverse-foreground shadow-toast cursor-pointer select-none sm:mx-auto sm:w-fit",
-        wrap ? "flex-wrap gap-y-1.5 rounded-3xl" : "rounded-full"
+        // It can stay for good, so it steps aside for a phone's sheets, which it would cover.
+        wrap ? "flex-wrap gap-y-1.5 rounded-3xl max-modal:[[data-scroll-locked]_&]:invisible" : "rounded-full"
       )}
       style={swipeStyle}
       onClick={handleClick}
@@ -309,7 +310,7 @@ export function ToastPill({
     >
       <span className="flex min-w-0 items-center gap-2.5">
         {icon.some ? <icon.val className="h-4 w-4 shrink-0" aria-hidden /> : <LeadingIcon kind={kind} />}
-        <span className={cn("min-w-0", !wrap && "line-clamp-2")}>{message}</span>
+        <span className={cn("min-w-0", wrap ? "whitespace-pre-line [overflow-wrap:anywhere]" : "line-clamp-2")}>{message}</span>
       </span>
       {(action.some || cancel.some) && (
         // Indented under the message once on a row of its own, which is always on a phone.

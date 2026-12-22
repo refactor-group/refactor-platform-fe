@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { parseCoachingRelationship, sortRelationshipsByParticipantName } from "@/types/coaching-relationship";
+import { transformCoachingSession } from "@/types/coaching-session";
 import { None, Some } from "@/types/option";
 import { createMockRelationship } from "../test-utils";
 
@@ -55,6 +56,21 @@ describe("sortRelationshipsByParticipantName", () => {
 
   it("returns an empty array when given an empty array", () => {
     expect(sortRelationshipsByParticipantName([], coachId)).toEqual([]);
+  });
+});
+
+describe("the notice period", () => {
+  const { reschedule_notice_hours: _parsed, ...wire } = createMockRelationship();
+
+  it.each([
+    ["a number", { ...wire, reschedule_notice_hours: 24 }, Some(24)],
+    ["zero", { ...wire, reschedule_notice_hours: 0 }, Some(0)],
+    ["null", { ...wire, reschedule_notice_hours: null }, None],
+    ["missing", wire, None],
+  ])("reads %s, on its own and inside a session", (_, raw, expected) => {
+    expect(parseCoachingRelationship(raw).reschedule_notice_hours).toEqual(expected);
+    const session = transformCoachingSession({ relationship: raw, participants: raw.participants });
+    expect(session.relationship?.reschedule_notice_hours).toEqual(expected);
   });
 });
 

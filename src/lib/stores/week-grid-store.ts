@@ -3,11 +3,17 @@ import { createJSONStorage, devtools, persist } from "zustand/middleware";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
+interface MovedSession {
+  id: Id;
+  /** The request for a new time that the move closed. */
+  closedRequest: Option<Id>;
+}
+
 interface WeekGridState {
   weekOffset: number;
   personFilter: Option<Id>;
   selectedDay: Option<string>;
-  recentlyMoved: Id[];
+  recentlyMoved: MovedSession[];
   /** A session just jumped to, flashed once to show where it is. */
   highlighted: Option<Id>;
 }
@@ -27,7 +33,7 @@ interface WeekGridActions {
   setPersonFilter: (id: Id) => void;
   clearPersonFilter: () => void;
   selectDay: (iso: string) => void;
-  markMoved: (id: Id) => void;
+  markMoved: (moved: MovedSession) => void;
   unmarkMoved: (id: Id) => void;
   clearMoved: () => void;
   resetWeekGrid: () => void;
@@ -58,9 +64,9 @@ export const createWeekGridStore = () =>
           setPersonFilter: (id) => set({ personFilter: Some(id) }),
           clearPersonFilter: () => set({ personFilter: None }),
           selectDay: (iso) => set({ selectedDay: Some(iso) }),
-          markMoved: (id) =>
-            set((s) => (s.recentlyMoved.includes(id) ? s : { recentlyMoved: [...s.recentlyMoved, id] })),
-          unmarkMoved: (id) => set((s) => ({ recentlyMoved: s.recentlyMoved.filter((m) => m !== id) })),
+          markMoved: (moved) =>
+            set((s) => ({ recentlyMoved: [...s.recentlyMoved.filter((m) => m.id !== moved.id), moved] })),
+          unmarkMoved: (id) => set((s) => ({ recentlyMoved: s.recentlyMoved.filter((m) => m.id !== id) })),
           clearMoved: () => set({ recentlyMoved: [] }),
           resetWeekGrid: () => set(initialState),
         }),

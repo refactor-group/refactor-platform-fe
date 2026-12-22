@@ -1,0 +1,280 @@
+import type { DateTime } from "ts-luxon";
+import { otherParticipantOf, participantOf } from "@/lib/participants";
+import type { Availability } from "@/lib/schedule-draft";
+import { type BusySession, dayEnd, overlapping } from "@/lib/scheduling";
+import { calendarDaysUntil, overlapLine } from "@/lib/scheduling-copy";
+import { sessionStartIn, shortDate, startedBy, timeOfDay, weekdayDate, weekdayTime } from "@/lib/session-window";
+import type { DateWindow } from "@/types/busy-times";
+import {
+  canScheduleSessionsIn,
+  type CoachingRelationship,
+  type CoachingRelationshipWithUserNames,
+  schedulingBlockedBy,
+} from "@/types/coaching-relationship";
+import type { CoachingSession } from "@/types/coaching-session";
+import { countOf, type Id } from "@/types/general";
+import { type MoveRequest, MoveRequestFailure, MoveRequestStatus } from "@/types/move-request";
+import { type Option, None, Some } from "@/types/option";
+import type { Participant } from "@/types/participant";
+
+/** Whether the person being coached can ask to move a session. */
+export type MoveRequestAvailability =
+  | { kind: "hidden" }
+  | { kind: "open" }
+  | { kind: "tooLate"; startsIn: string; noticeHours: number };
+
+interface SessionStateInput {
+  session: CoachingSession;
+  now: DateTime;
+  isCancelled: boolean;
+}
+
+export const MOVE_REQUEST_TITLE = "Request a new time";
+export const MOVE_REQUEST_NOTE_LIMIT = 500;
+export const DECLINE_NOTE_LIMIT = 200;
+const SESSION_STARTED = "This session has already started.";
+const NO_LONGER_OPEN = "This request is no longer open.";
+
+const MINUTES_PER_HOUR = 60;
+
+function startsInText(start: DateTime, now: DateTime): string {
+  const minutes = Math.max(1, Math.floor(start.diff(now, "minutes").minutes));
+  return minutes < MINUTES_PER_HOUR
+    ? countOf(minutes, "minute")
+    : countOf(Math.floor(minutes / MINUTES_PER_HOUR), "hour");
+}
+
+export function moveRequestAvailability({
+  session,
+  relationship,
+  now,
+  isCancelled,
+}: SessionStateInput & { relationship: CoachingRelationship }): MoveRequestAvailability {
+  const start = sessionStartIn(session.date, "utc");
+  const noticeHours = relationship.reschedule_notice_hours;
+  const closed = isCancelled || startedBy(start, now) || schedulingBlockedBy(relationship).some;
+  if (canScheduleSessionsIn(relationship) || closed || noticeHours.none) return { kind: "hidden" };
+  if (start >= now.plus({ hours: noticeHours.val })) return { kind: "open" };
+  return { kind: "tooLate", startsIn: startsInText(start, now), noticeHours: noticeHours.val };
+}
+
+export function moveRequestTooLateText({
+  startsIn,
+  noticeHours,
+}: Extract<MoveRequestAvailability, { kind: "tooLate" }>): string {
+  return `Available until ${countOf(noticeHours, "hour")} before the session starts. This session starts in ${startsIn}.`;
+}
+
+// ─── Sending ─────────────────────────────────────────────────────────
+
+/** What can be sent about a request. */
+export enum MoveRequestAction {
+  Create = "create",
+  Withdraw = "withdraw",
+  Accept = "accept",
+  Decline = "decline",
+}
+
+const REFUSED: Partial<Record<MoveRequestFailure, string>> = {
+  [MoveRequestFailure.InsideNoticePeriod]: "It's too late to request a new time for this session.",
+  [MoveRequestFailure.NotPending]: NO_LONGER_OPEN,
+  [MoveRequestFailure.SessionStarted]: SESSION_STARTED,
+  [MoveRequestFailure.RequestedStartInPast]: "Pick a time in the future.",
+  [MoveRequestFailure.RequestedStartUnchanged]: "That's the session's current time.",
+  [MoveRequestFailure.RequestedTimePassed]: "That time has already passed.",
+};
+
+const FAILED: Record<MoveRequestAction, string> = {
+  [MoveRequestAction.Create]: "Couldn't send your request · Try again",
+  [MoveRequestAction.Withdraw]: "Couldn't withdraw your request · Try again",
+  [MoveRequestAction.Accept]: "Couldn't move the session · Try again",
+  [MoveRequestAction.Decline]: "Couldn't decline the request · Try again",
+};
+
+export function failedMessage(action: MoveRequestAction, reason: MoveRequestFailure): string {
+  return REFUSED[reason] ?? FAILED[action];
+}
+
+/** What was typed in a note field; None when it's blank. */
+export function typedNote(value: string): Option<string> {
+  const text = value.trim();
+  return text ? Some(text) : None;
+}
+
+// ─── The request dialog ──────────────────────────────────────────────
+
+/** How far ahead the backend gives busy times. */
+const BUSY_TIMES_DAYS_AHEAD = 90;
+
+/** The month to read busy times for; None when all of it is past or too far ahead, which the backend refuses. */
+export function busyTimesWindow(month: DateTime, now: DateTime): Option<DateWindow> {
+  const from = month.startOf("month");
+  const to = from.plus({ months: 1 });
+  const horizon = now.toUTC().plus({ days: BUSY_TIMES_DAYS_AHEAD });
+  return to > now && from < horizon ? Some({ from, to }) : None;
+}
+
+/** False when the busy read stops before the day ends, so its free time isn't known. */
+export function dayCovered(day: DateTime, coveredTo: Option<DateTime>): boolean {
+  return coveredTo.some && dayEnd(day) <= coveredTo.val;
+}
+
+/** Why the picked time can't be asked for. */
+export function moveRequestHint(picked: Option<DateTime>, current: DateTime, now: DateTime): Option<string> {
+  if (picked.none) return Some("Pick a date and time.");
+  if (picked.val.toMillis() === current.toMillis()) return Some("That's the current time. Pick a new one.");
+  if (picked.val <= now) return Some("That time has passed. Pick a later one.");
+  return None;
+}
+
+// ─── The session's request ───────────────────────────────────────────
+
+const isOver = ({ session, now, isCancelled }: SessionStateInput) =>
+  isCancelled || startedBy(sessionStartIn(session.date, "utc"), now);
+
+/** The session's unanswered request, until the session starts. */
+export function pendingRequest(input: SessionStateInput): Option<MoveRequest> {
+  const { move_request: request } = input.session;
+  return request.some && request.val.status === MoveRequestStatus.Pending && !isOver(input) ? request : None;
+}
+
+export function requestIdOf({ move_request: request }: CoachingSession): Option<Id> {
+  return request.some ? Some(request.val.id) : None;
+}
+
+/** What the header shows about a request; all but `toReview` are the requester's own. */
+export type HeaderRequestKind = "toReview" | "waiting" | "accepted" | "declined" | "moved";
+
+export interface HeaderRequest {
+  kind: HeaderRequestKind;
+  request: MoveRequest;
+  /** The other person in it: the requester when it's `toReview`, whoever answers otherwise. */
+  other: Participant;
+  /** The time it's about, as naive UTC: the session's own once it `moved` elsewhere, the requested one otherwise. */
+  start: string;
+}
+
+function headerRequestKind(status: MoveRequestStatus, own: boolean, canSchedule: boolean): Option<HeaderRequestKind> {
+  switch (status) {
+    case MoveRequestStatus.Pending:
+      if (own) return Some("waiting");
+      return canSchedule ? Some("toReview") : None;
+    case MoveRequestStatus.Accepted:
+      return own ? Some("accepted") : None;
+    case MoveRequestStatus.Declined:
+      return own ? Some("declined") : None;
+    case MoveRequestStatus.Lapsed:
+      return own ? Some("moved") : None;
+    case MoveRequestStatus.Withdrawn:
+      return None;
+    default: {
+      const _exhaustive: never = status;
+      throw new Error(`Unhandled status: ${_exhaustive}`);
+    }
+  }
+}
+
+interface HeaderRequestInput extends SessionStateInput {
+  relationship: CoachingRelationshipWithUserNames;
+  userId: Id;
+}
+
+const sameStart = (a: string, b: string) => +sessionStartIn(a, "utc") === +sessionStartIn(b, "utc");
+
+/** The request the header shows the viewer, until the session starts. */
+export function headerRequest({ userId, ...input }: HeaderRequestInput): Option<HeaderRequest> {
+  const { session, relationship } = input;
+  if (session.move_request.none || isOver(input)) return None;
+  const request = session.move_request.val;
+  const own = request.requester_id === userId;
+  const kind = headerRequestKind(request.status, own, canScheduleSessionsIn(relationship));
+  // The session can move again before an acceptance is seen.
+  if (request.status === MoveRequestStatus.Accepted && !sameStart(request.requested_start, session.date)) return None;
+  const other = own ? Some(otherParticipantOf(relationship, userId)) : participantOf(relationship, request.requester_id);
+  if (kind.none || other.none) return None;
+  const start = kind.val === "moved" ? session.date : request.requested_start;
+  return Some({ kind: kind.val, request, other: other.val, start });
+}
+
+/** Changes whenever there's something new to say. */
+export const headerRequestKey = ({ kind, request }: HeaderRequest): string => `${kind}:${request.id}`;
+
+export function headerRequestText({ kind, other, start }: HeaderRequest, zone: string): string {
+  const time = sessionStartIn(start, zone);
+  // Non-breaking, so a narrow line never leaves "PM" alone.
+  const when = `${weekdayDate(time)} at ${timeOfDay(time).replace(" ", "\u00a0")}`;
+  switch (kind) {
+    case "toReview":
+      return `${other.first_name} asked to move this session to ${when}.`;
+    case "waiting":
+      return `You asked to move this session to ${when}. Waiting for ${other.first_name}.`;
+    case "accepted":
+      return `${other.first_name} moved this session to ${when}, as you asked.`;
+    case "declined":
+      return `${other.first_name} declined your request to move this session to ${when}.`;
+    case "moved":
+      return `${other.first_name} moved this session to ${when} instead.`;
+    default: {
+      const _exhaustive: never = kind;
+      throw new Error(`Unhandled request: ${_exhaustive}`);
+    }
+  }
+}
+
+// ─── The Review dialog ───────────────────────────────────────────────
+
+/** Why Review closed itself; None for a cancelled session, which the page's own banner explains. */
+export function interruptionMessage(requesterFirstName: string, input: SessionStateInput): Option<string> {
+  if (input.isCancelled) return None;
+  if (isOver(input)) return Some(SESSION_STARTED);
+  return Some(pendingRequest(input).some ? `${requesterFirstName} changed this request.` : NO_LONGER_OPEN);
+}
+
+const WEEKDAY_ONLY_DAYS = 6;
+
+/** "Move to Thu 3:00 PM", or "Move to Aug 20 3:00 PM" once the weekday alone could mean another week. */
+export function moveToLabel(requested: DateTime, now: DateTime): string {
+  const soon = calendarDaysUntil(requested, now) <= WEEKDAY_ONLY_DAYS;
+  return `Move to ${soon ? weekdayTime(requested) : `${shortDate(requested)} ${timeOfDay(requested)}`}`;
+}
+
+export interface RequestedTimeInput {
+  /** The session being moved, which never counts as busy. */
+  sessionId: Id;
+  requested: DateTime;
+  minutes: number;
+  now: DateTime;
+  /** The scheduler's own sessions. */
+  busy: BusySession[];
+  availability: Availability;
+}
+
+interface RequestedTimeCheck {
+  /** "info" is free or not known, and never stops the move. */
+  kind: "passed" | "busy" | "info";
+  line: string;
+}
+
+/** Its line is written in `requested`'s zone. */
+export function checkRequestedTime(input: RequestedTimeInput): RequestedTimeCheck {
+  const { sessionId, requested, minutes, now, busy, availability } = input;
+  if (requested <= now) return { kind: "passed", line: "This time has passed." };
+  switch (availability.kind) {
+    case "loading":
+      return { kind: "info", line: "Checking your calendar…" };
+    case "error":
+      return { kind: "info", line: "Couldn't check your calendar." };
+    case "loaded": {
+      const others = busy.filter((session) => session.id !== sessionId);
+      const { zone } = requested;
+      const [clash] = overlapping({ start: requested, minutes }, others);
+      return clash
+        ? { kind: "busy", line: overlapLine({ ...clash, start: clash.start.setZone(zone), end: clash.end.setZone(zone) }) }
+        : { kind: "info", line: "You have no other session booked at this time." };
+    }
+    default: {
+      const _exhaustive: never = availability;
+      throw new Error(`Unhandled availability: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
+}

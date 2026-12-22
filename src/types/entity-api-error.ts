@@ -193,20 +193,28 @@ export function responseBodyOf(error: unknown): unknown {
   return (error as { response?: { data?: unknown } })?.response?.data;
 }
 
-/** A 409's `details` object, which carries the backend's structured refusal. */
-export function conflictDetailsOf(error: unknown): Option<Record<string, unknown>> {
-  const status = httpStatusOf(error);
-  if (status.none || status.val !== 409) return None;
+function errorDetailsOf(error: unknown): Option<Record<string, unknown>> {
   const details = (responseBodyOf(error) as { details?: unknown } | undefined)?.details;
   return typeof details === "object" && details !== null
     ? Some(details as Record<string, unknown>)
     : None;
 }
 
+/** An error body's `details.reason`, whatever its status. */
+export function errorReasonOf(error: unknown): Option<string> {
+  const details = errorDetailsOf(error);
+  return details.some && typeof details.val.reason === "string" ? Some(details.val.reason) : None;
+}
+
+/** A 409's `details` object, which carries the backend's structured refusal. */
+export function conflictDetailsOf(error: unknown): Option<Record<string, unknown>> {
+  const status = httpStatusOf(error);
+  return status.some && status.val === 409 ? errorDetailsOf(error) : None;
+}
+
 /** A 409's `details.reason`: which refusal the backend made. */
 export function conflictReasonOf(error: unknown): Option<string> {
-  const details = conflictDetailsOf(error);
-  return details.some && typeof details.val.reason === "string" ? Some(details.val.reason) : None;
+  return conflictDetailsOf(error).some ? errorReasonOf(error) : None;
 }
 
 /** Whether a 409's `details.reason` is `reason`. */

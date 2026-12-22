@@ -1,5 +1,6 @@
 import { DateTime } from "ts-luxon";
-import { minutesUntil, relativeStartText, sessionStartIn } from "@/lib/session-window";
+import { pendingRequest, requestIdOf } from "@/lib/move-request";
+import { minutesUntil, relativeStartText, sessionStartIn, startedBy } from "@/lib/session-window";
 import { calculateSessionUrgency, getSessionParticipantInfo } from "@/lib/utils/session";
 import { nowLineProgress } from "@/lib/week-grid/week";
 import { PreparationKind, preparationOf } from "@/lib/session-readiness";
@@ -42,6 +43,8 @@ export interface CardView {
   /** How far through the session now is, while it's under way. */
   elapsed: Option<number>;
   note: CardNote;
+  /** Someone has asked for a new time and is still waiting for an answer. */
+  newTimeRequested: boolean;
   footer: CardFooter;
   canManage: boolean;
   /** Not ended, or started today: still open to reschedule, drag and Move. */
@@ -57,10 +60,6 @@ export interface GridCard extends CardView {
 
 export const NO_TOPICS_YET = "No topics yet";
 
-export function startedBy(start: DateTime, now: DateTime): boolean {
-  return start.toMillis() <= now.toMillis();
-}
-
 export function cardView(session: EnrichedCoachingSession, context: CardContext): CardView {
   const urgency = calculateSessionUrgency(session, context.now);
   const start = sessionStartIn(session.date, context.timezone);
@@ -75,6 +74,7 @@ export function cardView(session: EnrichedCoachingSession, context: CardContext)
     started: startedBy(start, context.now),
     elapsed: nowLineProgress(start, session.duration_minutes, context.now),
     note: noteOf(urgency, minutesUntil(start, context.now), topicCount),
+    newTimeRequested: pendingRequest({ session, now: context.now, isCancelled: false }).some,
     footer: footerOf(urgency, session, context.viewerId),
     canManage: participant?.canSchedule ?? false,
     editable: !sessionLocked(session, context.now, context.timezone),
@@ -110,9 +110,13 @@ export function liveTopicsText(count: number): string {
   return count === 0 ? NO_TOPICS_YET : topicCountText(count);
 }
 
-export function markMoved(view: CardView): CardView {
+/** Until someone asks for a new time again; the request the move closed can stay cached for a moment. */
+export function markMoved(view: CardView, closedRequest: Option<Id>): CardView {
+  const request = requestIdOf(view.session);
+  const closed = request.some && closedRequest.some && request.val === closedRequest.val;
+  if (view.newTimeRequested && !closed) return view;
   const tense = view.tense === CardTense.Live ? CardTense.Upcoming : view.tense;
-  return { ...view, tense, elapsed: None, note: { kind: "moved" } };
+  return { ...view, tense, elapsed: None, note: { kind: "moved" }, newTimeRequested: false };
 }
 
 /** A card nobody can change: no reschedule, no drag, and a menu of Open session only. */

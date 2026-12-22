@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { MonthGrid } from "@/components/ui/new-session/month-grid";
+import { busyOn } from "@/lib/scheduling";
 import { None } from "@/types/option";
 import { EHAB, PRIYA, TODAY } from "./fixtures";
 
@@ -18,7 +19,7 @@ describe("MonthGrid day tooltip in a modal dialog", () => {
             month={TODAY}
             today={TODAY}
             selected={None}
-            busy={[EHAB, PRIYA]}
+            busyOn={(date) => busyOn([EHAB, PRIYA], date, None)}
             tooltips
             onSelect={vi.fn()}
             onMonthChange={vi.fn()}

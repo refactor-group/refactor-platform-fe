@@ -1,6 +1,6 @@
 # Test Plan: Manually Testing the Coaching Session Header
 
-This plan checks the header on the coaching session page (`/coaching-sessions/[id]`): the title, the line under it (the person pill, where the session stands, the time, the info button), the profile summary, Join, the transcript button and the ⋯ menu, on a desktop and a phone.
+This plan checks the header on the coaching session page (`/coaching-sessions/[id]`): the title, the line under it (the person pill, where the session stands, the time, the info button), the profile summary, Join, the transcript button, the ⋯ menu and asking for a new time, on a desktop and a phone.
 
 Results go in the PR, not in this plan.
 
@@ -8,7 +8,7 @@ The header's labels, time text, menu rules and Join decisions are covered by uni
 
 ## 1. Prerequisites
 
-1. **Backend:** `main` with the relationship activity read, on `:4000`, email off (`RESEND_API_KEY=` blank). Part 6 also needs the usual `RECALL_AI_*` settings or the Recall simulator (`RECALL_AI_BASE_URL=http://localhost:4900` and `npm run recall-sim`).
+1. **Backend:** `main` with the relationship activity read, on `:4000`, email off (`RESEND_API_KEY=` blank) except for Part 14, which has its own prerequisites. Part 6 also needs the usual `RECALL_AI_*` settings or the Recall simulator (`RECALL_AI_BASE_URL=http://localhost:4900` and `npm run recall-sim`).
 2. **Frontend:** the branch under test with `npm run dev`.
 3. **Logins:** a coach (**C**, `PW_USER_LOGIN_*` in `.env.local`), C's coachee (**E**) in a second browser profile or private window, two colleagues (**K1**, **K2**) in a colleague relationship, and an org admin (`PW_ORG_ADMIN_LOGIN_*`) for case 10.3.
 4. **Meeting link:** C has a Google Meet link set up (Settings › Integrations). One relationship without a link is needed for case 5.6.
@@ -216,7 +216,10 @@ During S1 with C's recording live, open ⋯ as C.
 ### Case 7.6: the coachee's menu
 Open S1 and S2 as E.
 
-**Pass:** only `Copy session link`, including while C's recording is live. Never Reschedule, Schedule next, Stop recording, Cancel or Request a new time.
+**Pass:**
+- On S2: `Copy session link` and `Request a new time…`. The second is faint with an (i) when S2 starts inside C's notice period (24 hours unless C changed it); see case 14.4.
+- On S1 before its start: the same two, with `Request a new time…` faint. Once S1 has started, only `Copy session link`, including while C's recording is live.
+- Never Reschedule, Schedule next, Stop recording or Cancel.
 
 ### Case 7.7: a failed action is a toast
 Stop the backend, then choose Cancel session… › confirm.
@@ -319,3 +322,144 @@ Tap ⋯ on S2 as C.
 Repeat 2.1, 5.1, 5.7, 7.1, 10.2, 12.2 and 12.3 in Dark.
 
 **Pass:** every surface uses the dark tokens: no white rings, no light-only fills, the accent pill readable, the disabled Join and its tooltip readable, the destructive item readable, the sheets and their handle on the dark surface.
+
+## 14. Request a new time
+
+> [!WARNING]
+> With email on, this part sends **real email**: to the coach about a minute after a request, and to the coachee when it is declined or the session moves. Use only a relationship whose two people are both you, and check that before the first step. To check the screens alone, keep `RESEND_API_KEY=` blank.
+
+### Prerequisites
+
+1. A backend with the move request routes (including a decline's `note` and unseen accepted requests) and busy times, on a scratch database. If email is on, blank `SESSION_REMINDER_EMAIL_TEMPLATE_ID` first.
+2. Two logins side by side: the coach (**C**) and the coachee (**E**). C's notice period is 24 hours, the default.
+3. Sessions between C and E:
+
+   | Session | Start | For |
+   | --- | --- | --- |
+   | **R1** | At least 3 days away, with 3 topics | Most cases |
+   | **R2** | Inside 24 hours, still ahead | Case 14.4 |
+   | **R3** | At least 3 days away, no topics | Cases 14.9 to 14.12 |
+
+4. Two sessions between C and someone other than E, on days after R1: **B1**, for the busy times and the overlap, and **B2**, from 11:30 PM to 12:30 AM in E's zone.
+
+### Case 14.1: ask
+As E, open R1, then ⋯ › `Request a new time…`. Pick a free day and time, type a note, and choose `Send request`.
+
+**Pass:**
+- The dialog names R1's current time and length. Until a day and time are picked, a hint shows instead of the button.
+- A toast reads `Request sent`; the dialog closes and focus returns to ⋯.
+- Throttle the network to Slow 4G and send another request: while it's sending, the close button, Escape and a click outside do nothing.
+- A `New time requested` mark appears between R1's time and the (i). The rest of the line doesn't change.
+- Clicking it opens `You asked to move this session to <day> at <time>. Waiting for <C's first name>.` with `Change…` and `Withdraw`. Escape closes it and returns focus to the mark.
+- In C's window, with R1 open, the same mark appears without a reload, and a message that stays: `<E's first name> asked to move this session to <day> at <time>.` with `Review`.
+
+### Case 14.2: change it
+As E, choose `Change…` from the mark. Close the dialog, then choose `Request a new time…` from ⋯.
+
+**Pass:** both open the same dialog on the requested day, time and note. Closing it returns focus to whichever opened it. Send another time: E's popover and C's message show the new one without a reload, and there is still one request.
+
+### Case 14.3: withdraw
+As E, open the mark and choose `Withdraw`.
+
+**Pass:** a toast reads `Request withdrawn`; the mark goes from both windows, and C's message with it; E's focus moves to ⋯.
+
+### Case 14.4: too late
+As E, open R2, then ⋯.
+
+**Pass:** `Request a new time…` is faint and does nothing. Its (i) says it is available until 24 hours before the session starts, and when this session starts. With a request already open when the notice period begins, the mark's popover has `Withdraw` but no `Change…`.
+
+### Case 14.5: busy times and unknown days
+As E, open the dialog on R1. Pick B1's day, then B1's time, then each of B2's two days, then a day with nothing booked, then a day more than 90 days ahead.
+
+**Pass:**
+- B1's day has a dot, and lists the time C is busy with no name or title. At B1's time: `<C's first name> is busy then.` The request can still be sent.
+- R1 itself never counts: on its own day, a time that overlaps only R1 doesn't say `<C's first name> is busy then.`
+- Both of B2's days have a dot and list `11:30 PM–12:30 AM`.
+- The free day reads `Nothing booked for <C's first name> on <day>.`
+- The far day reads `<C's first name>'s busy times aren't known this far ahead.`, never that C is free.
+
+### Case 14.6: Review without an overlap
+As E, ask to move R1 to a time C has free, with a note. As C, choose `Review` in the message.
+
+**Pass:**
+- The dialog shows who asked, R1's title if it has one, the current and requested times, `You have no other session booked at this time.`, and the note. Its buttons sit on the right: `Decline…`, `Pick another time…`, then `Move to …`.
+- The message goes. Escape closes the dialog, changes nothing, and focus returns to the mark, which opens it again.
+- Reload: the mark is there and the message doesn't return.
+- Have E change the request, and close the new message by clicking it, swiping it or pressing Escape: the mark stays, and the message doesn't return after going to the dashboard and back.
+- Have E change it again, and leave for the dashboard with the message up: it goes, and returns with the session page.
+
+### Case 14.7: Review with an overlap
+As E, change the request to B1's time. As C, open Review from the mark.
+
+**Pass:** a warning line names the person in B1 and its time. `Move to …` is still enabled.
+
+### Case 14.8: the request changes while Review is open
+As C, leave Review open, with a message typed under `Decline…`. As E, change the request. Then have C open Review again and E withdraw it.
+
+**Pass:**
+- After the change, C's dialog closes and a toast reads `<E's first name> changed this request.` A new message comes, and Review shows the new time.
+- After the withdrawal, C's dialog closes and a toast reads `This request is no longer open.` Focus is on ⋯.
+
+### Case 14.9: move
+As E, ask to move R3, and stay on R3. As C, open Review and choose `Move to …`.
+
+**Pass:**
+- The dialog closes; a toast reads `Moved <E's first name> to <day>, <time> · this session only`, with no Undo.
+- Both headers show the new time without a reload. C has no mark, and C's focus is on ⋯.
+- E has a `New time accepted` mark and a message, which both say `<C's first name> moved this session to <day> at <time>, as you asked.` `OK` in either one clears both, and they don't return after a reload.
+
+### Case 14.10: pick another time
+As E, ask to move R3 again. As C, open Review and choose `Pick another time…`. Under E's name, the dialog shows R3's time (`Currently …`) and then the time E asked for (`Requested …`). `Reschedule…` in ⋯ and on the dashboard card show the same.
+
+**Pass:**
+- Review closes and the reschedule dialog opens for R3. Close it: the request is still open and focus is on ⋯.
+- Do it again and save a different time: the session moves and the `New time requested` mark goes from both windows.
+- E gets a gray `Session moved` mark and a message, which both say `<C's first name> moved this session to <day> at <time> instead.`, with the time C picked. `OK` in either one clears both.
+- Do it once more from the dashboard, and choose `Undo` in C's toast: E's mark and message go, and don't return.
+
+### Case 14.11: decline
+As E, ask to move R3 again, and stay on R3. As C, open Review and choose `Decline…`.
+
+**Pass:**
+- Under the two times, `Message to <E's first name> (optional)` takes the place of everything else, with focus in it, and `Decline request` and `Back`.
+- Type a message, choose `Back`, then `Decline…`: it's still there.
+- Stop the backend and choose `Decline request`: a toast says it failed, and the message is kept. Start it again and send: C's toast reads `Request declined`, the mark goes and focus is on ⋯. R3 keeps its time.
+- Decline another request with the field left empty: it's sent the same way.
+
+### Case 14.12: the declined answer
+Look at E's window after declining with a message in case 14.11.
+
+**Pass:**
+- A gray `New time declined` mark, and a message that stays: `<C's first name> declined your request to move this session to <day> at <time>.` with `OK`, and C's message in quotes on the line below.
+- The mark's popover says the same, then C's message as plain text (a link in it isn't clickable), then `Request another time…` and `OK` on the right, `OK` last.
+- Close the message by clicking it, swiping it or pressing Escape: the mark stays, no `/seen` request is sent, and the message doesn't return in this tab.
+- `OK` in the message or the popover sends one `/seen` request and clears both. They don't return after a reload.
+- Have C decline again. `Request another time…` opens an empty dialog. Send it: the declined mark and message go, and `New time requested` takes their place.
+
+### Case 14.13: the dashboard mark
+As E, ask to move R1 and R3. Open the dashboard as C and as E, on their week.
+
+**Pass:**
+- Both people's cards read `New time requested` in the accent color, with `3 topics` (R1) or `No topics yet` (R3) on the line below as before.
+- At 360px the cards show the calendar icon after the time instead of the words.
+- A screen reader hears `new time requested` at the end of each card's name.
+- As C, drag R1 to another free day: its card reads `Moved`, not `New time requested`, at any point.
+- As E, ask to move R1 again while C stays on the dashboard: C's card reads `New time requested` again.
+- As C, drag R1 once more and choose `Undo`: it returns to its day, with neither `Moved` nor `New time requested`.
+- With C's `reschedule_notice_hours` at 0, ask to move a session that starts within the hour: its card reads `New time requested` above `in N min · …`, and it goes once the session starts.
+
+### Case 14.14: phone and Dark
+Repeat 14.1, 14.6, 14.7, 14.12 and 14.13 at 360×740, in Light and in Dark.
+
+**Pass:** no horizontal scroll; the mark is its icon alone in a circle, and the session's time isn't cut off; the popover stays inside the screen, also with a 200-character message; Review's buttons are full width and 44px tall, `Move to …` on top; the whole message shows, with its button on a row of its own below, lined up with the text. While the ⋯ sheet or a dialog is open the message is hidden, so every row and button can be tapped, and it returns after.
+
+### Case 14.15: come back to a session
+Do each of these without reloading. To leave, go to the dashboard.
+
+1. With E's request open, E opens R1 and leaves, C declines it, and E opens R1 again.
+2. With E's request open, E opens R1 and leaves, C moves the session, and E opens R1 again.
+3. With no request open, C opens R1 and leaves, E asks to move it, and C opens R1 again.
+
+**Pass:**
+- The title shows at once, with no empty header. Within a moment the header is up to date: the `New time declined` mark and its message; the new time with no `New time requested` mark; the `New time requested` mark and its message.
+- Start editing the title right after returning: what's typed stays, and the notes don't reload.

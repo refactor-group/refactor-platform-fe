@@ -59,7 +59,7 @@ import {
   stepPosition,
   suggestTimes,
 } from "@/lib/scheduling";
-import { followingMoveLine, moveSubmitLabel, moveTitle, scheduleSubmitLabel, seriesRuleLine } from "@/lib/scheduling-copy";
+import { busyPersonName, followingMoveLine, moveSubmitLabel, moveTitle, scheduleSubmitLabel, seriesRuleLine } from "@/lib/scheduling-copy";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import type { NewSessionRequest } from "@/lib/stores/new-session-dialog-store";
 import { canScheduleNowIn } from "@/types/coaching-relationship";
@@ -193,7 +193,7 @@ export function useNewSessionDialog(
   const planFor = ({ person, relationshipIds }: PersonEntry, at: DateTime): SessionPlan => {
     const moveOther =
       clash.some && other && resolution.kind === "move"
-        ? Some({ session: other, personName: clash.val.session.personName, start: resolution.start })
+        ? Some({ session: other, personName: busyPersonName(clash.val.session), start: resolution.start })
         : None;
     if (moving.some) {
       const moved = {
@@ -290,7 +290,7 @@ export function useNewSessionDialog(
 
   return {
     title: moving.some ? moveTitle(following) : "New session",
-    mover: moving.some && entry.some ? Some(moverOf(entry.val, moving.val, timezone)) : None,
+    mover: moving.some && entry.some ? Some(moverOf(entry.val, moving.val, data)) : None,
     step: current,
     rail: moving.some
       ? moveRail({ order, step, start, changed, scope: effectiveScope, repeat, ...overlap })
