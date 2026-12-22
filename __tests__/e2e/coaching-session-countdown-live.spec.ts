@@ -113,7 +113,7 @@ test.afterEach(async ({ page }) => {
   sessionId = ''
 })
 
-test('freezes the overtime when the host ends the call, then keeps the call range', async ({ page }) => {
+test('freezes the overtime when the host ends the call, then stays Ended', async ({ page }) => {
   test.setTimeout(6 * MINUTE)
   await login(page)
   // The backend keeps whole minutes, so end on the minute after next: the page opens before it.

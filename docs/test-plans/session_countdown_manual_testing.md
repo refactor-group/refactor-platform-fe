@@ -76,7 +76,7 @@ Keep S1's page open, without reloading, as the session's scheduled end passes.
 **Pass:**
 - Within 15 seconds of the end, the label becomes `Live · 1 min over` in the warning color (the overdue orange). The pulsing dot stays.
 - The divider fills the full width in the warning color.
-- The time still reads `Until <end time>`, not the scheduled range.
+- The time still reads `Until <end time>`.
 - The minutes count up: `Live · 2 min over`, `Live · 3 min over`.
 
 ### Case 4.2: other tabs don't count as leaving
@@ -97,13 +97,13 @@ Start each case from S1's page in overtime (Case 4.1).
 
 ### Case 5.1: reload
 
-**Pass:** after the reload, the label reads `Ended` in the quiet gray, with no dot, then `·` and the scheduled range (`Today, <start> to <end>`), and the divider is plain gray.
+**Pass:** after the reload, the label reads `Ended` in the quiet gray, with no dot, then `·` and the start (`Today at <start>`), and the divider is plain gray. The (i) says nothing about the call ending.
 
 ### Case 5.2: going elsewhere in the app
 
 Go to the dashboard, then back to S1's page.
 
-**Pass:** `Ended`, the scheduled range, plain gray divider.
+**Pass:** `Ended`, `Today at <start>`, plain gray divider.
 
 ### Case 5.3: switching sessions
 
@@ -111,13 +111,13 @@ Open S2 from the Join session menu, then come back to S1 the same way.
 
 **Pass:**
 - S2 shows its own state (Case 2.1 or 2.2), never S1's overtime.
-- Back on S1: `Ended`, the scheduled range.
+- Back on S1: `Ended`, `Today at <start>`.
 
 ### Case 5.4: arriving after the end
 
 Close S1's page. Open it fresh after its end.
 
-**Pass:** `Ended`, the scheduled range, plain gray divider.
+**Pass:** `Ended`, `Today at <start>`, plain gray divider.
 
 ## 6. When the call ends (real call)
 
@@ -130,7 +130,7 @@ To see why the bot left, open DevTools › Network and read `end_reason` in the 
 From Case 4.1, with the page open, have both participants leave the call.
 
 **Pass:**
-- Once the bot leaves (3 minutes after the last person), the label reads `Ended` in the quiet gray, with no dot, and the time reads `Today, <start> to <end>`, ending at the minute the last person left, not counting the bot's wait.
+- Once the bot leaves (3 minutes after the last person), the label reads `Ended` in the quiet gray, with no dot, and the time reads `Today at <start>`. The (i) adds "The call ended at <time>, N minutes over.", with the minute the last person left, not counting the bot's wait.
 - The divider keeps its full warning fill.
 - 30 minutes after the call ended, the label and the time stay as they were, and the divider turns plain gray.
 - `end_reason` is `everyone_left`.
@@ -140,7 +140,7 @@ From Case 4.1, with the page open, have both participants leave the call.
 Seed a 60-minute session that starts now. With the page open, join with transcription, then have both participants leave the call about 10 minutes in.
 
 **Pass:**
-- The label reads `Ended`, in the quiet gray, with no dot, and the time reads `Today, <start> to <the minute the call ended>`.
+- The label reads `Ended`, in the quiet gray, with no dot, and the time reads `Today at <start>`. The (i) adds "The call ended at <the minute the call ended>."
 - The divider keeps the fill it had when the call ended.
 - 30 minutes after the call ended, and after the scheduled end, the label and the time stay as they were.
 
@@ -148,7 +148,7 @@ Seed a 60-minute session that starts now. With the page open, join with transcri
 
 Reseed S1 and wait until it runs. Join with transcription, then the host chooses End call for everyone.
 
-**Pass:** within seconds, `Ended` with no dot, and the time ends at the minute the call ended. `end_reason` is `host_ended`.
+**Pass:** within seconds, `Ended` with no dot, and the (i) says the call ended at the minute it ended. `end_reason` is `host_ended`.
 
 ### Case 6.4: stopping the recording isn't ending the call (`stopped`)
 
@@ -192,7 +192,7 @@ Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4
 
 | Case | Simulator command | Pass |
 | --- | --- | --- |
-| 7.1 | `end <url> everyone_left` | `Ended`, no dot, the time ending at `ended_at`, still after 30 minutes and after the scheduled end |
+| 7.1 | `end <url> everyone_left` | `Ended`, no dot; the (i) says the call ended at `ended_at`, still after 30 minutes and after the scheduled end |
 | 7.2 | `end <url> host_ended` | `Ended`, no dot |
 | 7.3 | `end <url> removed_by_host` | Countdown keeps running, with the dot |
 | 7.4 | `end <url> no_one_joined` | Countdown keeps running, with the dot |
@@ -207,9 +207,9 @@ Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4
 
 ### Case 7.9: overtime with each freezing reason
 
-Seed a 10-minute session that starts now and keep its page open past the end, as in Case 4.1. Four or more minutes past the end, run 7.1's steps; the backend dates `everyone_left` back by the bot's 3-minute wait, so an earlier run reads `early`. Then repeat with a fresh session for 7.2, which isn't dated back.
+Seed a 10-minute session that starts now and keep its page open past the end, as in Case 4.1. Four or more minutes past the end, run 7.1's steps; the backend dates `everyone_left` back by the bot's 3-minute wait, so an earlier run has no "over" in the (i). Then repeat with a fresh session for 7.2, which isn't dated back.
 
-**Pass:** `Ended` with no dot, the time ending after the scheduled end, and a full warning-colored divider. For `everyone_left`, the time ends when the last person left: the bot's wait isn't counted.
+**Pass:** `Ended` with no dot, the (i) reads "The call ended at <time>, N minutes over.", and the divider is full and warning-colored. For `everyone_left`, the time is when the last person left: the bot's wait isn't counted.
 
 ## 8. Two participants
 
@@ -227,7 +227,7 @@ Both stay on the page past the end. Then the coachee reloads.
 
 **Pass:**
 - Both see overtime until the reload.
-- After the reload, the coachee sees `Ended` and the scheduled range; the coach still sees overtime.
+- After the reload, the coachee sees `Ended` and `Today at <start>`; the coach still sees overtime.
 
 ## 9. Canceled session
 

@@ -306,7 +306,7 @@ describe("CoachingSessionTitle — state and time", () => {
       "2026-08-18T20:10:00",
       "Ended",
       "text-ink-2",
-      "Today, 2:30 to 3:08 PM",
+      "Today at 2:30 PM",
     ],
   ])("labels %s", (_, state, nowIso, label, tone, time) => {
     show(state, nowIso);
@@ -315,13 +315,22 @@ describe("CoachingSessionTitle — state and time", () => {
     expect(screen.getByText(time)).toBeInTheDocument();
   });
 
-  it("says Ended with a middle dot and the scheduled range after the end", () => {
+  it("says Ended with a middle dot and the start after the end", () => {
     show(IDLE, "2026-08-18T21:00:00");
     expect(screen.getByRole("timer")).toHaveTextContent("Ended");
     expect(screen.getByRole("timer")).toHaveClass("text-ink-2");
     expect(screen.getByRole("timer").querySelector(".animate-live-pulse")).toBeNull();
     expect(middleDot()).toBeDefined();
-    expect(screen.getByText("Today, 2:30 to 3:15 PM")).toBeInTheDocument();
+    expect(screen.getByText("Today at 2:30 PM")).toBeInTheDocument();
+  });
+
+  it("names the start on the line and the call's end in the info once held", () => {
+    show({ kind: "held", endedAt: at("2026-08-18T20:27:00") }, "2026-08-18T21:00:00");
+    expect(screen.getByRole("timer")).toHaveTextContent("Ended");
+    expect(screen.getByText("Today at 2:30 PM")).toBeInTheDocument();
+    expect(screen.queryByText(/ to /)).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "About Session time" }));
+    expect(screen.getByText(/The call ended at 3:27 PM, 12 minutes over\./)).toBeInTheDocument();
   });
 
   it("has no label and no middle dot long before the start", () => {

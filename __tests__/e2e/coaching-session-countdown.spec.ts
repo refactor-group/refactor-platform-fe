@@ -31,7 +31,6 @@ const SESSION = {
 
 const START_TEXT = 'Today at 9:00 AM'
 const UNTIL_TEXT = 'Until 10:00 AM'
-const RANGE_TEXT = 'Today, 9:00 to 10:00 AM'
 
 const json = (data: unknown) => ({
   status: 200,
@@ -92,6 +91,12 @@ async function openSessionAt(page: Page, time: string) {
 }
 
 const timeText = (page: Page, text: string): Locator => page.getByText(text, { exact: true })
+
+async function expectCallEnd(page: Page, sentence: string) {
+  await page.getByRole('button', { name: 'About Session time' }).click()
+  await expect(page.getByRole('dialog').filter({ hasText: 'Times are shown in' })).toContainText(sentence)
+  await page.keyboard.press('Escape')
+}
 const timer = (page: Page): Locator => page.getByRole('timer')
 const fill = (page: Page): Locator => page.locator('[data-countdown-fill]')
 
@@ -142,7 +147,7 @@ test.describe('Coaching session countdown', () => {
     await expect(timer(page)).toHaveText('Live · 2 min over')
   })
 
-  test('shows Ended and the scheduled range to someone who comes back after the end', async ({ page }) => {
+  test('shows Ended and the start to someone who comes back after the end', async ({ page }) => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:59:30Z')
     await expect(timer(page)).toHaveText('Live · 59 min in')
@@ -153,11 +158,11 @@ test.describe('Coaching session countdown', () => {
 
     await expect(timer(page)).toHaveText('Ended')
     await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(0)
-    await expect(timeText(page, RANGE_TEXT)).toBeVisible()
+    await expect(timeText(page, START_TEXT)).toBeVisible()
     await expect(fill(page)).toHaveCount(0)
   })
 
-  test('freezes the overtime when everyone leaves the call, then keeps the call range', async ({
+  test('freezes the overtime when everyone leaves the call, then keeps the call end in the info', async ({
     page,
   }) => {
     await mockBackend(page)
@@ -168,7 +173,7 @@ test.describe('Coaching session countdown', () => {
     recording = recordingFor('processing', '2026-12-03T16:12:00Z', 'everyone_left')
     await refetchRecording(page)
     await expect(timer(page)).toHaveText('Ended')
-    await expect(timeText(page, 'Today, 9:00 to 10:12 AM')).toBeVisible()
+    await expect(timeText(page, START_TEXT)).toBeVisible()
     await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(0)
     await expect(fill(page)).toHaveClass(/\bbg-warning\b/)
 
@@ -177,8 +182,9 @@ test.describe('Coaching session countdown', () => {
 
     await page.clock.runFor(20 * 60_000)
     await expect(timer(page)).toHaveText('Ended')
-    await expect(timeText(page, 'Today, 9:00 to 10:12 AM')).toBeVisible()
+    await expect(timeText(page, START_TEXT)).toBeVisible()
     await expect(fill(page)).toHaveCount(0)
+    await expectCallEnd(page, 'The call ended at 10:12 AM, 12 minutes over.')
   })
 
   test('freezes the countdown when the call ends early', async ({ page }) => {
@@ -188,7 +194,8 @@ test.describe('Coaching session countdown', () => {
 
     await expect(timer(page)).toHaveText('Ended')
     await expect(timer(page)).toHaveClass(/\btext-ink-2\b/)
-    await expect(timeText(page, 'Today, 9:00 to 9:20 AM')).toBeVisible()
+    await expect(timeText(page, START_TEXT)).toBeVisible()
+    await expectCallEnd(page, 'The call ended at 9:20 AM.')
     await expect(fill(page)).toHaveClass(/\bbg-brand\b/)
     expect(parseFloat(await inlineWidth(fill(page)))).toBeCloseTo(100 / 3, 1)
   })

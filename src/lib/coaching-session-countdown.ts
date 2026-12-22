@@ -153,11 +153,6 @@ function dayAndTime(start: DateTime, now: DateTime): string {
   return dateAndTime(start, now);
 }
 
-function endedText(start: DateTime, endedAt: DateTime, now: DateTime): string {
-  const day = calendarDaysUntil(start, now) === 0 ? "Today" : shortDateWithYear(start, now);
-  return `${day}, ${timeRange(start, endedAt.setZone(start.zone))}`;
-}
-
 export interface HeaderTimeInput extends HeaderStateInput {
   zone: string;
 }
@@ -169,21 +164,34 @@ export function headerTimeText({ session, state, now, zone, cancelled }: HeaderT
   const localNow = now.setZone(zone);
   if (cancelled) return Some(dayAndTime(start.val, localNow));
   switch (state.kind) {
-    case "idle":
-      return Some(
-        sessionHasEnded(session, now)
-          ? endedText(start.val, start.val.plus({ minutes: session.duration_minutes }), localNow)
-          : dayAndTime(start.val, localNow)
-      );
-    case "upcoming":
-      return Some(dayAndTime(start.val, localNow));
     case "running":
     case "over":
       return Some(`Until ${timeOfDay(start.val.plus({ minutes: session.duration_minutes }))}`);
+    case "idle":
+    case "upcoming":
     case "endedEarly":
     case "endedOver":
     case "held":
-      return Some(endedText(start.val, state.endedAt, localNow));
+      return Some(dayAndTime(start.val, localNow));
+    default: {
+      const unhandled: never = state;
+      throw new Error(`Unhandled countdown state: ${JSON.stringify(unhandled)}`);
+    }
+  }
+}
+
+/** When the call ended, for the states that remember it. */
+export function callEndedAt(state: CountdownState): Option<DateTime> {
+  switch (state.kind) {
+    case "endedEarly":
+    case "endedOver":
+    case "held":
+      return Some(state.endedAt);
+    case "idle":
+    case "upcoming":
+    case "running":
+    case "over":
+      return None;
     default: {
       const unhandled: never = state;
       throw new Error(`Unhandled countdown state: ${JSON.stringify(unhandled)}`);
@@ -195,15 +203,26 @@ export interface SessionTimeInfoInput {
   session: SessionTiming;
   now: DateTime;
   zone: string;
+  callEndedAt: Option<DateTime>;
 }
 
-/** "Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes. Times are shown in Chicago time." */
-export function sessionTimeInfo({ session, now, zone }: SessionTimeInfoInput): Option<string> {
+function callEndText(endedAt: DateTime, scheduledEnd: DateTime): string {
+  const over = Math.floor(minutesBetween(scheduledEnd, endedAt));
+  const at = `The call ended at ${timeOfDay(endedAt)}`;
+  return over > 0 ? `${at}, ${countOf(over, "minute")} over. ` : `${at}. `;
+}
+
+/**
+ * "Tuesday, Aug 18, 2:30 to 3:15 PM, 45 minutes. Times are shown in Chicago time.",
+ * with "The call ended at 3:20 PM, 5 minutes over." before the zone once a call ended.
+ */
+export function sessionTimeInfo({ session, now, zone, callEndedAt }: SessionTimeInfoInput): Option<string> {
   const sessionSpan = sessionWindow(session);
   if (sessionSpan.none) return None;
   const start = sessionSpan.val.start.setZone(zone);
   const end = sessionSpan.val.end.setZone(zone);
   const day = `${start.toFormat("cccc")}, ${shortDateWithYear(start, now.setZone(zone))}`;
   const length = countOf(session.duration_minutes, "minute");
-  return Some(`${day}, ${timeRange(start, end)}, ${length}. Times are shown in ${zoneLabel(zone)}.`);
+  const callEnd = callEndedAt.some ? callEndText(callEndedAt.val.setZone(zone), end) : "";
+  return Some(`${day}, ${timeRange(start, end)}, ${length}. ${callEnd}Times are shown in ${zoneLabel(zone)}.`);
 }

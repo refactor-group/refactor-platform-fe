@@ -1,5 +1,6 @@
 import type { DateTime } from "ts-luxon";
 import {
+  callEndedAt,
   headerStateLabel,
   headerTimeText,
   sessionTimeInfo,
@@ -35,7 +36,7 @@ export function SessionHeaderMetaLine({
 }: SessionHeaderMetaLineProps) {
   const label = headerStateLabel({ session, state, now, cancelled });
   const time = headerTimeText({ session, state, now, zone, cancelled });
-  const info = sessionTimeInfo({ session, now, zone });
+  const info = sessionTimeInfo({ session, now, zone, callEndedAt: callEndedAt(state) });
 
   return (
     <div className={LINE}>
