@@ -2,18 +2,22 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import { type CountdownState, countdownStateAfterCall } from "@/lib/coaching-session-countdown";
 import {
+  type ExistingTranscript,
   JoinAvailability,
   JoinIntent,
+  existingTranscript,
   isRecordingLive,
   isRejoin,
   joinAvailability,
   joinIntent,
   joinLabel,
   safeMeetingUrl,
+  type TranscriptRead,
 } from "@/lib/join-meeting";
 import { MeetingRecordingStatus } from "@/types/meeting-recording";
 import { None, Some } from "@/types/option";
 import { Provider } from "@/types/provider";
+import { type Transcription, TranscriptionStatus } from "@/types/transcription";
 
 const at = (iso: string) => DateTime.fromISO(iso, { zone: "utc" });
 // 19:30 to 20:15 UTC.
@@ -30,22 +34,25 @@ const STATES: [string, CountdownState][] = [
   ["endedOver", { kind: "endedOver", minutes: 4, endedAt: ENDED_AT }],
 ];
 
+const EXISTS: ExistingTranscript = { kind: "exists" };
+const NONE: ExistingTranscript = { kind: "none" };
+
 describe("joinIntent", () => {
   const COACH = {
     controlsRecording: true,
     recordingStatus: None,
-    hasExistingTranscription: false,
+    existing: NONE,
     startInFlight: false,
   };
 
   it("only opens the meeting for someone who doesn't control recording", () => {
-    expect(joinIntent({ ...COACH, controlsRecording: false, hasExistingTranscription: true })).toBe(
+    expect(joinIntent({ ...COACH, controlsRecording: false, existing: EXISTS })).toBe(
       JoinIntent.OpenOnly
     );
   });
 
   it("only opens the meeting while a start is in flight", () => {
-    expect(joinIntent({ ...COACH, startInFlight: true, hasExistingTranscription: true })).toBe(JoinIntent.OpenOnly);
+    expect(joinIntent({ ...COACH, startInFlight: true, existing: EXISTS })).toBe(JoinIntent.OpenOnly);
   });
 
   it.each([
@@ -56,7 +63,7 @@ describe("joinIntent", () => {
     MeetingRecordingStatus.Recording,
     MeetingRecordingStatus.Processing,
   ])("only opens the meeting while a recording is %s", (status) => {
-    expect(joinIntent({ ...COACH, recordingStatus: Some(status), hasExistingTranscription: true })).toBe(
+    expect(joinIntent({ ...COACH, recordingStatus: Some(status), existing: EXISTS })).toBe(
       JoinIntent.OpenOnly
     );
   });
@@ -64,7 +71,7 @@ describe("joinIntent", () => {
   it.each([MeetingRecordingStatus.Completed, MeetingRecordingStatus.Failed, MeetingRecordingStatus.Cancelled])(
     "asks before replacing a transcript after a %s recording",
     (status) => {
-      expect(joinIntent({ ...COACH, recordingStatus: Some(status), hasExistingTranscription: true })).toBe(
+      expect(joinIntent({ ...COACH, recordingStatus: Some(status), existing: EXISTS })).toBe(
         JoinIntent.ConfirmReplace
       );
     }
@@ -78,8 +85,15 @@ describe("joinIntent", () => {
   );
 
   it("asks before replacing an existing transcript", () => {
-    expect(joinIntent({ ...COACH, hasExistingTranscription: true })).toBe(JoinIntent.ConfirmReplace);
+    expect(joinIntent({ ...COACH, existing: EXISTS })).toBe(JoinIntent.ConfirmReplace);
   });
+
+  it.each<ExistingTranscript>([{ kind: "loading" }, { kind: "failed" }])(
+    "asks before recording while the transcript read is %o",
+    (existing) => {
+      expect(joinIntent({ ...COACH, existing })).toBe(JoinIntent.ConfirmReplace);
+    }
+  );
 
   it("opens and records otherwise", () => {
     expect(joinIntent(COACH)).toBe(JoinIntent.OpenAndRecord);
@@ -198,4 +212,24 @@ describe("safeMeetingUrl", () => {
       expect(safeMeetingUrl(raw)).toEqual(None);
     }
   );
+});
+
+describe("existingTranscript", () => {
+  const read = (over: Partial<TranscriptRead>): TranscriptRead => ({
+    transcription: null,
+    isLoading: false,
+    isError: undefined,
+    ...over,
+  });
+  const transcript = (status: TranscriptionStatus) => ({ status }) as Transcription;
+
+  it.each<[string, TranscriptRead, ExistingTranscript["kind"]]>([
+    ["loading", read({ isLoading: true }), "loading"],
+    ["failed", read({ isError: new Error("boom") }), "failed"],
+    ["none", read({}), "none"],
+    ["a failed transcription", read({ transcription: transcript(TranscriptionStatus.Failed) }), "none"],
+    ["a completed transcription", read({ transcription: transcript(TranscriptionStatus.Completed) }), "exists"],
+  ])("reads %s", (_, input, kind) => {
+    expect(existingTranscript(input).kind).toBe(kind);
+  });
 });

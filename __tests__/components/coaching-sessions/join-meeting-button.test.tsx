@@ -15,9 +15,11 @@ import type { CoachingSession } from "@/types/coaching-session";
 import { createMockSession } from "../../test-utils";
 
 const recordingHookState: { recording: { status: MeetingRecordingStatus } | null } = { recording: null };
-const transcriptionHookState: { transcription: { id: string; status: TranscriptionStatus } | null } = {
-  transcription: null,
-};
+const transcriptionHookState: {
+  transcription: { id: string; status: TranscriptionStatus } | null;
+  isLoading: boolean;
+  isError: unknown;
+} = { transcription: null, isLoading: false, isError: undefined };
 
 const startRecording = vi.fn((_meetingUrl: string): ResultAsync<unknown, unknown> =>
   okAsync({ kind: "started", recording: {} })
@@ -27,7 +29,7 @@ vi.mock("@/lib/api/meeting-recordings", () => ({
   useMeetingRecording: () => ({ recording: recordingHookState.recording, startRecording }),
 }));
 vi.mock("@/lib/api/transcriptions", () => ({
-  useTranscription: () => ({ transcription: transcriptionHookState.transcription }),
+  useTranscription: () => ({ ...transcriptionHookState }),
 }));
 
 const START = DateTime.fromISO("2026-08-18T19:30:00Z");
@@ -58,6 +60,8 @@ let openSpy: ReturnType<typeof vi.fn>;
 beforeEach(() => {
   recordingHookState.recording = null;
   transcriptionHookState.transcription = null;
+  transcriptionHookState.isLoading = false;
+  transcriptionHookState.isError = undefined;
   countdown.state = RUNNING;
   countdown.now = RUNNING_NOW;
   startRecording.mockClear();
@@ -227,6 +231,26 @@ describe("JoinMeetingButton with an existing transcription", () => {
     await click(joinButton());
     await click(screen.getByRole("button", { name: "Join without recording" }));
     await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("button", { name: "Rejoin" })));
+  });
+
+  it.each([
+    ["loads", { isLoading: true }],
+    ["fails", { isError: new Error("boom") }],
+  ])("asks before recording while the transcript read %s", async (_, read) => {
+    transcriptionHookState.transcription = null;
+    Object.assign(transcriptionHookState, read);
+    renderJoin();
+    await click(joinButton());
+    expect(screen.getByRole("alertdialog", { name: "Replace existing transcription?" })).toBeInTheDocument();
+    expect(startRecording).not.toHaveBeenCalled();
+  });
+
+  it("records straight away once the read finds no transcript", async () => {
+    transcriptionHookState.transcription = null;
+    renderJoin();
+    await click(joinButton());
+    expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+    expect(startRecording).toHaveBeenCalledTimes(1);
   });
 
   it("starts straight away when the existing one failed", async () => {

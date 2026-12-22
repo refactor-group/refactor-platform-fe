@@ -2,6 +2,7 @@ import type { DateTime } from "ts-luxon";
 import { type CountdownState, type SessionTiming, sessionHasEnded } from "@/lib/coaching-session-countdown";
 import { providerName } from "@/lib/scheduling-copy";
 import { MeetingRecordingStatus, isRecordingTerminal } from "@/types/meeting-recording";
+import { type Transcription, TranscriptionStatus } from "@/types/transcription";
 import { None, Some, type Option } from "@/types/option";
 import type { Provider } from "@/types/provider";
 
@@ -21,19 +22,50 @@ export enum JoinIntent {
   ConfirmReplace = "confirm-replace",
 }
 
+/** Whether a new recording would replace a transcript; unknown counts as yes. */
+export type ExistingTranscript = { kind: "loading" } | { kind: "failed" } | { kind: "none" } | { kind: "exists" };
+
+export interface TranscriptRead {
+  transcription: Transcription | null;
+  isLoading: boolean;
+  isError: unknown;
+}
+
+export function existingTranscript({ transcription, isLoading, isError }: TranscriptRead): ExistingTranscript {
+  if (isLoading) return { kind: "loading" };
+  if (isError) return { kind: "failed" };
+  // A failed transcription holds nothing to lose.
+  return transcription && transcription.status !== TranscriptionStatus.Failed ? { kind: "exists" } : { kind: "none" };
+}
+
+function mayReplaceTranscript(existing: ExistingTranscript): boolean {
+  switch (existing.kind) {
+    case "loading":
+    case "failed":
+    case "exists":
+      return true;
+    case "none":
+      return false;
+    default: {
+      const unhandled: never = existing;
+      throw new Error(`Unhandled transcript state: ${JSON.stringify(unhandled)}`);
+    }
+  }
+}
+
 export interface JoinIntentInput {
   controlsRecording: boolean;
   recordingStatus: Option<MeetingRecordingStatus>;
-  hasExistingTranscription: boolean;
+  existing: ExistingTranscript;
   startInFlight: boolean;
 }
 
 /** What a Join click does; a rejoin decides the same way. */
 export function joinIntent(input: JoinIntentInput): JoinIntent {
-  const { controlsRecording, recordingStatus, hasExistingTranscription, startInFlight } = input;
+  const { controlsRecording, recordingStatus, existing, startInFlight } = input;
   if (!controlsRecording || startInFlight) return JoinIntent.OpenOnly;
   if (recordingStatus.some && !isRecordingTerminal(recordingStatus.val)) return JoinIntent.OpenOnly;
-  return hasExistingTranscription ? JoinIntent.ConfirmReplace : JoinIntent.OpenAndRecord;
+  return mayReplaceTranscript(existing) ? JoinIntent.ConfirmReplace : JoinIntent.OpenAndRecord;
 }
 
 export function isRecordingLive(status: Option<MeetingRecordingStatus>): boolean {

@@ -14,6 +14,7 @@ import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-c
 import {
   JoinAvailability,
   JoinIntent,
+  existingTranscript,
   isRecordingLive,
   isRejoin,
   joinAvailability,
@@ -23,7 +24,6 @@ import {
 } from "@/lib/join-meeting";
 import type { CoachingSession } from "@/types/coaching-session";
 import { None, Some, type Option } from "@/types/option";
-import { TranscriptionStatus } from "@/types/transcription";
 
 const PILL = "h-11 md:h-10";
 
@@ -37,7 +37,7 @@ interface JoinMeetingButtonProps {
 export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingButtonProps) {
   const sessionId = session.some ? session.val.id : null;
   const { recording, startRecording } = useMeetingRecording(sessionId);
-  const { transcription } = useTranscription(sessionId);
+  const transcriptRead = useTranscription(sessionId);
   const cancelled = useIsCoachingSessionCancelled();
   const { state, now } = useCoachingSessionCountdown();
   const [joined, setJoined] = useState(false);
@@ -109,7 +109,7 @@ export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingBut
     const intent = joinIntent({
       controlsRecording,
       recordingStatus: status,
-      hasExistingTranscription: !!transcription && transcription.status !== TranscriptionStatus.Failed,
+      existing: existingTranscript(transcriptRead),
       startInFlight,
     });
     switch (intent) {
