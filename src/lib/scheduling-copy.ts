@@ -266,9 +266,11 @@ export function relativeDayText(start: DateTime, now: DateTime): string {
   return `In ${Math.floor(days / 7)} weeks`;
 }
 
-export function currentlyLine(start: DateTime): string {
-  return `Currently ${start.toFormat("ccc")}, ${shortDate(start)}, ${timeOfDay(start)}`;
-}
+const dayAndTime = (start: DateTime) => `${start.toFormat("ccc")}, ${shortDate(start)}, ${timeOfDay(start)}`;
+
+export const currentlyLine = (start: DateTime): string => `Currently ${dayAndTime(start)}`;
+
+export const requestedLine = (start: DateTime): string => `Requested ${dayAndTime(start)}`;
 
 /** For a session the user can't move: "Ehab's session on Tue 18 at 2:30 PM overlaps the new one." */
 export function overlapsNewLine(clash: BusySession): string {

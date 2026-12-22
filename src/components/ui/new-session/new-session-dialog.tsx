@@ -77,8 +77,11 @@ function railFooter({ summary, moves }: NewSessionDialogModel) {
   return undefined;
 }
 
-function MoverHeader({ currently, ...person }: MoverModel) {
-  return <PersonHeader {...person} detail={Some(currently)} trailing={None} />;
+function MoverHeader({ currently, requested, ...person }: MoverModel) {
+  const trailing = requested.some
+    ? Some(<span className="w-full truncate font-medium text-brand-strong">{requested.val}</span>)
+    : None;
+  return <PersonHeader {...person} detail={Some(currently)} trailing={trailing} />;
 }
 
 function NewSessionDialogView({

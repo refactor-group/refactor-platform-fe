@@ -19,9 +19,10 @@ import { useOAuthConnections } from "@/lib/api/oauth-connection";
 import { toast } from "@/lib/toast";
 import { EntityApiError } from "@/types/entity-api-error";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
-import { createMockSession } from "../../../test-utils";
+import { createMockMoveRequest, createMockSession } from "../../../test-utils";
 import { MoveScope } from "@/lib/scheduling";
-import { None } from "@/types/option";
+import { MoveRequestStatus } from "@/types/move-request";
+import { None, Some } from "@/types/option";
 import { ALL, E_18, NEAREST, NOW, RELATIONSHIPS } from "../../../lib/scheduling/roster";
 
 /** Ehab's Tuesday session as a one-off, so move mode has no Applies to step. */
@@ -125,9 +126,9 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderMove() {
+function renderMove(session = ONE_OFF) {
   const onClose = vi.fn();
-  render(<NewSessionDialog request={{ kind: "move", session: ONE_OFF, scope: MoveScope.This, target: None }} onClose={onClose} />);
+  render(<NewSessionDialog request={{ kind: "move", session, scope: MoveScope.This, target: None }} onClose={onClose} />);
   return onClose;
 }
 
@@ -137,6 +138,18 @@ const day = (label: string) => screen.getByRole("button", { name: new RegExp(`^$
 const typeTime = (value: string) => fireEvent.change(screen.getByLabelText("Start time"), { target: { value } });
 
 describe("NewSessionDialog: move", () => {
+  it.each([
+    [MoveRequestStatus.Pending, true],
+    [MoveRequestStatus.Declined, false],
+  ])("shows the time asked for beside the current one: %s, %s", (status, shown) => {
+    renderMove({
+      ...ONE_OFF,
+      move_request: Some(createMockMoveRequest({ status, requested_start: "2026-08-20T20:00:00" })),
+    });
+    expect(screen.getByText("Currently Tue, Aug 18, 2:30 PM")).toBeInTheDocument();
+    expect(screen.queryAllByText("Requested Thu, Aug 20, 3:00 PM")).toHaveLength(shown ? 1 : 0);
+  });
+
   it("opens on When with the session's person, current time and duration", () => {
     renderMove();
     expect(screen.getByRole("dialog", { name: "Reschedule session" })).toBeInTheDocument();

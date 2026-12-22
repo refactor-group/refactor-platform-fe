@@ -290,7 +290,7 @@ export function useNewSessionDialog(
 
   return {
     title: moving.some ? moveTitle(following) : "New session",
-    mover: moving.some && entry.some ? Some(moverOf(entry.val, moving.val, timezone)) : None,
+    mover: moving.some && entry.some ? Some(moverOf(entry.val, moving.val, data)) : None,
     step: current,
     rail: moving.some
       ? moveRail({ order, step, start, changed, scope: effectiveScope, repeat, ...overlap })

@@ -25,7 +25,15 @@ import {
   type UsualSlot,
   type WorkingHours,
 } from "@/lib/scheduling";
-import { currentlyLine, overlapsNewLine, overlapsNewLines, resolveSubline, theirTimeLine } from "@/lib/scheduling-copy";
+import {
+  currentlyLine,
+  overlapsNewLine,
+  overlapsNewLines,
+  requestedLine,
+  resolveSubline,
+  theirTimeLine,
+} from "@/lib/scheduling-copy";
+import { pendingRequest } from "@/lib/move-request";
 import { sessionStartIn } from "@/lib/session-window";
 import type { NewSessionRequest } from "@/lib/stores/new-session-dialog-store";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
@@ -136,6 +144,8 @@ export interface MoverModel {
   initials: string;
   fullName: string;
   currently: string;
+  /** The new time they've asked for, while that's unanswered. */
+  requested: Option<string>;
 }
 
 export interface NewSessionDialogModel {
@@ -391,7 +401,18 @@ export function initialDraft(request: NewSessionRequest, timezone: string): Init
   }
 }
 
-export function moverOf(entry: PersonEntry, session: EnrichedCoachingSession, timezone: string): MoverModel {
+export function moverOf(
+  entry: PersonEntry,
+  session: EnrichedCoachingSession,
+  { timezone, now }: { timezone: string; now: DateTime }
+): MoverModel {
   const { userId, initials, fullName } = entry.person;
-  return { userId, initials, fullName, currently: currentlyLine(sessionStartIn(session.date, timezone)) };
+  const request = pendingRequest({ session, now, isCancelled: false });
+  return {
+    userId,
+    initials,
+    fullName,
+    currently: currentlyLine(sessionStartIn(session.date, timezone)),
+    requested: request.some ? Some(requestedLine(sessionStartIn(request.val.requested_start, timezone))) : None,
+  };
 }

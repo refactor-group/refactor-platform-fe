@@ -406,7 +406,7 @@ As E, ask to move R3, and stay on R3. As C, open Review and choose `Move to …`
 - E has a `New time accepted` mark and a message, which both say `<C's first name> moved this session to <day> at <time>, as you asked.` `OK` in either one clears both, and they don't return after a reload.
 
 ### Case 14.10: pick another time
-As E, ask to move R3 again. As C, open Review and choose `Pick another time…`.
+As E, ask to move R3 again. As C, open Review and choose `Pick another time…`. Under E's name, the dialog shows R3's time (`Currently …`) and then the time E asked for (`Requested …`). `Reschedule…` in ⋯ and on the dashboard card show the same.
 
 **Pass:**
 - Review closes and the reschedule dialog opens for R3. Close it: the request is still open and focus is on ⋯.
