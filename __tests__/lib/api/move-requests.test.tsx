@@ -49,10 +49,15 @@ describe("MoveRequestApi", () => {
     expect(requests).toEqual([{ method: "POST", url: `${SESSION}/move_requests`, body }]);
   });
 
-  it("withdraws a request", async () => {
+  it.each([
+    ["withdraw", MoveRequestApi.withdraw],
+    ["accept", MoveRequestApi.accept],
+    ["decline", MoveRequestApi.decline],
+    ["seen", MoveRequestApi.markSeen],
+  ])("posts to %s", async (path, send) => {
     const requests = recordAll({});
-    expect((await MoveRequestApi.withdraw("s-1", "mr-1")).isOk()).toBe(true);
-    expect(requests).toEqual([{ method: "POST", url: `${SESSION}/move_requests/mr-1/withdraw`, body: {} }]);
+    expect((await send("s-1", "mr-1")).isOk()).toBe(true);
+    expect(requests).toEqual([{ method: "POST", url: `${SESSION}/move_requests/mr-1/${path}`, body: {} }]);
   });
 
   it("hands back a refusal whose reason can be read", async () => {

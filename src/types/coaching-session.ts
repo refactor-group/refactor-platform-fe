@@ -1,6 +1,6 @@
 import { DateTime } from "ts-luxon";
 import { Id, parseViewerMarker } from "@/types/general";
-import { CoachingRelationship, parseNoticeHours } from "@/types/coaching-relationship";
+import { CoachingRelationship, type CoachingRelationshipWithUserNames, parseNoticeHours } from "@/types/coaching-relationship";
 import { type MoveRequest, parseMoveRequest } from "@/types/move-request";
 import { parseParticipants, type Participants } from "@/types/participant";
 import { Organization } from "@/types/organization";
@@ -95,6 +95,14 @@ export interface EnrichedCoachingSession extends CoachingSession {
 
   /** When the viewer last opened this session; None if never, or when the read doesn't carry it. */
   viewer_last_viewed_at: Option<DateTime>;
+}
+
+/** The session as a list read with include=relationship returns it, from what the page already loaded. */
+export function withRelationship(
+  session: CoachingSession,
+  { participants, ...relationship }: CoachingRelationshipWithUserNames
+): EnrichedCoachingSession {
+  return { ...session, relationship, participants: Some(participants), topics: None, viewer_last_viewed_at: None };
 }
 
 /** Wire shape where Option fields are unwrapped to string | null for JSON. */

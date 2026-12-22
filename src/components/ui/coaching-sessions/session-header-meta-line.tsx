@@ -7,13 +7,15 @@ import {
   type CountdownState,
 } from "@/lib/coaching-session-countdown";
 import { cn } from "@/components/lib/utils";
-import { ownPendingRequest } from "@/lib/move-request";
+import { ownPendingRequest, requestToReview } from "@/lib/move-request";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
+import { canScheduleSessionsIn, type CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import type { CoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
 import type { Participant } from "@/types/participant";
 import { SessionHeaderOwnRequest } from "./session-header-own-request";
 import { SessionHeaderProfileSummary } from "./session-header-profile-summary";
+import { SessionHeaderReviewRequest } from "./session-header-review-request";
 import { SessionHeaderState } from "./session-header-state";
 import { SessionHeaderTimeInfo } from "./session-header-time-info";
 
@@ -22,6 +24,7 @@ const LINE = "mt-2.5 flex flex-col items-start gap-2 text-item text-muted-foregr
 
 interface SessionHeaderMetaLineProps {
   session: CoachingSession;
+  relationship: CoachingRelationshipWithUserNames;
   other: Participant;
   otherPresent: boolean;
   state: CountdownState;
@@ -29,11 +32,11 @@ interface SessionHeaderMetaLineProps {
   zone: string;
   cancelled: boolean;
   organizationId: Id;
-  relationshipId: Id;
 }
 
 export function SessionHeaderMetaLine({
   session,
+  relationship,
   other,
   otherPresent,
   state,
@@ -41,35 +44,44 @@ export function SessionHeaderMetaLine({
   zone,
   cancelled,
   organizationId,
-  relationshipId,
 }: SessionHeaderMetaLineProps) {
   const userId = useAuthStore((s) => s.userId);
-  const request = ownPendingRequest({ session, userId, now, isCancelled: cancelled });
+  const requestInput = { session, relationship, userId, now, isCancelled: cancelled };
+  const own = ownPendingRequest(requestInput);
+  const toReview = requestToReview(requestInput);
+  const requested = own.some || toReview.some;
   const label = headerStateLabel({ session, state, now, cancelled });
   const time = headerTimeText({ session, state, now, zone, cancelled });
   const info = sessionTimeInfo({ session, now, zone, state, cancelled });
 
   return (
     <div className={LINE}>
-      <div className={cn("flex min-w-0 max-w-full items-center gap-2", request.some && "flex-wrap")}>
+      <div className={cn("flex min-w-0 max-w-full items-center gap-2", requested && "flex-wrap")}>
         <SessionHeaderProfileSummary
           participant={other}
           present={otherPresent}
           now={now}
           zone={zone}
           organizationId={organizationId}
-          relationshipId={relationshipId}
+          relationshipId={relationship.id}
         />
-        {request.some ? (
-          <SessionHeaderOwnRequest request={request.val} zone={zone} />
-        ) : (
-          label.some && <SessionHeaderState label={label.val} />
+        {own.some && <SessionHeaderOwnRequest request={own.val} zone={zone} />}
+        {canScheduleSessionsIn(relationship) && (
+          <SessionHeaderReviewRequest
+            session={session}
+            relationship={relationship}
+            request={toReview}
+            now={now}
+            zone={zone}
+            isCancelled={cancelled}
+          />
         )}
-        {(request.some || label.some) && (
+        {!requested && label.some && <SessionHeaderState label={label.val} />}
+        {(requested || label.some) && (
           <span
             aria-hidden="true"
             // The longer request line wraps below lg, which would leave the dot on its own.
-            className={cn("hidden text-muted-foreground/40", request.some ? "lg:inline" : "md:inline")}
+            className={cn("hidden text-muted-foreground/40", requested ? "lg:inline" : "md:inline")}
           >
             ·
           </span>

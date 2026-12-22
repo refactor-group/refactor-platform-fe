@@ -57,6 +57,11 @@ const MISSING_HINT = "Choose a person, date and time to schedule.";
 /** Whether the busy read for the shown range has come back. */
 export type Availability = { kind: "loading" } | { kind: "error" } | { kind: "loaded" };
 
+export function availabilityOf({ isError, isLoading }: { isError: unknown; isLoading: boolean }): Availability {
+  if (isError) return { kind: "error" };
+  return { kind: isLoading ? "loading" : "loaded" };
+}
+
 /** Until the busy read is in, an empty calendar would read as free. */
 export function availabilityHint(availability: Availability): Option<string> {
   switch (availability.kind) {

@@ -36,6 +36,7 @@ export enum MoveRequestFailure {
   SessionStarted = "session_started",
   RequestedStartInPast = "requested_start_in_past",
   RequestedStartUnchanged = "requested_start_unchanged",
+  RequestedTimePassed = "requested_time_passed",
   ParticipantNotAMember = "participant_not_a_member",
   Other = "other",
 }

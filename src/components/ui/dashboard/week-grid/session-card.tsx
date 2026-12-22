@@ -11,13 +11,12 @@ import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { PulsingDot, PulsingDotTone } from "@/components/ui/pulsing-dot";
 import { durationText } from "@/lib/scheduling-copy";
-import { timeOfDay } from "@/lib/session-window";
+import { startedBy, timeOfDay } from "@/lib/session-window";
 import {
   CardFooter,
   CardTense,
   cardNoteText,
   liveTopicsText,
-  startedBy,
   type CardNote,
   type CardView,
 } from "@/lib/week-grid/card";

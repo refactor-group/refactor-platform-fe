@@ -1,16 +1,18 @@
 import type { DateTime } from "ts-luxon";
 import { timeRange } from "@/lib/coaching-session-countdown";
+import { participantOf } from "@/lib/participants";
 import type { Availability } from "@/lib/schedule-draft";
 import { type BusySession, overlapping } from "@/lib/scheduling";
 import { calendarDaysUntil, overlapLine } from "@/lib/scheduling-copy";
-import { sessionStartIn, shortDate, timeOfDay, weekdayDate, weekdayTime } from "@/lib/session-window";
+import { sessionStartIn, shortDate, startedBy, timeOfDay, weekdayDate, weekdayTime } from "@/lib/session-window";
 import { formatWeekdayDate } from "@/lib/utils/date";
-import { startedBy } from "@/lib/week-grid/card";
 import type { DateWindow } from "@/types/busy-times";
+import { canScheduleSessionsIn, type CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import type { CoachingSession } from "@/types/coaching-session";
 import { countOf, type Id } from "@/types/general";
 import { type MoveRequest, MoveRequestFailure, MoveRequestStatus } from "@/types/move-request";
 import { type Option, None, Some } from "@/types/option";
+import type { Participant } from "@/types/participant";
 
 /** Whether the person being coached can ask to move a session. */
 export type MoveRequestAvailability =
@@ -31,6 +33,7 @@ export interface MoveRequestInput {
 
 export const MOVE_REQUEST_TITLE = "Request a new time";
 export const MOVE_REQUEST_NOTE_LIMIT = 500;
+const NO_LONGER_OPEN = "This request is no longer open.";
 const SESSION_STARTED = "This session has already started.";
 
 const MINUTES_PER_HOUR = 60;
@@ -118,6 +121,7 @@ export function requestFailedMessage(reason: MoveRequestFailure): string {
     case MoveRequestFailure.RequestedStartUnchanged:
       return "That's the session's current time.";
     case MoveRequestFailure.NotPending:
+    case MoveRequestFailure.RequestedTimePassed:
     case MoveRequestFailure.ParticipantNotAMember:
     case MoveRequestFailure.Other:
       return "Couldn't send your request · Try again";
@@ -130,19 +134,44 @@ export function requestFailedMessage(reason: MoveRequestFailure): string {
 
 // ─── While a request is open ─────────────────────────────────────────
 
-export interface OwnRequestInput {
+export interface PendingRequestInput {
   session: CoachingSession;
-  userId: Id;
   now: DateTime;
   isCancelled: boolean;
 }
 
-/** The viewer's own unanswered request, until the session starts. */
-export function ownPendingRequest({ session, userId, now, isCancelled }: OwnRequestInput): Option<MoveRequest> {
+/** The session's unanswered request, until the session starts. */
+export function pendingRequest({ session, now, isCancelled }: PendingRequestInput): Option<MoveRequest> {
   const { move_request: request } = session;
   if (request.none || request.val.status !== MoveRequestStatus.Pending) return None;
   const over = isCancelled || startedBy(sessionStartIn(session.date, "utc"), now);
-  return request.val.requester_id === userId && !over ? request : None;
+  return over ? None : request;
+}
+
+export interface OwnRequestInput extends PendingRequestInput {
+  userId: Id;
+}
+
+export function ownPendingRequest({ userId, ...input }: OwnRequestInput): Option<MoveRequest> {
+  const request = pendingRequest(input);
+  return request.some && request.val.requester_id === userId ? request : None;
+}
+
+export interface RequestToReview {
+  request: MoveRequest;
+  requester: Participant;
+}
+
+/** Someone else's unanswered request, for a viewer who may schedule. */
+export function requestToReview({
+  relationship,
+  userId,
+  ...input
+}: OwnRequestInput & { relationship: CoachingRelationshipWithUserNames }): Option<RequestToReview> {
+  const request = pendingRequest(input);
+  if (request.none || request.val.requester_id === userId || !canScheduleSessionsIn(relationship)) return None;
+  const requester = participantOf(relationship, request.val.requester_id);
+  return requester.some ? Some({ request: request.val, requester: requester.val }) : None;
 }
 
 export function withdrawFailedMessage(reason: MoveRequestFailure): string {
@@ -154,6 +183,7 @@ export function withdrawFailedMessage(reason: MoveRequestFailure): string {
     case MoveRequestFailure.InsideNoticePeriod:
     case MoveRequestFailure.RequestedStartInPast:
     case MoveRequestFailure.RequestedStartUnchanged:
+    case MoveRequestFailure.RequestedTimePassed:
     case MoveRequestFailure.ParticipantNotAMember:
     case MoveRequestFailure.Other:
       return "Couldn't withdraw your request · Try again";
@@ -171,12 +201,81 @@ export function askedToMoveLine(asker: string, requested: DateTime): string {
   return `${asker} asked to move this to ${weekdayDate(requested)} at ${time}`;
 }
 
+// ─── Once it's declined ──────────────────────────────────────────────
+
+/** The viewer's declined request that they haven't seen yet; the backend stops sending it once they have. */
+export function ownDeclinedRequest({ move_request: request }: CoachingSession, userId: Id): Option<MoveRequest> {
+  const declined = request.some && request.val.status === MoveRequestStatus.Declined;
+  return declined && request.val.requester_id === userId ? request : None;
+}
+
+export function declinedMessage(coachFirstName: string, requested: DateTime): string {
+  return `${coachFirstName} declined your request to move this session to ${weekdayDate(requested)} at ${timeOfDay(requested)}.`;
+}
+
 // ─── The Review dialog ───────────────────────────────────────────────
 
 /** The answers that are sent from the dialog itself. */
 export enum MoveRequestAnswer {
   Move = "move",
   Decline = "decline",
+}
+
+export function answerFailedMessage(answer: MoveRequestAnswer, reason: MoveRequestFailure): string {
+  switch (reason) {
+    case MoveRequestFailure.NotPending:
+      return NO_LONGER_OPEN;
+    case MoveRequestFailure.SessionStarted:
+      return SESSION_STARTED;
+    case MoveRequestFailure.RequestedTimePassed:
+      return "That time has already passed.";
+    case MoveRequestFailure.InsideNoticePeriod:
+    case MoveRequestFailure.RequestedStartInPast:
+    case MoveRequestFailure.RequestedStartUnchanged:
+    case MoveRequestFailure.ParticipantNotAMember:
+    case MoveRequestFailure.Other:
+      return answer === MoveRequestAnswer.Move
+        ? "Couldn't move the session · Try again"
+        : "Couldn't decline the request · Try again";
+    default: {
+      const _exhaustive: never = reason;
+      throw new Error(`Unhandled move request failure: ${_exhaustive}`);
+    }
+  }
+}
+
+/** Why the request in an open Review dialog can't be answered any more. */
+export enum ReviewInterruption {
+  Replaced = "replaced",
+  Closed = "closed",
+  SessionStarted = "session_started",
+  SessionCancelled = "session_cancelled",
+}
+
+export function reviewInterruption(reviewed: MoveRequest, input: PendingRequestInput): Option<ReviewInterruption> {
+  if (input.isCancelled) return Some(ReviewInterruption.SessionCancelled);
+  if (startedBy(sessionStartIn(input.session.date, "utc"), input.now)) return Some(ReviewInterruption.SessionStarted);
+  const current = pendingRequest(input);
+  if (current.none) return Some(ReviewInterruption.Closed);
+  return current.val.id === reviewed.id ? None : Some(ReviewInterruption.Replaced);
+}
+
+/** None for a cancelled session, which the page's own banner explains. */
+export function interruptionMessage(interruption: ReviewInterruption, requesterFirstName: string): Option<string> {
+  switch (interruption) {
+    case ReviewInterruption.Replaced:
+      return Some(`${requesterFirstName} changed this request.`);
+    case ReviewInterruption.Closed:
+      return Some(NO_LONGER_OPEN);
+    case ReviewInterruption.SessionStarted:
+      return Some(SESSION_STARTED);
+    case ReviewInterruption.SessionCancelled:
+      return None;
+    default: {
+      const _exhaustive: never = interruption;
+      throw new Error(`Unhandled review interruption: ${_exhaustive}`);
+    }
+  }
 }
 
 export const MOVE_REQUEST_CONSEQUENCE = "Moves this session only and sends the new invite.";

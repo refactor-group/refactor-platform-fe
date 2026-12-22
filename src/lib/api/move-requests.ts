@@ -28,6 +28,14 @@ export const MoveRequestApi = {
 
   withdraw: (sessionId: Id, requestId: Id) => post(`${moveRequestsUrl(sessionId)}/${requestId}/withdraw`, {}),
 
+  /** Moves the session to the requested time. */
+  accept: (sessionId: Id, requestId: Id) => post(`${moveRequestsUrl(sessionId)}/${requestId}/accept`, {}),
+
+  decline: (sessionId: Id, requestId: Id) => post(`${moveRequestsUrl(sessionId)}/${requestId}/decline`, {}),
+
+  /** The requester has read that it was declined; safe to repeat. */
+  markSeen: (sessionId: Id, requestId: Id) => post(`${moveRequestsUrl(sessionId)}/${requestId}/seen`, {}),
+
   busyTimes: async (sessionId: Id, window: DateWindow): Promise<BusyTimes> => {
     const times = parseBusyTimes(await EntityApi.getFn<unknown>(busyTimesUrl(sessionId, window)));
     if (times.none) throw new Error("Unreadable busy times");

@@ -47,7 +47,7 @@ import {
 import { copyCoachingSessionLinkWithToast } from "@/lib/session-link";
 import { toast } from "@/lib/toast";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
-import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
+import { type CoachingSession, withRelationship } from "@/types/coaching-session";
 import { isRecordingStoppable } from "@/types/meeting-recording";
 import { None, Some, unwrapOr, type Option } from "@/types/option";
 
@@ -97,14 +97,6 @@ interface MenuViewProps {
   rows: MenuRow[];
   onChoose: (row: MenuRow) => void;
   trigger: ReactNode;
-}
-
-/** The session as a list read with include=relationship returns it, from what the page already loaded. */
-function withRelationship(
-  session: CoachingSession,
-  { participants, ...relationship }: CoachingRelationshipWithUserNames
-): EnrichedCoachingSession {
-  return { ...session, relationship, participants: Some(participants), topics: None, viewer_last_viewed_at: None };
 }
 
 export function SessionHeaderMenu({ loaded, controlsRecording }: SessionHeaderMenuProps) {

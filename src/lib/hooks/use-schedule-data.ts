@@ -15,7 +15,7 @@ import { useUser } from "@/lib/api/users";
 import { type PersonEntry, schedulablePeople } from "@/lib/people";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
-import { type Availability, busySessions, busyWindow, knownSessions, pickerPeople } from "@/lib/schedule-draft";
+import { type Availability, availabilityOf, busySessions, busyWindow, knownSessions, pickerPeople } from "@/lib/schedule-draft";
 import type { BusySession, MeetingLink } from "@/lib/scheduling";
 import { sessionEndIn, sessionStartIn, utcInstant } from "@/lib/session-window";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
@@ -131,11 +131,7 @@ export function useScheduleData(range: BusyRange, organizationId: Id): ScheduleD
     timezone
   );
   const busySource = busyRead.enrichedSessions;
-  const availability: Availability = busyRead.isError
-    ? { kind: "error" }
-    : busyRead.isLoading
-      ? { kind: "loading" }
-      : { kind: "loaded" };
+  const availability = availabilityOf(busyRead);
 
   const { connections } = useOAuthConnections({ fresh: true });
   const { user } = useUser(userId);

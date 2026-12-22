@@ -10,8 +10,7 @@ import { MoveRequestApi } from "@/lib/api/move-requests";
 import { EntityApiError } from "@/types/entity-api-error";
 import { type MoveRequest, MoveRequestStatus } from "@/types/move-request";
 import { type Option, None, Some } from "@/types/option";
-import { createMockMoveRequest, createMockSession, mockParticipants } from "../../../test-utils";
-import { RelationshipKind } from "@/types/coaching-relationship";
+import { COACHEE_VIEWER, createMockMoveRequest, createMockRelationship, createMockSession } from "../../../test-utils";
 
 const h = vi.hoisted(() => ({
   userId: "user-2",
@@ -34,7 +33,7 @@ vi.mock("@/components/ui/coaching-sessions/session-header-time-info", () => ({ S
 const withdraw = vi.spyOn(MoveRequestApi, "withdraw");
 const LINE = "You asked to move this to Thu, Aug 20 at 3:00 PM";
 const START = DateTime.fromISO("2026-08-20T19:00:00Z");
-const [COACH] = mockParticipants("user-1", "user-2", RelationshipKind.Coaching);
+const RELATIONSHIP = createMockRelationship({ viewer: COACHEE_VIEWER });
 
 function MoreButton() {
   return <button ref={useSessionHeaderMenuRef()}>More</button>;
@@ -53,14 +52,14 @@ function Header({ request, cancelled, now = START.minus({ hours: 30 }) }: Header
     <SessionHeaderMenuRefProvider>
       <SessionHeaderMetaLine
         session={createMockSession({ date: "2026-08-20T19:00:00", move_request: current })}
-        other={COACH}
+        relationship={RELATIONSHIP}
+        other={RELATIONSHIP.participants[0]}
         otherPresent={false}
         state={{ kind: "idle" }}
         now={now}
         zone="America/Chicago"
         cancelled={cancelled}
         organizationId="org-1"
-        relationshipId="rel-1"
       />
       <MoreButton />
     </SessionHeaderMenuRefProvider>
@@ -99,7 +98,7 @@ describe("the requester's line", () => {
     expect(screen.queryByRole("timer")).not.toBeInTheDocument();
   });
 
-  it("isn't shown to the scheduler, who sees the header unchanged", () => {
+  it("isn't shown to anyone else, who sees the header unchanged", () => {
     h.userId = "user-1";
     const { container } = renderHeader();
     expect(withdrawButton()).not.toBeInTheDocument();

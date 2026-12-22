@@ -1,5 +1,5 @@
 import { DateTime } from "ts-luxon";
-import { minutesUntil, relativeStartText, sessionStartIn } from "@/lib/session-window";
+import { minutesUntil, relativeStartText, sessionStartIn, startedBy } from "@/lib/session-window";
 import { calculateSessionUrgency, getSessionParticipantInfo } from "@/lib/utils/session";
 import { nowLineProgress } from "@/lib/week-grid/week";
 import { PreparationKind, preparationOf } from "@/lib/session-readiness";
@@ -56,10 +56,6 @@ export interface GridCard extends CardView {
 }
 
 export const NO_TOPICS_YET = "No topics yet";
-
-export function startedBy(start: DateTime, now: DateTime): boolean {
-  return start.toMillis() <= now.toMillis();
-}
 
 export function cardView(session: EnrichedCoachingSession, context: CardContext): CardView {
   const urgency = calculateSessionUrgency(session, context.now);

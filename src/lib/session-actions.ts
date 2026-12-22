@@ -1,7 +1,7 @@
 import type { DateTime } from "ts-luxon";
 import { MOVE_REQUEST_TITLE, type MoveRequestAvailability, moveRequestAvailability } from "@/lib/move-request";
-import { sessionStartIn } from "@/lib/session-window";
-import { sessionLocked, startedBy } from "@/lib/week-grid/card";
+import { sessionStartIn, startedBy } from "@/lib/session-window";
+import { sessionLocked } from "@/lib/week-grid/card";
 import { canScheduleSessionsIn, schedulingBlockedBy, type CoachingRelationship } from "@/types/coaching-relationship";
 import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
 import type { Option } from "@/types/option";

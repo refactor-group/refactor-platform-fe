@@ -107,6 +107,7 @@ const CoachingSessionTitle: FC = () => {
       />
       <SessionHeaderMetaLine
         session={loadedCoachingSession.val}
+        relationship={relationship}
         other={other}
         otherPresent={presenceState?.users.get(other.id)?.status === "connected"}
         state={state}
@@ -114,7 +115,6 @@ const CoachingSessionTitle: FC = () => {
         zone={zone}
         cancelled={isCancelled}
         organizationId={currentOrganizationId}
-        relationshipId={relationship.id}
       />
     </div>
   );
