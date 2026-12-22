@@ -3,7 +3,7 @@
 import { useId } from "react";
 import type { DateTime } from "ts-luxon";
 import { Button } from "@/components/ui/button";
-import { BusyNote } from "@/components/ui/new-session/busy-note";
+import { BusyList } from "@/components/ui/new-session/busy-note";
 import { MonthGrid } from "@/components/ui/new-session/month-grid";
 import { TimeField } from "@/components/ui/new-session/time-field";
 import { Spinner } from "@/components/ui/spinner";
@@ -12,7 +12,12 @@ import { Textarea } from "@/components/ui/textarea";
 import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { type MoveRequestDialogInput, useMoveRequestDialog } from "@/lib/hooks/use-move-request-dialog";
-import { MOVE_REQUEST_NOTE_LIMIT, MOVE_REQUEST_TITLE } from "@/lib/move-request";
+import {
+  coachBusyHeading,
+  coachNothingBookedLine,
+  MOVE_REQUEST_NOTE_LIMIT,
+  MOVE_REQUEST_TITLE,
+} from "@/lib/move-request";
 import type { Availability } from "@/lib/schedule-draft";
 import type { BusySession } from "@/lib/scheduling";
 import { None, type Option, unwrapOr } from "@/types/option";
@@ -93,7 +98,13 @@ function CoachDay({ day, busy, availability, coachFirstName }: CoachDayProps) {
     case "error":
       return <p className="text-xs text-muted-foreground">Couldn&apos;t check {coachFirstName}&apos;s calendar.</p>;
     case "loaded":
-      return <BusyNote day={day} sessions={busy} clash={None} onUseInstead={() => {}} />;
+      return busy.length > 0 ? (
+        <div className="text-xs">
+          <BusyList heading={coachBusyHeading(coachFirstName, day)} sessions={busy} />
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">{coachNothingBookedLine(coachFirstName, day)}</p>
+      );
     default: {
       const _exhaustive: never = availability;
       throw new Error(`Unhandled availability: ${JSON.stringify(_exhaustive)}`);

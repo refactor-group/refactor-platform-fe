@@ -1,5 +1,6 @@
 import type { DateTime } from "ts-luxon";
 import { timeOfDay, weekdayDate } from "@/lib/session-window";
+import { formatWeekdayDate } from "@/lib/utils/date";
 import { countOf } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
@@ -51,6 +52,15 @@ export function moveRequestTooLateText({
 /** "Now Thu, Aug 20 at 2:00 PM, 60 minutes". */
 export function currentTimeLine(start: DateTime, minutes: number): string {
   return `Now ${weekdayDate(start)} at ${timeOfDay(start)}, ${countOf(minutes, "minute")}`;
+}
+
+export function coachBusyHeading(coachFirstName: string, day: DateTime): string {
+  return `${coachFirstName}'s busy times on ${formatWeekdayDate(day)}`;
+}
+
+/** Never "free": only sessions booked in this app are known. */
+export function coachNothingBookedLine(coachFirstName: string, day: DateTime): string {
+  return `Nothing booked for ${coachFirstName} on ${formatWeekdayDate(day)}.`;
 }
 
 /** Why the picked time can't be asked for. */

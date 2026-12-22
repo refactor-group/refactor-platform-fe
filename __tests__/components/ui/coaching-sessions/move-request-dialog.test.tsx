@@ -144,6 +144,15 @@ describe("MoveRequestDialog", () => {
     expect(document.body.textContent).not.toMatch(/session with|someone|undefined|null/i);
   });
 
+  it("describes the day as the coach's calendar", () => {
+    renderDialog();
+    pickDay("Friday, August 21");
+    expect(screen.getByText("Jim's busy times on Friday, August 21")).toBeInTheDocument();
+    pickDay("Wednesday, August 19");
+    expect(screen.getByText("Nothing booked for Jim on Wednesday, August 19.")).toBeInTheDocument();
+    expect(screen.queryByText(/Already on|Nothing else on/)).not.toBeInTheDocument();
+  });
+
   it.each([
     ["loading", "Checking Jim's calendar…"],
     ["error", "Couldn't check Jim's calendar."],
@@ -151,7 +160,7 @@ describe("MoveRequestDialog", () => {
     renderDialog({ busy: [], availability: { kind } });
     pickDay("Friday, August 21");
     expect(screen.getByText(line)).toBeInTheDocument();
-    expect(screen.queryByText(/Nothing else/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Nothing booked/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "10:00 AM" })).not.toBeInTheDocument();
     pickTime("10:00");
     expect(sendButton()).toBeEnabled();

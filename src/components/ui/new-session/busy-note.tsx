@@ -48,10 +48,10 @@ function InsteadButton({ start, onUseInstead }: { start: DateTime; onUseInstead:
   );
 }
 
-function BusyList({ day, sessions }: { day: DateTime; sessions: BusySession[] }) {
+export function BusyList({ heading, sessions }: { heading: string; sessions: BusySession[] }) {
   return (
     <div>
-      <p className="text-muted-foreground">{busyHeader(day)}</p>
+      <p className="text-muted-foreground">{heading}</p>
       <ul className="mt-1.5">
         {sessions.map((session) => (
           <li
@@ -75,7 +75,7 @@ export function BusyNote({ day, sessions, clash, onUseInstead }: BusyNoteProps) 
       ) : sessions.length === 0 ? (
         <p className="text-muted-foreground">{nothingElseLine(day)}</p>
       ) : (
-        <BusyList day={day} sessions={sessions} />
+        <BusyList heading={busyHeader(day)} sessions={sessions} />
       )}
     </div>
   );
