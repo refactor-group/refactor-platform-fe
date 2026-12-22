@@ -23,9 +23,8 @@ import {
   type SessionActionItem,
 } from "@/lib/session-actions";
 import type { CardView } from "@/lib/week-grid/card";
-import type { EnrichedCoachingSession } from "@/types/coaching-session";
 
-export type OnSessionAction = (action: SessionAction, session: EnrichedCoachingSession) => void;
+export type OnSessionAction = (action: SessionAction, view: CardView) => void;
 
 export interface SessionCardMenuProps {
   view: CardView;
@@ -73,7 +72,7 @@ export function SessionCardMenu({ view, onAction, children }: SessionCardMenuPro
             <SessionCardMenuItem
               item={item}
               label={sessionActionLabel(item.action, view.session, context)}
-              onSelect={() => onAction(item.action, view.session)}
+              onSelect={() => onAction(item.action, view)}
             />
           </Fragment>
         ))}

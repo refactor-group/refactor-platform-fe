@@ -62,7 +62,7 @@ The pure model lives in `src/lib/week-grid/`: `week.ts`, `card.ts`, `filter.ts` 
 | D21 | Each card shows its length beside the start, "2:30 PM · 50 min" (Jim, 2026-11-08). Durations are written with one shared `durationText`. |
 | D20 | A live card keeps its topic status beside the countdown: "in 45 min · No topics yet" (the second part in amber) or "in 45 min · 3 topics" (Jim, 2026-11-06). |
 | D19 | Today's column shows a "now" line with the current time (Jim, 2026-11-06). Columns aren't time-scaled, so it sits between cards: above the first session that hasn't started. It appears on the current week only, in the grid and in today's agenda, and follows the profile time zone and the 30-second clock. |
-| D18 | Replaced 2026-12-22 (Jim): a session locks as soon as it ends, as on the session page. Before that, a session that ended earlier today stayed editable (Jim, 2026-11-06). It keeps the past look and "Done", but drag, Move and the full menu still work, and it cancels like any session still to change: "Cancel session…" with the Cancel dialog (Jim, 2026-11-08). Only locked sessions from earlier days say Remove. Sessions from earlier days stay locked. "Today" is judged in the profile time zone. |
+| D18 | A session locks as soon as its scheduled time ends: no drag or Move, and its menu has only "Open session" and "Remove session…" (Jim, 2026-12-22). The session page locks at the same time, or sooner if the recorded call ends early. This replaced a rule from 2026-11-06 that kept a session editable for the rest of its day. |
 
 ## Reuse rules
 

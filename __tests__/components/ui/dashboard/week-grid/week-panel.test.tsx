@@ -222,7 +222,7 @@ describe("WeekPanel", () => {
     renderPanel();
     fireEvent.contextMenu(screen.getByTestId("session-card-thursday"));
     fireEvent.click(screen.getByRole("menuitem", { name: "Reschedule…" }));
-    expect(run).toHaveBeenCalledWith(SessionAction.Reschedule, THURSDAY);
+    expect(run).toHaveBeenCalledWith(SessionAction.Reschedule, expect.objectContaining({ session: THURSDAY }));
   });
 
   it("hands the dashboard's reschedule and series callbacks to the session actions", () => {
@@ -457,14 +457,14 @@ describe("WeekPanel card clicks", () => {
     renderPanel();
     fireEvent.click(screen.getByTestId(`session-card-${id}`));
     expect(run).toHaveBeenCalledTimes(1);
-    expect(run).toHaveBeenCalledWith(SessionAction.OpenSession, id === "thursday" ? THURSDAY : EARLY_TODAY);
+    expect(run).toHaveBeenCalledWith(SessionAction.OpenSession, expect.objectContaining({ session: id === "thursday" ? THURSDAY : EARLY_TODAY }));
   });
 
   it("opens a card from an earlier day on a single click", () => {
     result = { ...result, sessions: [...result.sessions, MONDAY_PAST] };
     renderPanel();
     fireEvent.click(screen.getByTestId("session-card-monday-past"));
-    expect(run).toHaveBeenCalledWith(SessionAction.OpenSession, MONDAY_PAST);
+    expect(run).toHaveBeenCalledWith(SessionAction.OpenSession, expect.objectContaining({ session: MONDAY_PAST }));
   });
 
   it("opens a session that's under way on a single click", () => {
@@ -472,7 +472,7 @@ describe("WeekPanel card clicks", () => {
     result = { ...result, sessions: [underway] };
     renderPanel();
     fireEvent.click(screen.getByTestId("session-card-underway"));
-    expect(run).toHaveBeenCalledWith(SessionAction.OpenSession, underway);
+    expect(run).toHaveBeenCalledWith(SessionAction.OpenSession, expect.objectContaining({ session: underway }));
   });
 
   it("opens the Prepare dialog for the card's session from its Prepare pill", () => {
@@ -677,7 +677,7 @@ describe("WeekPanel below 1024px", () => {
     renderPanel();
     fireEvent.click(pill("Thursday, August 20"));
     fireEvent.click(within(screen.getByTestId("session-card-thursday")).getByRole("button", { name: "Open session" }));
-    expect(run).toHaveBeenCalledWith(SessionAction.OpenSession, THURSDAY);
+    expect(run).toHaveBeenCalledWith(SessionAction.OpenSession, expect.objectContaining({ session: THURSDAY }));
   });
 
   it("selects Monday on another week, and offers a way back", () => {
@@ -908,7 +908,7 @@ describe("WeekPanel when the server can't be reached (read only)", () => {
     expect(screen.getAllByRole("menuitem").map((i) => i.textContent?.trim())).toEqual(["Open session"]);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
     fireEvent.click(screen.getByTestId("session-card-thursday"));
-    expect(run).toHaveBeenCalledWith(SessionAction.OpenSession, THURSDAY);
+    expect(run).toHaveBeenCalledWith(SessionAction.OpenSession, expect.objectContaining({ session: THURSDAY }));
   });
 
   it("doesn't let cards drag", () => {

@@ -51,7 +51,7 @@ function hasContentError(): EntityApiError {
   return new EntityApiError("DELETE", "/coaching_sessions/s-upcoming", axiosLike);
 }
 
-function renderActions(session = UPCOMING) {
+function renderActions(session = UPCOMING, editable = true) {
   const onSessionsChanged = vi.fn();
   const input: UseSessionActionsInput = {
     userTimezone: "America/Chicago",
@@ -59,7 +59,7 @@ function renderActions(session = UPCOMING) {
     onSessionsChanged,
   };
   const hook = renderHook(() => useSessionActions(input));
-  act(() => hook.result.current.run(SessionAction.DeleteSession, session));
+  act(() => hook.result.current.run(SessionAction.DeleteSession, { session, editable }));
   return { hook, onSessionsChanged };
 }
 
@@ -114,17 +114,14 @@ describe("useSessionActions cancelling a session", () => {
 
   it("names a past session's refusal as a removal", async () => {
     deleteSession.mockRejectedValueOnce(hasContentError());
-    const { hook } = renderActions(PAST);
+    const { hook } = renderActions(PAST, false);
     await act(() => hook.result.current.dialogs.deleteSession.onConfirm());
     expect(toastError).toHaveBeenCalledWith("Couldn't remove the session · It has notes, actions or agreements");
   });
 
-  it.each([
-    ["cancel a session under way", "2026-08-18T17:30:00", SessionRemoval.Cancel],
-    ["remove one that ended earlier today", "2026-08-18T16:00:00", SessionRemoval.Remove],
-  ])("asks to %s", (_, date, removal) => {
-    const { hook } = renderActions(createMockEnrichedSession({ date, duration_minutes: 60 }));
-    expect(hook.result.current.dialogs.deleteSession.removal).toBe(removal);
+  it("words the dialog from the card, whatever the clock says", () => {
+    const { hook } = renderActions(UPCOMING, false);
+    expect(hook.result.current.dialogs.deleteSession.removal).toBe(SessionRemoval.Remove);
   });
 
   it("deletes nothing when the dialog is dismissed", () => {

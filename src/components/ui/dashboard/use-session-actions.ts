@@ -1,7 +1,6 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { DateTime } from "ts-luxon";
 import { useRouter } from "next/navigation";
 import { toast as sonnerToast } from "@/lib/toast";
 import { copyCoachingSessionLinkWithToast } from "@/lib/session-link";
@@ -16,7 +15,7 @@ import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
 import { useCoachingSessionMutation } from "@/lib/api/coaching-sessions";
 import { useDeleteSessionAction } from "@/lib/hooks/use-delete-session-action";
 import { SessionAction, type SessionRemoval, sessionRemovalFor } from "@/lib/session-actions";
-import { sessionHasEnded } from "@/lib/coaching-session-countdown";
+import type { CardView } from "@/lib/week-grid/card";
 import type { MoveScope } from "@/lib/scheduling";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 
@@ -27,8 +26,10 @@ export interface UseSessionActionsInput {
   onSeriesMutated?: () => void;
 }
 
+type SessionActionCard = Pick<CardView, "session" | "editable">;
+
 export interface SessionActions {
-  run: (action: SessionAction, session: EnrichedCoachingSession) => void;
+  run: (action: SessionAction, card: SessionActionCard) => void;
   dialogs: SessionActionDialogsProps;
 }
 
@@ -69,7 +70,7 @@ export function useSessionActions({
 
   const { requestResend } = resend;
   const run = useCallback(
-    (action: SessionAction, session: EnrichedCoachingSession) => {
+    (action: SessionAction, { session, editable }: SessionActionCard) => {
       const seriesId = session.coaching_session_series_id;
       switch (action) {
         case SessionAction.OpenSession:
@@ -91,7 +92,7 @@ export function useSessionActions({
           requestResend(session);
           return;
         case SessionAction.DeleteSession:
-          requestDelete(session, sessionRemovalFor(sessionHasEnded(session, DateTime.now())));
+          requestDelete(session, sessionRemovalFor(!editable));
           return;
         case SessionAction.DeleteSeries:
           if (seriesId.some) setSeriesAction({ kind: "delete", seriesId: seriesId.val });
