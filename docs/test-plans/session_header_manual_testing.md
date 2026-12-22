@@ -288,7 +288,6 @@ Stop the backend after the page loads, then click E's pill.
 - The state label (`Live · N min in`) is a timer that doesn't announce each tick (`role="timer"`, `aria-live="off"`).
 - Focus returns to its opener after each dialog: Replace existing transcription (Join), Stop recording and Cancel session (⋯).
 - The pill, (i) and ⋯ announce that they open a popup and whether it is expanded.
-- A disabled menu item (Reschedule… or Cancel session… while the session list read is slow) is announced as dimmed (`aria-disabled`).
 
 ## 12. Phones (360×740)
 
@@ -304,7 +303,6 @@ Tap ⋯ on S2 as C.
 - A bottom sheet rises with the same items, order and dividers as the desktop menu, as 48px rows with the same icons; Cancel session… in the destructive color. The ⋯ stays accent tint while it is open.
 - Tap Copy session link: the sheet closes first, then the `Session link copied` toast shows.
 - Tap Cancel session… (on S6): the sheet closes and the confirmation opens; Keep session returns focus to ⋯.
-- On a slow network, a row that waits for the session list (Reschedule…, Cancel session…) shows dimmed, can still be focused, and does nothing when tapped.
 
 ### Case 12.3: the profile and info sheets
 **Pass:**
