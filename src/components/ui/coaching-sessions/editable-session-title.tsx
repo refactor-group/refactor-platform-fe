@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/components/lib/utils";
 
-const HEADING_CLASS = "text-lg sm:text-xl font-semibold tracking-tight";
+const HEADING_CLASS = "text-section";
 const PLACEHOLDER = "Add a session title…";
 // Clamp the title width so long titles wrap to a few lines instead of growing
 // across the whole header. Shared by display + edit so wrapping stays aligned.
@@ -15,7 +15,7 @@ const TITLE_MAX_W = "max-w-xl";
 // On non-mobile, cap the title at 2 lines (display clamps, edit scrolls) so a
 // long title can't balloon the header. Mobile is left free to grow.
 const TITLE_MAX_LINES = "sm:line-clamp-2";
-const TITLE_MAX_EDIT_H = "sm:max-h-[3.5rem]"; // 2 × 1.75rem line-height
+const TITLE_MAX_EDIT_H = "sm:max-h-[4.0625rem]"; // 2 × 32.5px line-height
 
 export interface EditableSessionTitleProps {
   title: Option<string>;
