@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { FC } from "react";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
+import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { useGoalsBySession } from "@/lib/api/goals";
 import { useCoachingSessionTopicList } from "@/lib/api/coaching-session-topics";
 import { CoachingSessionApi } from "@/lib/api/coaching-sessions";
@@ -37,6 +38,7 @@ const CoachingSessionTitle: FC = () => {
 
   const { currentCoachingSession, loadedCoachingSession, refresh } = useCurrentCoachingSession();
   const { currentCoachingRelationship } = useCurrentCoachingRelationship();
+  const { currentOrganizationId } = useCurrentOrganization();
   const sessionId = currentCoachingSession?.id ?? "";
   const { goals } = useGoalsBySession(sessionId || null);
   const { topics } = useCoachingSessionTopicList(sessionId);
@@ -87,7 +89,8 @@ const CoachingSessionTitle: FC = () => {
   if (
     loadedCoachingSession.none ||
     !relationship ||
-    relationship.id !== loadedCoachingSession.val.coaching_relationship_id
+    relationship.id !== loadedCoachingSession.val.coaching_relationship_id ||
+    !currentOrganizationId
   ) {
     return <SessionHeaderPlaceholder />;
   }
@@ -110,6 +113,8 @@ const CoachingSessionTitle: FC = () => {
         now={now}
         zone={zone}
         cancelled={isCancelled}
+        organizationId={currentOrganizationId}
+        relationshipId={relationship.id}
       />
     </div>
   );
