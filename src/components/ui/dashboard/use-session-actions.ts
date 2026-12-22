@@ -94,6 +94,7 @@ export function useSessionActions({
         case SessionAction.DeleteSeries:
           if (seriesId.some) setSeriesAction({ kind: "delete", seriesId: seriesId.val });
           return;
+        case SessionAction.RequestNewTime:
         case SessionAction.ScheduleNext:
         case SessionAction.StopRecording:
           return;

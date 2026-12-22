@@ -1,5 +1,6 @@
 import {
   ArrowUpRight,
+  Calendar,
   CalendarClock,
   CalendarPlus,
   CalendarRange,
@@ -18,6 +19,8 @@ export function sessionActionIcon(action: SessionAction): LucideIcon {
       return ArrowUpRight;
     case SessionAction.Reschedule:
       return CalendarClock;
+    case SessionAction.RequestNewTime:
+      return Calendar;
     case SessionAction.ViewSeries:
       return CalendarRange;
     case SessionAction.EditSeries:

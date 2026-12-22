@@ -3,7 +3,8 @@
 import type { ReactNode } from "react";
 import { Info } from "lucide-react";
 import { cn } from "@/components/lib/utils";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { InfoPopoverContent } from "@/components/ui/info-popover-content";
+import { Popover, PopoverTrigger } from "@/components/ui/popover";
 
 export enum InfoButtonSize {
   /** 32px, beside a field label. */
@@ -40,15 +41,14 @@ export function InfoButton({ title, info, size, className, children, contentClas
           <Info className="h-4 w-4" aria-hidden />
         </button>
       </PopoverTrigger>
-      <PopoverContent
+      <InfoPopoverContent
+        title={title}
+        info={info}
         align={size === InfoButtonSize.Label ? "start" : "end"}
-        className={cn("w-64 p-3 text-sm", contentClassName)}
+        className={contentClassName}
       >
-        <p className="font-medium text-foreground">{title}</p>
-        <p className="mt-1 text-muted-foreground">{info}</p>
-        {/* empty:hidden: a child that renders nothing leaves no gap. */}
-        {children && <div className="mt-3 empty:hidden">{children}</div>}
-      </PopoverContent>
+        {children}
+      </InfoPopoverContent>
     </Popover>
   );
 }

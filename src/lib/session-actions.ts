@@ -1,12 +1,15 @@
 import type { DateTime } from "ts-luxon";
+import { MOVE_REQUEST_TITLE, type MoveRequestAvailability, moveRequestAvailability } from "@/lib/move-request";
 import { sessionStartIn } from "@/lib/session-window";
 import { sessionLocked, startedBy } from "@/lib/week-grid/card";
 import { canScheduleSessionsIn, schedulingBlockedBy, type CoachingRelationship } from "@/types/coaching-relationship";
 import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
+import type { Option } from "@/types/option";
 
 export enum SessionAction {
   OpenSession = "open-session",
   Reschedule = "reschedule",
+  RequestNewTime = "request-new-time",
   ViewSeries = "view-series",
   EditSeries = "edit-series",
   ShareLink = "share-link",
@@ -44,6 +47,8 @@ export interface SessionActionContext {
   laterSessionBooked: boolean;
   /** The viewer controls recording and one is under way: neither terminal nor processing. */
   recordingStoppable: boolean;
+  /** Asking the scheduler for another time. */
+  moveRequest: MoveRequestAvailability;
 }
 
 export interface SessionActionItem {
@@ -124,6 +129,11 @@ const HEADER_RULES: HeaderActionRule[] = [
     shown: (c) => !c.isCancelled && canScheduleNow(c),
   },
   {
+    action: SessionAction.RequestNewTime,
+    group: SessionActionGroup.Schedule,
+    shown: (c) => c.moveRequest.kind !== "hidden",
+  },
+  {
     action: SessionAction.ScheduleNext,
     group: SessionActionGroup.Schedule,
     shown: (c) => !c.isCancelled && c.canSchedule && c.schedulingOpen && !c.laterSessionBooked,
@@ -148,6 +158,8 @@ export interface HeaderActionContextInput {
   isCancelled: boolean;
   laterSessionBooked: boolean;
   recordingStoppable: boolean;
+  /** The relationship's notice period for asking to move a session. */
+  noticeHours: Option<number>;
 }
 
 /** The header's context, from the same rules as the dashboard's session cards. */
@@ -156,15 +168,18 @@ export function headerActionContext({
   relationship,
   now,
   timezone,
+  noticeHours,
   ...header
 }: HeaderActionContextInput): SessionActionContext {
-  return {
+  const start = sessionStartIn(session.date, timezone);
+  const flags = {
     canSchedule: canScheduleSessionsIn(relationship),
     isLocked: sessionLocked(session, now, timezone),
-    hasStarted: startedBy(sessionStartIn(session.date, timezone), now),
+    hasStarted: startedBy(start, now),
     schedulingOpen: schedulingBlockedBy(relationship).none,
     ...header,
   };
+  return { ...flags, moveRequest: moveRequestAvailability({ ...flags, start, now, noticeHours }) };
 }
 
 /** The session page header's menu. */
@@ -199,6 +214,8 @@ export function sessionActionLabel(
       return "Open session";
     case SessionAction.Reschedule:
       return "Reschedule…";
+    case SessionAction.RequestNewTime:
+      return `${MOVE_REQUEST_TITLE}…`;
     case SessionAction.ViewSeries:
       return "View series";
     case SessionAction.EditSeries:
