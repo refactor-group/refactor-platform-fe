@@ -241,8 +241,8 @@ Read each session below with Chicago time showing, then with Lisbon time showing
 | Upcoming, tomorrow | `Tomorrow at 2:30 PM` |
 | Upcoming, another day this year | `Aug 20 at 2:30 PM` |
 | Under way | `Until 3:15 PM`, the scheduled end |
-| Ended | `Held`, then `Aug 11 at 2:30 PM` |
-| Held last year | `Held`, then `Aug 11, 2025 at 2:30 PM`: the year follows the date |
+| Ended | `Ended`, then the scheduled range: `Aug 11, 2:30 to 3:15 PM` |
+| Ended last year | `Ended`, then `Aug 11, 2025, 2:30 to 3:15 PM`: the year follows the date |
 | Canceled | `Cancelled`, then the day and time as for an upcoming session |
 
 **Pass:** each session reads as in the table, in the date and time of the zone showing. "Today", "Tomorrow" and "this year" follow the zone showing too.

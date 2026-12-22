@@ -31,6 +31,7 @@ const SESSION = {
 
 const START_TEXT = 'Today at 9:00 AM'
 const UNTIL_TEXT = 'Until 10:00 AM'
+const RANGE_TEXT = 'Today, 9:00 to 10:00 AM'
 
 const json = (data: unknown) => ({
   status: 200,
@@ -141,7 +142,7 @@ test.describe('Coaching session countdown', () => {
     await expect(timer(page)).toHaveText('Live · 2 min over')
   })
 
-  test('shows only Held to someone who comes back after the end', async ({ page }) => {
+  test('shows Ended and the scheduled range to someone who comes back after the end', async ({ page }) => {
     await mockBackend(page)
     await openSessionAt(page, '2026-12-03T15:59:30Z')
     await expect(timer(page)).toHaveText('Live · 59 min in')
@@ -150,13 +151,13 @@ test.describe('Coaching session countdown', () => {
 
     await page.reload()
 
-    await expect(timer(page)).toHaveText('Held')
+    await expect(timer(page)).toHaveText('Ended')
     await expect(timer(page).locator('.animate-live-pulse')).toHaveCount(0)
-    await expect(timeText(page, START_TEXT)).toBeVisible()
+    await expect(timeText(page, RANGE_TEXT)).toBeVisible()
     await expect(fill(page)).toHaveCount(0)
   })
 
-  test('freezes the overtime when everyone leaves the call, then shows it held', async ({
+  test('freezes the overtime when everyone leaves the call, then shows the scheduled range', async ({
     page,
   }) => {
     await mockBackend(page)
@@ -175,8 +176,8 @@ test.describe('Coaching session countdown', () => {
     await expect(timer(page)).toHaveText('Ended')
 
     await page.clock.runFor(20 * 60_000)
-    await expect(timer(page)).toHaveText('Held')
-    await expect(timeText(page, START_TEXT)).toBeVisible()
+    await expect(timer(page)).toHaveText('Ended')
+    await expect(timeText(page, RANGE_TEXT)).toBeVisible()
     await expect(fill(page)).toHaveCount(0)
   })
 

@@ -120,7 +120,7 @@ export function headerStateLabel({ session, state, now, cancelled }: HeaderState
   if (cancelled) return quietLabel("Cancelled");
   switch (state.kind) {
     case "idle":
-      return sessionHasEnded(session, now) ? quietLabel("Held") : None;
+      return sessionHasEnded(session, now) ? quietLabel("Ended") : None;
     case "upcoming":
       return Some({ text: `Starts in ${state.minutes} min`, tone: HeaderTone.Accent, live: false });
     case "running":
@@ -129,9 +129,8 @@ export function headerStateLabel({ session, state, now, cancelled }: HeaderState
       return Some({ text: `Live · ${state.minutes} min over`, tone: HeaderTone.Warning, live: true });
     case "endedEarly":
     case "endedOver":
-      return quietLabel("Ended");
     case "held":
-      return quietLabel(sessionHasEnded(session, now) ? "Held" : "Ended");
+      return quietLabel("Ended");
     default: {
       const unhandled: never = state;
       throw new Error(`Unhandled countdown state: ${JSON.stringify(unhandled)}`);
@@ -169,8 +168,13 @@ export function headerTimeText({ session, state, now, zone, cancelled }: HeaderT
   if (cancelled) return Some(dayAndTime(start.val, localNow));
   switch (state.kind) {
     case "idle":
-    case "upcoming":
     case "held":
+      return Some(
+        sessionHasEnded(session, now)
+          ? endedText(start.val, start.val.plus({ minutes: session.duration_minutes }), localNow)
+          : dayAndTime(start.val, localNow)
+      );
+    case "upcoming":
       return Some(dayAndTime(start.val, localNow));
     case "running":
     case "over":

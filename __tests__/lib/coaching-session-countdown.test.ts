@@ -214,9 +214,9 @@ describe("header copy", () => {
       expect(label(IDLE, NOON, false, { date: "2027-03-01T19:30:00", duration_minutes: 45 })).toEqual(None);
     });
 
-    it("says Held while idle at or after the end", () => {
-      expect(label(IDLE, at("2026-08-18T20:15:00"))).toEqual(quiet("Held"));
-      expect(label(IDLE, at("2026-08-19T17:00:00"))).toEqual(quiet("Held"));
+    it("says Ended while idle at or after the end", () => {
+      expect(label(IDLE, at("2026-08-18T20:15:00"))).toEqual(quiet("Ended"));
+      expect(label(IDLE, at("2026-08-19T17:00:00"))).toEqual(quiet("Ended"));
     });
 
     it("is None while idle without a valid window", () => {
@@ -242,8 +242,8 @@ describe("header copy", () => {
       expect(label(state)).toEqual(quiet("Ended"));
     });
 
-    it("says Held once held after the end", () => {
-      expect(label(HELD, at("2026-08-18T20:15:00"))).toEqual(quiet("Held"));
+    it("says Ended once held after the end", () => {
+      expect(label(HELD, at("2026-08-18T20:15:00"))).toEqual(quiet("Ended"));
     });
 
     it("says Ended while held before the scheduled end", () => {
@@ -296,16 +296,20 @@ describe("header copy", () => {
       );
     });
 
-    it("says Today for a session held today", () => {
-      expect(time(HELD, at("2026-08-18T21:00:00"))).toEqual(Some("Today at 2:30 PM"));
+    it("reads the scheduled range for a session held today", () => {
+      expect(time(HELD, at("2026-08-18T21:00:00"))).toEqual(Some("Today, 2:30 to 3:15 PM"));
     });
 
-    it("dates a session held yesterday", () => {
-      expect(time(HELD, NOON, startingAt("2026-08-17T19:30:00"))).toEqual(Some("Aug 17 at 2:30 PM"));
+    it("dates the scheduled range of a session held yesterday", () => {
+      expect(time(HELD, NOON, startingAt("2026-08-17T19:30:00"))).toEqual(Some("Aug 17, 2:30 to 3:15 PM"));
     });
 
-    it("names the day while idle after the end", () => {
-      expect(time(IDLE, at("2026-08-18T21:00:00"))).toEqual(Some("Today at 2:30 PM"));
+    it("reads the scheduled range while idle after the end", () => {
+      expect(time(IDLE, at("2026-08-18T21:00:00"))).toEqual(Some("Today, 2:30 to 3:15 PM"));
+    });
+
+    it("names the day while held before the scheduled end", () => {
+      expect(time(HELD, NOON)).toEqual(Some("Today at 2:30 PM"));
     });
 
     it("names the day for a cancelled session, whatever the state", () => {
@@ -378,8 +382,40 @@ describe("header copy for a call that ended early in a long session", () => {
     expect(time("2026-08-18T19:51:00")).toEqual(Some("Today at 2:00 PM"));
   });
 
-  it.each(["2026-08-18T21:00:00", "2026-08-18T21:30:00"])("says Held from the scheduled end (%s)", (iso) => {
-    expect(label(iso)).toEqual(Some({ text: "Held", tone: HeaderTone.Ink2, live: false }));
-    expect(time(iso)).toEqual(Some("Today at 2:00 PM"));
+  it.each(["2026-08-18T21:00:00", "2026-08-18T21:30:00"])("says Ended with the scheduled range from the end (%s)", (iso) => {
+    expect(label(iso)).toEqual(Some({ text: "Ended", tone: HeaderTone.Ink2, live: false }));
+    expect(time(iso)).toEqual(Some("Today, 2:00 to 4:00 PM"));
+  });
+});
+
+describe("header copy for a past session", () => {
+  // 2:00 to 2:45 PM, Tuesday Aug 18 2026, in Chicago.
+  const PAST = { date: "2026-08-18T19:00:00", duration_minutes: 45 };
+  const IDLE: CountdownState = { kind: "idle" };
+  const HELD: CountdownState = { kind: "held" };
+  const ENDED = Some({ text: "Ended", tone: HeaderTone.Ink2, live: false });
+  const label = (state: CountdownState, iso: string, session = PAST) =>
+    headerStateLabel({ session, state, now: at(iso), cancelled: false });
+  const time = (state: CountdownState, iso: string, session = PAST) =>
+    headerTimeText({ session, state, now: at(iso), zone: "America/Chicago", cancelled: false });
+
+  it("says Ended and reads the range while idle at 4:00 PM the same day", () => {
+    expect(label(IDLE, "2026-08-18T21:00:00")).toEqual(ENDED);
+    expect(time(IDLE, "2026-08-18T21:00:00")).toEqual(Some("Today, 2:00 to 2:45 PM"));
+  });
+
+  it("dates the range while idle 6 days later", () => {
+    expect(label(IDLE, "2026-08-24T17:00:00")).toEqual(ENDED);
+    expect(time(IDLE, "2026-08-24T17:00:00")).toEqual(Some("Aug 18, 2:00 to 2:45 PM"));
+  });
+
+  it("says Ended and reads the range once held after the end", () => {
+    expect(label(HELD, "2026-08-18T21:00:00")).toEqual(ENDED);
+    expect(time(HELD, "2026-08-18T21:00:00")).toEqual(Some("Today, 2:00 to 2:45 PM"));
+  });
+
+  it("keeps both meridiems for a range crossing noon", () => {
+    const session = { date: "2026-08-18T16:30:00", duration_minutes: 45 };
+    expect(time(IDLE, "2026-08-18T21:00:00", session)).toEqual(Some("Today, 11:30 AM to 12:15 PM"));
   });
 });

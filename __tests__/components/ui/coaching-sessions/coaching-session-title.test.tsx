@@ -308,12 +308,20 @@ describe("CoachingSessionTitle — state and time", () => {
       "text-ink-2",
       "Today, 2:30 to 3:08 PM",
     ],
-    ["held", IDLE, "2026-08-18T21:00:00", "Held", "text-ink-2", "Today at 2:30 PM"],
   ])("labels %s", (_, state, nowIso, label, tone, time) => {
     show(state, nowIso);
     expect(screen.getByRole("timer")).toHaveTextContent(label);
     expect(screen.getByRole("timer")).toHaveClass(tone);
     expect(screen.getByText(time)).toBeInTheDocument();
+  });
+
+  it("says Ended with a middle dot and the scheduled range after the end", () => {
+    show(IDLE, "2026-08-18T21:00:00");
+    expect(screen.getByRole("timer")).toHaveTextContent("Ended");
+    expect(screen.getByRole("timer")).toHaveClass("text-ink-2");
+    expect(screen.getByRole("timer").querySelector(".animate-live-pulse")).toBeNull();
+    expect(middleDot()).toBeDefined();
+    expect(screen.getByText("Today, 2:30 to 3:15 PM")).toBeInTheDocument();
   });
 
   it("has no label and no middle dot long before the start", () => {

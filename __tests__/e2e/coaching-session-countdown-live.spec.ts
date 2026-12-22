@@ -113,7 +113,7 @@ test.afterEach(async ({ page }) => {
   sessionId = ''
 })
 
-test('freezes the overtime when the host ends the call, then shows it held', async ({ page }) => {
+test('freezes the overtime when the host ends the call, then shows the scheduled range', async ({ page }) => {
   test.setTimeout(6 * MINUTE)
   await login(page)
   // The backend keeps whole minutes, so end on the minute after next: the page opens before it.
@@ -134,7 +134,7 @@ test('freezes the overtime when the host ends the call, then shows it held', asy
 
   // One tick past: the page's clock can trail the backend's by a few ms.
   await page.clock.runFor(30 * MINUTE + 15_000)
-  await expect(timer(page)).toHaveText('Held')
+  await expect(timer(page)).toHaveText('Ended')
   await expect(fill(page)).toHaveCount(0)
 })
 

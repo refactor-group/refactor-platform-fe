@@ -76,7 +76,7 @@ Keep S1's page open, without reloading, as the session's scheduled end passes.
 **Pass:**
 - Within 15 seconds of the end, the label becomes `Live · 1 min over` in the warning color (the overdue orange). The pulsing dot stays.
 - The divider fills the full width in the warning color.
-- The time still reads `Until <end time>`; nothing says "Held".
+- The time still reads `Until <end time>`, not the scheduled range.
 - The minutes count up: `Live · 2 min over`, `Live · 3 min over`.
 
 ### Case 4.2: other tabs don't count as leaving
@@ -97,13 +97,13 @@ Start each case from S1's page in overtime (Case 4.1).
 
 ### Case 5.1: reload
 
-**Pass:** after the reload, the label reads `Held` in the quiet gray, with no dot, the time reads `Today at <time>`, and the divider is plain gray.
+**Pass:** after the reload, the label reads `Ended` in the quiet gray, with no dot, then `·` and the scheduled range (`Today, <start> to <end>`), and the divider is plain gray.
 
 ### Case 5.2: going elsewhere in the app
 
 Go to the dashboard, then back to S1's page.
 
-**Pass:** `Held`, no dot, plain gray divider.
+**Pass:** `Ended`, the scheduled range, plain gray divider.
 
 ### Case 5.3: switching sessions
 
@@ -111,13 +111,13 @@ Open S2 from the Join session menu, then come back to S1 the same way.
 
 **Pass:**
 - S2 shows its own state (Case 2.1 or 2.2), never S1's overtime.
-- Back on S1: `Held`, no dot.
+- Back on S1: `Ended`, the scheduled range.
 
 ### Case 5.4: arriving after the end
 
 Close S1's page. Open it fresh after its end.
 
-**Pass:** `Held`, no dot, plain gray divider.
+**Pass:** `Ended`, the scheduled range, plain gray divider.
 
 ## 6. When the call ends (real call)
 
@@ -132,7 +132,7 @@ From Case 4.1, with the page open, have both participants leave the call.
 **Pass:**
 - Once the bot leaves (3 minutes after the last person), the label reads `Ended` in the quiet gray, with no dot, and the time reads `Today, <start> to <end>`, ending at the minute the last person left, not counting the bot's wait.
 - The divider keeps its full warning fill.
-- 30 minutes after the call ended, the label reads `Held`, with a plain gray divider.
+- 30 minutes after the call ended, the label still reads `Ended`, the time reads the scheduled range, and the divider is plain gray.
 - `end_reason` is `everyone_left`.
 
 ### Case 6.2: everyone leaves early (`everyone_left`)
@@ -142,7 +142,7 @@ Seed a 60-minute session that starts now. With the page open, join with transcri
 **Pass:**
 - The label reads `Ended`, in the quiet gray, with no dot, and the time reads `Today, <start> to <the minute the call ended>`.
 - The divider keeps the fill it had when the call ended.
-- 30 minutes after the call ended, the label still reads `Ended` while the session's slot has time left, then `Held` once the scheduled end passes.
+- 30 minutes after the call ended, the label still reads `Ended` while the session's slot has time left, then the time reads the scheduled range once the scheduled end passes.
 
 ### Case 6.3: the host ends the call for everyone (`host_ended`)
 
@@ -192,7 +192,7 @@ Use the Recall simulator setup from Prerequisite 1 and S4. For each row: with S4
 
 | Case | Simulator command | Pass |
 | --- | --- | --- |
-| 7.1 | `end <url> everyone_left` | `Ended`, no dot, the time ending at `ended_at`; `Held` once the scheduled end has passed and 30 minutes have gone since `ended_at` |
+| 7.1 | `end <url> everyone_left` | `Ended`, no dot, the time ending at `ended_at`; the scheduled range once the scheduled end has passed and 30 minutes have gone since `ended_at` |
 | 7.2 | `end <url> host_ended` | `Ended`, no dot |
 | 7.3 | `end <url> removed_by_host` | Countdown keeps running, with the dot |
 | 7.4 | `end <url> no_one_joined` | Countdown keeps running, with the dot |
@@ -227,7 +227,7 @@ Both stay on the page past the end. Then the coachee reloads.
 
 **Pass:**
 - Both see overtime until the reload.
-- After the reload, the coachee sees `Held`; the coach still sees overtime.
+- After the reload, the coachee sees `Ended` and the scheduled range; the coach still sees overtime.
 
 ## 9. Canceled session
 
