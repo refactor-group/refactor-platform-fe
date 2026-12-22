@@ -43,7 +43,15 @@ export function isRecordingLive(status: Option<MeetingRecordingStatus>): boolean
   );
 }
 
-export interface JoinShownInput {
+export enum JoinAvailability {
+  /** Cancelled: the banner covers it. */
+  Hidden = "hidden",
+  /** Shown disabled once the session has ended. */
+  Ended = "ended",
+  Active = "active",
+}
+
+export interface JoinAvailabilityInput {
   session: SessionTiming;
   state: CountdownState;
   now: DateTime;
@@ -51,19 +59,20 @@ export interface JoinShownInput {
   recordingLive: boolean;
 }
 
-export function joinShown({ session, state, now, cancelled, recordingLive }: JoinShownInput): boolean {
-  if (cancelled) return false;
-  if (recordingLive) return true;
+export function joinAvailability(input: JoinAvailabilityInput): JoinAvailability {
+  const { session, state, now, cancelled, recordingLive } = input;
+  if (cancelled) return JoinAvailability.Hidden;
+  if (recordingLive) return JoinAvailability.Active;
   switch (state.kind) {
     case "held":
     case "idle":
-      return !sessionHasEnded(session, now);
+      return sessionHasEnded(session, now) ? JoinAvailability.Ended : JoinAvailability.Active;
     case "upcoming":
     case "running":
     case "over":
     case "endedEarly":
     case "endedOver":
-      return true;
+      return JoinAvailability.Active;
     default: {
       const unhandled: never = state;
       throw new Error(`Unhandled countdown state: ${JSON.stringify(unhandled)}`);

@@ -2,12 +2,13 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import { type CountdownState, countdownStateAfterCall } from "@/lib/coaching-session-countdown";
 import {
+  JoinAvailability,
   JoinIntent,
   isRecordingLive,
   isRejoin,
+  joinAvailability,
   joinIntent,
   joinLabel,
-  joinShown,
   safeMeetingUrl,
 } from "@/lib/join-meeting";
 import { MeetingRecordingStatus } from "@/types/meeting-recording";
@@ -103,35 +104,35 @@ describe("isRecordingLive", () => {
   });
 });
 
-describe("joinShown", () => {
+describe("joinAvailability", () => {
   const BEFORE_END = at("2026-08-18T17:00:00");
   const AT_END = at("2026-08-18T20:15:00");
-  const shown = (state: CountdownState, now = BEFORE_END, cancelled = false, recordingLive = false) =>
-    joinShown({ session: SESSION, state, now, cancelled, recordingLive });
+  const availability = (state: CountdownState, now = BEFORE_END, cancelled = false, recordingLive = false) =>
+    joinAvailability({ session: SESSION, state, now, cancelled, recordingLive });
 
-  it.each(STATES)("shows while %s", (_, state) => {
-    expect(shown(state)).toBe(true);
+  it.each(STATES)("is active while %s", (_, state) => {
+    expect(availability(state)).toBe(JoinAvailability.Active);
   });
 
-  it("shows while idle before the end", () => {
-    expect(shown(IDLE)).toBe(true);
+  it("is active while idle before the end", () => {
+    expect(availability(IDLE)).toBe(JoinAvailability.Active);
   });
 
-  it("hides while idle at or after the end", () => {
-    expect(shown(IDLE, AT_END)).toBe(false);
+  it("has ended while idle at or after the end", () => {
+    expect(availability(IDLE, AT_END)).toBe(JoinAvailability.Ended);
   });
 
-  it("hides once held", () => {
-    expect(shown(HELD, AT_END)).toBe(false);
+  it("has ended once held", () => {
+    expect(availability(HELD, AT_END)).toBe(JoinAvailability.Ended);
   });
 
-  it("shows after the end while a recording is live", () => {
-    expect(shown(IDLE, AT_END, false, true)).toBe(true);
-    expect(shown(HELD, AT_END, false, true)).toBe(true);
+  it("is active after the end while a recording is live", () => {
+    expect(availability(IDLE, AT_END, false, true)).toBe(JoinAvailability.Active);
+    expect(availability(HELD, AT_END, false, true)).toBe(JoinAvailability.Active);
   });
 
-  it("hides for a cancelled session, even with a live recording", () => {
-    expect(shown(STATES[1][1], BEFORE_END, true, true)).toBe(false);
+  it("is hidden for a cancelled session, even with a live recording", () => {
+    expect(availability(STATES[1][1], BEFORE_END, true, true)).toBe(JoinAvailability.Hidden);
   });
 });
 
@@ -168,20 +169,20 @@ describe("a call that ended early in a long session", () => {
   const LONG = { date: "2026-08-18T19:00:00", duration_minutes: 120 };
   const CALL_ENDED = at("2026-08-18T19:20:00");
   const stateAt = (iso: string) => countdownStateAfterCall(LONG, at("2026-08-18T18:55:00"), CALL_ENDED, at(iso));
-  const shown = (iso: string) =>
-    joinShown({ session: LONG, state: stateAt(iso), now: at(iso), cancelled: false, recordingLive: false });
+  const availability = (iso: string) =>
+    joinAvailability({ session: LONG, state: stateAt(iso), now: at(iso), cancelled: false, recordingLive: false });
   const rejoin = (joined: boolean, iso: string) => isRejoin({ joined, state: stateAt(iso), session: LONG, now: at(iso) });
 
   it("is held, yet keeps Join and a rejoin before the scheduled end", () => {
     expect(stateAt("2026-08-18T19:51:00")).toEqual({ kind: "held", endedAt: CALL_ENDED });
-    expect(shown("2026-08-18T19:51:00")).toBe(true);
+    expect(availability("2026-08-18T19:51:00")).toBe(JoinAvailability.Active);
     expect(rejoin(true, "2026-08-18T19:51:00")).toBe(true);
     expect(rejoin(false, "2026-08-18T19:51:00")).toBe(false);
   });
 
-  it.each(["2026-08-18T21:00:00", "2026-08-18T21:30:00"])("hides Join and isn't a rejoin from the end (%s)", (iso) => {
+  it.each(["2026-08-18T21:00:00", "2026-08-18T21:30:00"])("disables Join and isn't a rejoin from the end (%s)", (iso) => {
     expect(stateAt(iso)).toEqual({ kind: "held", endedAt: CALL_ENDED });
-    expect(shown(iso)).toBe(false);
+    expect(availability(iso)).toBe(JoinAvailability.Ended);
     expect(rejoin(true, iso)).toBe(false);
   });
 });

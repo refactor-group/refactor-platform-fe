@@ -114,10 +114,28 @@ describe("JoinMeetingButton visibility", () => {
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 
-  it("hides once held after the end with no live recording", () => {
+  it.each<[string, CountdownState]>([
+    ["held", { kind: "held", endedAt: AFTER_END }],
+    ["idle", { kind: "idle" }],
+  ])("is disabled with the ended tooltip once %s after the end", async (_, state) => {
+    countdown.state = state;
+    countdown.now = AFTER_END;
+    renderJoin({ session: Some({ ...SESSION, provider: Provider.Zoom }) });
+    const button = screen.getByRole("button", { name: "Join on Zoom" });
+    expect(button).toBeDisabled();
+    expect(button).toHaveClass("bg-primary");
+    const user = userEvent.setup({ pointerEventsCheck: 0 });
+    await user.click(button);
+    await user.hover(button.parentElement!);
+    expect((await screen.findAllByText("This session has ended")).length).toBeGreaterThan(0);
+    expect(openSpy).not.toHaveBeenCalled();
+    expect(startRecording).not.toHaveBeenCalled();
+  });
+
+  it("stays hidden when cancelled after the end", () => {
     countdown.state = { kind: "held", endedAt: AFTER_END };
     countdown.now = AFTER_END;
-    renderJoin();
+    renderJoin({ cancelled: true });
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 

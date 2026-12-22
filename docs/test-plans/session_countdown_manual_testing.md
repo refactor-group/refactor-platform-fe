@@ -103,7 +103,7 @@ Start each case from S1's page in overtime (Case 4.1).
 
 Go to the dashboard, then back to S1's page.
 
-**Pass:** `Ended`, `Today at <start>`, plain gray divider.
+**Pass:** `Ended`, `Today at <start>`, plain gray divider. **Join on Google Meet** stays in place but disabled, never **Rejoin**; hover or focus shows "This session has ended", and clicking opens nothing.
 
 ### Case 5.3: switching sessions
 
@@ -143,6 +143,7 @@ Seed a 60-minute session that starts now. With the page open, click **Join** (it
 - The label reads `Ended`, in the quiet gray, with no dot, and the time reads `Today at <start>`. The (i) reads "This session was held on … It was set for 60 minutes and ended N minutes early."
 - The divider keeps the fill it had when the call ended.
 - 30 minutes after the call ended, and after the scheduled end, the label and the time stay as they were.
+- After the scheduled end, Join is disabled with the tooltip "This session has ended".
 
 ### Case 6.3: the host ends the call for everyone (`host_ended`)
 

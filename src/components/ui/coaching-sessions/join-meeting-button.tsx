@@ -12,12 +12,13 @@ import { useTranscription } from "@/lib/api/transcriptions";
 import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import {
+  JoinAvailability,
   JoinIntent,
   isRecordingLive,
   isRejoin,
+  joinAvailability,
   joinIntent,
   joinLabel,
-  joinShown,
   safeMeetingUrl,
 } from "@/lib/join-meeting";
 import type { CoachingSession } from "@/types/coaching-session";
@@ -60,11 +61,31 @@ export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingBut
 
   const timing = session.val;
   const status = recording ? Some(recording.status) : None;
-  if (!joinShown({ session: timing, state, now, cancelled, recordingLive: isRecordingLive(status) })) return null;
-
   const label = joinLabel(timing.provider ? Some(timing.provider) : None);
+  const availability = joinAvailability({
+    session: timing,
+    state,
+    now,
+    cancelled,
+    recordingLive: isRecordingLive(status),
+  });
+  switch (availability) {
+    case JoinAvailability.Hidden:
+      return null;
+    case JoinAvailability.Ended:
+      return <DisabledJoinButton label={label} reason="This session has ended" />;
+    case JoinAvailability.Active:
+      break;
+    default: {
+      const _exhaustive: never = availability;
+      throw new Error(`Unhandled join availability: ${_exhaustive}`);
+    }
+  }
+
   const checked = timing.meeting_url ? safeMeetingUrl(timing.meeting_url) : None;
-  if (checked.none) return <NoLinkJoinButton label={label} />;
+  if (checked.none) {
+    return <DisabledJoinButton label={label} reason="Set up a Google Meet link in Settings → Integrations" />;
+  }
   const meetingUrl = checked.val;
 
   const openMeeting = () => {
@@ -127,7 +148,8 @@ export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingBut
   );
 }
 
-function NoLinkJoinButton({ label }: { label: string }) {
+/** A span takes the hover and focus a disabled button can't. */
+function DisabledJoinButton({ label, reason }: { label: string; reason: string }) {
   return (
     <TooltipProvider>
       <Tooltip>
@@ -140,7 +162,7 @@ function NoLinkJoinButton({ label }: { label: string }) {
           </span>
         </TooltipTrigger>
         <TooltipContent>
-          <p>Set up a Google Meet link in Settings → Integrations</p>
+          <p>{reason}</p>
         </TooltipContent>
       </Tooltip>
     </TooltipProvider>

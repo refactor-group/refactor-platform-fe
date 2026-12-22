@@ -102,6 +102,7 @@ Each of these has produced a false result before:
 | HDR-03 | Join, with URL, idle | COACH | **Join on Google Meet** opens the meeting and starts transcription in one click. With an existing transcription, "Replace existing transcription?" first, with **Join without recording** | TRN-19 |
 | HDR-04 | Join, with URL, idle | COACHEE | **Join on Google Meet** only opens the URL; no recording controls, and ⋯ has only **Copy session link** | MEET-04 |
 | HDR-05 | Join while recording | COACH, COACHEE | Join only opens the meeting, and reads **Rejoin** after your own click while the session runs. COACH: ⋯ › **Stop recording…** (confirm first). COACHEE: no Stop recording | TRN-18, TRN-20 |
+| HDR-05a | Join after the session ended, no live recording | COACH, COACHEE | Disabled **Join on Google Meet** (never **Rejoin**), tooltip "This session has ended"; clicking opens nothing. A cancelled session shows no Join | |
 | HDR-06 | Transcript panel and download | COACH, COACHEE | Both see and download TR1 | TRN-01, TRN-03 |
 | HDR-07 | Person pill, with the other participant in a second browser context | COACH, COACHEE | The pill under the title shows only the other participant. A green dot sits on its avatar only while they have the page open. Clicking the pill opens their summary with Last seen and Local time | |
 
