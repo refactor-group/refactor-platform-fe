@@ -202,11 +202,20 @@ describe("SessionHeaderMenu actions", () => {
     expect(copyLink).toHaveBeenCalledWith("s-1");
   });
 
-  it("reschedules the list read's copy of the session", async () => {
+  it("reschedules the session with its relationship, without waiting on the nearest read", async () => {
+    nearestState.sessions = [];
+    nearestState.isLoading = true;
     renderMenu();
     const user = await openMenu();
     await user.click(screen.getByRole("menuitem", { name: "Reschedule…" }));
-    expect(openMoveSession).toHaveBeenCalledWith(nearestState.sessions[0]);
+    const { participants, ...relationship } = COACH;
+    expect(openMoveSession).toHaveBeenCalledWith({
+      ...sessionOn(UPCOMING_DATE),
+      relationship,
+      participants: Some(participants),
+      topics: None,
+      viewer_last_viewed_at: None,
+    });
   });
 
   it("schedules the next session with the other person picked", async () => {
@@ -227,6 +236,15 @@ describe("SessionHeaderMenu actions", () => {
 });
 
 describe("SessionHeaderMenu cancel", () => {
+  it("asks to cancel without waiting on the nearest read", async () => {
+    nearestState.sessions = [];
+    nearestState.isLoading = true;
+    renderMenu();
+    const user = await openMenu();
+    await user.click(screen.getByRole("menuitem", { name: "Cancel session…" }));
+    expect(screen.getByRole("button", { name: "Keep session" })).toBeInTheDocument();
+  });
+
   it("deletes on confirm, then refreshes the session", async () => {
     deleteSession.mockResolvedValueOnce(sessionOn(UPCOMING_DATE));
     renderMenu();

@@ -62,7 +62,13 @@ const SEPARATED_GROUPS: ReadonlySet<SessionActionGroup> = new Set([
 ]);
 
 /** Session actions that need the list read's copy of the session. */
-const NEEDS_ENRICHED: ReadonlySet<SessionAction> = new Set([SessionAction.Reschedule, SessionAction.DeleteSession]);
+/** The session as a list read with include=relationship returns it, from what the page already loaded. */
+function withRelationship(
+  session: CoachingSession,
+  { participants, ...relationship }: CoachingRelationshipWithUserNames
+): EnrichedCoachingSession {
+  return { ...session, relationship, participants: Some(participants), topics: None, viewer_last_viewed_at: None };
+}
 
 export function SessionHeaderMenu({ loaded, controlsRecording }: SessionHeaderMenuProps) {
   if (loaded.none) return <MenuTrigger disabled />;
@@ -125,13 +131,15 @@ function LoadedSessionHeaderMenu({
       toast.error("Couldn't stop recording");
     });
 
-  const run = (action: SessionAction, enriched: Option<EnrichedCoachingSession>) => {
+  const enriched = withRelationship(session, relationship);
+
+  const run = (action: SessionAction) => {
     switch (action) {
       case SessionAction.ShareLink:
         void copyCoachingSessionLinkWithToast(session.id);
         return;
       case SessionAction.Reschedule:
-        if (enriched.some) openMoveSession(enriched.val);
+        openMoveSession(enriched);
         return;
       case SessionAction.ScheduleNext:
         openSchedule(None, Some(otherParticipantOf(relationship, userId).id));
@@ -140,7 +148,7 @@ function LoadedSessionHeaderMenu({
         setStopOpen(true);
         return;
       case SessionAction.DeleteSession:
-        if (enriched.some) deleteAction.request(enriched.val);
+        deleteAction.request(enriched);
         return;
       case SessionAction.OpenSession:
       case SessionAction.ViewSeries:
@@ -170,8 +178,7 @@ function LoadedSessionHeaderMenu({
               <SessionHeaderMenuItem
                 item={item}
                 label={sessionActionLabel(item.action, session, context)}
-                disabled={NEEDS_ENRICHED.has(item.action) && nearest.enriched.none}
-                onSelect={() => run(item.action, nearest.enriched)}
+                onSelect={() => run(item.action)}
               />
             </Fragment>
           ))}
@@ -191,19 +198,16 @@ function LoadedSessionHeaderMenu({
 function SessionHeaderMenuItem({
   item,
   label,
-  disabled,
   onSelect,
 }: {
   item: SessionActionItem;
   label: string;
-  disabled: boolean;
   onSelect: () => void;
 }) {
   const destructive = isDestructive(item.group);
   return (
     <DropdownMenuItem
       onSelect={onSelect}
-      disabled={disabled}
       data-testid={sessionActionTestId(item.action)}
       className={cn(ROW, destructive && DESTRUCTIVE_ROW)}
     >
