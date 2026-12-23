@@ -1,9 +1,29 @@
 import { render, screen } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 import { usePathname } from "next/navigation";
 import { SettingsNav } from "@/components/ui/settings/settings-nav";
 
+const auth = vi.hoisted(() => ({ canScheduleSessions: true }));
+vi.mock("@/lib/providers/auth-store-provider", () => ({
+  useAuthStore: (selector: (state: unknown) => unknown) => selector(auth),
+}));
+
 describe("SettingsNav", () => {
+  beforeEach(() => {
+    auth.canScheduleSessions = true;
+  });
+
+  it("offers only Notifications to someone who can't schedule sessions", () => {
+    auth.canScheduleSessions = false;
+    vi.mocked(usePathname).mockReturnValue("/settings/notifications");
+
+    render(<SettingsNav />);
+
+    // Once in the sidebar, once in the phone tabs
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Notifications", "Notifications"]);
+    expect(screen.queryByText("Integrations")).not.toBeInTheDocument();
+  });
+
   it("renders Integrations parent label and Meetings child link", () => {
     vi.mocked(usePathname).mockReturnValue("/settings/integrations");
 

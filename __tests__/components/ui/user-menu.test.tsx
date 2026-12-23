@@ -9,7 +9,6 @@ import { Role, type UserRoleState } from '@/types/user';
 import { mockTimezoneDisplay } from '../../test-utils/timezone-display';
 
 const h = vi.hoisted(() => ({
-  isACoach: false,
   canScheduleSessions: false,
   isSuperAdmin: false,
   currentOrganizationId: 'org-1' as string | null,
@@ -26,7 +25,7 @@ vi.mock('@/lib/providers/auth-store-provider', () => ({
   useAuthStore: (selector: (state: unknown) => unknown) =>
     selector({
       userId: 'user-1',
-      isACoach: h.isACoach, canScheduleSessions: h.isACoach,
+      canScheduleSessions: h.canScheduleSessions,
       userSession: {
         id: 'user-1',
         first_name: 'Test',
@@ -90,7 +89,7 @@ async function openMenu() {
 describe('UserMenu', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    h.isACoach = false;
+    h.canScheduleSessions = false;
     h.isSuperAdmin = false;
     h.currentOrganizationId = 'org-1';
     h.roleState = roleState(Role.Admin);
@@ -147,20 +146,20 @@ describe('UserMenu', () => {
     );
   });
 
-  it('shows Settings only to coaches', async () => {
+  it('opens Settings on Notifications for someone who only gets coached', async () => {
     const { menu } = await openMenu();
-    expect(within(menu).queryByRole('menuitem', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Settings' })).toHaveAttribute('href', '/settings/notifications');
   });
 
-  it('shows Settings to a coach', async () => {
-    h.isACoach = true;
+  it('opens Settings on its first page for someone who can schedule sessions', async () => {
+    h.canScheduleSessions = true;
     const { menu } = await openMenu();
 
     expect(within(menu).getByRole('menuitem', { name: 'Settings' })).toHaveAttribute('href', '/settings');
   });
 
   it('has no Referrals link and no shortcut hints', async () => {
-    h.isACoach = true;
+    h.canScheduleSessions = true;
     h.isSuperAdmin = true;
     const { menu } = await openMenu();
 
