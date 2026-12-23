@@ -6,7 +6,7 @@ import { MoveRequestFailure, moveRequestFailureOf } from "@/types/move-request";
 
 const { NotPending, SessionStarted, RequestedTimePassed } = MoveRequestFailure;
 
-const MOVE_REQUEST_RULES: SendRequestRules<MoveRequestFailure> = {
+export const MOVE_REQUEST_RULES: SendRequestRules<MoveRequestFailure> = {
   noun: "move request",
   failureOf: moveRequestFailureOf,
   messageFor: failedMessage,

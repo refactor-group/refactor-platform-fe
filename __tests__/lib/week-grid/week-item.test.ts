@@ -32,11 +32,11 @@ const daysOf = (items: WeekItem[]) => groupByDay(items, (item) => item.start, WE
 const idsByDay = (items: WeekItem[]) => daysOf(items).map((d) => d.items.map(weekItemId));
 
 describe("requestCards", () => {
-  it("keeps only the viewer's waiting requests", () => {
+  it("keeps the requests still waiting for an answer", () => {
     const all = (["toReview", "waiting", "accepted", "declined", "scheduledInstead"] as const).map((kind) =>
       shown({ id: kind }, kind)
     );
-    expect(requestCards(all, ZONE, None).map(weekItemId)).toEqual(["waiting"]);
+    expect(requestCards(all, ZONE, None).map(weekItemId)).toEqual(["toReview", "waiting"]);
   });
 
   it("puts a request near midnight on its day in the viewer's zone", () => {

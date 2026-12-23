@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
+import type { DateTime } from "ts-luxon";
 import { useCoachingSessionRequestList } from "@/lib/api/coaching-session-requests";
 import { type ShownCoachingSessionRequest, shownCoachingSessionRequest } from "@/lib/coaching-session-request";
 import { useNow } from "@/lib/hooks/use-now";
@@ -14,6 +15,8 @@ interface CoachingSessionRequests {
   requests: CoachingSessionRequest[];
   /** The ones with something to show the viewer. */
   shown: ShownCoachingSessionRequest[];
+  /** What `shown` was worked out at. */
+  now: DateTime;
 }
 
 /** The organization's requests, read for the whole dashboard. `relationships` are the organization's, once loaded. */
@@ -37,5 +40,5 @@ export function useCoachingSessionRequests(
       }),
     [requests, relationships, userId, now]
   );
-  return { requests, shown };
+  return { requests, shown, now };
 }

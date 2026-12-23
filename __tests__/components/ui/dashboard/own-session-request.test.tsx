@@ -293,7 +293,7 @@ describe("the card", () => {
     expect(cards()).toEqual([]);
   });
 
-  it("leaves a scheduler's request to answer for later", async () => {
+  it("doesn't treat a request to review as the viewer's own", async () => {
     relationships = [{ ...JIM, viewer: COACH_VIEWER }];
     requests = [request({ requester_id: "user-1" })];
     mockBackend();

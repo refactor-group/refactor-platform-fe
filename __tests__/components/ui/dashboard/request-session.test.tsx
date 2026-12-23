@@ -572,12 +572,6 @@ describe("sending", () => {
     expect(h.toast).not.toHaveBeenCalled();
   });
 
-  it("stays open and refetches when the requested time has passed", async () => {
-    await sendRefused(409, "requested_time_passed");
-    expect(dialog()).toBeInTheDocument();
-    expect(requestReads).toHaveLength(2);
-  });
-
   it("names the coach who left the organization", async () => {
     await sendRefused(409, "participant_not_a_member", { user_id: "user-1", organization_id: "org-1" });
     expect(h.toastError.mock.calls[0][0]).toContain("Jim Hodapp is no longer in this organization");

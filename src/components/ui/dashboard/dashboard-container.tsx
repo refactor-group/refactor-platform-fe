@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { SessionRequestDialog } from "@/components/ui/coaching-sessions/session-request-dialog";
+import { SessionRequestReviewDialog } from "@/components/ui/coaching-sessions/session-request-review-dialog";
 import { GoalsOverviewCard } from "@/components/ui/dashboard/goals-overview-card";
 import { NextSessionCard } from "@/components/ui/dashboard/next-session-card";
 import { SessionRequestAnswer } from "@/components/ui/dashboard/session-request-answer";
@@ -16,6 +17,7 @@ import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching
 import { useAutoSelectSingleRelationship } from "@/lib/hooks/use-auto-select-single-relationship";
 import { useForgetRelationshipOutsideOrganization } from "@/lib/hooks/use-forget-relationship-outside-organization";
 import { useRequestSession } from "@/lib/hooks/use-request-session";
+import { useReviewSessionRequest } from "@/lib/hooks/use-review-session-request";
 import { useNewSessionDialogStore } from "@/lib/providers/new-session-dialog-store-provider";
 import type { DateTime } from "ts-luxon";
 import { None, Some, type Option } from "@/types/option";
@@ -50,7 +52,7 @@ export function DashboardContainer() {
     setCurrentCoachingRelationshipId
   );
 
-  const { requests, shown } = useCoachingSessionRequests(
+  const { requests, shown, now } = useCoachingSessionRequests(
     currentOrganizationId ? Some(currentOrganizationId) : None,
     relationships
   );
@@ -60,6 +62,7 @@ export function DashboardContainer() {
     refreshRelationships,
     currentRelationshipId,
   });
+  const { review, open: openReview } = useReviewSessionRequest({ shown, now });
 
   const openSchedule = useNewSessionDialogStore((state) => state.openSchedule);
   const openMoveSession = useNewSessionDialogStore((state) => state.openMoveSession);
@@ -95,10 +98,11 @@ export function DashboardContainer() {
           onSeriesMutated={handleSeriesMutated}
           onSchedule={handleSchedule}
           request={requestSession.offer}
-          requests={{ shown, changeFor: requestSession.changeFor, sending: requestSession.sending }}
+          requests={{ shown, changeFor: requestSession.changeFor, sending: requestSession.sending, review }}
         />
       </div>
       {requestSession.dialog.some && <SessionRequestDialog {...requestSession.dialog.val} />}
+      {openReview.some && <SessionRequestReviewDialog {...openReview.val} now={now} />}
       {shown.filter(isAnswer).map((answer) => (
         <SessionRequestAnswer key={answer.request.id} shown={answer} />
       ))}

@@ -68,7 +68,7 @@ import { WeekGrid, type GridDrag } from "./week-grid";
 import type { WeekItemHandlers } from "./week-item-card";
 import { useWeekHeaderFocus, WeekPanelHeader, ZONE_CHIP_PLACEMENT, type WeekNavigation } from "./week-panel-header";
 
-/** The organization's requests, and how one is changed. */
+/** The organization's requests, and how one is changed or answered. */
 interface WeekRequests extends Omit<SessionRequestCardHandlers, "refocus"> {
   shown: ShownCoachingSessionRequest[];
 }
@@ -133,7 +133,7 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, request, 
   const clearMoved = useWeekGridStore((s) => s.clearMoved);
   useEffect(() => clearMoved, [clearMoved]);
 
-  const { shown, changeFor, sending } = requests;
+  const { shown, ...requestHandlers } = requests;
   const days = useMemo(() => {
     const cards = sessions.map((s): GridCard => {
       const base = cardView(s, { viewerId, now, timezone });
@@ -173,7 +173,7 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, request, 
   );
 
   const headerFocus = useWeekHeaderFocus();
-  const handlers = { session: sessionHandlers, request: { changeFor, sending, refocus: headerFocus.focus } };
+  const handlers = { session: sessionHandlers, request: { ...requestHandlers, refocus: headerFocus.focus } };
 
   const hours = useWorkingHours();
   const slotsContext = { sessions, viewerId, timezone, hours, now };

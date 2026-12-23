@@ -276,7 +276,7 @@ function RelativeNote({ text, topicCount }: { text: string; topicCount: number }
   );
 }
 
-enum PillTone {
+export enum PillTone {
   Neutral = "neutral",
   Positive = "positive",
 }
@@ -286,7 +286,7 @@ const PILL_TONE: Record<PillTone, string> = {
   [PillTone.Positive]: "bg-positive-tint text-positive hover:bg-positive-wash",
 };
 
-function pillClass(tone: PillTone): string {
+export function pillClass(tone: PillTone): string {
   return cn(
     "inline-flex h-[26px] items-center gap-1 rounded-full px-2.5 text-tiny font-medium transition-colors duration-150",
     PILL_TONE[tone]

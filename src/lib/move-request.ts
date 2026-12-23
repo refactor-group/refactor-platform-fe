@@ -34,6 +34,7 @@ interface SessionStateInput {
 export const MOVE_REQUEST_TITLE = "Request a new time";
 const SESSION_STARTED = "This session has already started.";
 export const NO_LONGER_OPEN = "This request is no longer open.";
+export const TIME_PASSED = "That time has already passed.";
 
 const MINUTES_PER_HOUR = 60;
 
@@ -73,7 +74,7 @@ const REFUSED: Partial<Record<MoveRequestFailure, string>> = {
   [MoveRequestFailure.SessionStarted]: SESSION_STARTED,
   [MoveRequestFailure.RequestedStartInPast]: "Pick a time in the future.",
   [MoveRequestFailure.RequestedStartUnchanged]: "That's the session's current time.",
-  [MoveRequestFailure.RequestedTimePassed]: "That time has already passed.",
+  [MoveRequestFailure.RequestedTimePassed]: TIME_PASSED,
 };
 
 export const FAILED_MESSAGES: Record<RequestAction, string> = {
@@ -234,17 +235,19 @@ export const headerRequestMessage = (current: HeaderRequest, zone: string) => ({
 
 // ─── The Review dialog ───────────────────────────────────────────────
 
+export const requestChangedText = (requesterFirstName: string): string => `${requesterFirstName} changed this request.`;
+
 /** Why Review closed itself; None for a cancelled session, which the page's own banner explains. */
 export function interruptionMessage(requesterFirstName: string, input: SessionStateInput): Option<string> {
   if (input.isCancelled) return None;
   if (isOver(input)) return Some(SESSION_STARTED);
-  return Some(pendingRequest(input).some ? `${requesterFirstName} changed this request.` : NO_LONGER_OPEN);
+  return Some(pendingRequest(input).some ? requestChangedText(requesterFirstName) : NO_LONGER_OPEN);
 }
 
 const WEEKDAY_ONLY_DAYS = 6;
 
 /** "Thu 3:00 PM", or "Aug 20 3:00 PM" once the weekday alone could mean another week. */
-function shortStart(start: DateTime, now: DateTime): string {
+export function shortStart(start: DateTime, now: DateTime): string {
   const soon = calendarDaysUntil(start, now) <= WEEKDAY_ONLY_DAYS;
   return soon ? weekdayTime(start) : `${shortDate(start)} ${timeOfDay(start)}`;
 }

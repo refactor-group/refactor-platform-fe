@@ -6,6 +6,7 @@ import {
   coachingSessionRequestText,
   earliestRequestStart,
   openRequests,
+  sessionRequestInterruption,
   sessionRequestHint,
   shownCoachingSessionRequest,
 } from "@/lib/coaching-session-request";
@@ -161,5 +162,20 @@ describe("coachingSessionRequestFailedMessage", () => {
     for (const reason of [Failure.Other, Failure.Invalid, Failure.ParticipantNotAMember]) {
       expect(coachingSessionRequestFailedMessage(action, reason)).toBe(message);
     }
+  });
+});
+
+describe("sessionRequestInterruption", () => {
+  const caleb = relationship().participants[1];
+  const toReview = (overrides = {}) => ({ kind: "toReview" as const, request: request(overrides), other: caleb });
+
+  it.each([
+    ["replaced", [toReview({ id: "sr-2" })], NOW, "Caleb changed this request."],
+    ["replaced after its time came", [toReview({ id: "sr-2" })], START, "Caleb changed this request."],
+    ["gone as its time comes", [], START, "That time has already passed."],
+    ["gone", [], NOW, "This request is no longer open."],
+    ["gone, beside someone else's", [toReview({ id: "sr-9", coaching_relationship_id: "rel-9" })], NOW, "This request is no longer open."],
+  ])("when it's %s", (_, left, now, message) => {
+    expect(sessionRequestInterruption(toReview(), left, now)).toBe(message);
   });
 });

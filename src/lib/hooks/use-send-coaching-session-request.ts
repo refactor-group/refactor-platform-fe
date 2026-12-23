@@ -6,11 +6,11 @@ import { CoachingSessionRequestFailure, coachingSessionRequestFailureOf } from "
 
 const { NotPending, RequestedTimePassed } = CoachingSessionRequestFailure;
 
-const SESSION_REQUEST_RULES: SendRequestRules<CoachingSessionRequestFailure> = {
+export const SESSION_REQUEST_RULES: SendRequestRules<CoachingSessionRequestFailure> = {
   noun: "session request",
   failureOf: coachingSessionRequestFailureOf,
   messageFor: coachingSessionRequestFailedMessage,
-  closeOn: new Set([NotPending]),
+  closeOn: new Set([NotPending, RequestedTimePassed]),
   refreshOn: new Set([NotPending, RequestedTimePassed]),
 };
 

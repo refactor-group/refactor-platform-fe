@@ -1,5 +1,13 @@
 import type { DateTime } from "ts-luxon";
-import { FAILED_MESSAGES, NO_LONGER_OPEN, otherInRequest, requestTimeText, withAnswerNote } from "@/lib/move-request";
+import {
+  FAILED_MESSAGES,
+  NO_LONGER_OPEN,
+  otherInRequest,
+  requestChangedText,
+  requestTimeText,
+  TIME_PASSED,
+  withAnswerNote,
+} from "@/lib/move-request";
 import { otherParticipantOf } from "@/lib/participants";
 import { RequestAction } from "@/lib/request-sending";
 import { noticeText } from "@/lib/reschedule-notice";
@@ -78,7 +86,7 @@ const REFUSED: Partial<Record<CoachingSessionRequestFailure, string>> = {
   [CoachingSessionRequestFailure.InsideNoticePeriod]: "That time is too soon. Pick a later one.",
   [CoachingSessionRequestFailure.NotPending]: NO_LONGER_OPEN,
   [CoachingSessionRequestFailure.RequestedStartInPast]: "Pick a time in the future.",
-  [CoachingSessionRequestFailure.RequestedTimePassed]: "That time has already passed.",
+  [CoachingSessionRequestFailure.RequestedTimePassed]: TIME_PASSED,
 };
 
 export function coachingSessionRequestFailedMessage(
@@ -101,14 +109,20 @@ export function openRequests(requests: readonly CoachingSessionRequest[], now: D
     .sort((a, b) => a.created_at.toMillis() - b.created_at.toMillis());
 }
 
+type UnansweredKind = "toReview" | "waiting";
+
 /** All but `toReview` are the requester's own. */
-type ShownCoachingSessionRequestKind = "toReview" | "waiting" | "accepted" | "declined" | "scheduledInstead";
+type ShownCoachingSessionRequestKind = UnansweredKind | "accepted" | "declined" | "scheduledInstead";
 
 export interface ShownCoachingSessionRequest {
   kind: ShownCoachingSessionRequestKind;
   request: CoachingSessionRequest;
   /** The requester when it's `toReview`, whoever answers otherwise. */
   other: Participant;
+}
+
+export interface UnansweredSessionRequest extends ShownCoachingSessionRequest {
+  kind: UnansweredKind;
 }
 
 interface ShownRequestInput {
@@ -176,11 +190,27 @@ export function coachingSessionRequestText(
   }
 }
 
+export const isUnanswered = (shown: ShownCoachingSessionRequest): shown is UnansweredSessionRequest =>
+  shown.kind === "toReview" || shown.kind === "waiting";
+
 /** Whether it tells the requester what became of their request. */
-export const isAnswer = ({ kind }: ShownCoachingSessionRequest): boolean => kind !== "toReview" && kind !== "waiting";
+export const isAnswer = (shown: ShownCoachingSessionRequest): boolean => !isUnanswered(shown);
 
 /** What the dashboard's toast says about an answer. */
 export const answerMessage = (shown: ShownCoachingSessionRequest, zone: string, insteadStart: Option<string>) => ({
   key: `session-request:${shown.kind}:${shown.request.id}`,
   text: withAnswerNote(coachingSessionRequestText(shown, zone, insteadStart), shown.request.answer_note),
 });
+
+// ─── The Review dialog ───────────────────────────────────────────────
+
+/** Why Review closed itself. `toReview` is what still waits for the viewer's answer. */
+export function sessionRequestInterruption(
+  { request, other }: ShownCoachingSessionRequest,
+  toReview: readonly ShownCoachingSessionRequest[],
+  now: DateTime
+): string {
+  const replaced = toReview.some((r) => r.request.coaching_relationship_id === request.coaching_relationship_id);
+  if (replaced) return requestChangedText(other.first_name);
+  return requestedTimePassed(request, now) ? TIME_PASSED : NO_LONGER_OPEN;
+}

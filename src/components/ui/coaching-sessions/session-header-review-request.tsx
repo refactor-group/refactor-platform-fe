@@ -4,7 +4,8 @@ import type { DateTime } from "ts-luxon";
 import { useSessionHeaderControls } from "@/lib/contexts/session-header-controls-context";
 import { useOwnBusyTimes } from "@/lib/hooks/use-own-busy-times";
 import { useRequestMessage } from "@/lib/hooks/use-request-message";
-import { type OpenReview, useReviewMoveRequest } from "@/lib/hooks/use-review-move-request";
+import type { OpenReview } from "@/lib/hooks/use-request-review";
+import { useReviewMoveRequest } from "@/lib/hooks/use-review-move-request";
 import { type HeaderRequest, headerRequestMessage } from "@/lib/move-request";
 import { sessionStartIn } from "@/lib/session-window";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
@@ -45,10 +46,10 @@ export function SessionHeaderReviewRequest({ request, ...context }: SessionHeade
   );
 }
 
-type ReviewDialogProps = OpenReview & Pick<SessionHeaderReviewRequestProps, "session" | "now" | "zone">;
+type ReviewDialogProps = OpenReview<HeaderRequest> & Pick<SessionHeaderReviewRequestProps, "session" | "now" | "zone">;
 
 /** Mounted only while open, so the busy read waits until then. */
-function ReviewDialog({ reviewed: { request, other }, session, now, zone, ...answers }: ReviewDialogProps) {
+function ReviewDialog({ reviewed: { request, other }, session, now, zone, onAccept, ...answers }: ReviewDialogProps) {
   const requested = sessionStartIn(request.requested_start, zone);
   const minutes = session.duration_minutes;
   const calendar = useOwnBusyTimes({ start: requested, minutes });
@@ -65,6 +66,7 @@ function ReviewDialog({ reviewed: { request, other }, session, now, zone, ...ans
       now={now}
       zone={zone}
       {...calendar}
+      onMove={onAccept}
       {...answers}
     />
   );

@@ -1,5 +1,9 @@
 import type { DateTime } from "ts-luxon";
-import type { ShownCoachingSessionRequest } from "@/lib/coaching-session-request";
+import {
+  isUnanswered,
+  type ShownCoachingSessionRequest,
+  type UnansweredSessionRequest,
+} from "@/lib/coaching-session-request";
 import { sessionStartIn } from "@/lib/session-window";
 import type { GridCard } from "@/lib/week-grid/card";
 import { type FilterPerson, isFilteredOut } from "@/lib/week-grid/filter";
@@ -11,20 +15,20 @@ export interface RequestCard {
   kind: "request";
   start: DateTime;
   dimmed: boolean;
-  shown: ShownCoachingSessionRequest;
+  shown: UnansweredSessionRequest;
 }
 
 /** What a day holds. Only a session can be dragged, moved or counted. */
 export type WeekItem = GridCard | RequestCard;
 
-/** The viewer's own requests still waiting for an answer. */
+/** The requests still waiting for an answer, the viewer's or someone else's. */
 export function requestCards(
   shown: ShownCoachingSessionRequest[],
   timezone: string,
   selected: Option<FilterPerson>
 ): RequestCard[] {
   return shown
-    .filter(({ kind }) => kind === "waiting")
+    .filter(isUnanswered)
     .map((current) => ({
       kind: "request",
       start: sessionStartIn(current.request.requested_start, timezone),
