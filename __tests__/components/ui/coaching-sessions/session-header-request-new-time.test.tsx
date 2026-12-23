@@ -99,7 +99,7 @@ function mockBackend(create: () => Response | Promise<Response> = () => HttpResp
       sessionReads += 1;
       return HttpResponse.json({ data: createMockSession() });
     }),
-    http.get("http://localhost:4000/coaching_relationships/rel-1/busy_times", ({ request }) => {
+    http.get("http://localhost:4000/users/user-1/busy_times", ({ request }) => {
       const params = new URL(request.url).searchParams;
       const [from, to] = [params.get("from")!, params.get("to")!];
       windows.push([from, to]);
@@ -328,7 +328,7 @@ describe("a refused request", () => {
 });
 
 describe("the coach's busy times", () => {
-  it("are read by the session's relationship, leaving that session out", async () => {
+  it("are read by the coach's id, leaving the session out", async () => {
     mockBackend();
     const reads: string[] = [];
     server.use(
@@ -340,7 +340,7 @@ describe("the coach's busy times", () => {
     await openDialog();
     nextMonth();
     await screen.findByRole("button", { name: "Wednesday, September 9, 1 busy time" });
-    expect(reads).toEqual(Array(2).fill("/coaching_relationships/rel-1/busy_times except session-1"));
+    expect(reads).toEqual(Array(2).fill("/users/user-1/busy_times except session-1"));
   });
 
   it("loads the session's month on open, and each month as it's shown", async () => {

@@ -35,19 +35,19 @@ beforeEach(() => {
 it.each<[string, Option<string>, string]>([
   ["leaving out a session", Some("s-1"), "&except_session_id=s-1"],
   ["with no session to leave out", None, ""],
-])("asks by relationship in naive UTC, %s", async (_, exceptSessionId, except) => {
+])("asks by person in naive UTC, %s", async (_, exceptSessionId, except) => {
   answer(READ);
-  const result = await BusyTimesApi.get({ relationshipId: "r-1", exceptSessionId, window: NOVEMBER });
+  const result = await BusyTimesApi.get({ userId: "u-1", exceptSessionId, window: NOVEMBER });
   expect(result.isOk()).toBe(true);
   expect(urls).toEqual([
-    `${BASE}/coaching_relationships/r-1/busy_times?from=2026-11-01T05:00:00&to=2026-12-01T06:00:00${except}`,
+    `${BASE}/users/u-1/busy_times?from=2026-11-01T05:00:00&to=2026-12-01T06:00:00${except}`,
   ]);
 });
 
 it("reads busy times it can't parse as an error, not as free", async () => {
   answer({ busy: [{}] });
   const { result } = renderHook(
-    () => useBusyTimes({ relationshipId: "r-1", exceptSessionId: None, window: Some(NOVEMBER) }),
+    () => useBusyTimes({ userId: "u-1", exceptSessionId: None, window: Some(NOVEMBER) }),
     { wrapper: FreshCache }
   );
   await waitFor(() => expect(result.current).toEqual({ kind: "error" }));

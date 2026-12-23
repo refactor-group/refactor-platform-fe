@@ -27,7 +27,7 @@ function revalidated(keys: unknown[]): unknown[] {
 
 const base = siteConfig.env.backendServiceURL;
 const requests = [`${base}/users/u-1/coaching_session_requests`, { organization_id: "o-1" }];
-const busyTimes = `${base}/coaching_relationships/r-1/busy_times?from=2026-08-01T05%3A00%3A00&except_session_id=s-1`;
+const busyTimes = `${base}/users/u-1/busy_times?from=2026-08-01T05%3A00%3A00&except_session_id=s-1`;
 
 beforeEach(() => mutate.mockClear());
 
