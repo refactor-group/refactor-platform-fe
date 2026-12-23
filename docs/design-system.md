@@ -542,7 +542,8 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
 - **Request message** (`use-request-message.ts`): a neutral [toast](#toasts) with a `CalendarClock`
   icon and no countdown, in the `WrapBelow` layout, so a phone never cuts off the time. Its action is
   Review for the scheduler's new request, OK for the requester's answer. Once closed it stays away
-  for that browser tab; the mark stays.
+  for that browser tab; the mark or card stays. The dashboard shows one for every session request that
+  waits ("3 session requests are waiting.") and one per answer.
 - **Time and (i)**: the time text, then an `InfoButton` at Label size with a `w-72` popover,
   "Session time": the info, the zone note, and the `TimezoneChip` at Inline size while away.
 - **Join**: a `Button` pill, 40px, 44px below `md`. `default` (Accent) to join;
@@ -643,6 +644,10 @@ Containers, overlays and the stepped modal.
   `opacity-[.35]` with a dashed `faint` outline. While a request for a new time is open, "New
   time requested" sits above its note line in `text-tiny font-medium text-brand`, or on the phone's
   agenda `CalendarClock` alone in a 24px `bg-brand-tint` circle after the time, until the session starts.
+- **Session request card** (`session-request-card-button.tsx`): a session card's shape in `border-dashed
+  border-brand-border bg-card`, with no shadow: time and length, the name, then "Session request" in
+  `text-tiny font-medium text-brand`. For whoever answers, a neutral Review pill, and the card opens
+  Review; for the requester, "Waiting for …", and it opens the request popover. It never drags or counts.
 
 ### Hero wash
 
@@ -897,8 +902,7 @@ proposal, not the authority; where it differs from the code, the code is what sh
   with a 4px dot.
 - **Dashboard:** the Today's Briefing panel ships with the next session and goals cards;
   Your tasks, Prep this week, Member updates and the Work-through modal are not built.
-- **Session glance** (read-only stepped modal from a past card) and **session requests**:
-  not built.
+- **Session glance** (read-only stepped modal from a past card): not built.
 - **Search grouped by person:** code groups by kind, Sessions first.
 - **`brand-month` dots** for the selected month in the session scrubber: token exists,
   unused.

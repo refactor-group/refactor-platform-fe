@@ -463,8 +463,8 @@ Set a filter on desktop width, narrow the window to 390px, then widen it again.
 Log in as the coachee-only user.
 
 **Pass:**
-- There's no Schedule session button and no filter.
-- Empty days have no hover affordance, and cards don't drag.
+- There's no Schedule session button and no filter. Request session is in its place (see `session_request_manual_testing.md`).
+- Empty days offer Request, not Schedule, and only after the coach's notice period. Cards don't drag.
 - A card click opens the session.
 - The context menu offers only Open session, on upcoming and past cards alike.
 - Week arrows still page.
@@ -476,7 +476,7 @@ Log in as the mixed user.
 **Pass:**
 - Sessions they coach behave like Part 1 to Part 5.
 - Sessions they're coached in behave like 7.1.
-- Schedule session and the filter are shown.
+- Request session, Schedule session and the filter are shown. Empty days offer Schedule.
 
 ## 9. Part 8: One email once changes settle (backend PR 2)
 
