@@ -9,6 +9,7 @@ import {
 } from "swr";
 import { sessionGuard } from "@/lib/auth/session-guard";
 import { useApiSWR } from "@/lib/hooks/use-api-swr";
+import { ResultAsync } from "neverthrow";
 import axios, { type AxiosRequestConfig } from "axios";
 
 // Re-export EntityApiError for easy access
@@ -245,6 +246,12 @@ export namespace EntityApi {
   ): Promise<R> => {
     return mutationFn<T, R>("post", url, entity, config);
   };
+
+  /** Sends a POST whose response body doesn't matter. */
+  export const postFn = (url: string, body: object): ResultAsync<void, EntityApiError> =>
+    ResultAsync.fromPromise(createFn<object, unknown>(url, body), (e) => EntityApiError.from("POST", url, e)).map(
+      () => undefined
+    );
 
   /**
    * Updates an existing entity by sending a PUT request to the specified URL.

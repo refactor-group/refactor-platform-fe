@@ -7,9 +7,10 @@ import { MoveRequestApi } from "@/lib/api/move-requests";
 import { useSessionHeaderControls } from "@/lib/contexts/session-header-controls-context";
 import { useSendMoveRequest } from "@/lib/hooks/use-send-move-request";
 import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
-import { type HeaderRequest, interruptionMessage, MoveRequestAction, pendingRequest } from "@/lib/move-request";
+import { type HeaderRequest, interruptionMessage, pendingRequest } from "@/lib/move-request";
 import { participantName, participantOf } from "@/lib/participants";
 import { useNewSessionDialogStore } from "@/lib/providers/new-session-dialog-store-provider";
+import { RequestAction } from "@/lib/request-sending";
 import { sessionStartIn } from "@/lib/session-window";
 import { toast } from "@/lib/toast";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
@@ -29,7 +30,7 @@ interface ReviewMoveRequestInput {
 export interface OpenReview {
   reviewed: HeaderRequest;
   /** The answer being sent. */
-  sending: Option<MoveRequestAction>;
+  sending: Option<RequestAction>;
   onMove: () => void;
   onDecline: (note: Option<string>) => void;
   onPickAnother: () => void;
@@ -76,7 +77,7 @@ export function useReviewMoveRequest(input: ReviewMoveRequestInput): ReviewMoveR
     onMove: () => {
       setAnswered(Some(request.id));
       send(
-        MoveRequestAction.Accept,
+        RequestAction.Accept,
         () => MoveRequestApi.accept(request.coaching_session_id, request.id),
         () => toast(movedMessage(participantName(other), sessionStartIn(request.requested_start, zone)))
       );
@@ -84,7 +85,7 @@ export function useReviewMoveRequest(input: ReviewMoveRequestInput): ReviewMoveR
     onDecline: (note) => {
       setAnswered(Some(request.id));
       send(
-        MoveRequestAction.Decline,
+        RequestAction.Decline,
         () => MoveRequestApi.decline(request.coaching_session_id, request.id, note),
         () => toast.success("Request declined")
       );

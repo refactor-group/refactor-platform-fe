@@ -7,13 +7,14 @@ import { MoveRequestApi } from "@/lib/api/move-requests";
 import { type CalendarMonths, useCoachBusyTimes } from "@/lib/hooks/use-coach-busy-times";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
-import type { MoveRequestDraft } from "@/lib/hooks/use-move-request-dialog";
+import type { RequestDraft } from "@/lib/hooks/use-request-dialog";
 import { useSendMoveRequest } from "@/lib/hooks/use-send-move-request";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWorkingHours } from "@/lib/hooks/use-working-hours";
-import { headerRequest, MoveRequestAction } from "@/lib/move-request";
+import { headerRequest } from "@/lib/move-request";
 import { otherParticipantOf, participantName } from "@/lib/participants";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
+import { RequestAction } from "@/lib/request-sending";
 import { sessionStartIn, toSessionDate } from "@/lib/session-window";
 import { toast } from "@/lib/toast";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
@@ -35,20 +36,20 @@ export interface RequestNewTime {
 }
 
 interface OpenDialog extends CalendarMonths {
-  existing: Option<MoveRequestDraft>;
+  existing: Option<RequestDraft>;
 }
 
-function draftOf({ requested_start, note }: MoveRequest, zone: string): MoveRequestDraft {
+function draftOf({ requested_start, note }: MoveRequest, zone: string): RequestDraft {
   return { start: sessionStartIn(requested_start, zone), note };
 }
 
-function openedFor(session: CoachingSession, existing: Option<MoveRequestDraft>, zone: string): OpenDialog {
+function openedFor(session: CoachingSession, existing: Option<RequestDraft>, zone: string): OpenDialog {
   const start = existing.some ? existing.val.start.setZone(zone) : sessionStartIn(session.date, zone);
   const month = start.startOf("month");
   return { shown: month, picked: month, existing };
 }
 
-function requestBody({ start, note }: MoveRequestDraft): NewMoveRequest {
+function requestBody({ start, note }: RequestDraft): NewMoveRequest {
   return { requested_start: toSessionDate(start), ...(note.some && { note: note.val }) };
 }
 
@@ -58,7 +59,7 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
   const zone = useUserTimezone();
   const hours = useWorkingHours();
   const [open, setOpen] = useState<Option<OpenDialog>>(None);
-  const [sent, setSent] = useState<Option<MoveRequestDraft>>(None);
+  const [sent, setSent] = useState<Option<RequestDraft>>(None);
   const calendar = useCoachBusyTimes(
     { relationshipId: session.coaching_relationship_id, exceptSessionId: Some(session.id) },
     open,
@@ -101,7 +102,7 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
           onSend: (draft) => {
             setSent(Some(draft));
             send(
-              MoveRequestAction.Create,
+              RequestAction.Create,
               () => MoveRequestApi.create(session.id, requestBody(draft)),
               () => toast.success("Request sent")
             );

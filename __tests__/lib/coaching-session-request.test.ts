@@ -9,7 +9,7 @@ import {
   sessionRequestHint,
   shownCoachingSessionRequest,
 } from "@/lib/coaching-session-request";
-import { MoveRequestAction } from "@/lib/move-request";
+import { RequestAction } from "@/lib/request-sending";
 import { RelationshipKind } from "@/types/coaching-relationship";
 import { CoachingSessionRequestFailure, CoachingSessionRequestStatus } from "@/types/coaching-session-request";
 import { None, type Option, Some } from "@/types/option";
@@ -138,7 +138,7 @@ describe("coachingSessionRequestText", () => {
 });
 
 describe("coachingSessionRequestFailedMessage", () => {
-  const { Create, Withdraw, Accept, Decline } = MoveRequestAction;
+  const { Create, Withdraw, Accept, Decline } = RequestAction;
   const Failure = CoachingSessionRequestFailure;
 
   it.each([

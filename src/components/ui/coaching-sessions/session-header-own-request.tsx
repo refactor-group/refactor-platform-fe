@@ -7,9 +7,9 @@ import { useSessionHeaderControls } from "@/lib/contexts/session-header-controls
 import { useMarkRequestSeen } from "@/lib/hooks/use-mark-request-seen";
 import { useRequestMessage } from "@/lib/hooks/use-request-message";
 import { useWithdrawMoveRequest } from "@/lib/hooks/use-withdraw-move-request";
-import { type HeaderRequest, headerRequestKey, headerRequestText } from "@/lib/move-request";
+import { type HeaderRequest, headerRequestKey, headerRequestMessage, headerRequestText } from "@/lib/move-request";
 import { type Option, None, Some } from "@/types/option";
-import { MoveRequestNote } from "./move-request-note";
+import { RequestNote } from "./request-note";
 import { SessionHeaderRequestMark } from "./session-header-request-mark";
 
 interface SessionHeaderOwnRequestProps {
@@ -28,8 +28,7 @@ export function SessionHeaderOwnRequest({ current, zone, canRequest }: SessionHe
   const waiting = kind === "waiting";
   const asksAgain = canRequest && kind !== "accepted";
   const closeMessage = useRequestMessage({
-    request: waiting ? None : Some(current),
-    zone,
+    message: waiting ? None : Some(headerRequestMessage(current, zone)),
     action: { label: "OK", onClick: () => markSeen(request) },
   });
   // Held by key, so it closes when what it shows changes.
@@ -58,7 +57,7 @@ export function SessionHeaderOwnRequest({ current, zone, canRequest }: SessionHe
         }}
       >
         <p className="tabular-nums [overflow-wrap:anywhere]">{headerRequestText(current, zone)}</p>
-        {request.answer_note.some && <MoveRequestNote note={request.answer_note.val} />}
+        {request.answer_note.some && <RequestNote note={request.answer_note.val} />}
         <div className="flex flex-wrap justify-end gap-2">
           {waiting && (
             <PopoverButton variant="tertiary" disabled={withdrawing} onClick={closeThen(withdraw)}>

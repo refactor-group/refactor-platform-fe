@@ -3,7 +3,6 @@
 import { ResultAsync } from "neverthrow";
 import { siteConfig } from "@/site.config";
 import { EntityApi } from "@/lib/api/entity-api";
-import { post } from "@/lib/api/move-requests";
 import { USERS_BASEURL } from "@/lib/api/users";
 import {
   type CoachingSessionRequest,
@@ -19,7 +18,7 @@ const BASE_URL = siteConfig.env.backendServiceURL;
 const postTo =
   (action: string) =>
   (requestId: Id, body = {}) =>
-    post(`${BASE_URL}/coaching_session_requests/${requestId}/${action}`, body);
+    EntityApi.postFn(`${BASE_URL}/coaching_session_requests/${requestId}/${action}`, body);
 
 export const CoachingSessionRequestApi = {
   /** The user's requests, sent or received, in one organization or in all of them. */
@@ -34,7 +33,7 @@ export const CoachingSessionRequestApi = {
 
   /** Asks for a session, in place of the pending request it names, if any. */
   create: (relationshipId: Id, request: NewCoachingSessionRequest) =>
-    post(`${BASE_URL}/coaching_relationships/${relationshipId}/session_requests`, request),
+    EntityApi.postFn(`${BASE_URL}/coaching_relationships/${relationshipId}/session_requests`, request),
 
   withdraw: postTo("withdraw"),
 

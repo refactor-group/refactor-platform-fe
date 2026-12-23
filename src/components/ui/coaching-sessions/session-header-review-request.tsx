@@ -5,11 +5,11 @@ import { useSessionHeaderControls } from "@/lib/contexts/session-header-controls
 import { useOwnBusyTimes } from "@/lib/hooks/use-own-busy-times";
 import { useRequestMessage } from "@/lib/hooks/use-request-message";
 import { type OpenReview, useReviewMoveRequest } from "@/lib/hooks/use-review-move-request";
-import type { HeaderRequest } from "@/lib/move-request";
+import { type HeaderRequest, headerRequestMessage } from "@/lib/move-request";
 import { sessionStartIn } from "@/lib/session-window";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import type { CoachingSession } from "@/types/coaching-session";
-import type { Option } from "@/types/option";
+import { type Option, None, Some } from "@/types/option";
 import { MoveRequestReviewDialog } from "./move-request-review-dialog";
 import { SessionHeaderRequestMark } from "./session-header-request-mark";
 
@@ -33,7 +33,10 @@ export function SessionHeaderReviewRequest({ request, ...context }: SessionHeade
     closeMessage();
     review(request.val);
   };
-  const closeMessage = useRequestMessage({ request, zone, action: { label: "Review", onClick: onReview } });
+  const closeMessage = useRequestMessage({
+    message: request.some ? Some(headerRequestMessage(request.val, zone)) : None,
+    action: { label: "Review", onClick: onReview },
+  });
   return (
     <>
       {request.some && <SessionHeaderRequestMark ref={mark} kind={request.val.kind} onClick={onReview} />}

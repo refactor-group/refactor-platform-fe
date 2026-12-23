@@ -1,0 +1,88 @@
+"use client";
+
+import { useRef, useState } from "react";
+import type { ResultAsync } from "neverthrow";
+import { cancelReasonOf } from "@/lib/api/coaching-session-errors";
+import { AddBackPurpose } from "@/lib/api/membership-errors";
+import { useNotAMemberToast } from "@/lib/hooks/use-not-a-member-toast";
+import type { RequestAction } from "@/lib/request-sending";
+import { toast } from "@/lib/toast";
+import type { EntityApiError } from "@/types/entity-api-error";
+import { type NameLookup, notAMemberRefusalOf } from "@/types/membership";
+import { type Option, None, Some } from "@/types/option";
+
+/** How one kind of request explains and handles a refusal. */
+export interface SendRequestRules<Failure> {
+  /** Names it in the log. */
+  noun: string;
+  failureOf: (error: EntityApiError) => Failure;
+  messageFor: (action: RequestAction, reason: Failure) => string;
+  /** Trying again can't succeed. */
+  closeOn: ReadonlySet<Failure>;
+  refreshOn: ReadonlySet<Failure>;
+}
+
+export interface SendRequestInput<Failure> {
+  nameOf: NameLookup;
+  /** Another send waits for what this returns. */
+  refresh: () => unknown;
+  onClose?: () => void;
+  onRefused?: (reason: Failure) => void;
+}
+
+interface SendRequest {
+  /** What is being sent. */
+  sending: Option<RequestAction>;
+  send: (action: RequestAction, call: () => ResultAsync<void, EntityApiError>, onSent: () => void) => void;
+}
+
+/** Sends one thing about a request at a time, and explains a refusal. */
+export function useSendRequest<Failure>(
+  { noun, failureOf, messageFor, closeOn, refreshOn }: SendRequestRules<Failure>,
+  { nameOf, refresh, onClose = () => {}, onRefused = () => {} }: SendRequestInput<Failure>
+): SendRequest {
+  const showNotAMember = useNotAMemberToast();
+  const [sending, setSending] = useState<Option<RequestAction>>(None);
+  const inFlight = useRef(false);
+
+  const onFailed = (action: RequestAction, error: EntityApiError) => {
+    const notAMember = notAMemberRefusalOf(error);
+    if (notAMember.some) {
+      showNotAMember(notAMember.val, AddBackPurpose.ScheduleSessions, nameOf);
+      return onClose();
+    }
+    if (cancelReasonOf(error).some) {
+      // The refetch answers 410 too, and the page's own banner explains it.
+      onClose();
+      return refresh();
+    }
+    const reason = failureOf(error);
+    // The error itself holds the note, so only its reason is logged.
+    console.error(`Failed to ${action} a ${noun}:`, reason);
+    toast.error(messageFor(action, reason));
+    onRefused(reason);
+    if (closeOn.has(reason)) onClose();
+    if (refreshOn.has(reason)) return refresh();
+  };
+
+  const send: SendRequest["send"] = async (action, call, onSent) => {
+    if (inFlight.current) return;
+    inFlight.current = true;
+    setSending(Some(action));
+    try {
+      const result = await call();
+      if (result.isErr()) {
+        await onFailed(action, result.error);
+        return;
+      }
+      onClose();
+      onSent();
+      await refresh();
+    } finally {
+      inFlight.current = false;
+      setSending(None);
+    }
+  };
+
+  return { sending, send };
+}

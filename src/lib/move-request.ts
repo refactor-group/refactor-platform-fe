@@ -1,5 +1,6 @@
 import type { DateTime } from "ts-luxon";
 import { otherParticipantOf, participantOf } from "@/lib/participants";
+import { RequestAction } from "@/lib/request-sending";
 import { noticeText } from "@/lib/reschedule-notice";
 import type { Availability } from "@/lib/schedule-draft";
 import { type BusySession, dayEnd, overlapping } from "@/lib/scheduling";
@@ -31,8 +32,6 @@ interface SessionStateInput {
 }
 
 export const MOVE_REQUEST_TITLE = "Request a new time";
-export const MOVE_REQUEST_NOTE_LIMIT = 500;
-export const DECLINE_NOTE_LIMIT = 200;
 const SESSION_STARTED = "This session has already started.";
 export const NO_LONGER_OPEN = "This request is no longer open.";
 
@@ -68,14 +67,6 @@ export function moveRequestTooLateText({
 
 // ─── Sending ─────────────────────────────────────────────────────────
 
-/** What can be sent about a request. */
-export enum MoveRequestAction {
-  Create = "create",
-  Withdraw = "withdraw",
-  Accept = "accept",
-  Decline = "decline",
-}
-
 const REFUSED: Partial<Record<MoveRequestFailure, string>> = {
   [MoveRequestFailure.InsideNoticePeriod]: "It's too late to request a new time for this session.",
   [MoveRequestFailure.NotPending]: NO_LONGER_OPEN,
@@ -85,21 +76,15 @@ const REFUSED: Partial<Record<MoveRequestFailure, string>> = {
   [MoveRequestFailure.RequestedTimePassed]: "That time has already passed.",
 };
 
-export const FAILED_MESSAGES: Record<MoveRequestAction, string> = {
-  [MoveRequestAction.Create]: "Couldn't send your request · Try again",
-  [MoveRequestAction.Withdraw]: "Couldn't withdraw your request · Try again",
-  [MoveRequestAction.Accept]: "Couldn't move the session · Try again",
-  [MoveRequestAction.Decline]: "Couldn't decline the request · Try again",
+export const FAILED_MESSAGES: Record<RequestAction, string> = {
+  [RequestAction.Create]: "Couldn't send your request · Try again",
+  [RequestAction.Withdraw]: "Couldn't withdraw your request · Try again",
+  [RequestAction.Accept]: "Couldn't move the session · Try again",
+  [RequestAction.Decline]: "Couldn't decline the request · Try again",
 };
 
-export function failedMessage(action: MoveRequestAction, reason: MoveRequestFailure): string {
+export function failedMessage(action: RequestAction, reason: MoveRequestFailure): string {
   return REFUSED[reason] ?? FAILED_MESSAGES[action];
-}
-
-/** What was typed in a note field; None when it's blank. */
-export function typedNote(value: string): Option<string> {
-  const text = value.trim();
-  return text ? Some(text) : None;
 }
 
 // ─── The request dialog ──────────────────────────────────────────────
@@ -236,6 +221,17 @@ export function headerRequestText({ kind, other, start }: HeaderRequest, zone: s
   }
 }
 
+/** An answer's note goes on a line of its own; its own line breaks would make the toast too tall. */
+function withAnswerNote(text: string, note: Option<string>): string {
+  return note.some ? `${text}\n"${note.val.replace(/\s+/g, " ")}"` : text;
+}
+
+/** What the header's toast says about a request. */
+export const headerRequestMessage = (current: HeaderRequest, zone: string) => ({
+  key: headerRequestKey(current),
+  text: withAnswerNote(headerRequestText(current, zone), current.request.answer_note),
+});
+
 // ─── The Review dialog ───────────────────────────────────────────────
 
 /** Why Review closed itself; None for a cancelled session, which the page's own banner explains. */
@@ -247,15 +243,17 @@ export function interruptionMessage(requesterFirstName: string, input: SessionSt
 
 const WEEKDAY_ONLY_DAYS = 6;
 
-/** "Move to Thu 3:00 PM", or "Move to Aug 20 3:00 PM" once the weekday alone could mean another week. */
-export function moveToLabel(requested: DateTime, now: DateTime): string {
-  const soon = calendarDaysUntil(requested, now) <= WEEKDAY_ONLY_DAYS;
-  return `Move to ${soon ? weekdayTime(requested) : `${shortDate(requested)} ${timeOfDay(requested)}`}`;
+/** "Thu 3:00 PM", or "Aug 20 3:00 PM" once the weekday alone could mean another week. */
+function shortStart(start: DateTime, now: DateTime): string {
+  const soon = calendarDaysUntil(start, now) <= WEEKDAY_ONLY_DAYS;
+  return soon ? weekdayTime(start) : `${shortDate(start)} ${timeOfDay(start)}`;
 }
 
+export const moveToLabel = (requested: DateTime, now: DateTime): string => `Move to ${shortStart(requested, now)}`;
+
 export interface RequestedTimeInput {
-  /** The session being moved, which never counts as busy. */
-  sessionId: Id;
+  /** A session that never counts as busy, such as the one being moved. */
+  exceptSessionId: Option<Id>;
   requested: DateTime;
   minutes: number;
   now: DateTime;
@@ -264,15 +262,15 @@ export interface RequestedTimeInput {
   availability: Availability;
 }
 
-interface RequestedTimeCheck {
-  /** "info" is free or not known, and never stops the move. */
+export interface RequestedTimeCheck {
+  /** "info" is free or not known, and never stops an accept. */
   kind: "passed" | "busy" | "info";
   line: string;
 }
 
 /** Its line is written in `requested`'s zone. */
 export function checkRequestedTime(input: RequestedTimeInput): RequestedTimeCheck {
-  const { sessionId, requested, minutes, now, busy, availability } = input;
+  const { exceptSessionId, requested, minutes, now, busy, availability } = input;
   if (requested <= now) return { kind: "passed", line: "This time has passed." };
   switch (availability.kind) {
     case "loading":
@@ -280,7 +278,7 @@ export function checkRequestedTime(input: RequestedTimeInput): RequestedTimeChec
     case "error":
       return { kind: "info", line: "Couldn't check your calendar." };
     case "loaded": {
-      const others = busy.filter((session) => session.id !== sessionId);
+      const others = busy.filter(({ id }) => exceptSessionId.none || id !== exceptSessionId.val);
       const { zone } = requested;
       const [clash] = overlapping({ start: requested, minutes }, others);
       return clash

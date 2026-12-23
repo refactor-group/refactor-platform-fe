@@ -1,5 +1,6 @@
 import type { DateTime } from "ts-luxon";
-import { FAILED_MESSAGES, MoveRequestAction, NO_LONGER_OPEN, otherInRequest, requestTimeText } from "@/lib/move-request";
+import { FAILED_MESSAGES, NO_LONGER_OPEN, otherInRequest, requestTimeText } from "@/lib/move-request";
+import { RequestAction } from "@/lib/request-sending";
 import { noticeText } from "@/lib/reschedule-notice";
 import { sessionStartIn, startedBy } from "@/lib/session-window";
 import {
@@ -58,10 +59,10 @@ const REFUSED: Partial<Record<CoachingSessionRequestFailure, string>> = {
 };
 
 export function coachingSessionRequestFailedMessage(
-  action: MoveRequestAction,
+  action: RequestAction,
   reason: CoachingSessionRequestFailure
 ): string {
-  const failed = action === MoveRequestAction.Accept ? "Couldn't schedule the session · Try again" : FAILED_MESSAGES[action];
+  const failed = action === RequestAction.Accept ? "Couldn't schedule the session · Try again" : FAILED_MESSAGES[action];
   return REFUSED[reason] ?? failed;
 }
 
