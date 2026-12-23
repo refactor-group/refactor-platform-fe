@@ -208,7 +208,7 @@ export const SchedulingPreferencesSection: FC = () => {
   }
 
   return (
-    <FieldSet>
+    <FieldSet className="gap-12">
       <FieldGroup>
         <FieldLegend>Default Session Duration</FieldLegend>
         <FieldDescription>
