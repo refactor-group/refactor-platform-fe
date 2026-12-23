@@ -5,6 +5,7 @@ import type { DateTime } from "ts-luxon";
 import type { SessionRequestDialog } from "@/components/ui/coaching-sessions/session-request-dialog";
 import { CoachingSessionRequestApi } from "@/lib/api/coaching-session-requests";
 import { openRequests, type RequestableCoach, requestableCoaches } from "@/lib/coaching-session-request";
+import { useForgetCoachingSessionRequest } from "@/lib/hooks/use-forget-coaching-session-request";
 import { useNow } from "@/lib/hooks/use-now";
 import { draftOf, type RequestDraft } from "@/lib/hooks/use-request-dialog";
 import { useSendCoachingSessionRequest } from "@/lib/hooks/use-send-coaching-session-request";
@@ -44,7 +45,7 @@ interface RequestSession {
   dialog: Option<ComponentProps<typeof SessionRequestDialog>>;
   /** None when that coach can't be asked any more. */
   changeFor: (request: CoachingSessionRequest) => Option<ChangeRequest>;
-  /** Until the refetch lands, the list may still hold a request that was just replaced. */
+  /** Until the refetch lands, the list may still hold a request that is no longer open. */
   sending: boolean;
 }
 
@@ -90,8 +91,7 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
   const zone = useUserTimezone();
   const coaches = requestableCoaches(relationships, userId);
   const [open, setOpen] = useState<Option<OpenDialog>>(None);
-  // The list still holds the request the last one replaced until its refetch lands.
-  const [replaced, setReplaced] = useState<Option<Id>>(None);
+  const forget = useForgetCoachingSessionRequest();
   const [interrupted, setInterrupted] = useState<Option<string>>(None);
   const close = () => setOpen(None);
 
@@ -106,10 +106,7 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
 
   const ownRequestTo = (relationshipId: Id): Option<CoachingSessionRequest> => {
     const own = openRequests(requests, now).filter(
-      (r) =>
-        r.requester_id === userId &&
-        r.coaching_relationship_id === relationshipId &&
-        !(replaced.some && r.id === replaced.val)
+      (r) => r.requester_id === userId && r.coaching_relationship_id === relationshipId
     );
     const current = own.find((r) => open.some && open.val.replacing.some && r.id === open.val.replacing.val) ?? own[0];
     return current ? Some(current) : None;
@@ -170,7 +167,7 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
                 RequestAction.Create,
                 () => CoachingSessionRequestApi.create(chosen.relationshipId, requestBody(draft, idOf(replaces))),
                 () => {
-                  setReplaced(idOf(replaces));
+                  if (replaces.some) forget(replaces.val.id);
                   toast.success("Request sent");
                 }
               ),

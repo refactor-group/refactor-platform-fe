@@ -15,7 +15,7 @@ import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { type CoachingSessionRequest, CoachingSessionRequestStatus } from "@/types/coaching-session-request";
 import { None, type Option, Some } from "@/types/option";
 import { createMockCoachingSessionRequest, createMockEnrichedSession } from "../../../test-utils";
-import { clickSend, FreshCache, NAMES, noteField, pickTime, refuse } from "../../../test-utils/move-requests";
+import { clickSend, FreshCache, NAMES, noteField, pickDay, pickTime, refuse, typeNote } from "../../../test-utils/move-requests";
 import {
   ANN_BELL,
   BASE,
@@ -398,6 +398,75 @@ describe("Withdraw", () => {
     await waitFor(() => expect(said()).toEqual(["Couldn't withdraw your request · Try again"]));
     await waitFor(() => expect(button("Withdraw")).toBeEnabled());
     expect(button("Change…")).toBeEnabled();
+  });
+});
+
+describe("asking again after Withdraw", () => {
+  const listReads = (answer: () => Response | Promise<Response>) =>
+    server.use(http.get(`${BASE}/users/user-2/coaching_session_requests`, answer));
+
+  it.each<[string, boolean]>([
+    ["before the refetch lands", true],
+    ["after the refetch has landed", false],
+  ])("starts a request of its own %s, and keeps what's typed", async (_, early) => {
+    const { landing, land } = held();
+    mockBackend();
+    const { user } = await visit();
+    listReads(() => landing.then(() => HttpResponse.json({ data: [] })));
+    if (!early) land();
+    await user.click(card()!);
+    await user.click(button("Withdraw")!);
+    await waitFor(() => expect(card()).not.toBeInTheDocument());
+    if (!early) await settle();
+    await user.click(button("Request session")!);
+    expect(screen.queryByText(/^This replaces/)).not.toBeInTheDocument();
+    pickDay("Friday, January 9");
+    pickTime("10:00");
+    typeNote("Dentist");
+    if (early) clickSend();
+    land();
+    await settle();
+    if (!early) {
+      expect(noteField()).toHaveValue("Dentist");
+      clickSend();
+    }
+    await waitFor(() => expect(requestDialog()).not.toBeInTheDocument());
+    expect(posts).toEqual([
+      { path: "/coaching_session_requests/sr-1/withdraw", body: {} },
+      {
+        path: "/coaching_relationships/rel-1/session_requests",
+        body: { requested_start: "2026-01-09T16:00:00", note: "Dentist" },
+      },
+    ]);
+    expect(said()).not.toContain("This request is no longer open.");
+  });
+
+  it("keeps the open dialog when the refetch lands under it", async () => {
+    const { landing, land } = held();
+    mockBackend();
+    const { user } = await visit();
+    listReads(() => landing.then(() => HttpResponse.json({ data: [] })));
+    await user.click(card()!);
+    await user.click(button("Withdraw")!);
+    await waitFor(() => expect(said()).toEqual(["Request withdrawn"]));
+    await user.click(button("Request session")!);
+    typeNote("Dentist");
+    land();
+    await settle();
+    expect(requestDialog()).toBeInTheDocument();
+    expect(noteField()).toHaveValue("Dentist");
+    expect(said()).toEqual(["Request withdrawn"]);
+  });
+
+  it("stays gone when the refetch fails", async () => {
+    mockBackend();
+    const { user } = await visit();
+    listReads(refuse(500, "boom"));
+    await user.click(card()!);
+    await user.click(button("Withdraw")!);
+    await waitFor(() => expect(said()).toEqual(["Request withdrawn"]));
+    await settle();
+    expect(card()).not.toBeInTheDocument();
   });
 });
 

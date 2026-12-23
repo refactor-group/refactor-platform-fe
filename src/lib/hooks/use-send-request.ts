@@ -94,8 +94,13 @@ export interface Withdrawal {
 
 export const withdrawalBy = (
   { sending, send }: SendRequest,
-  call: () => ResultAsync<void, EntityApiError>
+  call: () => ResultAsync<void, EntityApiError>,
+  onWithdrawn = () => {}
 ): Withdrawal => ({
   withdrawing: sending.some,
-  withdraw: () => send(RequestAction.Withdraw, call, () => toast.success("Request withdrawn")),
+  withdraw: () =>
+    send(RequestAction.Withdraw, call, () => {
+      onWithdrawn();
+      toast.success("Request withdrawn");
+    }),
 });

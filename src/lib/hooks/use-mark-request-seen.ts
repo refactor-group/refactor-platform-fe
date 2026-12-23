@@ -2,9 +2,10 @@
 
 import type { ResultAsync } from "neverthrow";
 import { useSWRConfig } from "swr";
-import { CoachingSessionRequestApi, isRequestListKey } from "@/lib/api/coaching-session-requests";
+import { CoachingSessionRequestApi } from "@/lib/api/coaching-session-requests";
 import { coachingSessionKey } from "@/lib/api/coaching-sessions";
 import { MoveRequestApi } from "@/lib/api/move-requests";
+import { useForgetCoachingSessionRequest } from "@/lib/hooks/use-forget-coaching-session-request";
 import type { CoachingSession } from "@/types/coaching-session";
 import { type CoachingSessionRequest, coachingSessionRequestFailureOf } from "@/types/coaching-session-request";
 import type { EntityApiError } from "@/types/entity-api-error";
@@ -33,9 +34,7 @@ export function useMarkRequestSeen(): (request: MoveRequest) => void {
 
 /** Marks an answer seen, and drops it from every cached list, since no live event follows. */
 export function useMarkCoachingSessionRequestSeen(): (request: CoachingSessionRequest) => void {
-  const { mutate } = useSWRConfig();
+  const forget = useForgetCoachingSessionRequest();
   return ({ id }) =>
-    whenSeen(CoachingSessionRequestApi.markSeen(id), coachingSessionRequestFailureOf, () =>
-      mutate<CoachingSessionRequest[]>(isRequestListKey, (list) => list?.filter((r) => r.id !== id), { revalidate: false })
-    );
+    whenSeen(CoachingSessionRequestApi.markSeen(id), coachingSessionRequestFailureOf, () => forget(id));
 }
