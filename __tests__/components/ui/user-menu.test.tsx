@@ -147,12 +147,12 @@ describe('UserMenu', () => {
     );
   });
 
-  it('shows Settings only to coaches', async () => {
+  it('opens Settings on Notifications for someone who only gets coached', async () => {
     const { menu } = await openMenu();
-    expect(within(menu).queryByRole('menuitem', { name: 'Settings' })).not.toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Settings' })).toHaveAttribute('href', '/settings/notifications');
   });
 
-  it('shows Settings to a coach', async () => {
+  it('opens Settings on its first page for a coach', async () => {
     h.isACoach = true;
     const { menu } = await openMenu();
 

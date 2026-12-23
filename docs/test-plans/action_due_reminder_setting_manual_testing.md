@@ -44,3 +44,4 @@ Credentials live in `.env.local`; never paste them here.
 | 2.10 | Stop the backend and reload Settings → Notifications | "Couldn't load your notification settings. Refresh to try again." and no switches |
 | 2.11 | Keyboard only: Tab to each switch and press Space | Focus ring on the switch; Space flips it and saves as in 2.2. A screen reader names each switch by its label |
 | 2.12 | Dark theme, and a phone width (390 px) | Both descriptions wrap under their labels without pushing the switches off the row or out of line with each other |
+| 2.13 | Sign in as someone who is only ever coached. Open the account menu and choose Settings. Then do the same as a coach | The coachee lands on Notifications, and it is the only page listed, in the sidebar and in the phone tabs. The coach lands on Scheduling, with Notifications and Meetings listed too |

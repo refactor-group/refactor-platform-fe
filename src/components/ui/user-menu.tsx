@@ -115,7 +115,11 @@ export function UserMenu() {
         )}
         <MenuSeparator />
         <LinkRow href={`/members/${userSession.id}/profile`} icon={User} label="Profile" />
-        {canScheduleSessions && <LinkRow href="/settings" icon={Settings} label="Settings" />}
+        <LinkRow
+          href={canScheduleSessions ? "/settings" : "/settings/notifications"}
+          icon={Settings}
+          label="Settings"
+        />
         <AppearanceRow />
         <TimezoneRow userId={userSession.id} onLeave={leave} />
         <MenuSeparator />
