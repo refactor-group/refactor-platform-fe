@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
 
-import { Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 import { RelationshipRole } from "@/types/relationship-role";
 import { TranscriptEmptyState } from "@/components/ui/coaching-sessions/transcript-empty-state";
 
@@ -22,6 +22,12 @@ describe("TranscriptEmptyState — no-meeting-url", () => {
 });
 
 describe("TranscriptEmptyState — no-recording", () => {
+  it("gives no advice until it knows who is looking", () => {
+    render(<TranscriptEmptyState variant={{ kind: "no-recording", viewerRole: None }} />);
+    expect(screen.getByText("No transcript yet")).toBeInTheDocument();
+    expect(screen.queryByText(/join meeting button|your coach/i)).not.toBeInTheDocument();
+  });
+
   it("tells a coachee their coach records it", () => {
     render(<TranscriptEmptyState variant={{ kind: "no-recording", viewerRole: Some(RelationshipRole.Coachee) }} />);
     expect(screen.getByText("It will show here after your coach records the session.")).toBeInTheDocument();

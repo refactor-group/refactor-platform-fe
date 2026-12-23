@@ -315,11 +315,11 @@ describe("JoinMeetingButton disabled", () => {
     expect(screen.queryByText(/Settings → Integrations/)).not.toBeInTheDocument();
   });
 
-  it("gives no advice until it knows who is looking", async () => {
+  it("gives no advice until it knows who is looking", () => {
     renderJoin({ session: Some({ ...SESSION, meeting_url: undefined }), viewerRole: None });
     expect(joinButton()).toBeDisabled();
-    await userEvent.setup({ pointerEventsCheck: 0 }).hover(joinButton());
-    expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
+    // A disabled button's tooltip hangs off a focusable wrapper.
+    expect(joinButton().closest("[tabindex]")).toBeNull();
   });
 
   it("treats a non-https link as no link and never opens it", async () => {

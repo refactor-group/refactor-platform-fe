@@ -485,7 +485,11 @@ describe('CoachingSessionsPage - header controls', () => {
     expect(screen.getByTestId('join-meeting-button')).toHaveAttribute('data-viewer-role', RelationshipRole.Coach)
   })
 
-  it("gives the open transcript panel the viewer's role once the relationship loads", () => {
+  it.each([
+    [undefined, 'No meeting link set', "Your coach hasn't added a meeting link yet."],
+    ['https://meet.google.com/abc', 'No transcript yet', 'It will show here after your coach records the session.'],
+  ])('advises a coachee in the transcript panel once the relationship loads (link: %s)', (meeting_url, title, advice) => {
+    const session = { ...mockSession, meeting_url }
     ;(useSearchParams as any).mockReturnValue(new URLSearchParams('transcript=1'))
     vi.mocked(useCurrentRelationshipRole).mockReturnValue({
       relationship_role: Some(RelationshipRole.Coachee),
@@ -495,23 +499,21 @@ describe('CoachingSessionsPage - header controls', () => {
     })
     vi.mocked(useCurrentCoachingSession).mockReturnValue({
       currentCoachingSessionId: 'session-123',
-      currentCoachingSession: { ...mockSession, meeting_url: undefined },
-      loadedCoachingSession: Some({ ...mockSession, meeting_url: undefined }),
+      currentCoachingSession: session,
+      loadedCoachingSession: Some(session),
       isError: false,
       isLoading: false,
       refresh: vi.fn(),
     })
-    const advice = /coach hasn't added a meeting link|Settings → Integrations/
 
     serveRelationship('rel-other')
     const { unmount } = renderPage()
-    expect(screen.getByText('No meeting link set')).toBeInTheDocument()
-    expect(screen.queryByText(advice)).not.toBeInTheDocument()
+    expect(screen.getByText(title).parentElement).toHaveTextContent(new RegExp(`^${title}$`))
     unmount()
 
     serveRelationship('rel-123')
     renderPage()
-    expect(screen.getByText(advice)).toHaveTextContent("Your coach hasn't added a meeting link yet.")
+    expect(screen.getByText(advice)).toBeInTheDocument()
   })
 
   it.each([
