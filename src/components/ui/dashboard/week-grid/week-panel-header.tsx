@@ -79,6 +79,7 @@ export function WeekPanelHeader({
   readOnly,
   zoneChip,
 }: WeekPanelHeaderProps) {
+  const gap = onRequest.some && onSchedule.some ? SIX_BUTTONS_GAP : "gap-2";
   const chip = filter.some && filter.val.selected.some ? filter.val.selected : None;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
@@ -103,11 +104,11 @@ export function WeekPanelHeader({
         </div>
       </div>
       {/* Below lg one row of icons: filter, arrows, then round Request and Schedule at the far right. */}
-      <div className="flex w-full items-center gap-2 lg:w-auto lg:flex-wrap lg:gap-4">
+      <div className={cn("flex w-full flex-wrap items-center lg:w-auto lg:gap-4", gap)}>
         {filter.some && <WeekFilter {...filter.val} />}
-        <WeekNavigationControls navigation={navigation} />
+        <WeekNavigationControls navigation={navigation} gap={gap} />
         {(onRequest.some || onSchedule.some) && (
-          <div className="ml-auto flex items-center gap-2 lg:ml-0">
+          <div className={cn("ml-auto flex items-center lg:ml-0", gap)}>
             {onRequest.some && (
               <HeaderAction
                 buttonRef={requestButton}
@@ -155,9 +156,12 @@ function HeaderAction({ buttonRef, label, main, disabled, onClick }: HeaderActio
 
 const ARROW_CLASS = "[&_svg]:size-[15px]";
 
-function WeekNavigationControls({ navigation }: { navigation: WeekNavigation }) {
+// Filter, arrows, home, Request and Schedule fit with the usual gap from 378px up.
+const SIX_BUTTONS_GAP = "gap-1 min-[378px]:gap-2";
+
+function WeekNavigationControls({ navigation, gap }: { navigation: WeekNavigation; gap: string }) {
   return (
-    <div className="flex items-center gap-2">
+    <div className={cn("flex items-center", gap)}>
       <Button
         variant="secondary"
         size="icon-sm"

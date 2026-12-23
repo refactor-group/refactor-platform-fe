@@ -320,6 +320,24 @@ describe("the buttons", () => {
     expect(screen.getAllByRole("button", { name: /^Schedule on/ })).toHaveLength(6);
   });
 
+  it.each([
+    ["tightens only while six buttons need it", true, true],
+    ["keeps its spacing with one action", false, false],
+  ])("lets the row of buttons wrap, and %s", async (_, schedules, tight) => {
+    h.storeSaysScheduler = schedules;
+    mockBackend();
+    render(tree());
+    const actions = (await screen.findByRole("button", { name: "Request session" })).parentElement!;
+    const arrows = screen.getByRole("button", { name: "Next week" }).parentElement!;
+    const row = actions.parentElement!;
+    expect(row).toHaveClass("flex-wrap");
+    for (const group of [row, arrows, actions]) {
+      expect(group).toHaveClass(...(tight ? ["gap-1", "min-[378px]:gap-2"] : ["gap-2"]));
+      if (!tight) expect(group).not.toHaveClass("gap-1");
+    }
+    expect(row).toHaveClass("lg:gap-4");
+  });
+
   it("is disabled on a read-only week, with nothing on empty days", async () => {
     h.readOnly = true;
     mockBackend();
