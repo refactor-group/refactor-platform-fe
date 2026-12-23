@@ -5,6 +5,7 @@ import {
   otherInRequest,
   requestChangedText,
   requestTimeText,
+  sameStart,
   TIME_PASSED,
   withAnswerNote,
 } from "@/lib/move-request";
@@ -168,27 +169,28 @@ export function shownCoachingSessionRequest(input: ShownRequestInput): Option<Sh
   return kind.some && other.some ? Some({ kind: kind.val, request, other: other.val }) : None;
 }
 
-/** `insteadStart` is the naive UTC start of the session `scheduledInstead`, when known; other kinds ignore it. */
+/** `sessionStart` is the naive UTC start of the session that came of it, when known; unanswered and declined ones ignore it. */
 export function coachingSessionRequestText(
   { kind, request, other }: ShownCoachingSessionRequest,
   zone: string,
-  insteadStart: Option<string>
+  sessionStart: Option<string>
 ): string {
   const name = other.first_name;
   const when = requestTimeText(request.requested_start, zone);
+  const instead = (start: string) => `${name} scheduled a session for ${requestTimeText(start, zone)} instead.`;
   switch (kind) {
     case "toReview":
       return `${name} asked for a session on ${when}.`;
     case "waiting":
       return `You asked for a session on ${when}. Waiting for ${name}.`;
     case "accepted":
-      return `${name} scheduled your session for ${when}, as you asked.`;
+      return sessionStart.some && !sameStart(sessionStart.val, request.requested_start)
+        ? instead(sessionStart.val)
+        : `${name} scheduled your session for ${when}, as you asked.`;
     case "declined":
       return `${name} declined your request for a session on ${when}.`;
     case "scheduledInstead":
-      return insteadStart.some
-        ? `${name} scheduled a session for ${requestTimeText(insteadStart.val, zone)} instead.`
-        : `${name} scheduled a session at another time instead.`;
+      return sessionStart.some ? instead(sessionStart.val) : `${name} scheduled a session at another time instead.`;
     default: {
       const _exhaustive: never = kind;
       throw new Error(`Unhandled request: ${_exhaustive}`);
@@ -223,9 +225,9 @@ export function toReviewMessage(
 }
 
 /** What the dashboard's toast says about an answer. */
-export const answerMessage = (shown: ShownCoachingSessionRequest, zone: string, insteadStart: Option<string>) => ({
+export const answerMessage = (shown: ShownCoachingSessionRequest, zone: string, sessionStart: Option<string>) => ({
   key: `session-request:${shown.kind}:${shown.request.id}`,
-  text: withAnswerNote(coachingSessionRequestText(shown, zone, insteadStart), shown.request.answer_note),
+  text: withAnswerNote(coachingSessionRequestText(shown, zone, sessionStart), shown.request.answer_note),
 });
 
 // ─── The Review dialog ───────────────────────────────────────────────

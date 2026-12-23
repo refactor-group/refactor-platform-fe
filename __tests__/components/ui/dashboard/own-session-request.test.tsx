@@ -540,12 +540,18 @@ describe("the answer", () => {
   const ACCEPTED = "Jim scheduled your session for Thu, Jan 8 at 3:00 PM, as you asked.";
   const DECLINED = "Jim declined your request for a session on Thu, Jan 8 at 3:00 PM.";
   const INSTEAD = "Jim scheduled a session at another time instead.";
-  const lapsed = () => request({ status: Lapsed, coaching_session_id: Some("s-9") });
+  const ANOTHER_TIME = "Jim scheduled a session for Fri, Jan 9 at 10:00 AM instead.";
+  const answeredAs = (status: CoachingSessionRequestStatus) => request({ status, coaching_session_id: Some("s-9") });
+  const sessionAt = (date: string) => () =>
+    HttpResponse.json({ data: { id: "s-9", coaching_relationship_id: "rel-1", date, duration_minutes: 60 } });
+  const AS_ASKED = sessionAt("2026-01-08T21:00:00");
+  const ON_FRIDAY = sessionAt("2026-01-09T16:00:00");
+  const canceled = refuse(410, "cancelled");
   const readSession = (answer: () => Response | Promise<Response>) =>
     server.use(http.get(`${BASE}/coaching_sessions/s-9`, answer));
 
   it.each<[string, Partial<CoachingSessionRequest>, string]>([
-    ["accepted", { status: Accepted, coaching_session_id: Some("s-9") }, ACCEPTED],
+    ["accepted with no session known", { status: Accepted }, ACCEPTED],
     ["declined", { status: Declined }, DECLINED],
     ["declined with a note", { status: Declined, answer_note: Some("Away\nthat week") }, `${DECLINED}\n"Away that week"`],
     ["lapsed with no session known", { status: Lapsed }, INSTEAD],
@@ -562,28 +568,54 @@ describe("the answer", () => {
     expect(read).not.toHaveBeenCalled();
   });
 
-  it("waits for the other session's time, then names it", async () => {
+  it.each<[string, CoachingSessionRequestStatus, () => Response, string[]]>([
+    ["accepted, still at that time", Accepted, AS_ASKED, [ACCEPTED]],
+    ["accepted, moved since", Accepted, ON_FRIDAY, [ANOTHER_TIME]],
+    ["accepted, canceled since", Accepted, canceled, []],
+    ["accepted, unreadable", Accepted, refuse(500, "boom"), [ACCEPTED]],
+    ["scheduled instead", Lapsed, ON_FRIDAY, [ANOTHER_TIME]],
+    ["scheduled instead, canceled since", Lapsed, canceled, []],
+    ["scheduled instead, unreadable", Lapsed, refuse(404, "not_found"), [INSTEAD]],
+  ])("waits for the session's own read when it was %s", async (_, status, read, text) => {
     const { landing, land } = held();
-    requests = [lapsed()];
+    requests = [answeredAs(status)];
     mockBackend();
-    readSession(async () => {
-      await landing;
-      return HttpResponse.json({
-        data: { id: "s-9", coaching_relationship_id: "rel-1", date: "2026-01-09T16:00:00", duration_minutes: 60 },
-      });
-    });
+    const answer = vi.fn(() => landing.then(read));
+    readSession(answer);
     await visit();
+    expect(answer).toHaveBeenCalled();
     expect(said()).toEqual([]);
     land();
-    await waitFor(() => expect(said()).toEqual(["Jim scheduled a session for Fri, Jan 9 at 10:00 AM instead."]));
+    await settle();
+    expect(said()).toEqual(text);
   });
 
-  it("leaves the time out when that session can't be read", async () => {
-    requests = [lapsed()];
+  it.each([Accepted, Lapsed])("follows the session while it's showing, and goes when that's canceled (%s)", async (status) => {
+    requests = [answeredAs(status)];
     mockBackend();
-    readSession(refuse(404, "not_found"));
+    readSession(ON_FRIDAY);
     await visit();
-    await waitFor(() => expect(said()).toEqual([INSTEAD]));
+    expect(said()).toEqual([ANOTHER_TIME]);
+    readSession(sessionAt("2026-01-10T16:00:00"));
+    await liveUpdate();
+    expect(said()).toEqual(["Jim scheduled a session for Sat, Jan 10 at 10:00 AM instead."]);
+    readSession(canceled);
+    await liveUpdate();
+    expect(said()).toEqual([]);
+  });
+
+  it("reads the session again on coming back to the dashboard", async () => {
+    requests = [answeredAs(Accepted)];
+    mockBackend();
+    readSession(AS_ASKED);
+    const { rerender } = await visit();
+    expect(said()).toEqual([ACCEPTED]);
+    readSession(ON_FRIDAY);
+    rerender(tree(false));
+    sessionStorage.clear();
+    rerender(tree());
+    await settle();
+    expect(said()).toEqual([ANOTHER_TIME]);
   });
 
   it("is marked seen by OK, and stays gone", async () => {

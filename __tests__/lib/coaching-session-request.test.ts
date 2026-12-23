@@ -132,11 +132,13 @@ describe("coachingSessionRequestText", () => {
     ["toReview", caleb, None, "Caleb asked for a session on Thu, Jan 8 at 3:00\u00a0PM."],
     ["waiting", jim, None, "You asked for a session on Thu, Jan 8 at 3:00\u00a0PM. Waiting for Jim."],
     ["accepted", jim, None, "Jim scheduled your session for Thu, Jan 8 at 3:00\u00a0PM, as you asked."],
+    ["accepted", jim, Some("2026-01-08T21:00:00.000"), "Jim scheduled your session for Thu, Jan 8 at 3:00\u00a0PM, as you asked."],
+    ["accepted", jim, Some("2026-01-09T16:00:00"), "Jim scheduled a session for Fri, Jan 9 at 10:00\u00a0AM instead."],
     ["declined", jim, None, "Jim declined your request for a session on Thu, Jan 8 at 3:00\u00a0PM."],
     ["scheduledInstead", jim, Some("2026-01-09T16:00:00"), "Jim scheduled a session for Fri, Jan 9 at 10:00\u00a0AM instead."],
     ["scheduledInstead", jim, None, "Jim scheduled a session at another time instead."],
-  ] as const)("%s", (kind, other, insteadStart, text) => {
-    expect(coachingSessionRequestText({ kind, request: request(), other }, ZONE, insteadStart)).toBe(text);
+  ] as const)("%s", (kind, other, sessionStart, text) => {
+    expect(coachingSessionRequestText({ kind, request: request(), other }, ZONE, sessionStart)).toBe(text);
   });
 });
 

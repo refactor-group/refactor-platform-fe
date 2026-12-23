@@ -175,7 +175,7 @@ export function otherInRequest(
   return requesterId === userId ? Some(otherParticipantOf(relationship, userId)) : participantOf(relationship, requesterId);
 }
 
-const sameStart = (a: string, b: string) => +sessionStartIn(a, "utc") === +sessionStartIn(b, "utc");
+export const sameStart = (a: string, b: string) => +sessionStartIn(a, "utc") === +sessionStartIn(b, "utc");
 
 /** The request the header shows the viewer, until the session starts. */
 export function headerRequest({ userId, ...input }: HeaderRequestInput): Option<HeaderRequest> {
