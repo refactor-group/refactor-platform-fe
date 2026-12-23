@@ -111,13 +111,6 @@ export function nowLineOn<T>(group: DayGroup<T>, now: DateTime): Option<DateTime
   return group.isToday ? Some(now.setZone(group.day.zone)) : None;
 }
 
-export function scheduleOn<T>(
-  group: DayGroup<T>,
-  onSchedule: Option<(day: DateTime) => void>
-): Option<() => void> {
-  return onSchedule.some && !group.isPast ? Some(() => onSchedule.val(group.day)) : None;
-}
-
 /** Weeks from the current week to the one holding `day`; negative in the past. */
 export function weekOffsetOf(day: DateTime, now: DateTime, timezone: string): number {
   const current = now.setZone(timezone).startOf("week");

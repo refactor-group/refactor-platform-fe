@@ -84,6 +84,9 @@ vi.mock("@/lib/api/coaching-relationships", () => ({
     isLoading: false,
   }),
 }));
+vi.mock("@/lib/providers/auth-store-provider", () => ({
+  useAuthStore: (select: (s: unknown) => unknown) => select({ userId: "user-1" }),
+}));
 vi.mock("@/lib/hooks/use-current-organization", () => ({
   useCurrentOrganization: () => ({ currentOrganizationId: "org-1" }),
 }));

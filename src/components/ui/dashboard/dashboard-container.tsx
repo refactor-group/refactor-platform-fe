@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useState } from "react";
+import { SessionRequestDialog } from "@/components/ui/coaching-sessions/session-request-dialog";
 import { GoalsOverviewCard } from "@/components/ui/dashboard/goals-overview-card";
 import { NextSessionCard } from "@/components/ui/dashboard/next-session-card";
 import { TodaysBriefingPanel } from "@/components/ui/dashboard/todays-briefing-panel";
@@ -11,6 +12,7 @@ import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
 import { useAutoSelectSingleRelationship } from "@/lib/hooks/use-auto-select-single-relationship";
 import { useForgetRelationshipOutsideOrganization } from "@/lib/hooks/use-forget-relationship-outside-organization";
+import { useRequestSession } from "@/lib/hooks/use-request-session";
 import { useNewSessionDialogStore } from "@/lib/providers/new-session-dialog-store-provider";
 import type { DateTime } from "ts-luxon";
 import { None, Some, type Option } from "@/types/option";
@@ -23,17 +25,19 @@ export function DashboardContainer() {
     relationships,
     isLoading: isLoadingRelationships,
     isError: relationshipsError,
+    refresh: refreshRelationships,
   } = useCoachingRelationshipList(currentOrganizationId);
   const {
     currentCoachingRelationshipId,
     setCurrentCoachingRelationshipId,
     resetCoachingRelationshipState,
   } = useCurrentCoachingRelationship();
+  const currentRelationshipId = currentCoachingRelationshipId ? Some(currentCoachingRelationshipId) : None;
   useForgetRelationshipOutsideOrganization({
     relationships,
     isLoading: isLoadingRelationships,
     isError: !!relationshipsError,
-    currentId: currentCoachingRelationshipId ? Some(currentCoachingRelationshipId) : None,
+    currentId: currentRelationshipId,
     forget: resetCoachingRelationshipState,
   });
   useAutoSelectSingleRelationship(
@@ -42,6 +46,13 @@ export function DashboardContainer() {
     currentCoachingRelationshipId,
     setCurrentCoachingRelationshipId
   );
+
+  const requestSession = useRequestSession({
+    organizationId: currentOrganizationId ? Some(currentOrganizationId) : None,
+    relationships,
+    refreshRelationships,
+    currentRelationshipId,
+  });
 
   const openSchedule = useNewSessionDialogStore((state) => state.openSchedule);
   const openMoveSession = useNewSessionDialogStore((state) => state.openMoveSession);
@@ -76,8 +87,10 @@ export function DashboardContainer() {
           onReschedule={openMoveSession}
           onSeriesMutated={handleSeriesMutated}
           onSchedule={handleSchedule}
+          request={requestSession.offer}
         />
       </div>
+      {requestSession.dialog.some && <SessionRequestDialog {...requestSession.dialog.val} />}
     </>
   );
 }

@@ -1,5 +1,6 @@
 import type { DateTime } from "ts-luxon";
 import { FAILED_MESSAGES, NO_LONGER_OPEN, otherInRequest, requestTimeText } from "@/lib/move-request";
+import { otherParticipantOf } from "@/lib/participants";
 import { RequestAction } from "@/lib/request-sending";
 import { noticeText } from "@/lib/reschedule-notice";
 import { sessionStartIn, startedBy } from "@/lib/session-window";
@@ -9,6 +10,7 @@ import {
   type CoachingRelationshipWithUserNames,
   RelationshipKind,
   schedulingBlockedBy,
+  sortRelationshipsByParticipantName,
   viewerOf,
 } from "@/types/coaching-relationship";
 import {
@@ -35,6 +37,27 @@ export function canRequestSessionIn(relationship: CoachingRelationship): boolean
     relationship.reschedule_notice_hours.some &&
     relationship.default_coaching_session_duration_minutes.some
   );
+}
+
+/** A coach the viewer can ask for a new session, and what that coach allows. */
+export interface RequestableCoach {
+  relationshipId: Id;
+  coach: Participant;
+  /** How long the session would be. */
+  minutes: number;
+  noticeHours: number;
+}
+
+/** In name order. */
+export function requestableCoaches(
+  relationships: readonly CoachingRelationshipWithUserNames[],
+  userId: Id
+): RequestableCoach[] {
+  return sortRelationshipsByParticipantName(relationships.filter(canRequestSessionIn), userId).flatMap((r) => {
+    const { reschedule_notice_hours: notice, default_coaching_session_duration_minutes: minutes } = r;
+    if (notice.none || minutes.none) return [];
+    return [{ relationshipId: r.id, coach: otherParticipantOf(r, userId), minutes: minutes.val, noticeHours: notice.val }];
+  });
 }
 
 export function earliestRequestStart(noticeHours: number, now: DateTime): DateTime {

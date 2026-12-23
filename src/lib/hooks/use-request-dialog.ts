@@ -20,6 +20,8 @@ export interface RequestDraft {
 export interface RequestDialogInput {
   /** The month shown first, unless a request is being changed. */
   initialMonth: DateTime;
+  /** The day already picked, unless a request is being changed. */
+  initialDay: Option<DateTime>;
   /** The day and time suggested first. */
   usual: Option<UsualSlot>;
   /** Suggested times start from here. */
@@ -58,7 +60,7 @@ export function useRequestDialog(input: RequestDialogInput) {
   const timezone = useUserTimezone();
   const now = DateTime.now().setZone(timezone);
   const requested = existing.some ? Some(existing.val.start.setZone(timezone)) : None;
-  const [day, setDay] = useState<Option<DateTime>>(requested.some ? Some(requested.val.startOf("day")) : None);
+  const [day, setDay] = useState<Option<DateTime>>(requested.some ? Some(requested.val.startOf("day")) : input.initialDay);
   const [time, setTime] = useState<Option<string>>(requested.some ? Some(requested.val.toFormat("HH:mm")) : None);
   const [month, setMonth] = useState((requested.some ? requested.val : input.initialMonth).startOf("month"));
   const [note, setNote] = useState(existing.some && existing.val.note.some ? existing.val.note.val : "");

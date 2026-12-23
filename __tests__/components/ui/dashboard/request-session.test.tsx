@@ -1,0 +1,586 @@
+import { useEffect } from "react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { http, HttpResponse } from "msw";
+import { DateTime } from "ts-luxon";
+import { useSWRConfig } from "swr";
+import { DashboardContainer } from "@/components/ui/dashboard/dashboard-container";
+import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
+import { WeekGridStoreProvider } from "@/lib/providers/week-grid-store-provider";
+import { server } from "@/test-utils/msw-server";
+import { type CoachingRelationshipWithUserNames, RelationshipKind } from "@/types/coaching-relationship";
+import { type CoachingSessionRequest, CoachingSessionRequestStatus } from "@/types/coaching-session-request";
+import { None, type Option, Some } from "@/types/option";
+import {
+  COACH_VIEWER,
+  COACHEE_VIEWER,
+  COLLEAGUE_VIEWER,
+  createMockCoachingSessionRequest,
+  createMockRelationship,
+} from "../../../test-utils";
+import { clickSend, FreshCache, NAMES, noteField, pickDay, pickTime, refuse, sendButton, typeNote } from "../../../test-utils/move-requests";
+import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
+
+// The dashboard, its week panel, the dialog and their hooks together, against a mocked backend, as user-2.
+
+const BASE = "http://localhost:4000";
+const ZONE = "America/Chicago";
+// Tuesday, 9:00 AM in Chicago.
+const NOW = DateTime.fromISO("2026-01-06T15:00:00Z");
+const h = vi.hoisted(() => ({
+  organizationId: "org-1",
+  currentRelationshipId: null as string | null,
+  storeSaysScheduler: false,
+  readOnly: false,
+  wide: true,
+  openSchedule: vi.fn(),
+  toast: vi.fn(),
+  toastSuccess: vi.fn(),
+  toastError: vi.fn(),
+}));
+
+vi.unmock("@/lib/hooks/use-not-a-member-toast");
+vi.mock("@/site.config", () => ({
+  siteConfig: { env: { backendServiceURL: "http://localhost:4000", backendApiVersion: "1.0.0-test" } },
+}));
+vi.mock("@/lib/providers/auth-store-provider", () => ({
+  useAuthStore: (select: (s: unknown) => unknown) =>
+    select({ userId: "user-2", canScheduleSessions: h.storeSaysScheduler, userSession: { id: "user-2", roles: [] } }),
+}));
+vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => ZONE, useProfileTimezone: () => ZONE }));
+vi.mock("@/lib/hooks/use-timezone-display", () => ({ useTimezoneDisplay: () => mockTimezoneDisplay({ awayZone: None }) }));
+vi.mock("@/lib/hooks/use-working-hours", () => ({ useWorkingHours: () => ({ start: 9 * 60, end: 17 * 60 }) }));
+vi.mock("@/lib/hooks/use-media-query", () => ({
+  useMediaQuery: (query: string) => Some(query === "(min-width: 1024px)" ? h.wide : true),
+}));
+vi.mock("@/lib/hooks/use-current-organization", () => ({
+  useCurrentOrganization: () => ({ currentOrganizationId: h.organizationId }),
+}));
+vi.mock("@/lib/hooks/use-current-coaching-relationship", () => ({
+  useCurrentCoachingRelationship: () => ({
+    currentCoachingRelationshipId: h.currentRelationshipId,
+    setCurrentCoachingRelationshipId: vi.fn(),
+    resetCoachingRelationshipState: vi.fn(),
+  }),
+}));
+vi.mock("@/lib/hooks/use-week-sessions", () => ({
+  useWeekSessions: () => ({ sessions: [], isLoading: false, isError: h.readOnly, refresh: vi.fn() }),
+  useAdjacentWeekSessions: () => ({ sessions: [], known: { from: NOW, to: NOW } }),
+}));
+vi.mock("@/lib/hooks/use-week-edges", () => ({ useWeekEdges: () => ({ hasEarlier: true }) }));
+vi.mock("@/lib/hooks/use-last-session", () => ({ useLastSession: () => None }));
+vi.mock("@/lib/hooks/use-week-filter", () => ({
+  useWeekFilter: () => ({ people: [], grouped: false, selected: None, select: vi.fn(), clear: vi.fn(), load: vi.fn() }),
+}));
+vi.mock("@/lib/hooks/use-move-session", () => ({ useMoveSession: () => vi.fn() }));
+vi.mock("@/components/ui/dashboard/use-session-actions", () => ({
+  useSessionActions: () => ({ run: vi.fn(), dialogs: {} }),
+}));
+vi.mock("@/components/ui/dashboard/session-action-dialogs", () => ({ SessionActionDialogs: () => null }));
+vi.mock("@/lib/providers/your-tasks-dialog-store-provider", () => ({ useYourTasksDialogStore: () => vi.fn() }));
+vi.mock("@/lib/providers/new-session-dialog-store-provider", () => ({
+  useNewSessionDialogStore: (select: (s: unknown) => unknown) =>
+    select({ openSchedule: h.openSchedule, openMoveSession: vi.fn() }),
+}));
+vi.mock("@/components/ui/dashboard/next-session-card", () => ({ NextSessionCard: () => null }));
+vi.mock("@/components/ui/dashboard/goals-overview-card", () => ({ GoalsOverviewCard: () => null }));
+vi.mock("@/components/ui/dashboard/your-tasks-cards", () => ({ YourTasksCards: () => null }));
+vi.mock("@/lib/toast", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/toast")>()),
+  toast: Object.assign(h.toast, { success: h.toastSuccess, error: h.toastError, dismiss: vi.fn() }),
+}));
+
+type Relationship = CoachingRelationshipWithUserNames;
+
+const JIM = createMockRelationship(
+  { viewer: COACHEE_VIEWER, reschedule_notice_hours: Some(24), default_coaching_session_duration_minutes: Some(60) },
+  NAMES
+);
+const ANN = createMockRelationship(
+  {
+    id: "rel-2",
+    coach_id: "user-3",
+    viewer: COACHEE_VIEWER,
+    reschedule_notice_hours: Some(72),
+    default_coaching_session_duration_minutes: Some(30),
+  },
+  { coach: { first_name: "Ann", last_name: "Bell" }, coachee: NAMES.coachee }
+);
+const COACHED_BY_ME = createMockRelationship({ id: "rel-3", coach_id: "user-2", coachee_id: "user-4", viewer: COACH_VIEWER });
+
+const bare = <T,>(option: Option<T>) => (option.some ? option.val : null);
+
+function relationshipWire(r: Relationship) {
+  return {
+    ...r,
+    reschedule_notice_hours: bare(r.reschedule_notice_hours),
+    default_coaching_session_duration_minutes: bare(r.default_coaching_session_duration_minutes),
+  };
+}
+
+const requestWire = (r: CoachingSessionRequest) => ({ ...r, note: null, answer_note: null, coaching_session_id: null });
+
+let relationships: Relationship[];
+let requests: CoachingSessionRequest[];
+let relationshipReads: string[];
+let requestReads: string[];
+let posts: { path: string; body: unknown }[];
+let refetchLists: () => Promise<unknown>;
+
+const created = () => HttpResponse.json({ data: {} }, { status: 201 });
+
+function mockBackend(create: () => Response | Promise<Response> = created) {
+  server.use(
+    http.get(`${BASE}/organizations/:organizationId/coaching_relationships`, ({ params }) => {
+      relationshipReads.push(String(params.organizationId));
+      return HttpResponse.json({ data: relationships.map(relationshipWire) });
+    }),
+    http.get(`${BASE}/users/user-2/coaching_session_requests`, ({ request }) => {
+      requestReads.push(new URL(request.url).search);
+      return HttpResponse.json({ data: requests.map(requestWire) });
+    }),
+    http.get(`${BASE}/users/:userId/busy_times`, ({ request, params }) => {
+      const query = new URL(request.url).searchParams;
+      // Jim is busy 3 to 4 PM on Thursday.
+      const busy = params.userId === "user-1" ? [{ start: "2026-01-08T21:00:00", end: "2026-01-08T22:00:00" }] : [];
+      return HttpResponse.json({ data: { from: query.get("from"), to: query.get("to"), busy } });
+    }),
+    http.post(`${BASE}/*`, async ({ request }) => {
+      posts.push({ path: new URL(request.url).pathname, body: await request.json() });
+      return create();
+    })
+  );
+}
+
+/** Refetches what a live update would. */
+function LiveUpdates() {
+  const { mutate } = useSWRConfig();
+  const refreshSessions = useRefreshCoachingSessions();
+  useEffect(() => {
+    refetchLists = () =>
+      Promise.all([
+        refreshSessions(),
+        mutate((key) => Array.isArray(key) && String(key[0]).endsWith("/coaching_relationships")),
+      ]);
+  }, [mutate, refreshSessions]);
+  return null;
+}
+
+const tree = () => (
+  <FreshCache>
+    <WeekGridStoreProvider>
+      <LiveUpdates />
+      <DashboardContainer />
+    </WeekGridStoreProvider>
+  </FreshCache>
+);
+
+const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
+const liveUpdate = () => act(() => refetchLists());
+const requestButton = () => screen.queryByRole("button", { name: "Request session" });
+const emptyDayButtons = () => screen.queryAllByRole("button", { name: /^Request a session on/ });
+const dialog = () => screen.queryByRole("dialog", { name: "Request a session" });
+const REPLACES = /^This replaces your request for Thu, Jan 8 at 3:00\sPM\.$/;
+
+async function openDialog() {
+  const user = userEvent.setup();
+  const view = render(tree());
+  await user.click(await screen.findByRole("button", { name: "Request session" }));
+  expect(dialog()).toBeInTheDocument();
+  return { user, ...view };
+}
+
+async function chooseCoach(user: ReturnType<typeof userEvent.setup>, name: string) {
+  await user.click(screen.getByRole("combobox", { name: "Coach" }));
+  await user.click(screen.getByRole("option", { name }));
+}
+
+const pickFridayMorning = () => {
+  pickDay("Friday, January 9");
+  pickTime("10:00");
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(NOW.toJSDate());
+  vi.clearAllMocks();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  Object.assign(h, {
+    organizationId: "org-1",
+    currentRelationshipId: null,
+    storeSaysScheduler: false,
+    readOnly: false,
+    wide: true,
+  });
+  relationships = [JIM];
+  requests = [];
+  relationshipReads = [];
+  requestReads = [];
+  posts = [];
+});
+afterEach(() => vi.useRealTimers());
+
+describe("who can ask", () => {
+  const expectNothing = () => {
+    expect(requestButton()).not.toBeInTheDocument();
+    expect(emptyDayButtons()).toEqual([]);
+    expect(requestReads).toEqual([]);
+  };
+
+  it.each<[string, Relationship[]]>([
+    ["an older backend", [{ ...JIM, default_coaching_session_duration_minutes: None }]],
+    ["a colleague", [{ ...JIM, kind: RelationshipKind.Colleague, viewer: COLLEAGUE_VIEWER }]],
+    ["someone who only coaches", [COACHED_BY_ME]],
+  ])("offers nothing and reads no requests for %s", async (_, loaded) => {
+    relationships = loaded;
+    mockBackend();
+    render(tree());
+    await waitFor(() => expect(relationshipReads).toHaveLength(1));
+    await settle();
+    expectNothing();
+  });
+
+  it.each<[string, () => Response | Promise<Response>]>([
+    ["load", () => new Promise<Response>(() => {})],
+    ["fail to load", refuse(500, "boom")],
+  ])("offers nothing and reads no requests while relationships %s", async (_, answer) => {
+    mockBackend();
+    server.use(http.get(`${BASE}/organizations/org-1/coaching_relationships`, answer));
+    render(tree());
+    await settle();
+    expectNothing();
+  });
+
+  it("drops the offer and an open dialog on an organization switch, before the next one loads", async () => {
+    requests = [createMockCoachingSessionRequest()];
+    mockBackend();
+    server.use(http.get(`${BASE}/organizations/org-2/coaching_relationships`, () => new Promise<Response>(() => {})));
+    const { rerender } = await openDialog();
+    await screen.findByText(REPLACES);
+    requestReads = [];
+    h.organizationId = "org-2";
+    rerender(tree());
+    await settle();
+    expectNothing();
+    expect(dialog()).not.toBeInTheDocument();
+    expect(h.toast).not.toHaveBeenCalled();
+  });
+
+  it("reads the organization's requests once there's a coach to ask", async () => {
+    mockBackend();
+    render(tree());
+    await waitFor(() => expect(requestReads).toEqual(["?organization_id=org-1"]));
+  });
+});
+
+describe("the buttons", () => {
+  it("gives a coachee the brand button, and empty days once the notice allows", async () => {
+    mockBackend();
+    render(tree());
+    const request = await screen.findByRole("button", { name: "Request session" });
+    expect(request).toHaveClass("bg-brand");
+    expect(request.querySelector(".lucide-plus")).toBeInTheDocument();
+    expect(emptyDayButtons().map((b) => b.getAttribute("aria-label"))).toEqual(
+      ["Wednesday, January 7", "Thursday, January 8", "Friday, January 9", "Saturday, January 10", "Sunday, January 11"].map(
+        (day) => `Request a session on ${day}`
+      )
+    );
+    expect(emptyDayButtons()[0]).toHaveTextContent("Request");
+  });
+
+  it("offers a day any one of the coaches accepts", async () => {
+    relationships = [ANN, JIM];
+    mockBackend();
+    render(tree());
+    await screen.findByRole("button", { name: "Request session" });
+    expect(emptyDayButtons()).toHaveLength(5);
+  });
+
+  it("offers nothing on a day that ends just as the notice does", async () => {
+    // Midnight at the end of Wednesday is 39 hours away.
+    relationships = [{ ...JIM, reschedule_notice_hours: Some(39) }];
+    mockBackend();
+    render(tree());
+    await screen.findByRole("button", { name: "Request session" });
+    expect(emptyDayButtons()).toHaveLength(4);
+  });
+
+  it("opens on an empty day, with it picked and its month shown, and returns focus to it", async () => {
+    vi.setSystemTime(DateTime.fromISO("2026-01-27T15:00:00Z").toJSDate());
+    mockBackend();
+    const user = userEvent.setup();
+    render(tree());
+    const sunday = await screen.findByRole("button", { name: "Request a session on Sunday, February 1" });
+    await user.click(sunday);
+    expect(within(dialog()!).getByRole("button", { name: /^Sunday, February 1(,|$)/ })).toHaveAttribute("aria-pressed", "true");
+    expect(await screen.findByText("Nothing booked for Jim on Sunday, February 1.")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(sunday).toHaveFocus());
+  });
+
+  it("shows both to someone who also schedules, whose empty days schedule", async () => {
+    h.storeSaysScheduler = true;
+    relationships = [JIM, COACHED_BY_ME];
+    mockBackend();
+    render(tree());
+    const request = await screen.findByRole("button", { name: "Request session" });
+    const schedule = screen.getByRole("button", { name: "Schedule session" });
+    expect(request.nextElementSibling).toBe(schedule);
+    expect(request).toHaveClass("bg-fill");
+    expect(request).not.toHaveClass("bg-brand");
+    expect(request.querySelector(".lucide-calendar-clock")).toBeInTheDocument();
+    expect(schedule).toHaveClass("bg-brand");
+    expect(emptyDayButtons()).toEqual([]);
+    expect(screen.getAllByRole("button", { name: /^Schedule on/ })).toHaveLength(6);
+  });
+
+  it("is disabled on a read-only week, with nothing on empty days", async () => {
+    h.readOnly = true;
+    mockBackend();
+    render(tree());
+    expect(await screen.findByRole("button", { name: "Request session" })).toBeDisabled();
+    expect(emptyDayButtons()).toEqual([]);
+  });
+
+  it("has no empty-day button on a phone", async () => {
+    h.wide = false;
+    mockBackend();
+    render(tree());
+    await screen.findByRole("button", { name: "Request session" });
+    expect(emptyDayButtons()).toEqual([]);
+  });
+});
+
+describe("the dialog", () => {
+  it("names the only coach, with no picker and no day picked", async () => {
+    mockBackend();
+    const { user } = await openDialog();
+    expect(screen.getByText("60 minutes with Jim")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+    expect(within(dialog()!).queryByRole("button", { pressed: true })).not.toBeInTheDocument();
+    expect(screen.getByText("Pick a date and time.")).toBeInTheDocument();
+    pickDay("Tuesday, January 6");
+    pickTime("17:00");
+    expect(screen.getByText("Pick a time at least 24 hours from now.")).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(requestButton()).toHaveFocus());
+  });
+
+  it.each([
+    [null, "Ann Bell"],
+    ["rel-1", "Jim Hodapp"],
+    ["rel-3", "Ann Bell"],
+  ])("starts on the current relationship (%s), else the first by name", async (current, name) => {
+    h.currentRelationshipId = current;
+    relationships = [JIM, ANN, COACHED_BY_ME];
+    mockBackend();
+    const { user } = await openDialog();
+    const picker = screen.getByRole("combobox", { name: "Coach" });
+    expect(picker).toHaveTextContent(name);
+    await user.click(picker);
+    expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Ann Bell", "Jim Hodapp"]);
+  });
+
+  it("follows a switch of coach, keeps what was picked, and asks the second one", async () => {
+    h.currentRelationshipId = "rel-1";
+    relationships = [JIM, ANN];
+    requests = [createMockCoachingSessionRequest({ id: "sr-ann", coaching_relationship_id: "rel-2" })];
+    mockBackend();
+    const { user } = await openDialog();
+    pickDay("Thursday, January 8");
+    pickTime("15:00");
+    typeNote("Dentist");
+    expect(await screen.findByText("Jim is busy then.")).toBeInTheDocument();
+    expect(sendButton()).toBeInTheDocument();
+    expect(screen.queryByText(REPLACES)).not.toBeInTheDocument();
+
+    await chooseCoach(user, "Ann Bell");
+    expect(screen.getByText("30 minutes with Ann")).toBeInTheDocument();
+    expect(screen.getByText("Pick a time at least 3 days from now.")).toBeInTheDocument();
+    expect(screen.getByText(REPLACES)).toBeInTheDocument();
+    expect(await screen.findByText("Nothing booked for Ann on Thursday, January 8.")).toBeInTheDocument();
+    expect(screen.queryByText(/is busy then/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Thursday, January 8/ })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByLabelText("Start time")).toHaveValue("15:00");
+    expect(noteField()).toHaveValue("Dentist");
+
+    pickDay("Monday, January 12");
+    clickSend();
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+    expect(posts).toEqual([
+      {
+        path: "/coaching_relationships/rel-2/session_requests",
+        body: { requested_start: "2026-01-12T21:00:00", note: "Dentist", replaces_request_id: "sr-ann" },
+      },
+    ]);
+  });
+
+  it("closes quietly once the coach can't be asked any more", async () => {
+    requests = [createMockCoachingSessionRequest()];
+    mockBackend();
+    await openDialog();
+    await screen.findByText(REPLACES);
+    relationships = [{ ...JIM, scheduling_blocked_by: "user-1" }];
+    requests = [];
+    await liveUpdate();
+    expect(dialog()).not.toBeInTheDocument();
+    relationships = [JIM];
+    await liveUpdate();
+    expect(requestButton()).toBeInTheDocument();
+    expect(dialog()).not.toBeInTheDocument();
+  });
+});
+
+describe("the request it replaces", () => {
+  it("closes the dialog when it's answered meanwhile", async () => {
+    requests = [createMockCoachingSessionRequest()];
+    mockBackend();
+    await openDialog();
+    await screen.findByText(REPLACES);
+    requests = [createMockCoachingSessionRequest({ status: CoachingSessionRequestStatus.Declined })];
+    await liveUpdate();
+    expect(dialog()).not.toBeInTheDocument();
+    expect(h.toast.mock.calls).toEqual([["This request is no longer open."]]);
+  });
+
+  it("can load late", async () => {
+    let land = () => {};
+    const held = new Promise<void>((resolve) => (land = resolve));
+    mockBackend();
+    server.use(
+      http.get(`${BASE}/users/user-2/coaching_session_requests`, async () => {
+        await held;
+        return HttpResponse.json({ data: [requestWire(createMockCoachingSessionRequest())] });
+      })
+    );
+    await openDialog();
+    expect(screen.queryByText(REPLACES)).not.toBeInTheDocument();
+    land();
+    expect(await screen.findByText(REPLACES)).toBeInTheDocument();
+    expect(h.toast).not.toHaveBeenCalled();
+  });
+
+  it("changes with the coach, without closing", async () => {
+    h.currentRelationshipId = "rel-1";
+    relationships = [JIM, ANN];
+    requests = [createMockCoachingSessionRequest()];
+    mockBackend();
+    const { user } = await openDialog();
+    await screen.findByText(REPLACES);
+    await chooseCoach(user, "Ann Bell");
+    expect(screen.queryByText(REPLACES)).not.toBeInTheDocument();
+    await chooseCoach(user, "Jim Hodapp");
+    expect(screen.getByText(REPLACES)).toBeInTheDocument();
+    expect(h.toast).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, Partial<CoachingSessionRequest>]>([
+    ["someone else's", { requester_id: "user-1" }],
+    ["answered", { status: CoachingSessionRequestStatus.Accepted }],
+    ["for a time gone by", { requested_start: "2026-01-06T14:00:00" }],
+  ])("is never one that's %s", async (_, overrides) => {
+    requests = [createMockCoachingSessionRequest(overrides)];
+    mockBackend();
+    await openDialog();
+    await settle();
+    expect(screen.queryByText(/This replaces/)).not.toBeInTheDocument();
+  });
+
+  it("is left out when the list can't be read", async () => {
+    mockBackend();
+    server.use(http.get(`${BASE}/users/user-2/coaching_session_requests`, refuse(404, "not_found")));
+    await openDialog();
+    pickFridayMorning();
+    clickSend();
+    await waitFor(() => expect(posts).toHaveLength(1));
+    expect(posts[0].body).toEqual({ requested_start: "2026-01-09T16:00:00" });
+  });
+});
+
+describe("sending", () => {
+  it.each<[string, string, CoachingSessionRequest[], object]>([
+    ["no note", "  ", [], {}],
+    ["a note", " Dentist ", [], { note: "Dentist" }],
+    ["a request to replace", "", [createMockCoachingSessionRequest()], { replaces_request_id: "sr-1" }],
+  ])("sends naive UTC with %s, then closes, refetches and says so", async (_, note, open, extra) => {
+    requests = open;
+    mockBackend();
+    await openDialog();
+    if (open.length > 0) await screen.findByText(REPLACES);
+    pickFridayMorning();
+    typeNote(note);
+    clickSend();
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+    expect(posts).toEqual([
+      { path: "/coaching_relationships/rel-1/session_requests", body: { requested_start: "2026-01-09T16:00:00", ...extra } },
+    ]);
+    expect(h.toastSuccess.mock.calls).toEqual([["Request sent"]]);
+    await waitFor(() => expect(requestReads).toHaveLength(2));
+    await waitFor(() => expect(requestButton()).toHaveFocus());
+  });
+
+  it("names only the new request when reopened before the refetch lands", async () => {
+    requests = [createMockCoachingSessionRequest()];
+    mockBackend();
+    const { user } = await openDialog();
+    await screen.findByText(REPLACES);
+    pickFridayMorning();
+    let land = () => {};
+    const held = new Promise<void>((resolve) => (land = resolve));
+    server.use(
+      http.get(`${BASE}/users/user-2/coaching_session_requests`, async () => {
+        await held;
+        const next = createMockCoachingSessionRequest({ id: "sr-2", requested_start: "2026-01-09T16:00:00" });
+        return HttpResponse.json({ data: [requestWire(next)] });
+      })
+    );
+    clickSend();
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+    await user.click(requestButton()!);
+    expect(screen.queryByText(/This replaces/)).not.toBeInTheDocument();
+    land();
+    expect(await screen.findByText(/^This replaces your request for Fri, Jan 9 at 10:00\sAM\.$/)).toBeInTheDocument();
+    expect(h.toast).not.toHaveBeenCalled();
+  });
+
+  const sendRefused = async (status: number, reason: string, details = {}) => {
+    mockBackend(refuse(status, reason, details));
+    await openDialog();
+    pickFridayMorning();
+    typeNote("Private");
+    clickSend();
+    await waitFor(() => expect(h.toastError).toHaveBeenCalledTimes(1));
+    await settle();
+  };
+
+  it("stays open and refetches the notice when the time is inside it", async () => {
+    await sendRefused(409, "inside_notice_period");
+    expect(h.toastError).toHaveBeenCalledWith("That time is too soon. Pick a later one.");
+    expect(dialog()).toBeInTheDocument();
+    expect(noteField()).toHaveValue("Private");
+    expect(relationshipReads).toHaveLength(2);
+    expect(vi.mocked(console.error).mock.calls).toEqual([["Failed to create a session request:", "inside_notice_period"]]);
+  });
+
+  it("closes and refetches when the replaced request was already answered", async () => {
+    await sendRefused(409, "session_request_not_pending");
+    expect(h.toastError).toHaveBeenCalledWith("This request is no longer open.");
+    expect(dialog()).not.toBeInTheDocument();
+    expect(requestReads).toHaveLength(2);
+    expect(relationshipReads).toHaveLength(1);
+    expect(h.toast).not.toHaveBeenCalled();
+  });
+
+  it("stays open and refetches when the requested time has passed", async () => {
+    await sendRefused(409, "requested_time_passed");
+    expect(dialog()).toBeInTheDocument();
+    expect(requestReads).toHaveLength(2);
+  });
+
+  it("names the coach who left the organization", async () => {
+    await sendRefused(409, "participant_not_a_member", { user_id: "user-1", organization_id: "org-1" });
+    expect(h.toastError.mock.calls[0][0]).toContain("Jim Hodapp is no longer in this organization");
+    expect(dialog()).not.toBeInTheDocument();
+  });
+});

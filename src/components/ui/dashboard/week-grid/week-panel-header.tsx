@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChevronLeft, ChevronRight, House, Plus } from "lucide-react";
+import { CalendarClock, ChevronLeft, ChevronRight, House, Plus } from "lucide-react";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/chip";
@@ -22,7 +22,8 @@ export interface WeekPanelHeaderProps {
   navigation: WeekNavigation;
   filter: Option<WeekFilterProps>;
   onSchedule: Option<() => void>;
-  /** The server can't be reached, so Schedule session stays visible but disabled. */
+  onRequest: Option<() => void>;
+  /** The server can't be reached, so Schedule session and Request session stay visible but disabled. */
   readOnly: boolean;
   /** Renders nothing while the zones match; it places itself with {@link ZONE_CHIP_PLACEMENT}. */
   zoneChip: ReactNode;
@@ -39,6 +40,7 @@ export function WeekPanelHeader({
   navigation,
   filter,
   onSchedule,
+  onRequest,
   readOnly,
   zoneChip,
 }: WeekPanelHeaderProps) {
@@ -65,23 +67,46 @@ export function WeekPanelHeader({
           {filter.some && chip.some && <FilterChip label={chip.val.fullName} onClear={filter.val.onClear} />}
         </div>
       </div>
-      {/* Below lg one row of icons: filter, arrows, then a round Schedule at the far right. */}
+      {/* Below lg one row of icons: filter, arrows, then round Request and Schedule at the far right. */}
       <div className="flex w-full items-center gap-2 lg:w-auto lg:flex-wrap lg:gap-4">
         {filter.some && <WeekFilter {...filter.val} />}
         <WeekNavigationControls navigation={navigation} />
-        {onSchedule.some && (
-          <Button
-            size="sm"
-            className="ml-auto w-9 bg-brand px-0 text-[13px] hover:bg-brand/90 lg:ml-0 lg:w-auto lg:px-4"
-            disabled={readOnly}
-            onClick={onSchedule.val}
-          >
-            <Plus aria-hidden />
-            <span className="sr-only lg:not-sr-only">Schedule session</span>
-          </Button>
+        {(onRequest.some || onSchedule.some) && (
+          <div className="ml-auto flex items-center gap-2 lg:ml-0">
+            {onRequest.some && (
+              <HeaderAction label="Request session" main={onSchedule.none} disabled={readOnly} onClick={onRequest.val} />
+            )}
+            {onSchedule.some && (
+              <HeaderAction label="Schedule session" main disabled={readOnly} onClick={onSchedule.val} />
+            )}
+          </div>
         )}
       </div>
     </div>
+  );
+}
+
+interface HeaderActionProps {
+  label: string;
+  /** The panel's one brand button. */
+  main: boolean;
+  disabled: boolean;
+  onClick: () => void;
+}
+
+function HeaderAction({ label, main, disabled, onClick }: HeaderActionProps) {
+  const Icon = main ? Plus : CalendarClock;
+  return (
+    <Button
+      size="sm"
+      variant={main ? "default" : "secondary"}
+      className={cn("w-9 px-0 text-[13px] lg:w-auto lg:px-4", main && "bg-brand hover:bg-brand/90")}
+      disabled={disabled}
+      onClick={onClick}
+    >
+      <Icon aria-hidden />
+      <span className="sr-only lg:not-sr-only">{label}</span>
+    </Button>
   );
 }
 

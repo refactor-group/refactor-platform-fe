@@ -119,7 +119,7 @@ const onSeriesMutated = vi.fn();
 const onSchedule = vi.fn();
 const panelTree = () => (
   <WeekGridStoreProvider>
-    <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />
+    <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} request={None} />
   </WeekGridStoreProvider>
 );
 const renderPanel = () => render(panelTree());
@@ -623,7 +623,7 @@ describe("WeekPanel go to last session", () => {
 
   it("forgets the highlight when the panel unmounts mid-flash", () => {
     selectedPerson = Some(SAM);
-    const panel = <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />;
+    const panel = <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} request={None} />;
     const { rerender } = render(<WeekGridStoreProvider>{panel}</WeekGridStoreProvider>);
     fireEvent.click(button("Go to last session on Apr 14"));
     rerender(<WeekGridStoreProvider>{null}</WeekGridStoreProvider>);
@@ -751,7 +751,7 @@ describe("WeekPanel Move sheet below 1024px", () => {
   it("moves the session as it is now, with a request that came while the sheet was open", () => {
     const tree = () => (
       <WeekGridStoreProvider>
-        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />
+        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} request={None} />
       </WeekGridStoreProvider>
     );
     const { rerender } = render(tree());
@@ -783,7 +783,7 @@ describe("WeekPanel Move sheet below 1024px", () => {
     result = { ...result, isError: true };
     rerender(
       <WeekGridStoreProvider>
-        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />
+        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} request={None} />
       </WeekGridStoreProvider>
     );
     expect(screen.queryByRole("dialog", { name: "Move Alex's session" })).not.toBeInTheDocument();
@@ -837,7 +837,7 @@ describe("WeekPanel moved cards (D10)", () => {
     render(
       <WeekGridStoreProvider>
         <MarkMoved id="thursday" />
-        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />
+        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} request={None} />
       </WeekGridStoreProvider>
     );
     fireEvent.click(screen.getByRole("button", { name: "mark thursday" }));
@@ -850,7 +850,7 @@ describe("WeekPanel moved cards (D10)", () => {
     const tree = () => (
       <WeekGridStoreProvider>
         <MarkMoved id="thursday" closedRequest={Some("mr-1")} />
-        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />
+        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} request={None} />
       </WeekGridStoreProvider>
     );
     result = { ...result, sessions: asked("mr-1") };
@@ -869,7 +869,7 @@ describe("WeekPanel moved cards (D10)", () => {
       <WeekGridStoreProvider>
         <MarkMoved id="thursday" />
         <MovedCount />
-        {withPanel && <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />}
+        {withPanel && <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} request={None} />}
       </WeekGridStoreProvider>
     );
     const { rerender } = render(tree(true));
@@ -937,7 +937,7 @@ describe("WeekPanel when the server can't be reached (read only)", () => {
     result = { ...result, isError: false };
     rerender(
       <WeekGridStoreProvider>
-        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} />
+        <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} request={None} />
       </WeekGridStoreProvider>
     );
     expect(screen.queryByText(/Can't reach the server|Couldn't load this week/)).not.toBeInTheDocument();

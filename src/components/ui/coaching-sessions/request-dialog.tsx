@@ -26,7 +26,8 @@ export interface RequestDialogProps extends RequestDialogInput {
   coachFirstName: string;
   submitting: boolean;
   onClose: () => void;
-  onCloseAutoFocus: (event: Event) => void;
+  /** Focus returns to whatever had it, unless this handles it. */
+  onCloseAutoFocus?: (event: Event) => void;
 }
 
 /** Asks the coach for a day and time. The caller sends it. */

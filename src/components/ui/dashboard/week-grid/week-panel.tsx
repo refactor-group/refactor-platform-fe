@@ -35,6 +35,7 @@ import {
   type CardView,
   type GridCard,
 } from "@/lib/week-grid/card";
+import { emptyDayOffer, type EmptyDayOffer, type SessionRequestOffer } from "@/lib/week-grid/empty-day-offer";
 import { isFilteredOut } from "@/lib/week-grid/filter";
 import { moveChoices, type MoveChoicesContext } from "@/lib/week-grid/move-choices";
 import { slotsForMove } from "@/lib/week-grid/slots";
@@ -68,6 +69,8 @@ export interface WeekPanelProps {
   onReschedule: (session: EnrichedCoachingSession, scope?: MoveScope, target?: Option<DateTime>) => void;
   onSeriesMutated: () => void;
   onSchedule: (date: Option<DateTime>) => void;
+  /** None when the viewer can't ask anyone for a session. */
+  request: Option<SessionRequestOffer>;
 }
 
 function useWeekNavigation(isCurrentWeek: boolean, week: Week): WeekNavigation {
@@ -92,7 +95,7 @@ function moveSheetModel(view: CardView, days: DayGroup<GridCard>[], context: Mov
   };
 }
 
-export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPanelProps) {
+export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, request }: WeekPanelProps) {
   const timezone = useUserTimezone();
   const now = useNow(30_000);
   const weekOffset = useWeekGridStore((s) => s.weekOffset);
@@ -216,10 +219,11 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
         })
       : None,
     onSchedule: isScheduler ? Some(() => onSchedule(None)) : None,
+    onRequest: request.some ? Some(() => request.val.onRequest(None)) : None,
     readOnly,
     zoneChip: <TimezoneChip size={TimezoneChipSize.Week} className={ZONE_CHIP_PLACEMENT} />,
   };
-  const scheduleDay = canSchedule ? Some((day: DateTime) => onSchedule(Some(day))) : None;
+  const emptyDay = readOnly ? None : emptyDayOffer({ isScheduler, onSchedule, request, now });
   const hasSessions = sessions.length > 0;
   // A failed read with nothing cached must not call the week or its days empty.
   const isUnloaded = readOnly && !hasSessions;
@@ -249,7 +253,7 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
           week={week}
           now={now}
           handlers={handlers}
-          onSchedule={scheduleDay}
+          emptyDay={emptyDay}
           callout={callout}
           isUnloaded={isUnloaded}
           drag={drag}
@@ -270,14 +274,14 @@ interface WeekBodyProps extends WeekAgendaProps {
 
 /** Until the width is known, both loading layouts render and CSS shows one. */
 function WeekBody({ width, isLoading, drag, ...agenda }: WeekBodyProps) {
-  const { days, now, handlers, onSchedule, callout, isUnloaded } = agenda;
+  const { days, now, handlers, emptyDay, callout, isUnloaded } = agenda;
   if (width.none) return <PendingLayouts {...agenda} drag={drag} />;
   const wide = width.val;
-  if (isLoading) return wide ? <WeekGrid days={days} handlers={handlers} onSchedule={onSchedule} drag={drag} now={now} isLoading isUnloaded={isUnloaded} /> : <WeekAgenda {...agenda} callout={None} isLoading />;
+  if (isLoading) return wide ? <WeekGrid days={days} handlers={handlers} emptyDay={emptyDay} drag={drag} now={now} isLoading isUnloaded={isUnloaded} /> : <WeekAgenda {...agenda} callout={None} isLoading />;
   if (!wide) return <WeekAgenda {...agenda} isLoading={false} />;
   return (
     <div className="relative">
-      <WeekGrid days={days} handlers={handlers} onSchedule={onSchedule} drag={drag} now={now} isLoading={false} isUnloaded={isUnloaded} />
+      <WeekGrid days={days} handlers={handlers} emptyDay={emptyDay} drag={drag} now={now} isLoading={false} isUnloaded={isUnloaded} />
       {callout.some && (
         // Centred on the grid's minimum height (week-grid.tsx), below the first row's Schedule
         // buttons, so it holds still as weeks change. Only the link takes clicks.
@@ -289,11 +293,11 @@ function WeekBody({ width, isLoading, drag, ...agenda }: WeekBodyProps) {
   );
 }
 
-function PendingLayouts({ days, now, handlers, onSchedule, isUnloaded, drag }: WeekAgendaProps & { drag: GridDrag }) {
+function PendingLayouts({ days, now, handlers, emptyDay, isUnloaded, drag }: WeekAgendaProps & { drag: GridDrag }) {
   return (
     <>
       <div data-testid="week-grid-pending" className="hidden lg:block">
-        <WeekGrid days={days} handlers={handlers} onSchedule={onSchedule} drag={drag} now={now} isLoading isUnloaded={isUnloaded} />
+        <WeekGrid days={days} handlers={handlers} emptyDay={emptyDay} drag={drag} now={now} isLoading isUnloaded={isUnloaded} />
       </div>
       <div data-testid="day-agenda-pending" className="lg:hidden">
         <DayAgendaSkeleton />
@@ -307,7 +311,7 @@ interface WeekAgendaProps {
   week: Week;
   now: DateTime;
   handlers: SessionCardHandlers;
-  onSchedule: Option<(day: DateTime) => void>;
+  emptyDay: Option<EmptyDayOffer>;
   callout: Option<EmptyWeekCalloutModel>;
   isUnloaded: boolean;
 }

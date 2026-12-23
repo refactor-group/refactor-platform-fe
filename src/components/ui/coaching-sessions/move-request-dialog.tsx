@@ -6,10 +6,18 @@ import { MOVE_REQUEST_TITLE, moveRequestHint } from "@/lib/move-request";
 import { usualSlot } from "@/lib/scheduling";
 import { timeOfDay, weekdayDate } from "@/lib/session-window";
 import { countOf } from "@/types/general";
-import { Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 import { RequestDialog, type RequestDialogProps } from "./request-dialog";
 
-type SuppliedHere = "title" | "summary" | "aboveCalendar" | "initialMonth" | "usual" | "earliest" | "hintFor";
+type SuppliedHere =
+  | "title"
+  | "summary"
+  | "aboveCalendar"
+  | "initialMonth"
+  | "initialDay"
+  | "usual"
+  | "earliest"
+  | "hintFor";
 
 interface MoveRequestDialogProps extends Omit<RequestDialogProps, SuppliedHere> {
   /** The session's current time. */
@@ -27,6 +35,7 @@ export function MoveRequestDialog({ start, ...props }: MoveRequestDialogProps) {
       title={MOVE_REQUEST_TITLE}
       summary={`Now ${weekdayDate(current)} at ${timeOfDay(current)}, ${countOf(props.minutes, "minute")}`}
       initialMonth={current}
+      initialDay={None}
       usual={usualSlot(Some(current), [])}
       earliest={now}
       hintFor={(picked) => moveRequestHint(picked, current, now)}

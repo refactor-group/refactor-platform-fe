@@ -11,9 +11,11 @@ import {
 } from "@/types/coaching-session-request";
 import { EntityApiError } from "@/types/entity-api-error";
 import type { Id } from "@/types/general";
-import type { Option } from "@/types/option";
+import { type Option, Some } from "@/types/option";
 
 const BASE_URL = siteConfig.env.backendServiceURL;
+
+const listUrl = (userId: Id) => `${USERS_BASEURL}/${userId}/coaching_session_requests`;
 
 const postTo =
   (action: string) =>
@@ -23,7 +25,7 @@ const postTo =
 export const CoachingSessionRequestApi = {
   /** The user's requests, sent or received, in one organization or in all of them. */
   list: (userId: Id, organizationId: Option<Id>): ResultAsync<CoachingSessionRequest[], EntityApiError> => {
-    const url = `${USERS_BASEURL}/${userId}/coaching_session_requests`;
+    const url = listUrl(userId);
     const params = organizationId.some ? { organization_id: organizationId.val } : {};
     return ResultAsync.fromPromise(
       EntityApi.getFn<unknown[]>(url, { params }).then(parseCoachingSessionRequests),
@@ -45,3 +47,24 @@ export const CoachingSessionRequestApi = {
   /** The requester has read the answer; safe to repeat. */
   markSeen: postTo("seen"),
 };
+
+interface RequestListScope {
+  userId: Id;
+  organizationId: Id;
+}
+
+/** The user's requests in one organization. None makes no request: an older backend has no such route. */
+export function useCoachingSessionRequestList(scope: Option<RequestListScope>) {
+  const { entities, isLoading, isError, refresh } = EntityApi.useEntityList<CoachingSessionRequest>(
+    scope.some ? listUrl(scope.val.userId) : "",
+    // SWR wants a rejecting promise; unwrap the Result at this boundary.
+    async () => {
+      if (scope.none) return [];
+      const result = await CoachingSessionRequestApi.list(scope.val.userId, Some(scope.val.organizationId));
+      if (result.isErr()) throw result.error;
+      return result.value;
+    },
+    scope.some ? { organization_id: scope.val.organizationId } : null
+  );
+  return { requests: entities, isLoading, isError, refresh };
+}

@@ -3,8 +3,9 @@ import { useDroppable } from "@dnd-kit/core";
 import type { DateTime } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
 import type { GridCard } from "@/lib/week-grid/card";
+import { type EmptyDayOffer, offerOn } from "@/lib/week-grid/empty-day-offer";
 import type { DaySlot, DropTarget } from "@/lib/week-grid/slots";
-import { scheduleOn, type DayGroup } from "@/lib/week-grid/week";
+import type { DayGroup } from "@/lib/week-grid/week";
 import { type Option, Some } from "@/types/option";
 import { DropSlots } from "./drop-slots";
 import { EmptyDay, UnloadedDay } from "./empty-day";
@@ -20,7 +21,7 @@ export type ColumnDrag =
 export interface DayColumnProps {
   group: DayGroup<GridCard>;
   handlers: SessionCardHandlers;
-  onSchedule: Option<(day: DateTime) => void>;
+  emptyDay: Option<EmptyDayOffer>;
   drag: ColumnDrag;
   justDragged: RefObject<boolean>;
   now: Option<DateTime>;
@@ -28,7 +29,7 @@ export interface DayColumnProps {
   isUnloaded: boolean;
 }
 
-export function DayColumn({ group, handlers, onSchedule, drag, justDragged, now, isLoading, isUnloaded }: DayColumnProps) {
+export function DayColumn({ group, handlers, emptyDay, drag, justDragged, now, isLoading, isUnloaded }: DayColumnProps) {
   const { setNodeRef } = useDroppable({
     id: `day:${group.day.toISODate()}`,
     data: { kind: "day", day: group.day } satisfies DropTarget,
@@ -52,7 +53,7 @@ export function DayColumn({ group, handlers, onSchedule, drag, justDragged, now,
       <DayBody
         group={group}
         handlers={handlers}
-        onSchedule={onSchedule}
+        emptyDay={emptyDay}
         drag={drag}
         justDragged={justDragged}
         now={now}
@@ -63,7 +64,7 @@ export function DayColumn({ group, handlers, onSchedule, drag, justDragged, now,
   );
 }
 
-function DayBody({ group, handlers, onSchedule, drag, justDragged, now, isLoading, isUnloaded }: DayColumnProps) {
+function DayBody({ group, handlers, emptyDay, drag, justDragged, now, isLoading, isUnloaded }: DayColumnProps) {
   if (isLoading) return <UnloadedDay />;
   if (drag.kind === "over") return <DropSlots slots={drag.slots} hovered={drag.hovered} name={drag.name} />;
   const nodes =
@@ -76,7 +77,7 @@ function DayBody({ group, handlers, onSchedule, drag, justDragged, now, isLoadin
               key="empty"
               day={group.day}
               isToday={group.isToday}
-              onSchedule={scheduleOn(group, onSchedule)}
+              offer={offerOn(group.day, emptyDay)}
             />
           ),
         ]

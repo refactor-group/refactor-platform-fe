@@ -324,6 +324,8 @@ A dialog's or popover's buttons sit on the right (`DialogFooter`, `AlertDialogFo
 
 The "Schedule session" button (`dashboard/week-grid/week-panel-header.tsx`) overrides its
 fill to `bg-brand`, so in dark mode it is `#7b7ff0` rather than the `primary` `#5b5fe8`.
+"Request session" looks the same alone; beside "Schedule session" it comes first, `secondary` with
+`CalendarClock`.
 
 The week grid's person filter opens from **`FilterTrigger`** (`filter-trigger.tsx`): a
 `secondary` `sm` button with `ListFilter`, the label and a `text-faint` chevron from `lg` up;
@@ -528,6 +530,8 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
 - **Request a new time** (`move-request-dialog.tsx`, on the shared `request-dialog.tsx`): a `Single` [stepped modal](#stepped-modal)
   with the current time in the rail, the month grid and the coach's unnamed busy times, a time
   field, a note, and a footer that holds a hint until the request can be sent.
+- **Request a session** (`session-request-dialog.tsx`, on the same dialog): the session's length and coach in
+  the rail; above the calendar, a Coach select when there's more than one, and the request this one replaces.
 - **Review** (`move-request-review-dialog.tsx`, on the shared `request-review-dialog.tsx`): a `Dialog`. Current and Requested are two
   `rounded-xl border px-3.5 py-3` cards, side by side from `sm`; Requested is
   `border-brand bg-brand-tint` with a `text-brand-strong` label. Under them, the calendar check

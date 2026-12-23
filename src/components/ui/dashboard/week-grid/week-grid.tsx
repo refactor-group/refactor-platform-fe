@@ -24,6 +24,7 @@ import type { DateTime } from "ts-luxon";
 import { firstNameOf } from "@/lib/scheduling-copy";
 import type { CardView, GridCard } from "@/lib/week-grid/card";
 import { CANCELLED_LINE, droppedLine, overAnnouncement, pickedUpLine } from "@/lib/week-grid/drag-announcements";
+import type { EmptyDayOffer } from "@/lib/week-grid/empty-day-offer";
 import { settledOutcome, targetOutcome, type DaySlot, type DropOutcome, type DropTarget } from "@/lib/week-grid/slots";
 import { nowLineOn, type DayGroup } from "@/lib/week-grid/week";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
@@ -41,7 +42,7 @@ export interface GridDrag {
 export interface WeekGridProps {
   days: DayGroup<GridCard>[];
   handlers: SessionCardHandlers;
-  onSchedule: Option<(day: DateTime) => void>;
+  emptyDay: Option<EmptyDayOffer>;
   drag: GridDrag;
   now: DateTime;
   isLoading: boolean;
@@ -65,7 +66,7 @@ const AUTO_SCROLL = { threshold: { x: 0, y: 0.1 } };
 // The keyboard has no pointer, so it falls back to the dragged rect.
 const collision: CollisionDetection = (args) => (args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args));
 
-export function WeekGrid({ days, handlers, onSchedule, drag, now, isLoading, isUnloaded }: WeekGridProps) {
+export function WeekGrid({ days, handlers, emptyDay, drag, now, isLoading, isUnloaded }: WeekGridProps) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { keyboardCodes: KEYBOARD_CODES })
@@ -126,7 +127,7 @@ export function WeekGrid({ days, handlers, onSchedule, drag, now, isLoading, isU
               key={group.day.toISODate()}
               group={group}
               handlers={handlers}
-              onSchedule={onSchedule}
+              emptyDay={emptyDay}
               drag={columnDrag(group)}
               justDragged={justDragged}
               now={nowLineOn(group, now)}
