@@ -14,8 +14,10 @@ export interface SessionRequestCardHandlers {
   sending: boolean;
   /** Opens Review. */
   review: (request: ShownCoachingSessionRequest) => void;
-  /** Moves focus once the card is gone. Must be stable. */
+  /** Moves focus once the viewer's own card is gone. Must be stable. */
   refocus: () => void;
+  /** As `refocus`, once a reviewed card is gone. */
+  refocusReviewed: () => void;
 }
 
 interface SessionRequestCardProps extends SessionRequestCardHandlers {
@@ -31,13 +33,14 @@ export function SessionRequestCard({
   sending,
   review,
   refocus,
+  refocusReviewed,
 }: SessionRequestCardProps) {
   const { kind } = card.shown;
   switch (kind) {
     case "waiting":
       return <SessionRequestCardOwn card={card} layout={layout} changeFor={changeFor} sending={sending} refocus={refocus} />;
     case "toReview":
-      return <SessionRequestCardReview card={card} layout={layout} review={review} refocus={refocus} />;
+      return <SessionRequestCardReview card={card} layout={layout} review={review} refocusReviewed={refocusReviewed} />;
     default: {
       const _exhaustive: never = kind;
       throw new Error(`Unhandled request: ${_exhaustive}`);

@@ -533,4 +533,68 @@ describe("someone who both coaches and is coached", () => {
     expect(review()).toBeInTheDocument();
     expect(screen.queryByRole("dialog", { name: "Your session request" })).not.toBeInTheDocument();
   });
+
+  describe("moves focus to the week's heading, not Request session, once the reviewed card is gone", () => {
+    const openAsBoth = () => {
+      relationships = [CALEB, ANN];
+      return openReview();
+    };
+    const expectHeading = async () => {
+      await waitFor(() => expect(card()).not.toBeInTheDocument());
+      await settle();
+      expect(button("Request session")).toBeEnabled();
+      expect(heading()).toHaveFocus();
+    };
+
+    it("after accepting", async () => {
+      const user = await openAsBoth();
+      await user.click(accept());
+      await expectHeading();
+    });
+
+    it("after declining", async () => {
+      const user = await openAsBoth();
+      await user.click(button("Decline…")!);
+      await user.click(button("Decline request")!);
+      await expectHeading();
+    });
+
+    it("when the request goes while Review is open", async () => {
+      await openAsBoth();
+      requests = [];
+      await liveUpdate();
+      await expectHeading();
+    });
+
+    it("when the focused card goes", async () => {
+      const user = await openAsBoth();
+      await user.keyboard("{Escape}");
+      await waitFor(() => expect(card()).toHaveFocus());
+      requests = [];
+      await liveUpdate();
+      await expectHeading();
+    });
+
+    it("after New session opened for it", async () => {
+      const user = await openAsBoth();
+      await user.click(button("Pick another time…")!);
+      await waitFor(() => expect(screen.getByRole("dialog", { name: "New session" })).toBeInTheDocument());
+      requests = [];
+      await liveUpdate();
+      await user.keyboard("{Escape}");
+      await expectHeading();
+    });
+  });
+
+  it("still moves focus from their own request to Request session", async () => {
+    relationships = [CALEB, ANN];
+    requests = [request({ coaching_relationship_id: "rel-2", requester_id: "user-1" })];
+    mockBackend();
+    const user = await visit();
+    const own = card("3:00 PM, 60 min, Ann Bell, session request, waiting for an answer")!;
+    await user.click(own);
+    await user.click(button("Withdraw")!);
+    await waitFor(() => expect(own).not.toBeInTheDocument());
+    await waitFor(() => expect(button("Request session")).toHaveFocus());
+  });
 });

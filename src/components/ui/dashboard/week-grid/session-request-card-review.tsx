@@ -7,12 +7,12 @@ import { PillTone, pillClass } from "./session-card";
 import type { SessionRequestCardHandlers } from "./session-request-card";
 import { SessionRequestCardButton, type SessionRequestCardLook } from "./session-request-card-button";
 
-type SessionRequestCardReviewProps = SessionRequestCardLook & Pick<SessionRequestCardHandlers, "review" | "refocus">;
+type SessionRequestCardReviewProps = SessionRequestCardLook & Pick<SessionRequestCardHandlers, "review" | "refocusReviewed">;
 
 /** Someone's request for the viewer to answer: a button that opens Review. */
-export function SessionRequestCardReview({ card, layout, review, refocus }: SessionRequestCardReviewProps) {
+export function SessionRequestCardReview({ card, layout, review, refocusReviewed }: SessionRequestCardReviewProps) {
   const button = useRef<HTMLButtonElement>(null);
-  useRefocusOnUnmount(button, refocus);
+  useRefocusOnUnmount(button, refocusReviewed);
   return (
     <SessionRequestCardButton
       ref={button}

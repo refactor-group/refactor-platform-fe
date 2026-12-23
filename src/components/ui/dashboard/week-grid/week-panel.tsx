@@ -69,7 +69,7 @@ import type { WeekItemHandlers } from "./week-item-card";
 import { type WeekHeaderFocus, type WeekNavigation, WeekPanelHeader, ZONE_CHIP_PLACEMENT } from "./week-panel-header";
 
 /** The organization's requests, and how one is changed or answered. */
-interface WeekRequests extends Omit<SessionRequestCardHandlers, "refocus"> {
+interface WeekRequests extends Omit<SessionRequestCardHandlers, "refocus" | "refocusReviewed"> {
   shown: ShownCoachingSessionRequest[];
   headerFocus: WeekHeaderFocus;
 }
@@ -173,7 +173,8 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, request, 
     [run, openPrepare, readOnly, canSchedule, clearHighlight]
   );
 
-  const handlers = { session: sessionHandlers, request: { ...requestHandlers, refocus: headerFocus.focus } };
+  const { focus: refocus, focusHeading: refocusReviewed } = headerFocus;
+  const handlers = { session: sessionHandlers, request: { ...requestHandlers, refocus, refocusReviewed } };
 
   const hours = useWorkingHours();
   const slotsContext = { sessions, viewerId, timezone, hours, now };

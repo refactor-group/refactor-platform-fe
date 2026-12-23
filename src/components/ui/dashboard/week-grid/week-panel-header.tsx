@@ -21,25 +21,28 @@ export interface WeekHeaderFocus {
   requestButton: RefObject<HTMLButtonElement | null>;
   /** Focuses Request session, or the heading when that can't take it. */
   focus: () => void;
-  /** Focuses a session request's card, or what `focus` does when it isn't on screen. */
+  focusHeading: () => void;
+  /** Focuses a session request's card, or the heading when it isn't on screen. */
   focusRequest: (requestId: Id) => void;
 }
 
 function createHeaderFocus(): WeekHeaderFocus {
   const heading: WeekHeaderFocus["heading"] = { current: null };
   const requestButton: WeekHeaderFocus["requestButton"] = { current: null };
-  const focus = () => {
-    const button = requestButton.current;
-    (button && !button.disabled ? button : heading.current)?.focus();
-  };
+  const focusHeading = () => heading.current?.focus();
   return {
     heading,
     requestButton,
-    focus,
+    focus: () => {
+      const button = requestButton.current;
+      if (button && !button.disabled) button.focus();
+      else focusHeading();
+    },
+    focusHeading,
     focusRequest: (requestId) => {
       const card = document.getElementById(sessionRequestCardId(requestId));
       if (card) card.focus();
-      else focus();
+      else focusHeading();
     },
   };
 }
