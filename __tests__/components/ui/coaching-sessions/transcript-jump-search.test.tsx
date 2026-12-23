@@ -8,7 +8,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { TranscriptPanel } from "@/components/ui/coaching-sessions/transcript-panel";
 import { type TranscriptSegment } from "@/types/transcription";
 import { RelationshipRole } from "@/types/relationship-role";
-import { Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 
 vi.mock("@/lib/toast", () => ({ toast: Object.assign(vi.fn(), { error: vi.fn(), success: vi.fn() }) }));
 
@@ -68,6 +68,7 @@ function renderPanel(jumpTo: Parameters<typeof TranscriptPanel>[0]["jumpTo"]) {
       <TranscriptPanel
         sessionId="s-1"
         meetingUrl={undefined}
+        viewerRole={None}
         isMaximized={false}
         onToggleMaximize={vi.fn()}
         onClose={vi.fn()}
@@ -108,6 +109,7 @@ describe("search clears the jump mark", () => {
         <TranscriptPanel
           sessionId="s-1"
           meetingUrl={undefined}
+          viewerRole={None}
           isMaximized={false}
           onToggleMaximize={vi.fn()}
           onClose={vi.fn()}

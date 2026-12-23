@@ -211,6 +211,7 @@ export default function CoachingSessionsPage() {
       : None;
 
   const { controlsRecording, relationship_role } = useCurrentRelationshipRole();
+  const viewerRole = header.some ? relationship_role : None;
   const afterSessionLock = currentCoachingSession
     ? afterSessionLockFor(currentCoachingSession, timezone)
     : NO_AFTER_SESSION_LOCK;
@@ -408,7 +409,11 @@ export default function CoachingSessionsPage() {
                   />
                   <SessionHeaderMenu loaded={header} controlsRecording={controlsRecording} />
                   {/* Until this session's relationship loads, the role is unknown, so Join only opens the meeting. */}
-                  <JoinMeetingButton session={loadedCoachingSession} controlsRecording={header.some && controlsRecording} />
+                  <JoinMeetingButton
+                    session={loadedCoachingSession}
+                    controlsRecording={header.some && controlsRecording}
+                    viewerRole={viewerRole}
+                  />
                 </div>
               </div>
             </SessionHeaderControlsProvider>
@@ -448,6 +453,7 @@ export default function CoachingSessionsPage() {
             <TranscriptPanel
               sessionId={currentCoachingSessionId}
               meetingUrl={currentCoachingSession?.meeting_url}
+              viewerRole={viewerRole}
               isMaximized={layout.isTranscriptMaximized}
               onToggleMaximize={layout.toggleTranscriptMaximized}
               onClose={layout.closeTranscript}

@@ -43,6 +43,7 @@ import {
 } from "@/lib/api/transcriptions";
 import { centerInContainer } from "@/lib/utils/center-in-container";
 import type { Id } from "@/types/general";
+import type { RelationshipRole } from "@/types/relationship-role";
 import { None, Some, type Option } from "@/types/option";
 
 /** A request to center and mark one segment; a new nonce repeats it. */
@@ -51,6 +52,8 @@ export type TranscriptJump = { segmentId: Id; nonce: number };
 interface TranscriptPanelProps {
   sessionId: Id;
   meetingUrl: string | undefined;
+  /** None until the relationship has loaded. */
+  viewerRole: Option<RelationshipRole>;
   isMaximized: boolean;
   onToggleMaximize: () => void;
   onClose: () => void;
@@ -63,12 +66,13 @@ function deriveEmptyState(
   recording: MeetingRecording | null,
   transcription: Transcription | null,
   meetingUrl: string | undefined,
+  viewerRole: Option<RelationshipRole>,
 ): TranscriptEmptyStateVariant {
   if (!meetingUrl) {
-    return { kind: "no-meeting-url" };
+    return { kind: "no-meeting-url", viewerRole };
   }
   if (!recording) {
-    return { kind: "no-recording" };
+    return { kind: "no-recording", viewerRole };
   }
   switch (recording.status) {
     case MeetingRecordingStatus.Failed:
@@ -106,6 +110,7 @@ function deriveEmptyState(
 export function TranscriptPanel({
   sessionId,
   meetingUrl,
+  viewerRole,
   isMaximized,
   onToggleMaximize,
   onClose,
@@ -118,7 +123,7 @@ export function TranscriptPanel({
     transcription?.status === TranscriptionStatus.Completed ? transcription.id : null;
   const { segments } = useTranscriptionSegments(sessionId, transcriptionId);
 
-  const emptyState = deriveEmptyState(recording, transcription, meetingUrl);
+  const emptyState = deriveEmptyState(recording, transcription, meetingUrl, viewerRole);
   const hasSegments = segments.length > 0;
 
   return (

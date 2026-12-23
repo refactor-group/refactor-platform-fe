@@ -42,8 +42,21 @@ vi.mock('@/lib/providers/auth-store-provider', () => ({
 
 // Header control stand-ins: disabled until the page hands them the loaded session.
 vi.mock('@/components/ui/coaching-sessions/join-meeting-button', () => ({
-  JoinMeetingButton: ({ session, controlsRecording }: { session: Option<unknown>; controlsRecording: boolean }) => (
-    <button disabled={session.none} data-testid="join-meeting-button" data-controls-recording={controlsRecording}>
+  JoinMeetingButton: ({
+    session,
+    controlsRecording,
+    viewerRole,
+  }: {
+    session: Option<unknown>
+    controlsRecording: boolean
+    viewerRole: Option<string>
+  }) => (
+    <button
+      disabled={session.none}
+      data-testid="join-meeting-button"
+      data-controls-recording={controlsRecording}
+      data-viewer-role={viewerRole.some ? viewerRole.val : 'unknown'}
+    >
       Join
     </button>
   ),
@@ -469,6 +482,38 @@ describe('CoachingSessionsPage - header controls', () => {
     serveRelationship('rel-123')
     renderPage()
     expect(screen.getByTestId('join-meeting-button')).toHaveAttribute('data-controls-recording', 'true')
+    expect(screen.getByTestId('join-meeting-button')).toHaveAttribute('data-viewer-role', RelationshipRole.Coach)
+  })
+
+  it.each([
+    [undefined, 'No meeting link set', "Your coach hasn't added a meeting link yet."],
+    ['https://meet.google.com/abc', 'No transcript yet', 'It will show here after your coach records the session.'],
+  ])('advises a coachee in the transcript panel once the relationship loads (link: %s)', (meeting_url, title, advice) => {
+    const session = { ...mockSession, meeting_url }
+    ;(useSearchParams as any).mockReturnValue(new URLSearchParams('transcript=1'))
+    vi.mocked(useCurrentRelationshipRole).mockReturnValue({
+      relationship_role: Some(RelationshipRole.Coachee),
+      canScheduleSessions: false,
+      seesAllActions: false,
+      controlsRecording: false,
+    })
+    vi.mocked(useCurrentCoachingSession).mockReturnValue({
+      currentCoachingSessionId: 'session-123',
+      currentCoachingSession: session,
+      loadedCoachingSession: Some(session),
+      isError: false,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+
+    serveRelationship('rel-other')
+    const { unmount } = renderPage()
+    expect(screen.getByText(title).parentElement).toHaveTextContent(new RegExp(`^${title}$`))
+    unmount()
+
+    serveRelationship('rel-123')
+    renderPage()
+    expect(screen.getByText(advice)).toBeInTheDocument()
   })
 
   it.each([
@@ -481,6 +526,7 @@ describe('CoachingSessionsPage - header controls', () => {
     expect(menu).toBeDisabled()
     expect(join).toBeEnabled()
     expect(join).toHaveAttribute('data-controls-recording', 'false')
+    expect(join).toHaveAttribute('data-viewer-role', 'unknown')
     expect(transcript).toBeEnabled()
     await userEvent.click(transcript)
     expect(replace).toHaveBeenCalledWith(expect.stringContaining('transcript'), expect.anything())

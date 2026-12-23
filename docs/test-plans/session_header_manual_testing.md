@@ -142,9 +142,9 @@ Open S1 as E and click Join.
 **Pass:** the meeting opens; no recording starts from E's click. While C's recording is live, E still sees `Join on Google Meet` until E clicks it. After E clicks, during the session, E sees `Rejoin`.
 
 ### Case 5.6: no meeting link
-Open a session in the relationship without a link.
+Open a session in the relationship without a link, as C and then as E. Hover Join, then open the transcript panel.
 
-**Pass:** the pill shows disabled (accent disabled color). Hovering shows the shipped tooltip about setting up a Google Meet link.
+**Pass:** the pill shows disabled (accent disabled color). C is told to set up a Google Meet link in Settings → Integrations. E is told `Your coach hasn't added a meeting link yet`, with no link to Settings.
 
 ### Case 5.7: an ended session
 Open S3 as C, then as E.

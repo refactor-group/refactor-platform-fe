@@ -75,6 +75,9 @@ export function isRecordingLive(status: Option<MeetingRecordingStatus>): boolean
   );
 }
 
+/** Shown to a coachee, who can't add the link themselves. */
+export const COACH_ADDS_MEETING_LINK = "Your coach hasn't added a meeting link yet";
+
 export enum JoinAvailability {
   /** Cancelled: the banner covers it. */
   Hidden = "hidden",

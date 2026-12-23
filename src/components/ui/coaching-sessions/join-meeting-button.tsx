@@ -12,6 +12,7 @@ import { useTranscription } from "@/lib/api/transcriptions";
 import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import {
+  COACH_ADDS_MEETING_LINK,
   JoinAvailability,
   JoinIntent,
   existingTranscript,
@@ -23,6 +24,7 @@ import {
   safeMeetingUrl,
 } from "@/lib/join-meeting";
 import type { CoachingSession } from "@/types/coaching-session";
+import { RelationshipRole } from "@/types/relationship-role";
 import { None, Some, type Option } from "@/types/option";
 
 const PILL = "h-11 md:h-10";
@@ -32,9 +34,11 @@ interface JoinMeetingButtonProps {
   session: Option<CoachingSession>;
   /** Starts and stops the recording bot (coach or colleague); a coachee only opens the meeting. */
   controlsRecording: boolean;
+  /** None until the relationship has loaded. */
+  viewerRole: Option<RelationshipRole>;
 }
 
-export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingButtonProps) {
+export function JoinMeetingButton({ session, controlsRecording, viewerRole }: JoinMeetingButtonProps) {
   const sessionId = session.some ? session.val.id : null;
   const { recording, startRecording } = useMeetingRecording(sessionId);
   const transcriptRead = useTranscription(sessionId);
@@ -51,12 +55,7 @@ export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingBut
   };
 
   if (session.none) {
-    return (
-      <Button className={PILL} disabled>
-        <Video />
-        {joinLabel(None)}
-      </Button>
-    );
+    return <LoadingJoinButton label={joinLabel(None)} />;
   }
 
   const timing = session.val;
@@ -84,7 +83,12 @@ export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingBut
 
   const checked = timing.meeting_url ? safeMeetingUrl(timing.meeting_url) : None;
   if (checked.none) {
-    return <DisabledJoinButton label={label} reason="Set up a Google Meet link in Settings → Integrations" />;
+    if (viewerRole.none) return <LoadingJoinButton label={label} />;
+    const reason =
+      viewerRole.val === RelationshipRole.Coachee
+        ? COACH_ADDS_MEETING_LINK
+        : "Set up a Google Meet link in Settings → Integrations";
+    return <DisabledJoinButton label={label} reason={reason} />;
   }
   const meetingUrl = checked.val;
 
@@ -145,6 +149,15 @@ export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingBut
         onReplace={openAndRecord}
       />
     </>
+  );
+}
+
+function LoadingJoinButton({ label }: { label: string }) {
+  return (
+    <Button className={PILL} disabled>
+      <Video />
+      {label}
+    </Button>
   );
 }
 

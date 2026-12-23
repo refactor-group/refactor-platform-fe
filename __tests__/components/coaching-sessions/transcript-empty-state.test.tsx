@@ -1,21 +1,41 @@
 import { render, screen } from "@testing-library/react";
 import { describe, it, expect } from "vitest";
 
+import { None, Some } from "@/types/option";
+import { RelationshipRole } from "@/types/relationship-role";
 import { TranscriptEmptyState } from "@/components/ui/coaching-sessions/transcript-empty-state";
 
 describe("TranscriptEmptyState — no-meeting-url", () => {
   it("tells the user to set up a Google Meet link", () => {
-    render(<TranscriptEmptyState variant={{ kind: "no-meeting-url" }} />);
+    render(<TranscriptEmptyState variant={{ kind: "no-meeting-url", viewerRole: Some(RelationshipRole.Coach) }} />);
     expect(screen.getByText("No meeting link set")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /settings → integrations/i })
     ).toHaveAttribute("href", "/settings/integrations");
   });
+
+  it("tells a coachee their coach adds the link, with nowhere to click", () => {
+    render(<TranscriptEmptyState variant={{ kind: "no-meeting-url", viewerRole: Some(RelationshipRole.Coachee) }} />);
+    expect(screen.getByText("Your coach hasn't added a meeting link yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
+  });
 });
 
 describe("TranscriptEmptyState — no-recording", () => {
+  it("gives no advice until it knows who is looking", () => {
+    render(<TranscriptEmptyState variant={{ kind: "no-recording", viewerRole: None }} />);
+    expect(screen.getByText("No transcript yet")).toBeInTheDocument();
+    expect(screen.queryByText(/join meeting button|your coach/i)).not.toBeInTheDocument();
+  });
+
+  it("tells a coachee their coach records it", () => {
+    render(<TranscriptEmptyState variant={{ kind: "no-recording", viewerRole: Some(RelationshipRole.Coachee) }} />);
+    expect(screen.getByText("It will show here after your coach records the session.")).toBeInTheDocument();
+    expect(screen.queryByText(/join meeting button/i)).not.toBeInTheDocument();
+  });
+
   it("directs the user to the Join Meeting button (no in-panel action)", () => {
-    render(<TranscriptEmptyState variant={{ kind: "no-recording" }} />);
+    render(<TranscriptEmptyState variant={{ kind: "no-recording", viewerRole: Some(RelationshipRole.Coach) }} />);
     expect(screen.getByText("No transcript yet")).toBeInTheDocument();
     expect(
       screen.getByText(/join meeting button/i)

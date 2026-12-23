@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { DateTime } from "ts-luxon";
 
+import { RelationshipRole } from "@/types/relationship-role";
 import { JoinMeetingButton } from "@/components/ui/coaching-sessions/join-meeting-button";
 import { CoachingSessionCancelledContext } from "@/lib/contexts/coaching-session-cancelled-context";
 import type { CountdownState } from "@/lib/coaching-session-countdown";
@@ -74,13 +75,14 @@ beforeEach(() => {
 interface RenderOptions {
   session?: Option<CoachingSession>;
   controlsRecording?: boolean;
+  viewerRole?: Option<RelationshipRole>;
   cancelled?: boolean;
 }
 
-function renderJoin({ session = Some(SESSION), controlsRecording = true, cancelled = false }: RenderOptions = {}) {
+function renderJoin({ session = Some(SESSION), controlsRecording = true, viewerRole = Some(RelationshipRole.Coach), cancelled = false }: RenderOptions = {}) {
   return render(
     <CoachingSessionCancelledContext.Provider value={cancelled}>
-      <JoinMeetingButton session={session} controlsRecording={controlsRecording} />
+      <JoinMeetingButton session={session} controlsRecording={controlsRecording} viewerRole={viewerRole} />
     </CoachingSessionCancelledContext.Provider>
   );
 }
@@ -304,6 +306,20 @@ describe("JoinMeetingButton disabled", () => {
     expect(joinButton()).toBeDisabled();
     await userEvent.setup().hover(joinButton().parentElement!);
     expect((await screen.findAllByText("Set up a Google Meet link in Settings → Integrations")).length).toBeGreaterThan(0);
+  });
+
+  it("tells a coachee their coach adds the link", async () => {
+    renderJoin({ session: Some({ ...SESSION, meeting_url: undefined }), controlsRecording: false, viewerRole: Some(RelationshipRole.Coachee) });
+    await userEvent.setup().hover(joinButton().parentElement!);
+    expect((await screen.findAllByText("Your coach hasn't added a meeting link yet")).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Settings → Integrations/)).not.toBeInTheDocument();
+  });
+
+  it("gives no advice until it knows who is looking", () => {
+    renderJoin({ session: Some({ ...SESSION, meeting_url: undefined }), viewerRole: None });
+    expect(joinButton()).toBeDisabled();
+    // A disabled button's tooltip hangs off a focusable wrapper.
+    expect(joinButton().closest("[tabindex]")).toBeNull();
   });
 
   it("treats a non-https link as no link and never opens it", async () => {
