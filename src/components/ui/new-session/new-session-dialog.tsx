@@ -77,11 +77,20 @@ function railFooter({ summary, moves }: NewSessionDialogModel) {
   return undefined;
 }
 
-function MoverHeader({ currently, requested, ...person }: MoverModel) {
+function MoverHeader({ detail, requested, ...person }: MoverModel) {
   const trailing = requested.some
     ? Some(<span className="w-full truncate font-medium text-brand-strong">{requested.val}</span>)
     : None;
-  return <PersonHeader {...person} detail={Some(currently)} trailing={trailing} />;
+  return <PersonHeader {...person} detail={Some(detail)} trailing={trailing} />;
+}
+
+/** A request's card may be gone by the time the dialog closes, so its own way back is used. */
+function closeFocus(request: NewSessionRequest) {
+  if (request.kind !== "answer") return undefined;
+  return (event: Event) => {
+    event.preventDefault();
+    request.returnFocus();
+  };
 }
 
 function NewSessionDialogView({
@@ -95,6 +104,7 @@ function NewSessionDialogView({
     <StepDialog
       open
       onClose={onClose}
+      onCloseAutoFocus={closeFocus(request)}
       title={model.title}
       height={StepDialogHeight.Tall}
       variant={StepDialogVariant.Steps}

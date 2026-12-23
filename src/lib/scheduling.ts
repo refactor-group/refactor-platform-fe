@@ -229,12 +229,15 @@ export enum MoveScope {
   Following = "following",
 }
 
-export type StepMode = { kind: "schedule" } | { kind: "move"; appliesTo: boolean; following: boolean };
+/** `answer` schedules what someone asked for, so who it's with is settled. */
+export type StepMode = { kind: "schedule" } | { kind: "answer" } | { kind: "move"; appliesTo: boolean; following: boolean };
 
 function baseSteps(mode: StepMode): StepKind[] {
   switch (mode.kind) {
     case "schedule":
       return [StepKind.Who, StepKind.When, StepKind.Repeat];
+    case "answer":
+      return [StepKind.When, StepKind.Repeat];
     case "move":
       if (!mode.appliesTo) return [StepKind.When];
       return mode.following ? [StepKind.When, StepKind.AppliesTo, StepKind.Repeat] : [StepKind.When, StepKind.AppliesTo];

@@ -3,12 +3,23 @@ import { create } from "zustand";
 import { devtools } from "zustand/middleware";
 import { MoveScope } from "@/lib/scheduling";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
+import type { CoachingSessionRequest } from "@/types/coaching-session-request";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
+import type { Participant } from "@/types/participant";
+
+/** A coachee's request for a new session, which scheduling here settles. */
+interface AskedSession {
+  asked: CoachingSessionRequest;
+  requester: Participant;
+  /** Runs once the dialog closes. */
+  returnFocus: () => void;
+}
 
 export type NewSessionRequest =
   | { kind: "schedule"; date: Option<DateTime>; person: Option<Id> }
-  | { kind: "move"; session: EnrichedCoachingSession; scope: MoveScope; target: Option<DateTime> };
+  | { kind: "move"; session: EnrichedCoachingSession; scope: MoveScope; target: Option<DateTime> }
+  | ({ kind: "answer" } & AskedSession);
 
 interface NewSessionDialogState {
   /** `id` changes on every open so the dialog remounts with fresh state. */
@@ -20,6 +31,7 @@ interface NewSessionDialogActions {
   openSchedule: (date: Option<DateTime>, person: Option<Id>) => void;
   /** `target` is a dropped start, which opens straight on resolving its overlap. */
   openMoveSession: (session: EnrichedCoachingSession, scope?: MoveScope, target?: Option<DateTime>) => void;
+  openForSessionRequest: (asked: AskedSession) => void;
   /** Closes request `id` only, so a late save from an earlier dialog can't close a newer one. */
   close: (id: number) => void;
 }
@@ -39,6 +51,7 @@ export const createNewSessionDialogStore = () => {
         openSchedule: (date, person) => openWith({ kind: "schedule", date, person }),
         openMoveSession: (session, scope = MoveScope.This, target = None) =>
           openWith({ kind: "move", session, scope, target }),
+        openForSessionRequest: (asked) => openWith({ kind: "answer", ...asked }),
         close: (id) => {
           const { open } = get();
           if (open.some && open.val.id === id) set({ open: None });

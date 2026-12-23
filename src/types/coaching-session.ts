@@ -39,6 +39,11 @@ export interface CoachingSession {
   updated_at: DateTime;
 }
 
+export interface NewCoachingSession extends CoachingSession {
+  /** The request for a session this one answers. */
+  session_request_id?: Id;
+}
+
 /**
  * Include options for fetching related coaching session data
  * Maps to the backend IncludeParam enum

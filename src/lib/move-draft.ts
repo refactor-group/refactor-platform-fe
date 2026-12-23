@@ -17,23 +17,27 @@ import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-
 import type { CoachingSessionSeriesWithSessions, SeriesRecurrence } from "@/types/coaching-session-series";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
+import type { Participant } from "@/types/participant";
 import { Frequency, type RecurrenceEnd, type RescheduleSeriesRequest, type Weekday } from "@/types/recurrence";
 
 const UNCHANGED_HINT = "Pick a new date or time.";
 const SERIES_LOADING_HINT = "Loading the series…";
 
-/** The other participant: their roster entry, else the session's own coach or coachee. */
-export function movePerson(session: EnrichedCoachingSession, userId: Id, entries: PersonEntry[]): Option<PersonEntry> {
-  const entry = entries.find((e) => e.relationshipIds.includes(session.coaching_relationship_id));
+/** The other person in a relationship: their roster entry, else as `other` has them. */
+export function relationshipPerson(
+  relationshipId: Id,
+  other: Option<Participant>,
+  entries: PersonEntry[]
+): Option<PersonEntry> {
+  const entry = entries.find((e) => e.relationshipIds.includes(relationshipId));
   if (entry) return Some(entry);
-  const found = otherParticipantInSession(session, userId);
-  if (found.none) return None;
-  const other = found.val;
-  return Some({
-    person: menuPerson(other.id, other.first_name, other.last_name, other.email),
-    relationshipIds: [session.coaching_relationship_id],
-    timezone: other.timezone,
-  });
+  if (other.none) return None;
+  const { id, first_name, last_name, email, timezone } = other.val;
+  return Some({ person: menuPerson(id, first_name, last_name, email), relationshipIds: [relationshipId], timezone });
+}
+
+export function movePerson(session: EnrichedCoachingSession, userId: Id, entries: PersonEntry[]): Option<PersonEntry> {
+  return relationshipPerson(session.coaching_relationship_id, otherParticipantInSession(session, userId), entries);
 }
 
 /** The dropped target, else the session's start, as "HH:mm" on its day in `timezone`. */

@@ -537,20 +537,69 @@ describe("a request that changes while Review is open", () => {
 });
 
 describe("Pick another time…", () => {
-  it("opens New session on that start and person, then returns focus to the card", async () => {
-    const user = await openReview();
+  const newSessionDialog = () => screen.queryByRole("dialog", { name: "New session" });
+
+  async function pickAnother(answer?: Answer) {
+    const user = await openReview(answer);
     await user.click(button("Pick another time…")!);
     await closed();
-    const dialog = await screen.findByRole("dialog", { name: "New session" });
-    if (newSession.none || newSession.val.kind !== "schedule") throw new Error("expected New session");
-    const { date, person } = newSession.val;
-    expect(person).toEqual(Some("user-2"));
-    expect(date.some && date.val.toISO()).toBe("2026-01-08T15:00:00.000-06:00");
+    await waitFor(() => expect(newSessionDialog()).toBeInTheDocument());
+    await settle();
+    return user;
+  }
+
+  it("opens New session for that request, then returns focus to the card", async () => {
+    const user = await pickAnother();
+    if (newSession.none || newSession.val.kind !== "answer") throw new Error("expected New session for a request");
+    const { asked, requester } = newSession.val;
+    expect(requester.id).toBe("user-2");
+    expect(asked).toMatchObject({ id: "sr-1", coaching_relationship_id: "rel-1", requested_start: "2026-01-08T21:00:00" });
     expect(posts).toEqual([]);
     expect(said()).toEqual([]);
-    fireEvent.keyDown(dialog, { key: "Escape" });
-    await waitFor(() => expect(dialog).not.toBeInTheDocument());
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(newSessionDialog()).not.toBeInTheDocument());
     await waitFor(() => expect(card()).toHaveFocus());
+  });
+
+  it("moves focus on once scheduling has settled the request", async () => {
+    const user = await pickAnother();
+    fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "11:00" } });
+    await user.click(button("Next step")!);
+    await user.click(button("Schedule session")!);
+    await waitFor(() => expect(newSessionDialog()).not.toBeInTheDocument());
+    await waitFor(() => expect(card()).not.toBeInTheDocument());
+    await waitFor(() => expect(heading()).toHaveFocus());
+    expect(posts).toEqual([
+      { path: "/coaching_sessions", body: expect.objectContaining({ session_request_id: "sr-1" }) },
+    ]);
+    expect(requestReads).toBe(2);
+    await settle();
+    expect(said()).toEqual(["Scheduled · Caleb Bourg · Thursday, January 8 · 11:00 AM · 60 min"]);
+  });
+
+  it("refetches the requests and moves focus on when it's no longer open", async () => {
+    const user = await pickAnother(() => {
+      requests = [];
+      return refuse(409, "session_request_not_pending")();
+    });
+    fireEvent.change(screen.getByLabelText("Start time"), { target: { value: "11:00" } });
+    await user.click(button("Next step")!);
+    await user.click(button("Schedule session")!);
+    await waitFor(() => expect(card()).not.toBeInTheDocument());
+    await waitFor(() => expect(heading()).toHaveFocus());
+    expect(requestReads).toBe(2);
+    expect(said()).toEqual(["This request is no longer open."]);
+  });
+
+  it("moves focus on when the card went away while it was open", async () => {
+    const user = await pickAnother();
+    requests = [];
+    await liveUpdate();
+    expect(card()).not.toBeInTheDocument();
+    expect(newSessionDialog()).toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(newSessionDialog()).not.toBeInTheDocument());
+    await waitFor(() => expect(heading()).toHaveFocus());
   });
 });
 

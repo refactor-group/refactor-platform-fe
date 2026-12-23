@@ -7,6 +7,7 @@ import {
   CoachingSession,
   defaultCoachingSession,
   EnrichedCoachingSession,
+  type NewCoachingSession,
   CoachingSessionInclude,
   transformCoachingSession,
   serializeCoachingSession,
@@ -117,7 +118,7 @@ export const CoachingSessionApi = {
    * @param coaching session The coaching session data to create
    * @returns Promise resolving to the created CoachingSession object
    */
-  create: async (coachingSession: CoachingSession): Promise<CoachingSession> =>
+  create: async (coachingSession: NewCoachingSession): Promise<CoachingSession> =>
     transformCoachingSession(
       await EntityApi.createFn<any, any>(
         COACHING_SESSIONS_BASEURL,

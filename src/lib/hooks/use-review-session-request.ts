@@ -27,7 +27,7 @@ interface ReviewSessionRequestInput {
 /** The scheduler's review of a request for a new session. */
 export function useReviewSessionRequest({ shown, now }: ReviewSessionRequestInput): RequestReview<ReviewedSessionRequest> {
   const zone = useUserTimezone();
-  const openSchedule = useNewSessionDialogStore((s) => s.openSchedule);
+  const openForSessionRequest = useNewSessionDialogStore((s) => s.openForSessionRequest);
   const toReview = shown.filter(({ kind }) => kind === "toReview");
 
   return useRequestReview({
@@ -48,11 +48,8 @@ export function useReviewSessionRequest({ shown, now }: ReviewSessionRequestInpu
         })
       ),
     decline: ({ request }, note) => CoachingSessionRequestApi.decline(request.id, note),
-    onPickAnother: ({ request, other, returnFocus }) => {
-      // The New session dialog returns focus to what had it.
-      returnFocus();
-      openSchedule(Some(sessionStartIn(request.requested_start, zone)), Some(other.id));
-    },
+    onPickAnother: ({ request, other, returnFocus }) =>
+      openForSessionRequest({ asked: request, requester: other, returnFocus }),
     returnFocus: ({ returnFocus }) => returnFocus(),
   });
 }

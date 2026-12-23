@@ -15,7 +15,6 @@ import {
   followingMoves,
   moveChanged,
   moveHint,
-  movePerson,
   moveRail,
   seriesRepeatFrom,
   startMoved,
@@ -34,7 +33,7 @@ import {
   leadFor,
   moverOf,
   organizationOptions,
-  peopleEntries,
+  personEntry,
   repeatChoice,
   resolveModel,
   seriesCadenceOf,
@@ -101,6 +100,7 @@ export function useNewSessionDialog(
   const ruleZone = useProfileTimezone();
   const [initial] = useState(() => initialDraft(request, zone));
   const moving = request.kind === "move" ? Some(request.session) : None;
+  const asked = request.kind === "answer" ? Some(request.asked) : None;
   const [personId, setPersonId] = useState<Option<Id>>(initial.person);
   const [presetPending, setPresetPending] = useState(initial.person.some);
   const { currentOrganizationId } = useCurrentOrganization();
@@ -110,7 +110,8 @@ export function useNewSessionDialog(
   // The header's org may be archived, so not offered; start on one that is.
   const startingOrganizationId =
     options.length === 0 || options.some((o) => o.id === currentOrganizationId) ? currentOrganizationId : options[0].id;
-  const organizationId = chosenOrganizationId.some ? chosenOrganizationId.val : startingOrganizationId;
+  const pickedOrganizationId = unwrapOr(chosenOrganizationId, startingOrganizationId);
+  const organizationId = asked.some ? asked.val.organization_id : pickedOrganizationId;
   const [day, setDay] = useState(initial.day);
   const [month, setMonth] = useState(initial.month);
   const [time, setTime] = useState(initial.time);
@@ -167,7 +168,7 @@ export function useNewSessionDialog(
     ? weekdaysIn(recurrence.byWeekdays, start.val, timezone, ruleZone)
     : recurrence.byWeekdays;
 
-  const entry = moving.some ? movePerson(moving.val, data.userId, peopleEntries(data)) : entryFor(data, personId);
+  const entry = personEntry(request, personId, data);
   const personName = entry.some ? Some(entry.val.person.fullName) : None;
   const changed = moving.some && moveChanged(moving.val, { start, minutes }, timezone);
   // Only the first session of a series is checked.
@@ -184,7 +185,9 @@ export function useNewSessionDialog(
 
   // A drop onto a taken slot opens on Resolve; hold it there until the busy read can find the overlap.
   const awaitingClash = initial.step === StepKind.Resolve && data.availability.kind === "loading";
-  const mode: StepMode = moving.some ? { kind: "move", appliesTo: inSeries, following } : { kind: "schedule" };
+  const mode: StepMode = moving.some
+    ? { kind: "move", appliesTo: inSeries, following }
+    : { kind: asked.some ? "answer" : "schedule" };
   const order = stepOrder(mode, clash.some || awaitingClash);
   const current = currentStep(order, step);
   const next = nextStep(order, current);
@@ -222,7 +225,8 @@ export function useNewSessionDialog(
     }
     return {
       kind: "schedule",
-      relationshipId: relationshipIds[0],
+      relationshipId: asked.some ? asked.val.coaching_relationship_id : relationshipIds[0],
+      settles: asked.some ? Some(asked.val.id) : None,
       personName: person.fullName,
       start: at,
       minutes,
@@ -290,7 +294,7 @@ export function useNewSessionDialog(
 
   return {
     title: moving.some ? moveTitle(following) : "New session",
-    mover: moving.some && entry.some ? Some(moverOf(entry.val, moving.val, data)) : None,
+    mover: moverOf(request, entry, data),
     step: current,
     rail: moving.some
       ? moveRail({ order, step, start, changed, scope: effectiveScope, repeat, ...overlap })
