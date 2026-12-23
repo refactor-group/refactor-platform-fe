@@ -290,7 +290,7 @@ describe("SessionCard context menu", () => {
     const v = view("2026-08-19T15:00:00", 3);
     const { card, onAction } = renderCard(v);
     fireEvent.click(within(openMenu(card)).getByRole("menuitem", { name: "Cancel session…" }));
-    expect(onAction).toHaveBeenCalledWith(SessionAction.DeleteSession, v.session);
+    expect(onAction).toHaveBeenCalledWith(SessionAction.DeleteSession, v);
   });
 
   it("tags each item with a stable test id", () => {

@@ -1,14 +1,12 @@
 "use client";
 
 import { useCallback, useMemo, useState } from "react";
-import { DateTime } from "ts-luxon";
 import { toast } from "@/lib/toast";
 import type { DeleteSessionDialogProps } from "@/components/ui/dashboard/delete-session-dialog";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { hasSessionContent } from "@/lib/api/coaching-session-errors";
-import { SessionRemoval, sessionRemovalFor } from "@/lib/session-actions";
+import { SessionRemoval } from "@/lib/session-actions";
 import { getSessionParticipantInfo } from "@/lib/utils/session";
-import { sessionLocked } from "@/lib/week-grid/card";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 
 /**
@@ -27,7 +25,7 @@ export interface UseDeleteSessionActionInput {
 }
 
 export interface DeleteSessionAction {
-  request: (session: EnrichedCoachingSession) => void;
+  request: (session: EnrichedCoachingSession, removal: SessionRemoval) => void;
   dialog: DeleteSessionDialogProps;
 }
 
@@ -61,13 +59,8 @@ export function useDeleteSessionAction({ userTimezone, deleteAndSettle }: UseDel
   }, [state, userSession]);
 
   const request = useCallback(
-    (session: EnrichedCoachingSession) =>
-      setState({
-        kind: "pending",
-        session,
-        removal: sessionRemovalFor(sessionLocked(session, DateTime.now(), userTimezone)),
-      }),
-    [userTimezone]
+    (session: EnrichedCoachingSession, removal: SessionRemoval) => setState({ kind: "pending", session, removal }),
+    []
   );
 
   const cancel = useCallback(() => setState({ kind: "closed" }), []);
