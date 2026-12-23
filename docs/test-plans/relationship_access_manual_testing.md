@@ -164,6 +164,7 @@ Each of these has produced a false result before:
 | ADM-06 | Member row **⋯**: Pair with other member, Change relationship type, Grant/Revoke organization admin access, Remove from organization, Delete account… | ADMIN | All shown on others (Resend invitation first on an expired invite). On their own row only Pair with other member and Change relationship type | REL-15, ORG-03 to ORG-07 |
 | ADM-07 | `/admin/organizations` | anyone but SUPER | 404 page | |
 | ADM-08 | `/members/{other id}/profile` | any | "You can only update your own profile." | |
+| ADM-09 | `/settings` typed in the address bar | all | Opens Scheduling for people who can schedule sessions, Notifications for the rest. The same when signed out first and logging in from there | |
 
 ### 3.9 Non-participants (`DENY`)
 

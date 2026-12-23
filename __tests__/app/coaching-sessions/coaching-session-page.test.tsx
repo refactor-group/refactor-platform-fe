@@ -42,8 +42,21 @@ vi.mock('@/lib/providers/auth-store-provider', () => ({
 
 // Header control stand-ins: disabled until the page hands them the loaded session.
 vi.mock('@/components/ui/coaching-sessions/join-meeting-button', () => ({
-  JoinMeetingButton: ({ session, controlsRecording }: { session: Option<unknown>; controlsRecording: boolean }) => (
-    <button disabled={session.none} data-testid="join-meeting-button" data-controls-recording={controlsRecording}>
+  JoinMeetingButton: ({
+    session,
+    controlsRecording,
+    viewerRole,
+  }: {
+    session: Option<unknown>
+    controlsRecording: boolean
+    viewerRole: Option<string>
+  }) => (
+    <button
+      disabled={session.none}
+      data-testid="join-meeting-button"
+      data-controls-recording={controlsRecording}
+      data-viewer-role={viewerRole.some ? viewerRole.val : 'unknown'}
+    >
       Join
     </button>
   ),
@@ -469,6 +482,36 @@ describe('CoachingSessionsPage - header controls', () => {
     serveRelationship('rel-123')
     renderPage()
     expect(screen.getByTestId('join-meeting-button')).toHaveAttribute('data-controls-recording', 'true')
+    expect(screen.getByTestId('join-meeting-button')).toHaveAttribute('data-viewer-role', RelationshipRole.Coach)
+  })
+
+  it("gives the open transcript panel the viewer's role once the relationship loads", () => {
+    ;(useSearchParams as any).mockReturnValue(new URLSearchParams('transcript=1'))
+    vi.mocked(useCurrentRelationshipRole).mockReturnValue({
+      relationship_role: Some(RelationshipRole.Coachee),
+      canScheduleSessions: false,
+      seesAllActions: false,
+      controlsRecording: false,
+    })
+    vi.mocked(useCurrentCoachingSession).mockReturnValue({
+      currentCoachingSessionId: 'session-123',
+      currentCoachingSession: { ...mockSession, meeting_url: undefined },
+      loadedCoachingSession: Some({ ...mockSession, meeting_url: undefined }),
+      isError: false,
+      isLoading: false,
+      refresh: vi.fn(),
+    })
+    const advice = /coach hasn't added a meeting link|Settings → Integrations/
+
+    serveRelationship('rel-other')
+    const { unmount } = renderPage()
+    expect(screen.getByText('No meeting link set')).toBeInTheDocument()
+    expect(screen.queryByText(advice)).not.toBeInTheDocument()
+    unmount()
+
+    serveRelationship('rel-123')
+    renderPage()
+    expect(screen.getByText(advice)).toHaveTextContent("Your coach hasn't added a meeting link yet.")
   })
 
   it.each([
@@ -481,6 +524,7 @@ describe('CoachingSessionsPage - header controls', () => {
     expect(menu).toBeDisabled()
     expect(join).toBeEnabled()
     expect(join).toHaveAttribute('data-controls-recording', 'false')
+    expect(join).toHaveAttribute('data-viewer-role', 'unknown')
     expect(transcript).toBeEnabled()
     await userEvent.click(transcript)
     expect(replace).toHaveBeenCalledWith(expect.stringContaining('transcript'), expect.anything())

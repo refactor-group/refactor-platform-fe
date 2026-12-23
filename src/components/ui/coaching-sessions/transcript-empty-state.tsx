@@ -6,6 +6,8 @@ import { AlertCircle, Loader2, Mic, MicOff, Video } from "lucide-react";
 import { COACH_ADDS_MEETING_LINK } from "@/lib/join-meeting";
 import { describeRecordingFailure } from "@/lib/recording-failure-copy";
 import { formatTimestamp } from "@/lib/utils/transcript-format-timestamp";
+import type { Option } from "@/types/option";
+import { RelationshipRole } from "@/types/relationship-role";
 
 /**
  * Variants that describe why the transcript body can't show segments yet.
@@ -14,8 +16,8 @@ import { formatTimestamp } from "@/lib/utils/transcript-format-timestamp";
  * panel itself is view-only — its variants carry no callbacks.
  */
 export type TranscriptEmptyStateVariant =
-  | { kind: "no-meeting-url"; isCoachee: boolean }
-  | { kind: "no-recording" }
+  | { kind: "no-meeting-url"; viewerRole: Option<RelationshipRole> }
+  | { kind: "no-recording"; viewerRole: Option<RelationshipRole> }
   | { kind: "recording-live"; durationMs: number }
   | { kind: "processing" }
   | { kind: "recording-stopped" }
@@ -30,9 +32,9 @@ interface TranscriptEmptyStateProps {
 export function TranscriptEmptyState({ variant }: TranscriptEmptyStateProps) {
   switch (variant.kind) {
     case "no-meeting-url":
-      return <NoMeetingUrl isCoachee={variant.isCoachee} />;
+      return <NoMeetingUrl viewerRole={variant.viewerRole} />;
     case "no-recording":
-      return <NoRecording />;
+      return <NoRecording viewerRole={variant.viewerRole} />;
     case "recording-live":
       return <RecordingLive durationMs={variant.durationMs} />;
     case "processing":
@@ -64,38 +66,50 @@ export function TranscriptEmptyState({ variant }: TranscriptEmptyStateProps) {
 
 // ── Variants ──────────────────────────────────────────────────────────
 
-function NoMeetingUrl({ isCoachee }: { isCoachee: boolean }) {
+interface RoleAdviceProps {
+  /** None until the relationship has loaded; no advice shows until then. */
+  viewerRole: Option<RelationshipRole>;
+}
+
+function NoMeetingUrl({ viewerRole }: RoleAdviceProps) {
   return (
     <Shell icon={<Video className="h-5 w-5" aria-hidden="true" />}>
       <p className="text-sm text-foreground">No meeting link set</p>
-      <p className="text-xs text-muted-foreground">
-        {isCoachee ? (
-          `${COACH_ADDS_MEETING_LINK}.`
-        ) : (
-          <>
-            Add a Google Meet link in{" "}
-            <Link
-              href="/settings/integrations"
-              className="font-medium text-foreground underline-offset-2 hover:underline"
-            >
-              Settings → Integrations
-            </Link>{" "}
-            to enable transcription.
-          </>
-        )}
-      </p>
+      {viewerRole.some && (
+        <p className="text-xs text-muted-foreground">
+          {viewerRole.val === RelationshipRole.Coachee ? `${COACH_ADDS_MEETING_LINK}.` : <SetUpMeetingLink />}
+        </p>
+      )}
     </Shell>
   );
 }
 
-function NoRecording() {
+function SetUpMeetingLink() {
+  return (
+    <>
+      Add a Google Meet link in{" "}
+      <Link
+        href="/settings/integrations"
+        className="font-medium text-foreground underline-offset-2 hover:underline"
+      >
+        Settings → Integrations
+      </Link>{" "}
+      to enable transcription.
+    </>
+  );
+}
+
+function NoRecording({ viewerRole }: RoleAdviceProps) {
   return (
     <Shell icon={<Mic className="h-5 w-5" aria-hidden="true" />}>
       <p className="text-sm text-foreground">No transcript yet</p>
-      <p className="text-xs text-muted-foreground">
-        Use the Join Meeting button to launch the meeting and start a
-        transcription.
-      </p>
+      {viewerRole.some && (
+        <p className="text-xs text-muted-foreground">
+          {viewerRole.val === RelationshipRole.Coachee
+            ? "It will show here after your coach records the session."
+            : "Use the Join Meeting button to launch the meeting and start a transcription."}
+        </p>
+      )}
     </Shell>
   );
 }

@@ -211,8 +211,7 @@ export default function CoachingSessionsPage() {
       : None;
 
   const { controlsRecording, relationship_role } = useCurrentRelationshipRole();
-  const isCoachee =
-    header.some && relationship_role.some && relationship_role.val === RelationshipRole.Coachee;
+  const viewerRole = header.some ? relationship_role : None;
   const afterSessionLock = currentCoachingSession
     ? afterSessionLockFor(currentCoachingSession, timezone)
     : NO_AFTER_SESSION_LOCK;
@@ -413,7 +412,7 @@ export default function CoachingSessionsPage() {
                   <JoinMeetingButton
                     session={loadedCoachingSession}
                     controlsRecording={header.some && controlsRecording}
-                    isCoachee={isCoachee}
+                    viewerRole={viewerRole}
                   />
                 </div>
               </div>
@@ -454,7 +453,7 @@ export default function CoachingSessionsPage() {
             <TranscriptPanel
               sessionId={currentCoachingSessionId}
               meetingUrl={currentCoachingSession?.meeting_url}
-              isCoachee={isCoachee}
+              viewerRole={viewerRole}
               isMaximized={layout.isTranscriptMaximized}
               onToggleMaximize={layout.toggleTranscriptMaximized}
               onClose={layout.closeTranscript}
