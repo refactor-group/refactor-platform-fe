@@ -50,6 +50,8 @@ interface SessionRequestLinkInput {
   now: DateTime;
   /** What `toReview` comes from. */
   reads: ListRead[];
+  /** A request is being answered, so the link waits. */
+  held: boolean;
   onFound: (request: ShownCoachingSessionRequest) => void;
 }
 
@@ -81,7 +83,7 @@ function advance(step: LinkStep, { toReview, reads, currentOrganizationId }: Lis
 }
 
 /** Follows an email's link to a session request, selecting its organization first. */
-export function useSessionRequestLink({ toReview, now, reads, onFound }: SessionRequestLinkInput): { pending: boolean } {
+export function useSessionRequestLink({ toReview, now, reads, held, onFound }: SessionRequestLinkInput): { pending: boolean } {
   const userId = useAuthStore((s) => s.userId);
   const { currentOrganizationId, setCurrentOrganizationId } = useCurrentOrganization();
   const replaceSearchParams = useReplaceSearchParams();
@@ -89,7 +91,7 @@ export function useSessionRequestLink({ toReview, now, reads, onFound }: Session
   const [seenParam, setSeenParam] = useState(param);
   const [step, setStep] = useState(() => stepFor(param));
 
-  const next = advance(step, { toReview, reads, currentOrganizationId });
+  const next = held ? step : advance(step, { toReview, reads, currentOrganizationId });
   if (param !== seenParam) {
     setSeenParam(param);
     // Removing the param leaves the link it came with going.
@@ -115,6 +117,7 @@ export function useSessionRequestLink({ toReview, now, reads, onFound }: Session
   const reread = useEffectEvent(() => Promise.all(reads.map((read) => read.refresh())));
 
   useEffect(() => {
+    if (held) return;
     let current = true;
     if (step.kind === "finding" && userId) {
       CoachingSessionRequestApi.list(userId, None).then((result) => {
@@ -129,7 +132,7 @@ export function useSessionRequestLink({ toReview, now, reads, onFound }: Session
     return () => {
       current = false;
     };
-  }, [step, userId]);
+  }, [step, userId, held]);
 
   const finish = useEffectEvent((end: LinkEnd) => {
     switch (end.kind) {

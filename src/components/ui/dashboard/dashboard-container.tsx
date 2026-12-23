@@ -117,7 +117,9 @@ export function DashboardContainer() {
         />
       </div>
       {requestSession.dialog.some && <SessionRequestDialog {...requestSession.dialog.val} />}
-      {openReview.some && <SessionRequestReviewDialog {...openReview.val} now={now} />}
+      {openReview.some && (
+        <SessionRequestReviewDialog key={openReview.val.reviewed.request.id} {...openReview.val} now={now} />
+      )}
       {shown.filter(isAnswer).map((answer) => (
         <SessionRequestAnswer key={answer.request.id} shown={answer} />
       ))}

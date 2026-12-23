@@ -75,7 +75,7 @@ vi.mock("@/lib/hooks/use-week-filter", () => ({
 }));
 vi.mock("@/lib/providers/new-session-dialog-store-provider", () => ({
   useNewSessionDialogStore: (select: (s: unknown) => unknown) =>
-    select({ openSchedule: h.openSchedule, openMoveSession: vi.fn() }),
+    select({ open: None, openSchedule: h.openSchedule, openMoveSession: vi.fn() }),
 }));
 vi.mock("@/lib/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/toast")>()),

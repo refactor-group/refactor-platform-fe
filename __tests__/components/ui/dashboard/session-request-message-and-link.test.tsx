@@ -1,11 +1,12 @@
 import "../../../test-utils/dashboard-mocks";
 import { useEffect, useSyncExternalStore } from "react";
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { DateTime } from "ts-luxon";
 import { DashboardContainer } from "@/components/ui/dashboard/dashboard-container";
+import { NewSessionDialogHost } from "@/components/ui/new-session/new-session-dialog-host";
 import { Toaster } from "@/components/ui/sonner";
 import { NewSessionDialogStoreProvider } from "@/lib/providers/new-session-dialog-store-provider";
 import { OrganizationStateStoreProvider, useOrganizationStateStore } from "@/lib/providers/organization-state-store-provider";
@@ -116,12 +117,14 @@ const FROM_DEV = request({ id: "sr-9", coaching_relationship_id: "rel-9", organi
 const OWN = request({ id: "sr-own", coaching_relationship_id: "rel-3", requester_id: "user-1" });
 
 type Answer = () => Response | Promise<Response>;
+const ok = () => HttpResponse.json({ data: {} });
 
 let relationships: CoachingRelationshipWithUserNames[];
 let requests: CoachingSessionRequest[];
 /** Each read of the requests, by organization. */
 let reads: string[];
-/** Replaces an answer: "relationships org-1", "requests org-1" or "requests all". */
+let answers: { path: string; body: unknown }[];
+/** Replaces an answer: "relationships org-1", "requests org-1" or "requests all". "decline" only delays one. */
 let overrides: Record<string, Answer>;
 let organization: { id: string; select: (id: string) => void; remembered: Record<string, string> };
 
@@ -142,7 +145,9 @@ function mockBackend() {
       return overrides[`requests ${id}`]?.() ?? requestsIn(id);
     }),
     http.get(`${BASE}/*`, () => HttpResponse.json({ data: [] })),
-    http.post(`${BASE}/coaching_session_requests/:id/accept`, ({ params }) => {
+    http.post(`${BASE}/coaching_session_requests/:id/:answer`, async ({ params, request: sent }) => {
+      answers.push({ path: `${params.id}/${params.answer}`, body: await sent.json() });
+      await overrides[String(params.answer)]?.();
       requests = requests.filter((r) => r.id !== params.id);
       return HttpResponse.json({ data: {} });
     })
@@ -182,6 +187,7 @@ async function visit(url = "/dashboard") {
             <WeekGridStoreProvider>
               <LiveUpdates />
               <Outside />
+              <NewSessionDialogHost />
               <DashboardContainer />
             </WeekGridStoreProvider>
           </NewSessionDialogStoreProvider>
@@ -221,6 +227,7 @@ beforeEach(() => {
   relationships = [CALEB, PRIYA, DEV];
   requests = [FROM_CALEB];
   reads = [];
+  answers = [];
   overrides = {};
 });
 afterEach(() => {
@@ -421,6 +428,119 @@ describe("the email link", () => {
     overrides["requests org-1"] = refuse(500, "boom");
     await follow("sr-1");
     await waitFor(() => expect(said()).toEqual([FAILED]));
+  });
+});
+
+describe("a link followed while a request is being answered", () => {
+  const messageField = () => screen.getByLabelText(/^Message to/);
+  const press = (name: string) => screen.getByRole("button", { name });
+  const newSession = () => screen.queryByRole("dialog", { name: "New session" });
+
+  /** Caleb's Review, about to be declined with a message. */
+  async function decliningCaleb() {
+    requests = [FROM_CALEB, FROM_PRIYA, FROM_DEV];
+    const user = await visit();
+    await user.click(card("Caleb")!);
+    await user.click(press("Decline…"));
+    await user.type(messageField(), "Away then");
+    return user;
+  }
+  const expectUntouched = () => {
+    expect(review("Caleb")).toBeInTheDocument();
+    expect(messageField()).toHaveValue("Away then");
+    expect(organization.id).toBe("org-1");
+    expect(said()).toEqual([]);
+  };
+  const expectFresh = async (name: string) => {
+    await waitFor(() => expect(review(name)).toBeInTheDocument());
+    expect(screen.queryByLabelText(/^Message to/)).not.toBeInTheDocument();
+  };
+
+  it.each([
+    ["the same organization", "sr-2", "Priya", "org-1"],
+    ["another organization", "sr-9", "Dev", "org-2"],
+  ])("waits for Review to close, then opens one in %s without what was typed", async (_, id, name, organizationId) => {
+    const user = await decliningCaleb();
+    await follow(id);
+    await liveUpdate();
+    expectUntouched();
+    await user.click(press("Decline request"));
+    await expectFresh(name);
+    expect(answers).toEqual([{ path: "sr-1/decline", body: { note: "Away then" } }]);
+    expect(organization.id).toBe(organizationId);
+    expect(said()).toEqual(["Request declined"]);
+    await user.click(press("Decline…"));
+    expect(messageField()).toHaveValue("");
+  });
+
+  it("carries on when Review is closed unanswered", async () => {
+    const user = await decliningCaleb();
+    await follow("sr-9");
+    await user.keyboard("{Escape}");
+    await expectFresh("Dev");
+    expect(answers).toEqual([]);
+  });
+
+  it("says a request is gone only once Review has closed", async () => {
+    const user = await decliningCaleb();
+    await follow("sr-nowhere");
+    await settle();
+    expectUntouched();
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(said()).toContain(GONE));
+    expect(anyDialog()).not.toBeInTheDocument();
+  });
+
+  it("gives way to a Review opened while it was still looking", async () => {
+    const { landing, land } = held();
+    requests = [FROM_CALEB, FROM_DEV];
+    overrides["requests all"] = () => landing.then(() => requestsIn("all"));
+    const user = await visitLink("sr-9");
+    await user.click(card("Caleb")!);
+    land();
+    await settle();
+    expect(review("Caleb")).toBeInTheDocument();
+    expect(organization.id).toBe("org-1");
+    await user.keyboard("{Escape}");
+    await expectFresh("Dev");
+  });
+
+  it("waits while the answer is being sent, until its refetch lands", async () => {
+    const answer = held();
+    const refetch = held();
+    overrides.decline = () => answer.landing.then(ok);
+    const user = await decliningCaleb();
+    await user.click(press("Decline request"));
+    await follow("sr-9");
+    expectUntouched();
+    overrides["requests org-1"] = () => refetch.landing.then(() => requestsIn("org-1"));
+    answer.land();
+    await waitFor(() => expect(review("Caleb")).not.toBeInTheDocument());
+    await settle();
+    expect(organization.id).toBe("org-1");
+    expect(anyDialog()).not.toBeInTheDocument();
+    refetch.land();
+    await expectFresh("Dev");
+  });
+
+  it("waits for New session, opened for a request", async () => {
+    requests = [FROM_CALEB, FROM_PRIYA];
+    const user = await visit();
+    await user.click(card("Caleb")!);
+    await follow("sr-2");
+    await user.click(press("Pick another time…"));
+    await waitFor(() => expect(newSession()).toBeInTheDocument());
+    await settle();
+    expect(review("Priya")).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await expectFresh("Priya");
+    expect(newSession()).not.toBeInTheDocument();
+  });
+
+  it("never hands what was typed to another request, however its Review opens", async () => {
+    await decliningCaleb();
+    fireEvent.click(card("Priya")!);
+    await expectFresh("Priya");
   });
 });
 

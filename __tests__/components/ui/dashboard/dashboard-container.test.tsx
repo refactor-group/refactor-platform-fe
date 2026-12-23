@@ -72,7 +72,7 @@ vi.mock("@/components/ui/dashboard/goals-overview-card", () => ({
 const openSchedule = vi.fn();
 const openMoveSession = vi.fn();
 vi.mock("@/lib/providers/new-session-dialog-store-provider", () => ({
-  useNewSessionDialogStore: (selector: (state: unknown) => unknown) => selector({ openSchedule, openMoveSession }),
+  useNewSessionDialogStore: (selector: (state: unknown) => unknown) => selector({ open: None, openSchedule, openMoveSession }),
 }));
 
 // Container also pulls relationship state for the auto-select hook;

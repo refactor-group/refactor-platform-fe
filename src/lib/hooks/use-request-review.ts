@@ -44,16 +44,22 @@ export interface RequestReview<Reviewed> {
   review: (request: Reviewed) => void;
   /** None while the dialog is closed. */
   open: Option<OpenReview<Reviewed>>;
+  /** A request is still being answered, which can outlast the dialog. */
+  busy: boolean;
 }
+
+type Shown<Reviewed> = { kind: "none" } | { kind: "open" | "closing"; reviewed: Reviewed };
 
 /** The scheduler's Review dialog. It holds the request it opened with, so an answer is only ever for what's on screen. */
 export function useRequestReview<Reviewed extends { request: { id: Id } }, Failure>(
   input: RequestReviewInput<Reviewed, Failure>
 ): RequestReview<Reviewed> {
-  const [reviewed, setReviewed] = useState<Option<Reviewed>>(None);
+  const [shown, setShown] = useState<Shown<Reviewed>>({ kind: "none" });
+  const reviewed = shown.kind === "open" ? Some(shown.reviewed) : None;
   const [answered, setAnswered] = useState<Option<Id>>(None);
   const [interrupted, setInterrupted] = useState<Option<string>>(None);
-  const close = () => setReviewed(None);
+  const close = () => setShown((now) => (now.kind === "open" ? { ...now, kind: "closing" } : now));
+  const closed = () => setShown((now) => (now.kind === "closing" ? { kind: "none" } : now));
   const { sending, send } = useSendRequest(input.rules, {
     nameOf: (userId) => (reviewed.some ? input.nameOf(reviewed.val)(userId) : None),
     refresh: useRefreshCoachingSessions(),
@@ -85,7 +91,7 @@ export function useRequestReview<Reviewed extends { request: { id: Id } }, Failu
     // What opens Review outlasts an answer until its refetch lands, by when a new request may be here.
     review: (next) => {
       const answering = sending.some && answered.some && answered.val === next.request.id;
-      if (!answering) setReviewed(Some(next));
+      if (!answering) setShown({ kind: "open", reviewed: next });
     },
     open: reviewed.some
       ? Some({
@@ -99,11 +105,13 @@ export function useRequestReview<Reviewed extends { request: { id: Id } }, Failu
           onClose: close,
           onCloseAutoFocus: (event) => {
             event.preventDefault();
+            closed();
             if (!picking.current) return input.returnFocus(reviewed.val);
             picking.current = false;
             input.onPickAnother(reviewed.val);
           },
         })
       : None,
+    busy: shown.kind !== "none" || sending.some,
   };
 }

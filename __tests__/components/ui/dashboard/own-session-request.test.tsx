@@ -70,7 +70,7 @@ vi.mock("@/lib/hooks/use-week-filter", () => ({
   useWeekFilter: () => ({ people: [], grouped: false, selected: h.selected, select: vi.fn(), clear: vi.fn(), load: vi.fn() }),
 }));
 vi.mock("@/lib/providers/new-session-dialog-store-provider", () => ({
-  useNewSessionDialogStore: (select: (s: unknown) => unknown) => select({ openSchedule: vi.fn(), openMoveSession: vi.fn() }),
+  useNewSessionDialogStore: (select: (s: unknown) => unknown) => select({ open: None, openSchedule: vi.fn(), openMoveSession: vi.fn() }),
 }));
 
 const { Accepted, Declined, Lapsed } = CoachingSessionRequestStatus;
