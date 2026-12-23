@@ -13,7 +13,6 @@ type SessionRequestCardReviewProps = SessionRequestCardLook & Pick<SessionReques
 export function SessionRequestCardReview({ card, layout, review, refocus }: SessionRequestCardReviewProps) {
   const button = useRef<HTMLButtonElement>(null);
   useRefocusOnUnmount(button, refocus);
-  const returnFocus = () => (button.current ? button.current.focus() : refocus());
   return (
     <SessionRequestCardButton
       ref={button}
@@ -21,7 +20,7 @@ export function SessionRequestCardReview({ card, layout, review, refocus }: Sess
       layout={layout}
       status="review"
       aria-haspopup="dialog"
-      onClick={() => review({ ...card.shown, returnFocus })}
+      onClick={() => review(card.shown)}
     >
       <span className="mt-auto flex pt-1">
         <span className={pillClass(PillTone.Neutral)}>

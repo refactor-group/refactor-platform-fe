@@ -188,6 +188,26 @@ describe("New session opened for a request", () => {
   });
 });
 
+describe("the last step's hint without a time", () => {
+  const ASKS_WHEN = "Choose a date and time to schedule.";
+  const ASKS_ALL = "Choose a person, date and time to schedule.";
+
+  it("doesn't ask for a person when it's opened for a request", async () => {
+    await openAsked();
+    next();
+    expect(screen.getByText(ASKS_WHEN)).toBeInTheDocument();
+    expect(screen.queryByText(ASKS_ALL)).not.toBeInTheDocument();
+  });
+
+  it("still does when scheduling normally", async () => {
+    await open({ kind: "schedule", date: None, person: None });
+    next();
+    next();
+    expect(screen.getByText(ASKS_ALL)).toBeInTheDocument();
+    expect(screen.queryByText(ASKS_WHEN)).not.toBeInTheDocument();
+  });
+});
+
 describe("what is sent", () => {
   const SCHEDULED = "Scheduled · Caleb Bourg · Thursday, January 8 · 11:00 AM · 60 min";
 

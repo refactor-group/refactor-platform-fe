@@ -257,7 +257,7 @@ describe("the card", () => {
     expect(shown).toHaveClass("border-dashed", "border-brand-border", "bg-card", "min-h-32");
     expect(shown.querySelector("button, a")).toBeNull();
     expect(within(shown).getByText("Review")).toHaveClass("bg-fill", "rounded-full");
-    expect(said()).toEqual([]);
+    expect(said()).toEqual(["Caleb asked for a session on Thu, Jan 8 at 3:00 PM."]);
   });
 
   it("uses the viewer's zone for its day and time", async () => {
@@ -362,6 +362,7 @@ describe("Review", () => {
     await closed();
     await waitFor(() => expect(card()).toHaveFocus());
     expect(posts).toEqual([]);
+    await settle();
     expect(said()).toEqual([]);
   });
 });
@@ -483,7 +484,7 @@ describe("a request that changes while Review is open", () => {
     requests = [REPLACEMENT];
     await liveUpdate();
     expect(review()).not.toBeInTheDocument();
-    expect(said()).toEqual(["Caleb changed this request."]);
+    expect(said()).toEqual(["Caleb asked for a session on Thu, Jan 8 at 4:00 PM.", "Caleb changed this request."]);
     expect(posts).toEqual([]);
     expect(document.body).not.toHaveFocus();
     await user.click(card(NAME.replace("3:00", "4:00"))!);

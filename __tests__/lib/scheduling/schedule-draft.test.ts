@@ -377,12 +377,17 @@ describe("scheduleRail", () => {
 });
 
 describe("scheduleHint", () => {
-  const ready = { availability: { kind: "loaded" } as const, personName: Some("Priya Raman"), start: Some(fixtureAt("2026-08-18T14:30")) };
+  const ready = { availability: { kind: "loaded" } as const, personName: Some("Priya Raman"), personFixed: false, start: Some(fixtureAt("2026-08-18T14:30")) };
 
   it("asks for what's missing", () => {
     const missing = "Choose a person, date and time to schedule.";
     expect(scheduleHint({ ...ready, personName: None, clash: None, resolution: { kind: "unresolved" } })).toEqual(Some(missing));
     expect(scheduleHint({ ...ready, start: None, clash: None, resolution: { kind: "unresolved" } })).toEqual(Some(missing));
+  });
+
+  it("leaves the person out when there's none to choose", () => {
+    const input = { ...ready, personFixed: true, start: None, clash: None, resolution: { kind: "unresolved" } as const };
+    expect(scheduleHint(input)).toEqual(Some("Choose a date and time to schedule."));
   });
 
   it("asks to resolve an unresolved clash", () => {

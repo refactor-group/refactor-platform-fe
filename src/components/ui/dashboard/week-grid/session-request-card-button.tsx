@@ -4,12 +4,16 @@ import { participantName } from "@/lib/participants";
 import { durationText } from "@/lib/scheduling-copy";
 import { timeOfDay } from "@/lib/session-window";
 import type { RequestCard } from "@/lib/week-grid/week-item";
+import type { Id } from "@/types/general";
 import { cardShape, type SessionCardLayout } from "./session-card";
 
 export interface SessionRequestCardLook {
   card: RequestCard;
   layout: SessionCardLayout;
 }
+
+/** The card's element id, for returning focus to it. */
+export const sessionRequestCardId = (requestId: Id) => `session-request-${requestId}`;
 
 interface SessionRequestCardButtonProps extends SessionRequestCardLook, ComponentPropsWithoutRef<"button"> {
   /** Ends the accessible name. */
@@ -28,6 +32,7 @@ export const SessionRequestCardButton = forwardRef<HTMLButtonElement, SessionReq
       <>
         <button
           ref={ref}
+          id={sessionRequestCardId(shown.request.id)}
           type="button"
           aria-label={`${time}, ${length}, ${name}, session request, ${status}`}
           aria-describedby={dimmed ? filteredOutId : undefined}

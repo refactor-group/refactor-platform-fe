@@ -3,7 +3,11 @@
 import type { DateTime } from "ts-luxon";
 import { scheduledMessage } from "@/components/ui/dashboard/session-change-message";
 import { CoachingSessionRequestApi } from "@/lib/api/coaching-session-requests";
-import { sessionRequestInterruption, type ShownCoachingSessionRequest } from "@/lib/coaching-session-request";
+import {
+  requestsToReview,
+  sessionRequestInterruption,
+  type ShownCoachingSessionRequest,
+} from "@/lib/coaching-session-request";
 import { type RequestReview, useRequestReview } from "@/lib/hooks/use-request-review";
 import { SESSION_REQUEST_RULES } from "@/lib/hooks/use-send-coaching-session-request";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
@@ -11,24 +15,26 @@ import { participantName } from "@/lib/participants";
 import { useNewSessionDialogStore } from "@/lib/providers/new-session-dialog-store-provider";
 import { sessionStartIn } from "@/lib/session-window";
 import { toast } from "@/lib/toast";
+import type { Id } from "@/types/general";
 import { None, Some } from "@/types/option";
 
-export interface ReviewedSessionRequest extends ShownCoachingSessionRequest {
-  /** Runs once Review closes. */
-  returnFocus: () => void;
-}
-
-interface ReviewSessionRequestInput {
+export interface ReviewSessionRequestInput {
   shown: ShownCoachingSessionRequest[];
   /** What `shown` was worked out at. */
   now: DateTime;
+  /** Runs once Review of that request closes. */
+  returnFocus: (requestId: Id) => void;
 }
 
 /** The scheduler's review of a request for a new session. */
-export function useReviewSessionRequest({ shown, now }: ReviewSessionRequestInput): RequestReview<ReviewedSessionRequest> {
+export function useReviewSessionRequest({
+  shown,
+  now,
+  returnFocus,
+}: ReviewSessionRequestInput): RequestReview<ShownCoachingSessionRequest> {
   const zone = useUserTimezone();
   const openForSessionRequest = useNewSessionDialogStore((s) => s.openForSessionRequest);
-  const toReview = shown.filter(({ kind }) => kind === "toReview");
+  const toReview = requestsToReview(shown);
 
   return useRequestReview({
     rules: SESSION_REQUEST_RULES,
@@ -48,8 +54,8 @@ export function useReviewSessionRequest({ shown, now }: ReviewSessionRequestInpu
         })
       ),
     decline: ({ request }, note) => CoachingSessionRequestApi.decline(request.id, note),
-    onPickAnother: ({ request, other, returnFocus }) =>
-      openForSessionRequest({ asked: request, requester: other, returnFocus }),
-    returnFocus: ({ returnFocus }) => returnFocus(),
+    onPickAnother: ({ request, other }) =>
+      openForSessionRequest({ asked: request, requester: other, returnFocus: () => returnFocus(request.id) }),
+    returnFocus: ({ request }) => returnFocus(request.id),
   });
 }

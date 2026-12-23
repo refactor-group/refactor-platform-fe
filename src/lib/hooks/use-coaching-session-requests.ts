@@ -17,6 +17,9 @@ interface CoachingSessionRequests {
   shown: ShownCoachingSessionRequest[];
   /** What `shown` was worked out at. */
   now: DateTime;
+  isLoading: boolean;
+  isError: unknown;
+  refresh: () => Promise<unknown>;
 }
 
 /** The organization's requests, read for the whole dashboard. `relationships` are the organization's, once loaded. */
@@ -28,7 +31,7 @@ export function useCoachingSessionRequests(
   const now = useNow(30_000);
   // An older backend sends no default duration, and has no requests to read.
   const supported = relationships.some((r) => r.default_coaching_session_duration_minutes.some);
-  const { requests } = useCoachingSessionRequestList(
+  const { requests, ...read } = useCoachingSessionRequestList(
     supported && organizationId.some ? Some({ userId, organizationId: organizationId.val }) : None
   );
   const shown = useMemo(
@@ -40,5 +43,5 @@ export function useCoachingSessionRequests(
       }),
     [requests, relationships, userId, now]
   );
-  return { requests, shown, now };
+  return { requests, shown, now, ...read };
 }

@@ -1,0 +1,34 @@
+"use client";
+
+import { requestsToReview, type ShownCoachingSessionRequest, toReviewMessage } from "@/lib/coaching-session-request";
+import { useRequestMessage } from "@/lib/hooks/use-request-message";
+import type { RequestReview } from "@/lib/hooks/use-request-review";
+import { type ReviewSessionRequestInput, useReviewSessionRequest } from "@/lib/hooks/use-review-session-request";
+import { type ListRead, useSessionRequestLink } from "@/lib/hooks/use-session-request-link";
+import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+
+interface SessionRequestsToReviewInput extends ReviewSessionRequestInput {
+  /** What `shown` comes from. */
+  reads: ListRead[];
+}
+
+/** Opens Review from a request's card, the message about what's waiting, or an email's link. */
+export function useSessionRequestsToReview({
+  reads,
+  ...input
+}: SessionRequestsToReviewInput): RequestReview<ShownCoachingSessionRequest> {
+  const zone = useUserTimezone();
+  const { review, open } = useReviewSessionRequest(input);
+  const toReview = requestsToReview(input.shown);
+  const openReview = (request: ShownCoachingSessionRequest) => {
+    closeMessage();
+    review(request);
+  };
+  const link = useSessionRequestLink({ toReview, now: input.now, reads, onFound: openReview });
+  const closeMessage = useRequestMessage({
+    message: toReviewMessage(toReview, zone),
+    action: { label: "Review", onClick: () => openReview(toReview[0]) },
+    held: link.pending || open.some,
+  });
+  return { review: openReview, open };
+}

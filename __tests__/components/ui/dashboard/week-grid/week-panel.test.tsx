@@ -117,7 +117,8 @@ vi.mock("@/lib/providers/your-tasks-dialog-store-provider", () => ({
 const onReschedule = vi.fn();
 const onSeriesMutated = vi.fn();
 const onSchedule = vi.fn();
-const NO_REQUESTS = { shown: [], changeFor: () => None, sending: false };
+const headerFocus = { heading: { current: null }, requestButton: { current: null }, focus: vi.fn(), focusRequest: vi.fn() };
+const NO_REQUESTS = { shown: [], headerFocus, changeFor: () => None, sending: false };
 const panelTree = () => (
   <WeekGridStoreProvider>
     <WeekPanel onReschedule={onReschedule} onSeriesMutated={onSeriesMutated} onSchedule={onSchedule} request={None} requests={NO_REQUESTS} />

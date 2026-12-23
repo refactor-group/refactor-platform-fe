@@ -14,6 +14,8 @@ interface RequestMessageInput {
   }>;
   /** The button's label and what it does; it closes the message too. */
   action: { label: string; onClick: () => void };
+  /** Not now: it shows once this ends, unless it's been closed. */
+  held?: boolean;
 }
 
 const closedKey = (key: string) => `move-request-message-closed:${key}`;
@@ -33,8 +35,8 @@ function rememberClosed(key: string): void {
   } catch {}
 }
 
-/** Says what the header's mark is about until it's closed, once per browser tab. Returns what closes it. */
-export function useRequestMessage({ message, action }: RequestMessageInput): () => void {
+/** Says what's new about a request until it's closed, once per browser tab. Returns what closes it. */
+export function useRequestMessage({ message, action, held = false }: RequestMessageInput): () => void {
   const toastId = useRef<Option<string | number>>(None);
   const key = message.some ? message.val.key : "";
   const text = message.some ? message.val.text : "";
@@ -63,14 +65,14 @@ export function useRequestMessage({ message, action }: RequestMessageInput): () 
   });
 
   useEffect(() => {
-    if (!key) return;
+    if (!key || held) return;
     // Deferred, so React's repeated development effect doesn't show and dismiss it first.
     const timer = setTimeout(() => show());
     return () => {
       clearTimeout(timer);
       dismiss();
     };
-  }, [key]);
+  }, [key, held]);
 
   // A new time zone changes the words, not the message.
   useEffect(() => {

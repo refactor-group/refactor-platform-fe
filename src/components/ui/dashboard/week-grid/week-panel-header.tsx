@@ -3,7 +3,9 @@ import { CalendarClock, ChevronLeft, ChevronRight, House, Plus } from "lucide-re
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/chip";
+import type { Id } from "@/types/general";
 import { type Option, None } from "@/types/option";
+import { sessionRequestCardId } from "./session-request-card-button";
 import { WeekFilter, type WeekFilterProps } from "./week-filter";
 
 export interface WeekNavigation {
@@ -19,17 +21,25 @@ export interface WeekHeaderFocus {
   requestButton: RefObject<HTMLButtonElement | null>;
   /** Focuses Request session, or the heading when that can't take it. */
   focus: () => void;
+  /** Focuses a session request's card, or what `focus` does when it isn't on screen. */
+  focusRequest: (requestId: Id) => void;
 }
 
 function createHeaderFocus(): WeekHeaderFocus {
   const heading: WeekHeaderFocus["heading"] = { current: null };
   const requestButton: WeekHeaderFocus["requestButton"] = { current: null };
+  const focus = () => {
+    const button = requestButton.current;
+    (button && !button.disabled ? button : heading.current)?.focus();
+  };
   return {
     heading,
     requestButton,
-    focus: () => {
-      const button = requestButton.current;
-      (button && !button.disabled ? button : heading.current)?.focus();
+    focus,
+    focusRequest: (requestId) => {
+      const card = document.getElementById(sessionRequestCardId(requestId));
+      if (card) card.focus();
+      else focus();
     },
   };
 }

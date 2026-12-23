@@ -299,7 +299,7 @@ describe("the card", () => {
     mockBackend();
     await visit();
     expect(cards()).toEqual([]);
-    expect(said()).toEqual([]);
+    expect(said()).toEqual(["Jim asked for a session on Thu, Jan 8 at 3:00 PM."]);
   });
 
   it("closes its popover and moves focus on when it's answered meanwhile", async () => {

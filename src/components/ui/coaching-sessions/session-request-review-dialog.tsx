@@ -3,14 +3,14 @@
 import type { DateTime } from "ts-luxon";
 import { useOwnBusyTimes } from "@/lib/hooks/use-own-busy-times";
 import type { OpenReview } from "@/lib/hooks/use-request-review";
-import type { ReviewedSessionRequest } from "@/lib/hooks/use-review-session-request";
+import type { ShownCoachingSessionRequest } from "@/lib/coaching-session-request";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { checkRequestedTime, shortStart } from "@/lib/move-request";
 import { sessionStartIn } from "@/lib/session-window";
 import { None } from "@/types/option";
 import { RequestReviewDialog } from "./request-review-dialog";
 
-interface SessionRequestReviewDialogProps extends OpenReview<ReviewedSessionRequest> {
+interface SessionRequestReviewDialogProps extends OpenReview<ShownCoachingSessionRequest> {
   now: DateTime;
 }
 

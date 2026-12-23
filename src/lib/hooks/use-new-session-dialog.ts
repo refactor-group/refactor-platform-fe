@@ -312,7 +312,7 @@ export function useNewSessionDialog(
             availability: data.availability,
             ...overlap,
           })
-        : scheduleHint({ personName, start, availability: data.availability, ...overlap }),
+        : scheduleHint({ personName, personFixed: asked.some, start, availability: data.availability, ...overlap }),
       label: moving.some ? moveSubmitLabel(following) : scheduleSubmitLabel(repeat),
       error,
       submitting,

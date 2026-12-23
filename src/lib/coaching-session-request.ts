@@ -26,7 +26,7 @@ import {
   CoachingSessionRequestFailure,
   CoachingSessionRequestStatus,
 } from "@/types/coaching-session-request";
-import type { Id } from "@/types/general";
+import { countOf, type Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 import type { Participant } from "@/types/participant";
 import { RelationshipRole } from "@/types/relationship-role";
@@ -102,11 +102,19 @@ export function coachingSessionRequestFailedMessage(
 const requestedTimePassed = (request: CoachingSessionRequest, now: DateTime) =>
   startedBy(sessionStartIn(request.requested_start, "utc"), now);
 
+const isOpen = (request: CoachingSessionRequest, now: DateTime) =>
+  request.status === CoachingSessionRequestStatus.Pending && !requestedTimePassed(request, now);
+
+const byAge = (a: CoachingSessionRequest, b: CoachingSessionRequest) =>
+  a.created_at.toMillis() - b.created_at.toMillis();
+
+/** Whether it still waits for an answer and someone other than `userId` asked. */
+export const isOpenFromAnother = (request: CoachingSessionRequest, userId: Id, now: DateTime): boolean =>
+  isOpen(request, now) && request.requester_id !== userId;
+
 /** The unanswered requests whose time is still ahead, oldest first. */
 export function openRequests(requests: readonly CoachingSessionRequest[], now: DateTime): CoachingSessionRequest[] {
-  return requests
-    .filter((r) => r.status === CoachingSessionRequestStatus.Pending && !requestedTimePassed(r, now))
-    .sort((a, b) => a.created_at.toMillis() - b.created_at.toMillis());
+  return requests.filter((r) => isOpen(r, now)).sort(byAge);
 }
 
 type UnansweredKind = "toReview" | "waiting";
@@ -195,6 +203,26 @@ export const isUnanswered = (shown: ShownCoachingSessionRequest): shown is Unans
 
 /** Whether it tells the requester what became of their request. */
 export const isAnswer = (shown: ShownCoachingSessionRequest): boolean => !isUnanswered(shown);
+
+/** The ones waiting for the viewer's answer, oldest first. */
+export const requestsToReview = (shown: readonly ShownCoachingSessionRequest[]): ShownCoachingSessionRequest[] =>
+  shown.filter(({ kind }) => kind === "toReview").sort((a, b) => byAge(a.request, b.request));
+
+/** What the dashboard's toast says about the requests waiting for the viewer's answer. */
+export function toReviewMessage(
+  toReview: readonly ShownCoachingSessionRequest[],
+  zone: string
+): Option<{ key: string; text: string }> {
+  if (toReview.length === 0) return None;
+  const ids = toReview.map(({ request }) => request.id).sort();
+  return Some({
+    key: `session-requests:${ids.join()}`,
+    text:
+      toReview.length === 1
+        ? coachingSessionRequestText(toReview[0], zone, None)
+        : `${countOf(toReview.length, "session request")} are waiting.`,
+  });
+}
 
 /** What the dashboard's toast says about an answer. */
 export const answerMessage = (shown: ShownCoachingSessionRequest, zone: string, insteadStart: Option<string>) => ({

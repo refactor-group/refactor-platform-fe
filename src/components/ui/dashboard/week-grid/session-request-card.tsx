@@ -1,5 +1,5 @@
+import type { ShownCoachingSessionRequest } from "@/lib/coaching-session-request";
 import type { ChangeRequest } from "@/lib/hooks/use-request-session";
-import type { ReviewedSessionRequest } from "@/lib/hooks/use-review-session-request";
 import type { RequestCard } from "@/lib/week-grid/week-item";
 import type { CoachingSessionRequest } from "@/types/coaching-session-request";
 import type { Option } from "@/types/option";
@@ -13,7 +13,7 @@ export interface SessionRequestCardHandlers {
   /** A change is being sent. */
   sending: boolean;
   /** Opens Review. */
-  review: (request: ReviewedSessionRequest) => void;
+  review: (request: ShownCoachingSessionRequest) => void;
   /** Moves focus once the card is gone. Must be stable. */
   refocus: () => void;
 }
