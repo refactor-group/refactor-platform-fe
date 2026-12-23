@@ -16,7 +16,7 @@ const moveRequestsUrl = (sessionId: Id) => `${coachingSessionKey(sessionId)}/mov
 const busyTimesUrl = (sessionId: Id, { from, to }: DateWindow) =>
   `${coachingSessionKey(sessionId)}/busy_times?${new URLSearchParams({ from: toSessionDate(from), to: toSessionDate(to) })}`;
 
-function post(url: string, body: object): ResultAsync<void, EntityApiError> {
+export function post(url: string, body: object): ResultAsync<void, EntityApiError> {
   return ResultAsync.fromPromise(EntityApi.createFn<object, unknown>(url, body), (e) =>
     EntityApiError.from("POST", url, e)
   ).map(() => undefined);

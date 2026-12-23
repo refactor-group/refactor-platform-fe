@@ -1,0 +1,153 @@
+import type { DateTime } from "ts-luxon";
+import { FAILED_MESSAGES, MoveRequestAction, NO_LONGER_OPEN, otherInRequest, requestTimeText } from "@/lib/move-request";
+import { noticeText } from "@/lib/reschedule-notice";
+import { sessionStartIn, startedBy } from "@/lib/session-window";
+import {
+  canScheduleSessionsIn,
+  type CoachingRelationship,
+  type CoachingRelationshipWithUserNames,
+  RelationshipKind,
+  schedulingBlockedBy,
+  viewerOf,
+} from "@/types/coaching-relationship";
+import {
+  type CoachingSessionRequest,
+  CoachingSessionRequestFailure,
+  CoachingSessionRequestStatus,
+} from "@/types/coaching-session-request";
+import type { Id } from "@/types/general";
+import { type Option, None, Some } from "@/types/option";
+import type { Participant } from "@/types/participant";
+import { RelationshipRole } from "@/types/relationship-role";
+
+// ─── Asking ──────────────────────────────────────────────────────────
+
+/** Whether the viewer is coached here and can ask for a new session. */
+export function canRequestSessionIn(relationship: CoachingRelationship): boolean {
+  const viewer = viewerOf(relationship);
+  return (
+    relationship.kind === RelationshipKind.Coaching &&
+    viewer.some &&
+    viewer.val.role === RelationshipRole.Coachee &&
+    !viewer.val.can_schedule_sessions &&
+    schedulingBlockedBy(relationship).none &&
+    relationship.reschedule_notice_hours.some &&
+    relationship.default_coaching_session_duration_minutes.some
+  );
+}
+
+export function earliestRequestStart(noticeHours: number, now: DateTime): DateTime {
+  return now.plus({ hours: noticeHours });
+}
+
+/** Why the picked time can't be asked for. */
+export function sessionRequestHint(picked: Option<DateTime>, noticeHours: number, now: DateTime): Option<string> {
+  if (picked.none) return Some("Pick a date and time.");
+  if (startedBy(picked.val, now)) return Some("That time has passed. Pick a later one.");
+  if (picked.val < earliestRequestStart(noticeHours, now)) {
+    return Some(`Pick a time at least ${noticeText(noticeHours)} from now.`);
+  }
+  return None;
+}
+
+const REFUSED: Partial<Record<CoachingSessionRequestFailure, string>> = {
+  [CoachingSessionRequestFailure.InsideNoticePeriod]: "That time is too soon. Pick a later one.",
+  [CoachingSessionRequestFailure.NotPending]: NO_LONGER_OPEN,
+  [CoachingSessionRequestFailure.RequestedStartInPast]: "Pick a time in the future.",
+  [CoachingSessionRequestFailure.RequestedTimePassed]: "That time has already passed.",
+};
+
+export function coachingSessionRequestFailedMessage(
+  action: MoveRequestAction,
+  reason: CoachingSessionRequestFailure
+): string {
+  const failed = action === MoveRequestAction.Accept ? "Couldn't schedule the session · Try again" : FAILED_MESSAGES[action];
+  return REFUSED[reason] ?? failed;
+}
+
+// ─── Showing ─────────────────────────────────────────────────────────
+
+const requestedTimePassed = (request: CoachingSessionRequest, now: DateTime) =>
+  startedBy(sessionStartIn(request.requested_start, "utc"), now);
+
+/** The unanswered requests whose time is still ahead, oldest first. */
+export function openRequests(requests: readonly CoachingSessionRequest[], now: DateTime): CoachingSessionRequest[] {
+  return requests
+    .filter((r) => r.status === CoachingSessionRequestStatus.Pending && !requestedTimePassed(r, now))
+    .sort((a, b) => a.created_at.toMillis() - b.created_at.toMillis());
+}
+
+/** All but `toReview` are the requester's own. */
+type ShownCoachingSessionRequestKind = "toReview" | "waiting" | "accepted" | "declined" | "scheduledInstead";
+
+export interface ShownCoachingSessionRequest {
+  kind: ShownCoachingSessionRequestKind;
+  request: CoachingSessionRequest;
+  /** The requester when it's `toReview`, whoever answers otherwise. */
+  other: Participant;
+}
+
+interface ShownRequestInput {
+  request: CoachingSessionRequest;
+  relationship: CoachingRelationshipWithUserNames;
+  userId: Id;
+  now: DateTime;
+}
+
+function shownKind({ request, relationship, userId, now }: ShownRequestInput): Option<ShownCoachingSessionRequestKind> {
+  const own = request.requester_id === userId;
+  switch (request.status) {
+    case CoachingSessionRequestStatus.Pending:
+      if (requestedTimePassed(request, now)) return None;
+      if (own) return Some("waiting");
+      return canScheduleSessionsIn(relationship) ? Some("toReview") : None;
+    case CoachingSessionRequestStatus.Accepted:
+      return own ? Some("accepted") : None;
+    case CoachingSessionRequestStatus.Declined:
+      return own ? Some("declined") : None;
+    case CoachingSessionRequestStatus.Lapsed:
+      return own ? Some("scheduledInstead") : None;
+    case CoachingSessionRequestStatus.Withdrawn:
+      return None;
+    default: {
+      const _exhaustive: never = request.status;
+      throw new Error(`Unhandled status: ${_exhaustive}`);
+    }
+  }
+}
+
+/** What a request is to the viewer; None when there's nothing to show them. */
+export function shownCoachingSessionRequest(input: ShownRequestInput): Option<ShownCoachingSessionRequest> {
+  const { request, relationship, userId } = input;
+  const kind = shownKind(input);
+  const other = otherInRequest(relationship, request.requester_id, userId);
+  return kind.some && other.some ? Some({ kind: kind.val, request, other: other.val }) : None;
+}
+
+/** `insteadStart` is the naive UTC start of the session `scheduledInstead`, when known; other kinds ignore it. */
+export function coachingSessionRequestText(
+  { kind, request, other }: ShownCoachingSessionRequest,
+  zone: string,
+  insteadStart: Option<string>
+): string {
+  const name = other.first_name;
+  const when = requestTimeText(request.requested_start, zone);
+  switch (kind) {
+    case "toReview":
+      return `${name} asked for a session on ${when}.`;
+    case "waiting":
+      return `You asked for a session on ${when}. Waiting for ${name}.`;
+    case "accepted":
+      return `${name} scheduled your session for ${when}, as you asked.`;
+    case "declined":
+      return `${name} declined your request for a session on ${when}.`;
+    case "scheduledInstead":
+      return insteadStart.some
+        ? `${name} scheduled a session for ${requestTimeText(insteadStart.val, zone)} instead.`
+        : `${name} scheduled a session at another time instead.`;
+    default: {
+      const _exhaustive: never = kind;
+      throw new Error(`Unhandled request: ${_exhaustive}`);
+    }
+  }
+}

@@ -34,7 +34,7 @@ export const MOVE_REQUEST_TITLE = "Request a new time";
 export const MOVE_REQUEST_NOTE_LIMIT = 500;
 export const DECLINE_NOTE_LIMIT = 200;
 const SESSION_STARTED = "This session has already started.";
-const NO_LONGER_OPEN = "This request is no longer open.";
+export const NO_LONGER_OPEN = "This request is no longer open.";
 
 const MINUTES_PER_HOUR = 60;
 
@@ -85,7 +85,7 @@ const REFUSED: Partial<Record<MoveRequestFailure, string>> = {
   [MoveRequestFailure.RequestedTimePassed]: "That time has already passed.",
 };
 
-const FAILED: Record<MoveRequestAction, string> = {
+export const FAILED_MESSAGES: Record<MoveRequestAction, string> = {
   [MoveRequestAction.Create]: "Couldn't send your request · Try again",
   [MoveRequestAction.Withdraw]: "Couldn't withdraw your request · Try again",
   [MoveRequestAction.Accept]: "Couldn't move the session · Try again",
@@ -93,7 +93,7 @@ const FAILED: Record<MoveRequestAction, string> = {
 };
 
 export function failedMessage(action: MoveRequestAction, reason: MoveRequestFailure): string {
-  return REFUSED[reason] ?? FAILED[action];
+  return REFUSED[reason] ?? FAILED_MESSAGES[action];
 }
 
 /** What was typed in a note field; None when it's blank. */
@@ -180,6 +180,15 @@ interface HeaderRequestInput extends SessionStateInput {
   userId: Id;
 }
 
+/** The other person in a request: whoever answers the viewer's own, the requester otherwise. */
+export function otherInRequest(
+  relationship: CoachingRelationshipWithUserNames,
+  requesterId: Id,
+  userId: Id
+): Option<Participant> {
+  return requesterId === userId ? Some(otherParticipantOf(relationship, userId)) : participantOf(relationship, requesterId);
+}
+
 const sameStart = (a: string, b: string) => +sessionStartIn(a, "utc") === +sessionStartIn(b, "utc");
 
 /** The request the header shows the viewer, until the session starts. */
@@ -191,7 +200,7 @@ export function headerRequest({ userId, ...input }: HeaderRequestInput): Option<
   const kind = headerRequestKind(request.status, own, canScheduleSessionsIn(relationship));
   // The session can move again before an acceptance is seen.
   if (request.status === MoveRequestStatus.Accepted && !sameStart(request.requested_start, session.date)) return None;
-  const other = own ? Some(otherParticipantOf(relationship, userId)) : participantOf(relationship, request.requester_id);
+  const other = otherInRequest(relationship, request.requester_id, userId);
   if (kind.none || other.none) return None;
   const start = kind.val === "moved" ? session.date : request.requested_start;
   return Some({ kind: kind.val, request, other: other.val, start });
@@ -200,10 +209,15 @@ export function headerRequest({ userId, ...input }: HeaderRequestInput): Option<
 /** Changes whenever there's something new to say. */
 export const headerRequestKey = ({ kind, request }: HeaderRequest): string => `${kind}:${request.id}`;
 
-export function headerRequestText({ kind, other, start }: HeaderRequest, zone: string): string {
+/** "Thu, Jan 8 at 3:00 PM" for a naive UTC start. */
+export function requestTimeText(start: string, zone: string): string {
   const time = sessionStartIn(start, zone);
   // Non-breaking, so a narrow line never leaves "PM" alone.
-  const when = `${weekdayDate(time)} at ${timeOfDay(time).replace(" ", "\u00a0")}`;
+  return `${weekdayDate(time)} at ${timeOfDay(time).replace(" ", "\u00a0")}`;
+}
+
+export function headerRequestText({ kind, other, start }: HeaderRequest, zone: string): string {
+  const when = requestTimeText(start, zone);
   switch (kind) {
     case "toReview":
       return `${other.first_name} asked to move this session to ${when}.`;

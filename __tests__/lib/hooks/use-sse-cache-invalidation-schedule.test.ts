@@ -1,7 +1,7 @@
 import { renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { siteConfig } from "@/site.config";
-import { useSSECacheInvalidation } from "@/lib/hooks/use-sse-cache-invalidation";
+import { useRefreshCoachingSessions, useSSECacheInvalidation } from "@/lib/hooks/use-sse-cache-invalidation";
 
 const handlers = new Map<string, () => void>();
 vi.mock("@/lib/hooks/use-sse-event-handler", () => ({
@@ -26,11 +26,12 @@ function revalidated(keys: unknown[]): unknown[] {
 }
 
 const base = siteConfig.env.backendServiceURL;
+const requests = [`${base}/users/u-1/coaching_session_requests`, { organization_id: "o-1" }];
 
 beforeEach(() => mutate.mockClear());
 
 describe("coaching_sessions_changed", () => {
-  it("refreshes sessions, series and goal progress, and nothing else", () => {
+  it("refreshes sessions, series, session requests and goal progress, and nothing else", () => {
     renderHook(() => useSSECacheInvalidation(null, 0));
     mutate.mockClear();
     handlers.get("coaching_sessions_changed")!();
@@ -43,13 +44,26 @@ describe("coaching_sessions_changed", () => {
     const goals = `${base}/goals`;
     const actions = `${base}/users/u-1/actions`;
     expect(
-      revalidated([week, session, busyTimes, series, goalProgress, relationshipProgress, goals, actions])
-    ).toEqual([week, session, busyTimes, series, goalProgress, relationshipProgress]);
+      revalidated([week, session, busyTimes, series, requests, goalProgress, relationshipProgress, goals, actions])
+    ).toEqual([week, session, busyTimes, series, requests, goalProgress, relationshipProgress]);
   });
 });
 
+it("coaching_relationship_kind_changed refreshes session requests", () => {
+  renderHook(() => useSSECacheInvalidation(null, 0));
+  handlers.get("coaching_relationship_kind_changed")!();
+  expect(revalidated([requests])).toEqual([requests]);
+});
+
+it("useRefreshCoachingSessions refreshes sessions and session requests", async () => {
+  const { result } = renderHook(() => useRefreshCoachingSessions());
+  await result.current();
+  const session = `${base}/coaching_sessions/s-1`;
+  expect(revalidated([session, requests, `${base}/goals`])).toEqual([session, requests]);
+});
+
 describe("reconnect", () => {
-  const sseBacked = [`${base}/coaching_sessions/s-1`, [`${base}/users/u-1/actions`, {}], [`${base}/agreements`, {}]];
+  const sseBacked = [`${base}/coaching_sessions/s-1`, requests, [`${base}/users/u-1/actions`, {}], [`${base}/agreements`, {}]];
   const notSseBacked = [`${base}/jwt/generate_collab_token?coaching_session_id=s-1`, `${base}/oauth_connections`, "https://elsewhere.example/thing"];
 
   function renderWithReconnects() {

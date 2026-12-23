@@ -59,18 +59,19 @@ describe("sortRelationshipsByParticipantName", () => {
   });
 });
 
-describe("the notice period", () => {
-  const { reschedule_notice_hours: _parsed, ...wire } = createMockRelationship();
+describe.each(["reschedule_notice_hours", "default_coaching_session_duration_minutes"] as const)("%s", (field) => {
+  const { [field]: _parsed, ...wire } = createMockRelationship();
 
   it.each([
-    ["a number", { ...wire, reschedule_notice_hours: 24 }, Some(24)],
-    ["zero", { ...wire, reschedule_notice_hours: 0 }, Some(0)],
-    ["null", { ...wire, reschedule_notice_hours: null }, None],
+    ["a number", { ...wire, [field]: 24 }, Some(24)],
+    ["zero", { ...wire, [field]: 0 }, Some(0)],
+    ["null", { ...wire, [field]: null }, None],
+    ["text", { ...wire, [field]: "24" }, None],
     ["missing", wire, None],
   ])("reads %s, on its own and inside a session", (_, raw, expected) => {
-    expect(parseCoachingRelationship(raw).reschedule_notice_hours).toEqual(expected);
+    expect(parseCoachingRelationship(raw)[field]).toEqual(expected);
     const session = transformCoachingSession({ relationship: raw, participants: raw.participants });
-    expect(session.relationship?.reschedule_notice_hours).toEqual(expected);
+    expect(session.relationship?.[field]).toEqual(expected);
   });
 });
 
