@@ -50,23 +50,25 @@ interface SessionRequestLinkInput {
   now: DateTime;
   /** What `toReview` comes from. */
   reads: ListRead[];
-  /** A request is being answered, so the link waits. */
-  held: boolean;
+  /** The requests being answered. A link to one of them is dropped, and any other waits. */
+  answering: Id[];
   onFound: (request: ShownCoachingSessionRequest) => void;
 }
 
-type Lists = Pick<SessionRequestLinkInput, "toReview" | "reads"> & { currentOrganizationId: Id };
+type Lists = Pick<SessionRequestLinkInput, "toReview" | "reads" | "answering"> & { currentOrganizationId: Id };
 
 /** Where the current organization's lists take it; the same step while there's nothing to go on. */
-function advance(step: LinkStep, { toReview, reads, currentOrganizationId }: Lists): LinkStep {
+function advance(step: LinkStep, { toReview, reads, answering, currentOrganizationId }: Lists): LinkStep {
   switch (step.kind) {
     case "idle":
-    case "finding":
     case "ended":
       return step;
+    case "finding":
     case "opening":
     case "rereading":
     case "reread": {
+      if (answering.includes(step.id)) return IDLE;
+      if (answering.length > 0 || step.kind === "finding") return step;
       // The user picked another organization meanwhile.
       if (step.organizationId !== currentOrganizationId) return IDLE;
       const request = toReview.find((shown) => shown.request.id === step.id);
@@ -83,7 +85,7 @@ function advance(step: LinkStep, { toReview, reads, currentOrganizationId }: Lis
 }
 
 /** Follows an email's link to a session request, selecting its organization first. */
-export function useSessionRequestLink({ toReview, now, reads, held, onFound }: SessionRequestLinkInput): { pending: boolean } {
+export function useSessionRequestLink({ toReview, now, reads, answering, onFound }: SessionRequestLinkInput): { pending: boolean } {
   const userId = useAuthStore((s) => s.userId);
   const { currentOrganizationId, setCurrentOrganizationId } = useCurrentOrganization();
   const replaceSearchParams = useReplaceSearchParams();
@@ -91,7 +93,8 @@ export function useSessionRequestLink({ toReview, now, reads, held, onFound }: S
   const [seenParam, setSeenParam] = useState(param);
   const [step, setStep] = useState(() => stepFor(param));
 
-  const next = held ? step : advance(step, { toReview, reads, currentOrganizationId });
+  const held = answering.length > 0;
+  const next = advance(step, { toReview, reads, answering, currentOrganizationId });
   if (param !== seenParam) {
     setSeenParam(param);
     // Removing the param leaves the link it came with going.

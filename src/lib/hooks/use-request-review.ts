@@ -44,8 +44,8 @@ export interface RequestReview<Reviewed> {
   review: (request: Reviewed) => void;
   /** None while the dialog is closed. */
   open: Option<OpenReview<Reviewed>>;
-  /** A request is still being answered, which can outlast the dialog. */
-  busy: boolean;
+  /** The requests still being answered, which can outlast the dialog. */
+  answering: Id[];
 }
 
 type Shown<Reviewed> = { kind: "none" } | { kind: "open" | "closing"; reviewed: Reviewed };
@@ -59,7 +59,6 @@ export function useRequestReview<Reviewed extends { request: { id: Id } }, Failu
   const [answered, setAnswered] = useState<Option<Id>>(None);
   const [interrupted, setInterrupted] = useState<Option<string>>(None);
   const close = () => setShown((now) => (now.kind === "open" ? { ...now, kind: "closing" } : now));
-  const closed = () => setShown((now) => (now.kind === "closing" ? { kind: "none" } : now));
   const { sending, send } = useSendRequest(input.rules, {
     nameOf: (userId) => (reviewed.some ? input.nameOf(reviewed.val)(userId) : None),
     refresh: useRefreshCoachingSessions(),
@@ -75,6 +74,12 @@ export function useRequestReview<Reviewed extends { request: { id: Id } }, Failu
   useEffect(() => {
     if (interrupted.some) toast(interrupted.val);
   }, [interrupted]);
+  useEffect(() => {
+    if (shown.kind !== "closing") return;
+    // Runs after the dialog's onCloseAutoFocus, which never comes if it closed before mounting.
+    const timer = setTimeout(() => setShown((now) => (now.kind === "closing" ? { kind: "none" } : now)));
+    return () => clearTimeout(timer);
+  }, [shown.kind]);
 
   const answer = (action: RequestAction, { request }: Reviewed, call: () => Call, onSent: () => void) => {
     setAnswered(Some(request.id));
@@ -105,13 +110,15 @@ export function useRequestReview<Reviewed extends { request: { id: Id } }, Failu
           onClose: close,
           onCloseAutoFocus: (event) => {
             event.preventDefault();
-            closed();
             if (!picking.current) return input.returnFocus(reviewed.val);
             picking.current = false;
             input.onPickAnother(reviewed.val);
           },
         })
       : None,
-    busy: shown.kind !== "none" || sending.some,
+    answering: [
+      ...(shown.kind === "none" ? [] : [shown.reviewed.request.id]),
+      ...(sending.some && answered.some ? [answered.val] : []),
+    ],
   };
 }

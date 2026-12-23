@@ -22,16 +22,16 @@ export function useSessionRequestsToReview({
 }: SessionRequestsToReviewInput): RequestReview<ShownCoachingSessionRequest> {
   const zone = useUserTimezone();
   const toReview = requestsToReview(shown);
-  const { review, open, busy } = useReviewSessionRequest({ toReview, now, returnFocus });
+  const { review, open, answering } = useReviewSessionRequest({ toReview, now, returnFocus });
   const openReview = (request: ShownCoachingSessionRequest) => {
     closeMessage();
     review(request);
   };
-  const link = useSessionRequestLink({ toReview, now, reads, held: busy, onFound: openReview });
+  const link = useSessionRequestLink({ toReview, now, reads, answering, onFound: openReview });
   const closeMessage = useRequestMessage({
     message: toReviewMessage(toReview, zone),
     action: { label: "Review", onClick: () => openReview(toReview[0]) },
     held: link.pending || open.some,
   });
-  return { review: openReview, open, busy };
+  return { review: openReview, open, answering };
 }

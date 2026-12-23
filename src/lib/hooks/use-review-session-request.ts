@@ -31,7 +31,7 @@ export function useReviewSessionRequest({
 }: ReviewSessionRequestInput): RequestReview<ShownCoachingSessionRequest> {
   const zone = useUserTimezone();
   const openForSessionRequest = useNewSessionDialogStore((s) => s.openForSessionRequest);
-  const scheduling = useNewSessionDialogStore((s) => s.open.some && s.open.val.request.kind === "answer");
+  const newSession = useNewSessionDialogStore((s) => s.open);
 
   const review: RequestReview<ShownCoachingSessionRequest> = useRequestReview({
     rules: SESSION_REQUEST_RULES,
@@ -55,5 +55,6 @@ export function useReviewSessionRequest({
       openForSessionRequest({ asked: request, requester: other, returnFocus: () => returnFocus(request.id) }),
     returnFocus: ({ request }) => returnFocus(request.id),
   });
-  return { ...review, busy: review.busy || scheduling };
+  const scheduling = newSession.some && newSession.val.request.kind === "answer" ? [newSession.val.request.asked.id] : [];
+  return { ...review, answering: [...review.answering, ...scheduling] };
 }

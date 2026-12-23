@@ -537,6 +537,72 @@ describe("a link followed while a request is being answered", () => {
     expect(newSession()).not.toBeInTheDocument();
   });
 
+  it("is dropped when it's to the request in Review", async () => {
+    const user = await decliningCaleb();
+    act(() => h.go("/dashboard?tab=1&session_request=sr-1"));
+    await settle();
+    expectUntouched();
+    expect(h.search()).toBe("tab=1");
+    await user.keyboard("{Escape}");
+    await settle();
+    expect(anyDialog()).not.toBeInTheDocument();
+    expect(said()).toEqual([]);
+    // Following it once more opens it.
+    await follow("sr-1");
+    await expectFresh("Caleb");
+  });
+
+  it.each([
+    ["before it's sent", false],
+    ["while the answer is being sent", true],
+  ])("says nothing more after declining the request it's to, followed %s", async (_, sending) => {
+    const { landing, land } = held();
+    overrides.decline = () => landing.then(ok);
+    const user = await decliningCaleb();
+    requests = [FROM_CALEB];
+    await liveUpdate();
+    if (!sending) await follow("sr-1");
+    await user.click(press("Decline request"));
+    if (sending) await follow("sr-1");
+    land();
+    await waitFor(() => expect(anyDialog()).not.toBeInTheDocument());
+    await settle();
+    await settle();
+    expect(said()).toEqual(["Request declined"]);
+  });
+
+  it("is dropped when it's to the request New session is open for", async () => {
+    const user = await visit();
+    await user.click(card("Caleb")!);
+    await user.click(press("Pick another time…"));
+    await waitFor(() => expect(newSession()).toBeInTheDocument());
+    await follow("sr-1");
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(newSession()).not.toBeInTheDocument());
+    await settle();
+    expect(anyDialog()).not.toBeInTheDocument();
+    expect(said()).toEqual([]);
+  });
+
+  it("still opens Review after one that was asked to open for a request already gone", async () => {
+    await visit();
+    const stale = messageReview();
+    requests = [];
+    await liveUpdate();
+    fireEvent.click(stale);
+    await settle();
+    expect(anyDialog()).not.toBeInTheDocument();
+    expect(said()).toEqual([GONE]);
+    requests = [FROM_PRIYA];
+    await liveUpdate();
+    const waiting = "Priya asked for a session on Fri, Jan 9 at 10:00 AM.";
+    expect(said().sort()).toEqual([waiting, GONE]);
+    await follow("sr-nowhere");
+    await waitFor(() => expect(said().sort()).toEqual([waiting, GONE, GONE]));
+    await follow("sr-2");
+    await expectFresh("Priya");
+  });
+
   it("never hands what was typed to another request, however its Review opens", async () => {
     await decliningCaleb();
     fireEvent.click(card("Priya")!);
