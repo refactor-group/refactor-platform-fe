@@ -376,7 +376,7 @@ describe("SchedulingPreferencesSection", () => {
       mockAuthStore.mockReturnValue({ isACoach: true, canScheduleSessions: true, userId: "user-1" });
     });
 
-    const notice = () => screen.getByRole("combobox", { name: "Notice needed" });
+    const notice = () => screen.getByRole("combobox", { name: "Minimum notice" });
     const pick = async (hours: string) => {
       fireEvent.change(notice(), { target: { value: hours } });
       await act(async () => {
@@ -394,7 +394,7 @@ describe("SchedulingPreferencesSection", () => {
       mockAuthStore.mockReturnValue({ isACoach: false, canScheduleSessions: true, userId: "user-1" });
       render(<SchedulingPreferencesSection />);
       expect(screen.getByRole("combobox", { name: "Working hours start" })).toBeInTheDocument();
-      expect(screen.queryByRole("combobox", { name: "Notice needed" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Minimum notice" })).not.toBeInTheDocument();
     });
 
     it("saves only the notice, with no success toast", async () => {

@@ -374,7 +374,7 @@ As E, open R2, then ⋯.
 **Pass:** `Request a new time…` is faint and does nothing. Its (i) says it is available until 24 hours before the session starts, and when this session starts. With a request already open when the notice period begins, the mark's popover has `Withdraw` but no `Change…`.
 
 ### Case 14.4b: C changes the notice period
-As C, open Settings → Preferences → Scheduling and set `Notice needed` under `Requests for a new time` to `2 days`. Reload the page. Then, as E, reload a session that starts in about 30 hours and open ⋯. Set it to `None` and reload as E again. Put it back to `24 hours` at the end.
+As C, open Settings → Preferences → Scheduling and set `Minimum notice` under `Session rescheduling` to `2 days`. Reload the page. Then, as E, reload a session that starts in about 30 hours and open ⋯. Set it to `None` and reload as E again. Put it back to `24 hours` at the end.
 
 **Pass:**
 - The choice saves by itself with no success toast, and is still `2 days` after the reload.

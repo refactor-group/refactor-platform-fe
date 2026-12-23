@@ -276,14 +276,13 @@ export const SchedulingPreferencesSection: FC = () => {
 
       {isACoach && (
         <FieldGroup>
-          <FieldTitle className="text-base">Requests for a new time</FieldTitle>
+          <FieldTitle className="text-base">Session rescheduling</FieldTitle>
           <FieldDescription>
-            The people you coach can ask to move a session until this long
-            before it starts.
+            Minimum notice to allow a session reschedule request.
           </FieldDescription>
 
           <Field orientation="horizontal">
-            <FieldLabel htmlFor="reschedule-notice">Notice needed</FieldLabel>
+            <FieldLabel htmlFor="reschedule-notice">Minimum notice</FieldLabel>
             <FieldContent className={CONTROL_WIDTH}>
               <PreferenceSelect
                 id="reschedule-notice"
