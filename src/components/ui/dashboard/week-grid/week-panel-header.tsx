@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject, useState } from "react";
 import { CalendarClock, ChevronLeft, ChevronRight, House, Plus } from "lucide-react";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -14,7 +14,31 @@ export interface WeekNavigation {
   onThisWeek: () => void;
 }
 
+export interface WeekHeaderFocus {
+  heading: RefObject<HTMLHeadingElement | null>;
+  requestButton: RefObject<HTMLButtonElement | null>;
+  /** Focuses Request session, or the heading when that can't take it. */
+  focus: () => void;
+}
+
+function createHeaderFocus(): WeekHeaderFocus {
+  const heading: WeekHeaderFocus["heading"] = { current: null };
+  const requestButton: WeekHeaderFocus["requestButton"] = { current: null };
+  return {
+    heading,
+    requestButton,
+    focus: () => {
+      const button = requestButton.current;
+      (button && !button.disabled ? button : heading.current)?.focus();
+    },
+  };
+}
+
+/** Where focus goes when something in the week goes away. It's stable. */
+export const useWeekHeaderFocus = (): WeekHeaderFocus => useState(createHeaderFocus)[0];
+
 export interface WeekPanelHeaderProps {
+  headerFocus: WeekHeaderFocus;
   titleId: string;
   title: string;
   range: string;
@@ -33,6 +57,7 @@ export interface WeekPanelHeaderProps {
 export const ZONE_CHIP_PLACEMENT = "self-start lg:self-center";
 
 export function WeekPanelHeader({
+  headerFocus: { heading, requestButton },
   titleId,
   title,
   range,
@@ -49,7 +74,7 @@ export function WeekPanelHeader({
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
       <div>
         <div className="flex flex-col gap-x-3 lg:flex-row lg:flex-wrap lg:items-baseline lg:gap-y-3">
-          <h2 id={titleId} className="text-section font-normal">
+          <h2 ref={heading} id={titleId} tabIndex={-1} className="text-section font-normal outline-none">
             {title}
           </h2>
           <span className="text-card-title tabular-nums text-ink-2">{range}</span>
@@ -74,7 +99,13 @@ export function WeekPanelHeader({
         {(onRequest.some || onSchedule.some) && (
           <div className="ml-auto flex items-center gap-2 lg:ml-0">
             {onRequest.some && (
-              <HeaderAction label="Request session" main={onSchedule.none} disabled={readOnly} onClick={onRequest.val} />
+              <HeaderAction
+                buttonRef={requestButton}
+                label="Request session"
+                main={onSchedule.none}
+                disabled={readOnly}
+                onClick={onRequest.val}
+              />
             )}
             {onSchedule.some && (
               <HeaderAction label="Schedule session" main disabled={readOnly} onClick={onSchedule.val} />
@@ -87,6 +118,7 @@ export function WeekPanelHeader({
 }
 
 interface HeaderActionProps {
+  buttonRef?: RefObject<HTMLButtonElement | null>;
   label: string;
   /** The panel's one brand button. */
   main: boolean;
@@ -94,10 +126,11 @@ interface HeaderActionProps {
   onClick: () => void;
 }
 
-function HeaderAction({ label, main, disabled, onClick }: HeaderActionProps) {
+function HeaderAction({ buttonRef, label, main, disabled, onClick }: HeaderActionProps) {
   const Icon = main ? Plus : CalendarClock;
   return (
     <Button
+      ref={buttonRef}
       size="sm"
       variant={main ? "default" : "secondary"}
       className={cn("w-9 px-0 text-[13px] lg:w-auto lg:px-4", main && "bg-brand hover:bg-brand/90")}

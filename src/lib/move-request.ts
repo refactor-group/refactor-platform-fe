@@ -222,7 +222,7 @@ export function headerRequestText({ kind, other, start }: HeaderRequest, zone: s
 }
 
 /** An answer's note goes on a line of its own; its own line breaks would make the toast too tall. */
-function withAnswerNote(text: string, note: Option<string>): string {
+export function withAnswerNote(text: string, note: Option<string>): string {
   return note.some ? `${text}\n"${note.val.replace(/\s+/g, " ")}"` : text;
 }
 

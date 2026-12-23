@@ -7,7 +7,7 @@ import { MoveRequestApi } from "@/lib/api/move-requests";
 import { type CalendarMonths, useCoachBusyTimes } from "@/lib/hooks/use-coach-busy-times";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
-import type { RequestDraft } from "@/lib/hooks/use-request-dialog";
+import { draftOf, type RequestDraft } from "@/lib/hooks/use-request-dialog";
 import { useSendMoveRequest } from "@/lib/hooks/use-send-move-request";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWorkingHours } from "@/lib/hooks/use-working-hours";
@@ -19,7 +19,7 @@ import { sessionStartIn, toSessionDate } from "@/lib/session-window";
 import { toast } from "@/lib/toast";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import type { CoachingSession } from "@/types/coaching-session";
-import { type MoveRequest, MoveRequestFailure, type NewMoveRequest } from "@/types/move-request";
+import { MoveRequestFailure, type NewMoveRequest } from "@/types/move-request";
 import { type Option, None, Some } from "@/types/option";
 
 interface RequestNewTimeInput {
@@ -37,10 +37,6 @@ export interface RequestNewTime {
 
 interface OpenDialog extends CalendarMonths {
   existing: Option<RequestDraft>;
-}
-
-function draftOf({ requested_start, note }: MoveRequest, zone: string): RequestDraft {
-  return { start: sessionStartIn(requested_start, zone), note };
 }
 
 function openedFor(session: CoachingSession, existing: Option<RequestDraft>, zone: string): OpenDialog {

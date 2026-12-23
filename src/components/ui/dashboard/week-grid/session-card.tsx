@@ -35,6 +35,14 @@ export enum SessionCardLayout {
   Agenda = "agenda",
 }
 
+/** The size and focus ring every card in the week shares. */
+export const cardShape = (layout: SessionCardLayout): string =>
+  cn(
+    "flex flex-col gap-1.5 rounded-xl p-[11px] outline-none",
+    layout === SessionCardLayout.Grid && "min-h-32",
+    "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+  );
+
 type JustDragged = Option<RefObject<boolean>>;
 
 export interface SessionCardProps extends SessionCardHandlers {
@@ -154,11 +162,10 @@ export function SessionCard({
           onAnimationEnd={onAnimationEnd}
           style={elapsedFill(view)}
           className={cn(
+            cardShape(layout),
             // A long press opens the card's menu, so it mustn't also select text or show iOS's callout.
-            "relative flex cursor-pointer select-none flex-col gap-1.5 rounded-xl p-[11px] outline-none [-webkit-touch-callout:none]",
-            layout === SessionCardLayout.Grid && "min-h-32",
+            "relative cursor-pointer select-none [-webkit-touch-callout:none]",
             draggable && "cursor-grab",
-            "focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background",
             isPast ? "bg-well" : "bg-card shadow-card",
             dimmed && "opacity-[.28]",
             highlighted && HIGHLIGHT_CLASS,

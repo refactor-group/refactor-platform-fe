@@ -5,7 +5,7 @@ import type { ResultAsync } from "neverthrow";
 import { cancelReasonOf } from "@/lib/api/coaching-session-errors";
 import { AddBackPurpose } from "@/lib/api/membership-errors";
 import { useNotAMemberToast } from "@/lib/hooks/use-not-a-member-toast";
-import type { RequestAction } from "@/lib/request-sending";
+import { RequestAction } from "@/lib/request-sending";
 import { toast } from "@/lib/toast";
 import type { EntityApiError } from "@/types/entity-api-error";
 import { type NameLookup, notAMemberRefusalOf } from "@/types/membership";
@@ -86,3 +86,16 @@ export function useSendRequest<Failure>(
 
   return { sending, send };
 }
+
+export interface Withdrawal {
+  withdrawing: boolean;
+  withdraw: () => void;
+}
+
+export const withdrawalBy = (
+  { sending, send }: SendRequest,
+  call: () => ResultAsync<void, EntityApiError>
+): Withdrawal => ({
+  withdrawing: sending.some,
+  withdraw: () => send(RequestAction.Withdraw, call, () => toast.success("Request withdrawn")),
+});

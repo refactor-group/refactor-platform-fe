@@ -8,6 +8,7 @@ import { startAt } from "@/lib/new-session-dialog-model";
 import { typedNote } from "@/lib/request-sending";
 import { type Availability, clashFor } from "@/lib/schedule-draft";
 import { type BusySession, type UsualSlot, type WorkingHours, busyDuring, suggestTimes } from "@/lib/scheduling";
+import { sessionStartIn } from "@/lib/session-window";
 import type { BusyInterval } from "@/types/busy-times";
 import { type Option, None, Some } from "@/types/option";
 
@@ -15,6 +16,11 @@ import { type Option, None, Some } from "@/types/option";
 export interface RequestDraft {
   start: DateTime;
   note: Option<string>;
+}
+
+/** What a request already asks for, to change it. */
+export function draftOf(request: { requested_start: string; note: Option<string> }, zone: string): RequestDraft {
+  return { start: sessionStartIn(request.requested_start, zone), note: request.note };
 }
 
 export interface RequestDialogInput {

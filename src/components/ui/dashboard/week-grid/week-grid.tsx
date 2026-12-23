@@ -27,11 +27,13 @@ import { CANCELLED_LINE, droppedLine, overAnnouncement, pickedUpLine } from "@/l
 import type { EmptyDayOffer } from "@/lib/week-grid/empty-day-offer";
 import { settledOutcome, targetOutcome, type DaySlot, type DropOutcome, type DropTarget } from "@/lib/week-grid/slots";
 import { nowLineOn, type DayGroup } from "@/lib/week-grid/week";
+import { isSessionCard, type WeekItem } from "@/lib/week-grid/week-item";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { type Option, None, Some } from "@/types/option";
 import { DayColumn, type ColumnDrag } from "./day-column";
 import { DragGhost } from "./drag-ghost";
-import { SessionCardHint, type SessionCardHandlers } from "./session-card";
+import { SessionCardHint } from "./session-card";
+import type { WeekItemHandlers } from "./week-item-card";
 
 export interface GridDrag {
   slotsFor: (session: EnrichedCoachingSession) => (day: DateTime) => DaySlot[];
@@ -40,8 +42,8 @@ export interface GridDrag {
 }
 
 export interface WeekGridProps {
-  days: DayGroup<GridCard>[];
-  handlers: SessionCardHandlers;
+  days: DayGroup<WeekItem>[];
+  handlers: WeekItemHandlers;
   emptyDay: Option<EmptyDayOffer>;
   drag: GridDrag;
   now: DateTime;
@@ -100,7 +102,7 @@ export function WeekGrid({ days, handlers, emptyDay, drag, now, isLoading, isUnl
   };
 
   const hovered = hoveredSlot(over);
-  const columnDrag = (group: DayGroup<GridCard>): ColumnDrag => {
+  const columnDrag = (group: DayGroup<WeekItem>): ColumnDrag => {
     if (dragged.none || group.isPast) return IDLE;
     const day = overDay(over);
     if (day.none || !day.val.hasSame(group.day, "day")) return OPEN;
@@ -109,7 +111,7 @@ export function WeekGrid({ days, handlers, emptyDay, drag, now, isLoading, isUnl
   };
 
   return (
-    <SessionCardHint active={days.some((d) => d.items.length > 0)}>
+    <SessionCardHint active={days.some((d) => d.items.some(isSessionCard))}>
       <DndContext
         sensors={sensors}
         collisionDetection={collision}
@@ -147,8 +149,8 @@ export function WeekGrid({ days, handlers, emptyDay, drag, now, isLoading, isUnl
 const IDLE: ColumnDrag = { kind: "idle" };
 const OPEN: ColumnDrag = { kind: "open" };
 
-function cardWith(days: DayGroup<GridCard>[], id: UniqueIdentifier): Option<GridCard> {
-  const card = days.flatMap((d) => d.items).find((c) => c.session.id === id);
+function cardWith(days: DayGroup<WeekItem>[], id: UniqueIdentifier): Option<GridCard> {
+  const card = days.flatMap((d) => d.items).filter(isSessionCard).find((c) => c.session.id === id);
   return card ? Some(card) : None;
 }
 

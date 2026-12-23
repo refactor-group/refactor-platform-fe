@@ -1,8 +1,9 @@
-import { forwardRef, useLayoutEffect } from "react";
+import { forwardRef } from "react";
 import { CalendarArrowUp, CalendarCheck, CalendarClock, CalendarX, type LucideIcon } from "lucide-react";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { cn } from "@/components/lib/utils";
 import { useSessionHeaderControls } from "@/lib/contexts/session-header-controls-context";
+import { useRefocusOnUnmount } from "@/lib/hooks/use-refocus-on-unmount";
 import type { HeaderRequestKind } from "@/lib/move-request";
 
 interface MarkLook {
@@ -43,12 +44,7 @@ export const SessionHeaderRequestMark = forwardRef<HTMLButtonElement, ButtonProp
     const { mark, focusMenu } = useSessionHeaderControls();
     const { label, icon: Icon, tone } = LOOK[kind];
 
-    useLayoutEffect(() => {
-      const button = mark.current;
-      return () => {
-        if (button && document.activeElement === button) focusMenu();
-      };
-    }, [mark, focusMenu]);
+    useRefocusOnUnmount(mark, focusMenu);
 
     return (
       <Button ref={ref} variant={null} size={null} aria-label={label} aria-haspopup="dialog" className={cn(SHAPE, TIGHT, tone)} {...props}>

@@ -11,10 +11,10 @@ import { requestTimeText } from "@/lib/move-request";
 import { participantName } from "@/lib/participants";
 import type { CoachingSessionRequest } from "@/types/coaching-session-request";
 import { countOf, type Id } from "@/types/general";
-import { type Option, None, Some } from "@/types/option";
+import { type Option, None, Some, unwrapOr } from "@/types/option";
 import { RequestDialog, type RequestDialogProps } from "./request-dialog";
 
-interface SessionRequestDialogProps extends Pick<RequestDialogProps, "submitting" | "onSend" | "onClose"> {
+interface SessionRequestDialogProps extends Pick<RequestDialogProps, "existing" | "submitting" | "onSend" | "onClose" | "onCloseAutoFocus"> {
   /** Everyone the viewer can ask. */
   coaches: RequestableCoach[];
   chosen: RequestableCoach;
@@ -27,14 +27,15 @@ interface SessionRequestDialogProps extends Pick<RequestDialogProps, "submitting
 
 /** Asks a coach for a new session. The caller sends it. */
 export function SessionRequestDialog(props: SessionRequestDialogProps) {
-  const { coaches, chosen, onCoachChange, day, replaces, ...rest } = props;
+  const { coaches, chosen, onCoachChange, day, replaces, existing, ...rest } = props;
   const { coach, minutes, noticeHours } = chosen;
   const timezone = useUserTimezone();
   const hours = useWorkingHours();
   const now = DateTime.now().setZone(timezone);
   const earliest = earliestRequestStart(noticeHours, now);
   const [months, setMonths] = useState<CalendarMonths>(() => {
-    const month = (day.some ? day.val : earliest).startOf("month");
+    const start = existing.some ? existing.val.start : unwrapOr(day, earliest);
+    const month = start.startOf("month");
     return { shown: month, picked: month };
   });
   const calendar = useCoachBusyTimes({ userId: coach.id, exceptSessionId: None }, Some(months), now);
@@ -68,7 +69,7 @@ export function SessionRequestDialog(props: SessionRequestDialogProps) {
       initialDay={day}
       usual={None}
       earliest={earliest}
-      existing={None}
+      existing={existing}
       hintFor={(picked) => sessionRequestHint(picked, noticeHours, now)}
       onMonthChange={(shown) => setMonths((current) => ({ ...current, shown }))}
       onDayChange={(picked) => setMonths((current) => ({ ...current, picked: picked.startOf("month") }))}

@@ -2,15 +2,15 @@ import type { RefObject } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import type { DateTime } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
-import type { GridCard } from "@/lib/week-grid/card";
 import { type EmptyDayOffer, offerOn } from "@/lib/week-grid/empty-day-offer";
 import type { DaySlot, DropTarget } from "@/lib/week-grid/slots";
 import type { DayGroup } from "@/lib/week-grid/week";
+import { type WeekItem, weekItemId } from "@/lib/week-grid/week-item";
 import { type Option, Some } from "@/types/option";
 import { DropSlots } from "./drop-slots";
 import { EmptyDay, UnloadedDay } from "./empty-day";
 import { withNowLine } from "./now-line";
-import { SessionCard, type SessionCardHandlers } from "./session-card";
+import { WeekItemCard, type WeekItemHandlers } from "./week-item-card";
 
 /** How a column looks while a card is dragged. */
 export type ColumnDrag =
@@ -19,8 +19,8 @@ export type ColumnDrag =
   | { kind: "over"; slots: DaySlot[]; hovered: Option<DateTime>; name: string };
 
 export interface DayColumnProps {
-  group: DayGroup<GridCard>;
-  handlers: SessionCardHandlers;
+  group: DayGroup<WeekItem>;
+  handlers: WeekItemHandlers;
   emptyDay: Option<EmptyDayOffer>;
   drag: ColumnDrag;
   justDragged: RefObject<boolean>;
@@ -81,20 +81,13 @@ function DayBody({ group, handlers, emptyDay, drag, justDragged, now, isLoading,
             />
           ),
         ]
-      : group.items.map((card) => (
-          <SessionCard
-            key={card.session.id}
-            view={card}
-            dimmed={card.dimmed}
-            highlighted={card.highlighted}
-            justDragged={Some(justDragged)}
-            {...handlers}
-          />
+      : group.items.map((item) => (
+          <WeekItemCard key={weekItemId(item)} item={item} justDragged={Some(justDragged)} handlers={handlers} />
         ));
   return withNowLine(nodes, group.items, now);
 }
 
-function DayLabel({ group }: { group: DayGroup<GridCard> }) {
+function DayLabel({ group }: { group: DayGroup<WeekItem> }) {
   return (
     <div
       className={cn(

@@ -11,7 +11,7 @@ import { WeekGridStoreProvider } from "@/lib/providers/week-grid-store-provider"
 import { server } from "@/test-utils/msw-server";
 import { type CoachingRelationshipWithUserNames, RelationshipKind } from "@/types/coaching-relationship";
 import { type CoachingSessionRequest, CoachingSessionRequestStatus } from "@/types/coaching-session-request";
-import { None, type Option, Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 import {
   COACH_VIEWER,
   COACHEE_VIEWER,
@@ -20,6 +20,7 @@ import {
   createMockRelationship,
 } from "../../../test-utils";
 import { clickSend, FreshCache, NAMES, noteField, pickDay, pickTime, refuse, sendButton, typeNote } from "../../../test-utils/move-requests";
+import { relationshipWire, requestWire } from "../../../test-utils/session-requests";
 import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
 
 // The dashboard, its week panel, the dialog and their hooks together, against a mocked backend, as user-2.
@@ -108,18 +109,6 @@ const ANN = createMockRelationship(
   { coach: { first_name: "Ann", last_name: "Bell" }, coachee: NAMES.coachee }
 );
 const COACHED_BY_ME = createMockRelationship({ id: "rel-3", coach_id: "user-2", coachee_id: "user-4", viewer: COACH_VIEWER });
-
-const bare = <T,>(option: Option<T>) => (option.some ? option.val : null);
-
-function relationshipWire(r: Relationship) {
-  return {
-    ...r,
-    reschedule_notice_hours: bare(r.reschedule_notice_hours),
-    default_coaching_session_duration_minutes: bare(r.default_coaching_session_duration_minutes),
-  };
-}
-
-const requestWire = (r: CoachingSessionRequest) => ({ ...r, note: null, answer_note: null, coaching_session_id: null });
 
 let relationships: Relationship[];
 let requests: CoachingSessionRequest[];
@@ -222,15 +211,17 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 describe("who can ask", () => {
-  const expectNothing = () => {
+  const expectNoOffer = () => {
     expect(requestButton()).not.toBeInTheDocument();
     expect(emptyDayButtons()).toEqual([]);
+  };
+  const expectNothing = () => {
+    expectNoOffer();
     expect(requestReads).toEqual([]);
   };
 
   it.each<[string, Relationship[]]>([
     ["an older backend", [{ ...JIM, default_coaching_session_duration_minutes: None }]],
-    ["a colleague", [{ ...JIM, kind: RelationshipKind.Colleague, viewer: COLLEAGUE_VIEWER }]],
     ["someone who only coaches", [COACHED_BY_ME]],
   ])("offers nothing and reads no requests for %s", async (_, loaded) => {
     relationships = loaded;
@@ -239,6 +230,15 @@ describe("who can ask", () => {
     await waitFor(() => expect(relationshipReads).toHaveLength(1));
     await settle();
     expectNothing();
+  });
+
+  it("offers nothing to a colleague, but reads their requests", async () => {
+    relationships = [{ ...JIM, kind: RelationshipKind.Colleague, viewer: COLLEAGUE_VIEWER }];
+    mockBackend();
+    render(tree());
+    await waitFor(() => expect(requestReads).toHaveLength(1));
+    await settle();
+    expectNoOffer();
   });
 
   it.each<[string, () => Response | Promise<Response>]>([

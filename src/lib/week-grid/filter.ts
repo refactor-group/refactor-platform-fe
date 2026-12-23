@@ -1,6 +1,5 @@
 import { type PersonEntry, matchesPersonName } from "@/lib/people";
 import { type PersonActivity, isInactive } from "@/lib/person-activity";
-import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
 import type { Option } from "@/types/option";
 
@@ -63,8 +62,8 @@ export function filterSections(people: FilterPerson[], query: string): FilterSec
   })).filter((section) => section.people.length > 0);
 }
 
-export function isFilteredOut(session: EnrichedCoachingSession, selected: Option<FilterPerson>): boolean {
-  return selected.some && !selected.val.relationshipIds.includes(session.coaching_relationship_id);
+export function isFilteredOut(relationshipId: Id, selected: Option<FilterPerson>): boolean {
+  return selected.some && !selected.val.relationshipIds.includes(relationshipId);
 }
 
 export function filterLabel(selected: Option<FilterPerson>): string {

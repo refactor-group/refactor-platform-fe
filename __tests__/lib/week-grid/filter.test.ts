@@ -11,7 +11,6 @@ import {
   isFilteredOut,
   type FilterPerson,
 } from "@/lib/week-grid/filter";
-import { createMockEnrichedSession } from "../../test-utils";
 
 const entry = (userId: string, fullName: string, relationshipIds: string[]): PersonEntry => ({
   person: { userId, firstName: fullName.split(" ")[0], fullName, initials: "XX" },
@@ -75,8 +74,8 @@ describe("filterSections", () => {
 });
 
 describe("isFilteredOut", () => {
-  const sams = createMockEnrichedSession({ coaching_relationship_id: "rel-sam-2" });
-  const alexs = createMockEnrichedSession({ coaching_relationship_id: "rel-alex" });
+  const sams = "rel-sam-2";
+  const alexs = "rel-alex";
 
   it("keeps everything without a filter", () => {
     expect(isFilteredOut(alexs, None)).toBe(false);

@@ -4,10 +4,13 @@ import { useCallback, useState } from "react";
 import { SessionRequestDialog } from "@/components/ui/coaching-sessions/session-request-dialog";
 import { GoalsOverviewCard } from "@/components/ui/dashboard/goals-overview-card";
 import { NextSessionCard } from "@/components/ui/dashboard/next-session-card";
+import { SessionRequestAnswer } from "@/components/ui/dashboard/session-request-answer";
 import { TodaysBriefingPanel } from "@/components/ui/dashboard/todays-briefing-panel";
 import { WeekPanel } from "@/components/ui/dashboard/week-grid/week-panel";
 import { YourTasksCards } from "@/components/ui/dashboard/your-tasks-cards";
 import { useCoachingRelationshipList } from "@/lib/api/coaching-relationships";
+import { isAnswer } from "@/lib/coaching-session-request";
+import { useCoachingSessionRequests } from "@/lib/hooks/use-coaching-session-requests";
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
 import { useAutoSelectSingleRelationship } from "@/lib/hooks/use-auto-select-single-relationship";
@@ -47,8 +50,12 @@ export function DashboardContainer() {
     setCurrentCoachingRelationshipId
   );
 
+  const { requests, shown } = useCoachingSessionRequests(
+    currentOrganizationId ? Some(currentOrganizationId) : None,
+    relationships
+  );
   const requestSession = useRequestSession({
-    organizationId: currentOrganizationId ? Some(currentOrganizationId) : None,
+    requests,
     relationships,
     refreshRelationships,
     currentRelationshipId,
@@ -88,9 +95,13 @@ export function DashboardContainer() {
           onSeriesMutated={handleSeriesMutated}
           onSchedule={handleSchedule}
           request={requestSession.offer}
+          requests={{ shown, changeFor: requestSession.changeFor, sending: requestSession.sending }}
         />
       </div>
       {requestSession.dialog.some && <SessionRequestDialog {...requestSession.dialog.val} />}
+      {shown.filter(isAnswer).map((answer) => (
+        <SessionRequestAnswer key={answer.request.id} shown={answer} />
+      ))}
     </>
   );
 }

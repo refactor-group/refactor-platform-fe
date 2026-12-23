@@ -15,7 +15,11 @@ import { type Option, Some } from "@/types/option";
 
 const BASE_URL = siteConfig.env.backendServiceURL;
 
-const listUrl = (userId: Id) => `${USERS_BASEURL}/${userId}/coaching_session_requests`;
+const LIST_PATH = "/coaching_session_requests";
+const listUrl = (userId: Id) => `${USERS_BASEURL}/${userId}${LIST_PATH}`;
+
+/** Matches the SWR key of any cached list of requests. */
+export const isRequestListKey = (key: unknown): boolean => Array.isArray(key) && String(key[0]).endsWith(LIST_PATH);
 
 const postTo =
   (action: string) =>

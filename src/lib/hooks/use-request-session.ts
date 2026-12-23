@@ -3,12 +3,13 @@
 import { type ComponentProps, useEffect, useState } from "react";
 import type { DateTime } from "ts-luxon";
 import type { SessionRequestDialog } from "@/components/ui/coaching-sessions/session-request-dialog";
-import { CoachingSessionRequestApi, useCoachingSessionRequestList } from "@/lib/api/coaching-session-requests";
-import { openRequests, requestableCoaches } from "@/lib/coaching-session-request";
+import { CoachingSessionRequestApi } from "@/lib/api/coaching-session-requests";
+import { openRequests, type RequestableCoach, requestableCoaches } from "@/lib/coaching-session-request";
 import { useNow } from "@/lib/hooks/use-now";
-import type { RequestDraft } from "@/lib/hooks/use-request-dialog";
+import { draftOf, type RequestDraft } from "@/lib/hooks/use-request-dialog";
 import { useSendCoachingSessionRequest } from "@/lib/hooks/use-send-coaching-session-request";
 import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
+import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { NO_LONGER_OPEN } from "@/lib/move-request";
 import { participantName } from "@/lib/participants";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
@@ -26,18 +27,26 @@ import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
 interface RequestSessionInput {
-  organizationId: Option<Id>;
+  /** The organization's. */
+  requests: CoachingSessionRequest[];
   /** The organization's, once loaded. */
   relationships: CoachingRelationshipWithUserNames[];
   refreshRelationships: () => unknown;
   currentRelationshipId: Option<Id>;
 }
 
+/** Opens the dialog on a request. `returnFocus` runs once it closes. */
+export type ChangeRequest = (returnFocus: () => void) => void;
+
 interface RequestSession {
   /** None when there's nobody to ask, or that isn't known yet. */
   offer: Option<SessionRequestOffer>;
   /** None while it's closed. */
   dialog: Option<ComponentProps<typeof SessionRequestDialog>>;
+  /** None when that coach can't be asked any more. */
+  changeFor: (request: CoachingSessionRequest) => Option<ChangeRequest>;
+  /** Until the refetch lands, the list may still hold a request that was just replaced. */
+  sending: boolean;
 }
 
 interface OpenDialog {
@@ -45,6 +54,8 @@ interface OpenDialog {
   day: Option<DateTime>;
   /** The request the dialog says it replaces. */
   replacing: Option<Id>;
+  /** Set when it was opened to change `replacing`. */
+  change: Option<{ draft: RequestDraft; returnFocus: () => void }>;
 }
 
 const idOf = (request: Option<CoachingSessionRequest>): Option<Id> =>
@@ -58,15 +69,27 @@ function requestBody({ start, note }: RequestDraft, replaces: Option<Id>): NewCo
   };
 }
 
+/** A change starts from what was asked, and stays with its coach. */
+function openedAs({ change }: OpenDialog, coaches: RequestableCoach[], chosen: RequestableCoach) {
+  if (change.none) return { coaches, existing: None };
+  const { draft, returnFocus } = change.val;
+  return {
+    coaches: [chosen],
+    existing: Some(draft),
+    onCloseAutoFocus: (event: Event) => {
+      event.preventDefault();
+      returnFocus();
+    },
+  };
+}
+
 /** A coachee's way to ask for a new session: who they can ask, and the dialog that sends it. */
 export function useRequestSession(input: RequestSessionInput): RequestSession {
-  const { organizationId, relationships, refreshRelationships, currentRelationshipId } = input;
+  const { requests, relationships, refreshRelationships, currentRelationshipId } = input;
   const userId = useAuthStore((s) => s.userId);
   const now = useNow(30_000);
+  const zone = useUserTimezone();
   const coaches = requestableCoaches(relationships, userId);
-  const { requests } = useCoachingSessionRequestList(
-    coaches.length > 0 && organizationId.some ? Some({ userId, organizationId: organizationId.val }) : None
-  );
   const [open, setOpen] = useState<Option<OpenDialog>>(None);
   // The list still holds the request the last one replaced until its refetch lands.
   const [replaced, setReplaced] = useState<Option<Id>>(None);
@@ -84,13 +107,14 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
   });
 
   const ownRequestTo = (relationshipId: Id): Option<CoachingSessionRequest> => {
-    const own = openRequests(requests, now).find(
+    const own = openRequests(requests, now).filter(
       (r) =>
         r.requester_id === userId &&
         r.coaching_relationship_id === relationshipId &&
         !(replaced.some && r.id === replaced.val)
     );
-    return own ? Some(own) : None;
+    const current = own.find((r) => open.some && open.val.replacing.some && r.id === open.val.replacing.val) ?? own[0];
+    return current ? Some(current) : None;
   };
   const replaces = chosen ? ownRequestTo(chosen.relationshipId) : None;
 
@@ -112,7 +136,17 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
   const openFor = (day: Option<DateTime>) => {
     const current = coaches.find((c) => currentRelationshipId.some && c.relationshipId === currentRelationshipId.val);
     const { relationshipId } = current ?? coaches[0];
-    setOpen(Some({ relationshipId, day, replacing: None }));
+    setOpen(Some({ relationshipId, day, replacing: None, change: None }));
+  };
+
+  const changeFor = (request: CoachingSessionRequest): Option<ChangeRequest> => {
+    const { id, coaching_relationship_id: relationshipId } = request;
+    if (!coaches.some((c) => c.relationshipId === relationshipId)) return None;
+    return Some((returnFocus) =>
+      setOpen(
+        Some({ relationshipId, day: None, replacing: Some(id), change: Some({ draft: draftOf(request, zone), returnFocus }) })
+      )
+    );
   };
 
   return {
@@ -127,7 +161,7 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
     dialog:
       open.some && chosen
         ? Some({
-            coaches,
+            ...openedAs(open.val, coaches, chosen),
             chosen,
             day: open.val.day,
             replaces,
@@ -145,5 +179,7 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
             onClose: close,
           })
         : None,
+    changeFor,
+    sending: sending.some,
   };
 }

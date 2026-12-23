@@ -55,6 +55,7 @@ export interface CardView {
 }
 
 export interface GridCard extends CardView {
+  kind: "session";
   dimmed: boolean;
   highlighted: boolean;
 }

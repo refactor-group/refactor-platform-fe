@@ -1,14 +1,15 @@
 import { useId } from "react";
 import type { DateTime } from "ts-luxon";
-import type { GridCard } from "@/lib/week-grid/card";
 import type { DayGroup } from "@/lib/week-grid/week";
+import { isSessionCard, type WeekItem, weekItemId } from "@/lib/week-grid/week-item";
 import type { Option } from "@/types/option";
 import { withNowLine } from "./now-line";
-import { SessionCard, SessionCardHint, SessionCardLayout, type SessionCardHandlers } from "./session-card";
+import { SessionCardHint, SessionCardLayout } from "./session-card";
+import { WeekItemCard, type WeekItemHandlers } from "./week-item-card";
 
 export interface DayAgendaProps {
-  group: DayGroup<GridCard>;
-  handlers: SessionCardHandlers;
+  group: DayGroup<WeekItem>;
+  handlers: WeekItemHandlers;
   now: Option<DateTime>;
   isUnloaded: boolean;
   isLoading: boolean;
@@ -24,22 +25,22 @@ export function DayAgenda({ group, handlers, now, isUnloaded, isLoading }: DayAg
       <h3 id={headingId} className="text-sm font-semibold text-foreground">
         {group.day.toFormat("cccc, LLLL d")}
       </h3>
-      {group.items.length > 0 ? <SessionCardHint>{nodes}</SessionCardHint> : nodes}
+      <SessionCardHint active={group.items.some(isSessionCard)}>{nodes}</SessionCardHint>
     </section>
   );
 }
 
 function agendaNodes(
-  group: DayGroup<GridCard>,
-  handlers: SessionCardHandlers,
+  group: DayGroup<WeekItem>,
+  handlers: WeekItemHandlers,
   isUnloaded: boolean
 ) {
   if (group.items.length === 0) {
     if (isUnloaded) return [];
     return [<NoSessions key="none" />];
   }
-  return group.items.map((card) => (
-    <SessionCard key={card.session.id} view={card} dimmed={card.dimmed} highlighted={card.highlighted} layout={SessionCardLayout.Agenda} {...handlers} />
+  return group.items.map((item) => (
+    <WeekItemCard key={weekItemId(item)} item={item} layout={SessionCardLayout.Agenda} handlers={handlers} />
   ));
 }
 

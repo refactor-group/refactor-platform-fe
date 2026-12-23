@@ -1,5 +1,5 @@
 import type { DateTime } from "ts-luxon";
-import { FAILED_MESSAGES, NO_LONGER_OPEN, otherInRequest, requestTimeText } from "@/lib/move-request";
+import { FAILED_MESSAGES, NO_LONGER_OPEN, otherInRequest, requestTimeText, withAnswerNote } from "@/lib/move-request";
 import { otherParticipantOf } from "@/lib/participants";
 import { RequestAction } from "@/lib/request-sending";
 import { noticeText } from "@/lib/reschedule-notice";
@@ -175,3 +175,12 @@ export function coachingSessionRequestText(
     }
   }
 }
+
+/** Whether it tells the requester what became of their request. */
+export const isAnswer = ({ kind }: ShownCoachingSessionRequest): boolean => kind !== "toReview" && kind !== "waiting";
+
+/** What the dashboard's toast says about an answer. */
+export const answerMessage = (shown: ShownCoachingSessionRequest, zone: string, insteadStart: Option<string>) => ({
+  key: `session-request:${shown.kind}:${shown.request.id}`,
+  text: withAnswerNote(coachingSessionRequestText(shown, zone, insteadStart), shown.request.answer_note),
+});
