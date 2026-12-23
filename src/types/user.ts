@@ -28,6 +28,9 @@ export type UserRoleState =
 export const WORKING_HOURS_START_FALLBACK = "08:00";
 export const WORKING_HOURS_END_FALLBACK = "17:30";
 
+/** The backend's default. */
+export const RESCHEDULE_NOTICE_HOURS_FALLBACK = 24;
+
 export type InviteStatus = "active" | "pending" | "expired";
 
 // This must always reflect the Rust struct on the backend entity::users::Model
@@ -43,6 +46,8 @@ export interface User {
   /** "HH:MM" on a 30-minute step. */
   working_hours_start: string;
   working_hours_end: string;
+  /** Hours before a session they coach that its coachee can still ask to move it. */
+  reschedule_notice_hours: number;
   roles: UserRole[];
   invite_status: InviteStatus | null;
 }
@@ -55,7 +60,10 @@ export type UserProfileSave = UserProfileUpdate | (UserProfileUpdate & { current
 
 /** A user PUT that changes only these fields; the backend leaves absent ones as they are. */
 export type UserPreferencesUpdate = Partial<
-  Pick<User, "default_coaching_session_duration_minutes" | "working_hours_start" | "working_hours_end">
+  Pick<
+    User,
+    "default_coaching_session_duration_minutes" | "working_hours_start" | "working_hours_end" | "reschedule_notice_hours"
+  >
 >;
 
 /**
@@ -115,6 +123,7 @@ export function parseUser(data: unknown): User {
       data.default_coaching_session_duration_minutes ?? FALLBACK_DURATION_MINUTES,
     working_hours_start: data.working_hours_start ?? WORKING_HOURS_START_FALLBACK,
     working_hours_end: data.working_hours_end ?? WORKING_HOURS_END_FALLBACK,
+    reschedule_notice_hours: data.reschedule_notice_hours ?? RESCHEDULE_NOTICE_HOURS_FALLBACK,
     roles: data.roles,
     invite_status: data.invite_status,
   };
@@ -148,6 +157,7 @@ export function defaultUser(): User {
     default_coaching_session_duration_minutes: FALLBACK_DURATION_MINUTES,
     working_hours_start: WORKING_HOURS_START_FALLBACK,
     working_hours_end: WORKING_HOURS_END_FALLBACK,
+    reschedule_notice_hours: RESCHEDULE_NOTICE_HOURS_FALLBACK,
     roles: [],
     invite_status: null,
   };

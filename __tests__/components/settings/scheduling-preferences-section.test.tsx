@@ -369,5 +369,79 @@ describe("SchedulingPreferencesSection", () => {
       expect(end()).toHaveValue("16:00");
     });
   });
-});
 
+  describe("reschedule notice", () => {
+    beforeEach(() => {
+      mockUpdate.mockResolvedValue(undefined);
+      mockAuthStore.mockReturnValue({ isACoach: true, canScheduleSessions: true, userId: "user-1" });
+    });
+
+    const notice = () => screen.getByRole("combobox", { name: "Minimum notice" });
+    const pick = async (hours: string) => {
+      fireEvent.change(notice(), { target: { value: hours } });
+      await act(async () => {
+        vi.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS);
+      });
+    };
+
+    it("shows the saved notice, even one that isn't a usual choice", () => {
+      mockUserState = { ...mockUserState, user: createMockUser({ id: "user-1", reschedule_notice_hours: 36 }) };
+      render(<SchedulingPreferencesSection />);
+      expect(notice()).toHaveDisplayValue("36 hours");
+    });
+
+    it("is hidden from someone who schedules but coaches no one", () => {
+      mockAuthStore.mockReturnValue({ isACoach: false, canScheduleSessions: true, userId: "user-1" });
+      render(<SchedulingPreferencesSection />);
+      expect(screen.getByRole("combobox", { name: "Working hours start" })).toBeInTheDocument();
+      expect(screen.queryByRole("combobox", { name: "Minimum notice" })).not.toBeInTheDocument();
+    });
+
+    it("saves only the notice, with no success toast", async () => {
+      render(<SchedulingPreferencesSection />);
+      await pick("48");
+      expect(mockUpdate).toHaveBeenCalledExactlyOnceWith("user-1", { reschedule_notice_hours: 48 });
+      expect(mockToastSuccess).not.toHaveBeenCalled();
+    });
+
+    it("saves while the hours are invalid, which stay as typed", async () => {
+      render(<SchedulingPreferencesSection />);
+      const start = screen.getByRole("combobox", { name: "Working hours start" });
+      fireEvent.change(start, { target: { value: "18:00" } });
+      await pick("48");
+      expect(mockUpdate).toHaveBeenCalledExactlyOnceWith("user-1", { reschedule_notice_hours: 48 });
+      expect(start).toHaveValue("18:00");
+      expect(screen.getByText("Start must be before end.")).toBeInTheDocument();
+    });
+
+    it("isn't sent twice when invalid hours change while its save is settling", async () => {
+      mockRefresh.mockReturnValueOnce(new Promise(() => {}));
+      render(<SchedulingPreferencesSection />);
+      const start = screen.getByRole("combobox", { name: "Working hours start" });
+      fireEvent.change(start, { target: { value: "18:00" } });
+      await pick("48");
+      fireEvent.change(start, { target: { value: "19:00" } });
+      await act(async () => {
+        vi.advanceTimersByTime(AUTOSAVE_DEBOUNCE_MS * 2);
+      });
+      expect(mockUpdate).toHaveBeenCalledTimes(1);
+    });
+
+    it("saves None as zero hours", async () => {
+      render(<SchedulingPreferencesSection />);
+      expect(screen.getByRole("option", { name: "None" })).toHaveValue("0");
+      await pick("0");
+      expect(mockUpdate).toHaveBeenCalledExactlyOnceWith("user-1", { reschedule_notice_hours: 0 });
+    });
+
+    it("shows the saved notice again when a save fails, blaming no other field", async () => {
+      mockUpdate.mockRejectedValue(
+        makeApiError(422, { status_code: 422, error: "validation_error", message: "out of range" })
+      );
+      render(<SchedulingPreferencesSection />);
+      await pick("48");
+      expect(mockToastError).toHaveBeenCalledWith("Couldn't save your preferences · Try again");
+      expect(notice()).toHaveDisplayValue("24 hours");
+    });
+  });
+});
