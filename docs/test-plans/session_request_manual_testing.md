@@ -94,7 +94,7 @@ With a request waiting, choose `Request session` as E.
 ### Case 2.3: withdraw
 Open the card as E and choose `Withdraw`.
 
-**Pass:** a toast reads `Request withdrawn`. The card goes from both grids and C's message with it. E's focus is on `Request session`.
+**Pass:** a toast reads `Request withdrawn`. The card goes from both grids and C's message with it. E's focus is on `Request session`. Choose it at once: the dialog doesn't say it replaces anything.
 
 ### Case 2.4: answered while E is busy with it
 Have E open `Change…`, then have C accept.
@@ -122,6 +122,8 @@ Choose `Schedule …`.
 - **E:** the same session card, and a message that stays: `<C's first name> scheduled your session for <day> at <time>, as you asked.` with `OK`.
 - `OK` sends one `/seen` request, and the message doesn't return after a reload. Closing it another way sends none, and it returns in a new tab.
 - The session opens for both, with C's usual meeting link.
+
+Accept another one with E signed out, then move that session as C. **Pass:** back on the dashboard, E's message names the new time and ends in `instead.` Do it again and cancel the session: E gets no message.
 
 ### Case 3.3: decline
 Choose `Decline…`, type a message, choose `Back`, then `Decline…` again. Stop the backend and choose `Decline request`. Start it and send again. Repeat with no message.
@@ -170,6 +172,7 @@ As M, in organization 1, ask C for a session. Have the person M coaches ask M fo
 - M's message is only about the one to answer.
 - Each card does only its own thing: a popover with `Withdraw`, or Review.
 - Have C decline while M's message is up: both messages show, and closing one leaves the other.
+- After M answers, focus is on the week's title, not `Request session`.
 
 ## 6. Part 5: The grid
 
@@ -203,6 +206,8 @@ Open `/dashboard?session_request=<id>` from C's email, in each of these states:
 | Signed in as E | The same |
 | Backend stopped, once the page has loaded and with the link followed in it | `Couldn't open the request · Try again`, never that it's no longer open |
 
+Then, with the network slowed, follow a link to one request and open another's Review from its card before the link loads. Choose `Decline…` and type a message. **Pass:** Review doesn't change. Once it's closed, the linked request opens with an empty message. A link to the request already in Review does nothing.
+
 **Pass, every time:** the address ends as `/dashboard`, and a reload doesn't open Review again.
 
 ## 8. Part 7: Phone, Dark and keyboard
@@ -210,7 +215,7 @@ Open `/dashboard?session_request=<id>` from C's email, in each of these states:
 Repeat 1.2, 2.1, 3.1, 3.2 and 3.4 at 360×740, in Light and in Dark.
 
 **Pass:**
-- No sideways scrolling. As M, the two header buttons are round, with different icons.
+- No sideways scrolling. As M, every button in the week's row is round, and the two on the right have different icons. Check 320 wide too.
 - The day strip has a dot on a day with only a request. Its card is in that day's list.
 - Review's buttons are full width, with `Schedule …` on top. A message never covers a dialog's buttons.
 - The dashed border and `Session request` are readable in Dark.
