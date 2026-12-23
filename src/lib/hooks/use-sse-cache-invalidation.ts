@@ -140,6 +140,7 @@ const SSE_BACKED_ENDPOINTS = [
   '/coaching_sessions',
   '/coaching_session_series',
   '/coaching_relationships',
+  '/busy_times',
   '/transcriptions',
 ] as const;
 

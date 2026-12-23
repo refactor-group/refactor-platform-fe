@@ -1,18 +1,18 @@
-// Interacts with the coaching_relationships/{relationshipId}/busy_times endpoint
+// Interacts with the users/{userId}/busy_times endpoint
 
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { DateTime } from "ts-luxon";
 import { EntityApi } from "@/lib/api/entity-api";
+import { USERS_BASEURL } from "@/lib/api/users";
 import { toSessionDate } from "@/lib/session-window";
-import { siteConfig } from "@/site.config";
 import { type BusyTimes, type DateWindow, parseBusyTimes } from "@/types/busy-times";
 import { EntityApiError } from "@/types/entity-api-error";
 import type { Id } from "@/types/general";
 import type { Option } from "@/types/option";
 
-/** Whose busy times to read. */
 export interface BusyTimesSubject {
-  relationshipId: Id;
+  /** The person whose time it is. */
+  userId: Id;
   /** A session that doesn't count as busy, such as the one being moved. */
   exceptSessionId: Option<Id>;
 }
@@ -21,13 +21,13 @@ interface BusyTimesParams extends BusyTimesSubject {
   window: DateWindow;
 }
 
-function busyTimesUrl({ relationshipId, exceptSessionId, window }: BusyTimesParams): string {
+function busyTimesUrl({ userId, exceptSessionId, window }: BusyTimesParams): string {
   const query = new URLSearchParams({
     from: toSessionDate(window.from),
     to: toSessionDate(window.to),
     ...(exceptSessionId.some && { except_session_id: exceptSessionId.val }),
   });
-  return `${siteConfig.env.backendServiceURL}/coaching_relationships/${relationshipId}/busy_times?${query}`;
+  return `${USERS_BASEURL}/${userId}/busy_times?${query}`;
 }
 
 export const BusyTimesApi = {
@@ -46,7 +46,7 @@ export type BusyTimesState = { kind: "loading" } | { kind: "error" } | { kind: "
 // Never shown: the hook reads `loaded`, not `entity`.
 const UNUSED_DEFAULT: BusyTimes = { from: DateTime.fromMillis(0), to: DateTime.fromMillis(0), busy: [] };
 
-/** When the relationship's scheduler is busy; no request is made without a window. */
+/** When a person is busy; no request is made without a window. */
 export function useBusyTimes({
   window,
   ...subject
