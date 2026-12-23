@@ -98,7 +98,7 @@ Each of these has produced a false result before:
 | ID | Control | Viewer | Expected | BE |
 |---|---|---|---|---|
 | HDR-01 | Title edit | COACH, COACHEE | Both can edit; the change persists after reload | SES-19 |
-| HDR-02 | Join, no meeting URL | COACH, COACHEE | Disabled **Join** pill, tooltip "Set up a Google Meet link in Settings → Integrations" | |
+| HDR-02 | Join, no meeting URL | COACH, COACHEE | Disabled **Join** pill. COACH's tooltip says "Set up a Google Meet link in Settings → Integrations", COACHEE's "Your coach hasn't added a meeting link yet". The transcript panel gives each the same advice, with a link to Settings only for COACH | |
 | HDR-03 | Join, with URL, idle | COACH | **Join on Google Meet** opens the meeting and starts transcription in one click. With an existing transcription, "Replace existing transcription?" first, with **Join without recording** | TRN-19 |
 | HDR-04 | Join, with URL, idle | COACHEE | **Join on Google Meet** only opens the URL; no recording controls, and ⋯ has only **Copy session link** | MEET-04 |
 | HDR-05 | Join while recording | COACH, COACHEE | Join only opens the meeting, and reads **Rejoin** after your own click while the session runs. COACH: ⋯ › **Stop recording…** (confirm first). COACHEE: no Stop recording | TRN-18, TRN-20 |

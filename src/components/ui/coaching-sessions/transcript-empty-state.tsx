@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AlertCircle, Loader2, Mic, MicOff, Video } from "lucide-react";
 
+import { COACH_ADDS_MEETING_LINK } from "@/lib/join-meeting";
 import { describeRecordingFailure } from "@/lib/recording-failure-copy";
 import { formatTimestamp } from "@/lib/utils/transcript-format-timestamp";
 
@@ -13,7 +14,7 @@ import { formatTimestamp } from "@/lib/utils/transcript-format-timestamp";
  * panel itself is view-only — its variants carry no callbacks.
  */
 export type TranscriptEmptyStateVariant =
-  | { kind: "no-meeting-url" }
+  | { kind: "no-meeting-url"; isCoachee: boolean }
   | { kind: "no-recording" }
   | { kind: "recording-live"; durationMs: number }
   | { kind: "processing" }
@@ -29,7 +30,7 @@ interface TranscriptEmptyStateProps {
 export function TranscriptEmptyState({ variant }: TranscriptEmptyStateProps) {
   switch (variant.kind) {
     case "no-meeting-url":
-      return <NoMeetingUrl />;
+      return <NoMeetingUrl isCoachee={variant.isCoachee} />;
     case "no-recording":
       return <NoRecording />;
     case "recording-live":
@@ -63,19 +64,25 @@ export function TranscriptEmptyState({ variant }: TranscriptEmptyStateProps) {
 
 // ── Variants ──────────────────────────────────────────────────────────
 
-function NoMeetingUrl() {
+function NoMeetingUrl({ isCoachee }: { isCoachee: boolean }) {
   return (
     <Shell icon={<Video className="h-5 w-5" aria-hidden="true" />}>
       <p className="text-sm text-foreground">No meeting link set</p>
       <p className="text-xs text-muted-foreground">
-        Add a Google Meet link in{" "}
-        <Link
-          href="/settings/integrations"
-          className="font-medium text-foreground underline-offset-2 hover:underline"
-        >
-          Settings → Integrations
-        </Link>{" "}
-        to enable transcription.
+        {isCoachee ? (
+          `${COACH_ADDS_MEETING_LINK}.`
+        ) : (
+          <>
+            Add a Google Meet link in{" "}
+            <Link
+              href="/settings/integrations"
+              className="font-medium text-foreground underline-offset-2 hover:underline"
+            >
+              Settings → Integrations
+            </Link>{" "}
+            to enable transcription.
+          </>
+        )}
       </p>
     </Shell>
   );

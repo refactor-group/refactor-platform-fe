@@ -12,6 +12,7 @@ import { useTranscription } from "@/lib/api/transcriptions";
 import { useCoachingSessionCountdown } from "@/lib/contexts/coaching-session-countdown-context";
 import { useIsCoachingSessionCancelled } from "@/lib/contexts/coaching-session-cancelled-context";
 import {
+  COACH_ADDS_MEETING_LINK,
   JoinAvailability,
   JoinIntent,
   existingTranscript,
@@ -32,9 +33,10 @@ interface JoinMeetingButtonProps {
   session: Option<CoachingSession>;
   /** Starts and stops the recording bot (coach or colleague); a coachee only opens the meeting. */
   controlsRecording: boolean;
+  isCoachee: boolean;
 }
 
-export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingButtonProps) {
+export function JoinMeetingButton({ session, controlsRecording, isCoachee }: JoinMeetingButtonProps) {
   const sessionId = session.some ? session.val.id : null;
   const { recording, startRecording } = useMeetingRecording(sessionId);
   const transcriptRead = useTranscription(sessionId);
@@ -84,7 +86,8 @@ export function JoinMeetingButton({ session, controlsRecording }: JoinMeetingBut
 
   const checked = timing.meeting_url ? safeMeetingUrl(timing.meeting_url) : None;
   if (checked.none) {
-    return <DisabledJoinButton label={label} reason="Set up a Google Meet link in Settings → Integrations" />;
+    const reason = isCoachee ? COACH_ADDS_MEETING_LINK : "Set up a Google Meet link in Settings → Integrations";
+    return <DisabledJoinButton label={label} reason={reason} />;
   }
   const meetingUrl = checked.val;
 

@@ -74,13 +74,14 @@ beforeEach(() => {
 interface RenderOptions {
   session?: Option<CoachingSession>;
   controlsRecording?: boolean;
+  isCoachee?: boolean;
   cancelled?: boolean;
 }
 
-function renderJoin({ session = Some(SESSION), controlsRecording = true, cancelled = false }: RenderOptions = {}) {
+function renderJoin({ session = Some(SESSION), controlsRecording = true, isCoachee = false, cancelled = false }: RenderOptions = {}) {
   return render(
     <CoachingSessionCancelledContext.Provider value={cancelled}>
-      <JoinMeetingButton session={session} controlsRecording={controlsRecording} />
+      <JoinMeetingButton session={session} controlsRecording={controlsRecording} isCoachee={isCoachee} />
     </CoachingSessionCancelledContext.Provider>
   );
 }
@@ -304,6 +305,13 @@ describe("JoinMeetingButton disabled", () => {
     expect(joinButton()).toBeDisabled();
     await userEvent.setup().hover(joinButton().parentElement!);
     expect((await screen.findAllByText("Set up a Google Meet link in Settings → Integrations")).length).toBeGreaterThan(0);
+  });
+
+  it("tells a coachee their coach adds the link", async () => {
+    renderJoin({ session: Some({ ...SESSION, meeting_url: undefined }), controlsRecording: false, isCoachee: true });
+    await userEvent.setup().hover(joinButton().parentElement!);
+    expect((await screen.findAllByText("Your coach hasn't added a meeting link yet")).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Settings → Integrations/)).not.toBeInTheDocument();
   });
 
   it("treats a non-https link as no link and never opens it", async () => {

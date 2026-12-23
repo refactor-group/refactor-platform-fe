@@ -74,6 +74,7 @@ function renderPanel(jumpTo: Parameters<typeof TranscriptPanel>[0]["jumpTo"]) {
       <TranscriptPanel
         sessionId="s-1"
         meetingUrl={undefined}
+        isCoachee={false}
         isMaximized={false}
         onToggleMaximize={vi.fn()}
         onClose={vi.fn()}
@@ -126,6 +127,7 @@ describe("TranscriptPanel jump", () => {
         <TranscriptPanel
           sessionId="s-1"
           meetingUrl={undefined}
+          isCoachee={false}
           isMaximized={false}
           onToggleMaximize={vi.fn()}
           onClose={vi.fn()}
@@ -151,6 +153,7 @@ describe("TranscriptPanel jump", () => {
         <TranscriptPanel
           sessionId="s-1"
           meetingUrl={undefined}
+          isCoachee={false}
           isMaximized={false}
           onToggleMaximize={vi.fn()}
           onClose={vi.fn()}

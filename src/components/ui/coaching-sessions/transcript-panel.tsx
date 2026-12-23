@@ -51,6 +51,7 @@ export type TranscriptJump = { segmentId: Id; nonce: number };
 interface TranscriptPanelProps {
   sessionId: Id;
   meetingUrl: string | undefined;
+  isCoachee: boolean;
   isMaximized: boolean;
   onToggleMaximize: () => void;
   onClose: () => void;
@@ -63,9 +64,10 @@ function deriveEmptyState(
   recording: MeetingRecording | null,
   transcription: Transcription | null,
   meetingUrl: string | undefined,
+  isCoachee: boolean,
 ): TranscriptEmptyStateVariant {
   if (!meetingUrl) {
-    return { kind: "no-meeting-url" };
+    return { kind: "no-meeting-url", isCoachee };
   }
   if (!recording) {
     return { kind: "no-recording" };
@@ -106,6 +108,7 @@ function deriveEmptyState(
 export function TranscriptPanel({
   sessionId,
   meetingUrl,
+  isCoachee,
   isMaximized,
   onToggleMaximize,
   onClose,
@@ -118,7 +121,7 @@ export function TranscriptPanel({
     transcription?.status === TranscriptionStatus.Completed ? transcription.id : null;
   const { segments } = useTranscriptionSegments(sessionId, transcriptionId);
 
-  const emptyState = deriveEmptyState(recording, transcription, meetingUrl);
+  const emptyState = deriveEmptyState(recording, transcription, meetingUrl, isCoachee);
   const hasSegments = segments.length > 0;
 
   return (

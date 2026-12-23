@@ -5,11 +5,17 @@ import { TranscriptEmptyState } from "@/components/ui/coaching-sessions/transcri
 
 describe("TranscriptEmptyState — no-meeting-url", () => {
   it("tells the user to set up a Google Meet link", () => {
-    render(<TranscriptEmptyState variant={{ kind: "no-meeting-url" }} />);
+    render(<TranscriptEmptyState variant={{ kind: "no-meeting-url", isCoachee: false }} />);
     expect(screen.getByText("No meeting link set")).toBeInTheDocument();
     expect(
       screen.getByRole("link", { name: /settings → integrations/i })
     ).toHaveAttribute("href", "/settings/integrations");
+  });
+
+  it("tells a coachee their coach adds the link, with nowhere to click", () => {
+    render(<TranscriptEmptyState variant={{ kind: "no-meeting-url", isCoachee: true }} />);
+    expect(screen.getByText("Your coach hasn't added a meeting link yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 });
 
