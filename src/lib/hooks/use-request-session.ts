@@ -61,8 +61,13 @@ interface OpenDialog {
 const idOf = (request: Option<CoachingSessionRequest>): Option<Id> =>
   request.some ? Some(request.val.id) : None;
 
-function requestBody({ start, note }: RequestDraft, replaces: Option<Id>): NewCoachingSessionRequest {
+function requestBody(
+  relationshipId: Id,
+  { start, note }: RequestDraft,
+  replaces: Option<Id>
+): NewCoachingSessionRequest {
   return {
+    coaching_relationship_id: relationshipId,
     requested_start: toSessionDate(start),
     ...(note.some && { note: note.val }),
     ...(replaces.some && { replaces_request_id: replaces.val }),
@@ -165,7 +170,7 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
             onSend: (draft) =>
               send(
                 RequestAction.Create,
-                () => CoachingSessionRequestApi.create(chosen.relationshipId, requestBody(draft, idOf(replaces))),
+                () => CoachingSessionRequestApi.create(requestBody(chosen.relationshipId, draft, idOf(replaces))),
                 () => {
                   if (replaces.some) forget(replaces.val.id);
                   toast.success("Request sent");

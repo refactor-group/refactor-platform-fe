@@ -15,16 +15,17 @@ import { type Option, Some } from "@/types/option";
 
 const BASE_URL = siteConfig.env.backendServiceURL;
 
-const LIST_PATH = "/coaching_session_requests";
-const listUrl = (userId: Id) => `${USERS_BASEURL}/${userId}${LIST_PATH}`;
+const REQUESTS_PATH = "/coaching_session_requests";
+const REQUESTS_BASEURL = `${BASE_URL}${REQUESTS_PATH}`;
+const listUrl = (userId: Id) => `${USERS_BASEURL}/${userId}${REQUESTS_PATH}`;
 
 /** Matches the SWR key of any cached list of requests. */
-export const isRequestListKey = (key: unknown): boolean => Array.isArray(key) && String(key[0]).endsWith(LIST_PATH);
+export const isRequestListKey = (key: unknown): boolean => Array.isArray(key) && String(key[0]).endsWith(REQUESTS_PATH);
 
 const postTo =
   (action: string) =>
   (requestId: Id, body = {}) =>
-    EntityApi.postFn(`${BASE_URL}/coaching_session_requests/${requestId}/${action}`, body);
+    EntityApi.postFn(`${REQUESTS_BASEURL}/${requestId}/${action}`, body);
 
 export const CoachingSessionRequestApi = {
   /** The user's requests, sent or received, in one organization or in all of them. */
@@ -38,8 +39,7 @@ export const CoachingSessionRequestApi = {
   },
 
   /** Asks for a session, in place of the pending request it names, if any. */
-  create: (relationshipId: Id, request: NewCoachingSessionRequest) =>
-    EntityApi.postFn(`${BASE_URL}/coaching_relationships/${relationshipId}/session_requests`, request),
+  create: (request: NewCoachingSessionRequest) => EntityApi.postFn(REQUESTS_BASEURL, request),
 
   withdraw: postTo("withdraw"),
 

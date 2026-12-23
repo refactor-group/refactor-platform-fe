@@ -58,15 +58,15 @@ describe("list", () => {
 
 describe("sending", () => {
   const { create, withdraw, accept, decline, markSeen } = CoachingSessionRequestApi;
-  const CREATE = "/coaching_relationships/rel-1/session_requests";
+  const CREATE = "/coaching_session_requests";
 
   it.each([
-    ["create", () => create("rel-1", { requested_start: START }), CREATE, { requested_start: START }],
+    ["create", () => create({ coaching_relationship_id: "rel-1", requested_start: START }), CREATE, { coaching_relationship_id: "rel-1", requested_start: START }],
     [
       "create with a note, replacing a request",
-      () => create("rel-1", { requested_start: START, note: "Hi", replaces_request_id: "sr-0" }),
+      () => create({ coaching_relationship_id: "rel-1", requested_start: START, note: "Hi", replaces_request_id: "sr-0" }),
       CREATE,
-      { requested_start: START, note: "Hi", replaces_request_id: "sr-0" },
+      { coaching_relationship_id: "rel-1", requested_start: START, note: "Hi", replaces_request_id: "sr-0" },
     ],
     ["withdraw", () => withdraw("sr-1"), "/coaching_session_requests/sr-1/withdraw", {}],
     ["accept", () => accept("sr-1"), "/coaching_session_requests/sr-1/accept", {}],

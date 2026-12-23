@@ -434,8 +434,8 @@ describe("asking again after Withdraw", () => {
     expect(posts).toEqual([
       { path: "/coaching_session_requests/sr-1/withdraw", body: {} },
       {
-        path: "/coaching_relationships/rel-1/session_requests",
-        body: { requested_start: "2026-01-09T16:00:00", note: "Dentist" },
+        path: "/coaching_session_requests",
+        body: { coaching_relationship_id: "rel-1", requested_start: "2026-01-09T16:00:00", note: "Dentist" },
       },
     ]);
     expect(said()).not.toContain("This request is no longer open.");
@@ -498,8 +498,8 @@ describe("Change…", () => {
     await waitFor(() => expect(requestDialog()).not.toBeInTheDocument());
     expect(posts).toEqual([
       {
-        path: "/coaching_relationships/rel-1/session_requests",
-        body: { requested_start: "2026-01-08T22:00:00", note: "Dentist", replaces_request_id: "sr-1" },
+        path: "/coaching_session_requests",
+        body: { coaching_relationship_id: "rel-1", requested_start: "2026-01-08T22:00:00", note: "Dentist", replaces_request_id: "sr-1" },
       },
     ]);
     await waitFor(() => expect(button(NAME.replace("3:00", "4:00"))).toBeInTheDocument());

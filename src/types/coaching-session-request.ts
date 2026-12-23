@@ -33,6 +33,7 @@ export interface CoachingSessionRequest {
 
 /** Body of a new request. */
 export interface NewCoachingSessionRequest {
+  coaching_relationship_id: Id;
   requested_start: string;
   note?: string;
   /** The caller's pending request this one takes the place of. */

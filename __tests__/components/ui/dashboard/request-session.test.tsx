@@ -413,8 +413,8 @@ describe("the dialog", () => {
     await waitFor(() => expect(dialog()).not.toBeInTheDocument());
     expect(posts).toEqual([
       {
-        path: "/coaching_relationships/rel-2/session_requests",
-        body: { requested_start: "2026-01-12T21:00:00", note: "Dentist", replaces_request_id: "sr-ann" },
+        path: "/coaching_session_requests",
+        body: { coaching_relationship_id: "rel-2", requested_start: "2026-01-12T21:00:00", note: "Dentist", replaces_request_id: "sr-ann" },
       },
     ]);
   });
@@ -492,7 +492,7 @@ describe("the request it replaces", () => {
     pickFridayMorning();
     clickSend();
     await waitFor(() => expect(posts).toHaveLength(1));
-    expect(posts[0].body).toEqual({ requested_start: "2026-01-09T16:00:00" });
+    expect(posts[0].body).toEqual({ coaching_relationship_id: "rel-1", requested_start: "2026-01-09T16:00:00" });
   });
 });
 
@@ -511,7 +511,7 @@ describe("sending", () => {
     clickSend();
     await waitFor(() => expect(dialog()).not.toBeInTheDocument());
     expect(posts).toEqual([
-      { path: "/coaching_relationships/rel-1/session_requests", body: { requested_start: "2026-01-09T16:00:00", ...extra } },
+      { path: "/coaching_session_requests", body: { coaching_relationship_id: "rel-1", requested_start: "2026-01-09T16:00:00", ...extra } },
     ]);
     expect(h.toastSuccess.mock.calls).toEqual([["Request sent"]]);
     await waitFor(() => expect(requestReads).toHaveLength(2));
