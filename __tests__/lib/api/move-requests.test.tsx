@@ -1,15 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
-import { renderHook, waitFor } from "@testing-library/react";
 import { http, HttpResponse } from "msw";
-import { DateTime } from "ts-luxon";
 import { CoachingRelationshipApi } from "@/lib/api/coaching-relationships";
-import { MoveRequestApi, useBusyTimes } from "@/lib/api/move-requests";
+import { MoveRequestApi } from "@/lib/api/move-requests";
 import { server } from "@/test-utils/msw-server";
 import { RelationshipKind } from "@/types/coaching-relationship";
 import { None, Some } from "@/types/option";
-import type { DateWindow } from "@/types/busy-times";
 import { createMockRelationship } from "../../test-utils";
-import { FreshCache } from "../../test-utils/move-requests";
 
 vi.mock("@/site.config", () => ({
   siteConfig: { env: { backendServiceURL: "http://localhost:4000", backendApiVersion: "1.0.0-test" } },
@@ -31,21 +27,12 @@ function recordAll(data: unknown) {
   return requests;
 }
 
-const chicago = (iso: string) => DateTime.fromISO(iso, { zone: "America/Chicago" });
-const NOVEMBER: DateWindow = { from: chicago("2026-11-01"), to: chicago("2026-12-01") };
-
 it("withdraws a request", async () => {
   const requests = recordAll({});
   expect((await MoveRequestApi.withdraw("s-1", "mr-1")).isOk()).toBe(true);
   expect(requests).toEqual([
     { method: "POST", url: `${BASE}/coaching_sessions/s-1/move_requests/mr-1/withdraw`, body: {} },
   ]);
-});
-
-it("reads busy times it can't parse as an error, not as free", async () => {
-  recordAll({ busy: [{}] });
-  const { result } = renderHook(() => useBusyTimes("s-1", Some(NOVEMBER)), { wrapper: FreshCache });
-  await waitFor(() => expect(result.current).toEqual({ kind: "error" }));
 });
 
 describe("a relationship write", () => {

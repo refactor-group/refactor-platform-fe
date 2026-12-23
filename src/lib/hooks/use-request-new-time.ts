@@ -59,7 +59,11 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
   const hours = useWorkingHours();
   const [open, setOpen] = useState<Option<OpenDialog>>(None);
   const [sent, setSent] = useState<Option<MoveRequestDraft>>(None);
-  const calendar = useCoachBusyTimes(session.id, open, now);
+  const calendar = useCoachBusyTimes(
+    { relationshipId: session.coaching_relationship_id, exceptSessionId: Some(session.id) },
+    open,
+    now
+  );
   const coach = otherParticipantOf(relationship, userId);
   const close = () => setOpen(None);
   const { refresh: refreshSession } = useCurrentCoachingSession();

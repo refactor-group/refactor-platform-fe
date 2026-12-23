@@ -27,17 +27,17 @@ function revalidated(keys: unknown[]): unknown[] {
 
 const base = siteConfig.env.backendServiceURL;
 const requests = [`${base}/users/u-1/coaching_session_requests`, { organization_id: "o-1" }];
+const busyTimes = `${base}/coaching_relationships/r-1/busy_times?from=2026-08-01T05%3A00%3A00&except_session_id=s-1`;
 
 beforeEach(() => mutate.mockClear());
 
 describe("coaching_sessions_changed", () => {
-  it("refreshes sessions, series, session requests and goal progress, and nothing else", () => {
+  it("refreshes sessions, busy times, series, session requests and goal progress, and nothing else", () => {
     renderHook(() => useSSECacheInvalidation(null, 0));
     mutate.mockClear();
     handlers.get("coaching_sessions_changed")!();
     const week = [`${base}/users/u-1/coaching_sessions`, { from_date: "2026-08-17" }];
     const session = `${base}/coaching_sessions/s-1`;
-    const busyTimes = `${session}/busy_times?from=2026-08-01T05%3A00%3A00`;
     const series = `${base}/coaching_session_series/ser-1`;
     const goalProgress = `${base}/goals/g-1/progress`;
     const relationshipProgress = `${base}/organizations/o-1/coaching_relationships/r-1/goal_progress?status=active`;
@@ -63,7 +63,13 @@ it("useRefreshCoachingSessions refreshes sessions and session requests", async (
 });
 
 describe("reconnect", () => {
-  const sseBacked = [`${base}/coaching_sessions/s-1`, requests, [`${base}/users/u-1/actions`, {}], [`${base}/agreements`, {}]];
+  const sseBacked = [
+    `${base}/coaching_sessions/s-1`,
+    busyTimes,
+    requests,
+    [`${base}/users/u-1/actions`, {}],
+    [`${base}/agreements`, {}],
+  ];
   const notSseBacked = [`${base}/jwt/generate_collab_token?coaching_session_id=s-1`, `${base}/oauth_connections`, "https://elsewhere.example/thing"];
 
   function renderWithReconnects() {
