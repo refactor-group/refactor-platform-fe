@@ -52,6 +52,7 @@ import {
   headerActionContext,
   sessionActionLabel,
   sessionHeaderActionsFor,
+  sessionRemovalFor,
   type SessionActionContext,
   type SessionActionItem,
 } from "@/lib/session-actions";
@@ -129,7 +130,7 @@ function LoadedSessionHeaderMenu({
 }: SessionHeaderMenuLoaded & { controlsRecording: boolean }) {
   const userId = useAuthStore((s) => s.userId);
   const timezone = useUserTimezone();
-  const { now } = useCoachingSessionCountdown();
+  const { state, now } = useCoachingSessionCountdown();
   const isCancelled = useIsCoachingSessionCancelled();
   const { refresh: refreshSession } = useCurrentCoachingSession();
   const { recording, stopRecording } = useMeetingRecording(session.id);
@@ -168,6 +169,7 @@ function LoadedSessionHeaderMenu({
   const context = headerActionContext({
     session,
     relationship,
+    state,
     now,
     timezone,
     isCancelled,
@@ -199,7 +201,7 @@ function LoadedSessionHeaderMenu({
         setStopOpen(true);
         return;
       case SessionAction.DeleteSession:
-        deleteAction.request(enriched);
+        deleteAction.request(enriched, sessionRemovalFor(context.isLocked));
         return;
       case SessionAction.RequestNewTime:
         openRequest(false);

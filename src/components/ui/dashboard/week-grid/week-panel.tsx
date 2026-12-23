@@ -150,7 +150,7 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
   const handlers = useMemo<SessionCardHandlers>(
     () => ({
       onAction: run,
-      onOpen: (view) => run(SessionAction.OpenSession, view.session),
+      onOpen: (view) => run(SessionAction.OpenSession, view),
       onHighlightEnd: clearHighlight,
       ...(!readOnly && { onPrepare: (view: CardView) => openPrepare(view.session) }),
       ...(canSchedule && { onMove: (view: CardView) => setMoveTarget(Some(view)) }),

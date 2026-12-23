@@ -1,10 +1,11 @@
 import { DateTime } from "ts-luxon";
+import { sessionHasEnded } from "@/lib/coaching-session-countdown";
 import { pendingRequest, requestIdOf } from "@/lib/move-request";
 import { minutesUntil, relativeStartText, sessionStartIn, startedBy } from "@/lib/session-window";
 import { calculateSessionUrgency, getSessionParticipantInfo } from "@/lib/utils/session";
 import { nowLineProgress } from "@/lib/week-grid/week";
 import { PreparationKind, preparationOf } from "@/lib/session-readiness";
-import type { CoachingSession, EnrichedCoachingSession } from "@/types/coaching-session";
+import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { type Id, countOf } from "@/types/general";
 import { None, type Option } from "@/types/option";
 import { SessionUrgency } from "@/types/session-display";
@@ -47,7 +48,7 @@ export interface CardView {
   newTimeRequested: boolean;
   footer: CardFooter;
   canManage: boolean;
-  /** Not ended, or started today: still open to reschedule, drag and Move. */
+  /** Not ended: still open to reschedule, drag and Move. */
   editable: boolean;
   /** The other participant is still in the organization; if not, no reschedule, drag or Move. */
   schedulingOpen: boolean;
@@ -77,15 +78,9 @@ export function cardView(session: EnrichedCoachingSession, context: CardContext)
     newTimeRequested: pendingRequest({ session, now: context.now, isCancelled: false }).some,
     footer: footerOf(urgency, session, context.viewerId),
     canManage: participant?.canSchedule ?? false,
-    editable: !sessionLocked(session, context.now, context.timezone),
+    editable: !sessionHasEnded(session, context.now),
     schedulingOpen: participant?.schedulingOpen ?? true,
   };
-}
-
-/** Ended, and not started on today's date in the zone: only Open session and Remove remain. */
-export function sessionLocked(session: CoachingSession, now: DateTime, timezone: string): boolean {
-  const ended = calculateSessionUrgency(session, now) === SessionUrgency.Past;
-  return ended && !sessionStartIn(session.date, timezone).hasSame(now.setZone(timezone), "day");
 }
 
 export function cardNoteText(note: CardNote): string {
