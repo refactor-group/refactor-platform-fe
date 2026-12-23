@@ -351,6 +351,7 @@ export function useSSECacheInvalidation(eventSource: EventSource | null, reconne
   useSSEEventHandler(eventSource, 'coaching_sessions_changed', () => {
     invalidateEndpoint('/coaching_sessions', 'coaching_sessions_changed');
     invalidateEndpoint('/coaching_session_series', 'coaching_sessions_changed');
+    invalidateEndpoint('/busy_times', 'coaching_sessions_changed');
     void revalidateGoalProgressCaches(mutate, baseUrl);
   });
 
