@@ -240,7 +240,7 @@ At 375px wide, open the dashboard.
 
 Log in with `PW_USER_LOGIN_*` and click your avatar.
 
-**Pass:** the menu shows your name and email, the Organization list with the current one checked, Profile, Appearance and Log out. There is no Members or Organizations entry, and Settings appears only if this user also coaches someone.
+**Pass:** the menu shows your name and email, the Organization list with the current one checked, Profile, Appearance and Log out. There is no Members or Organizations entry, and Settings opens on Notifications, or on Scheduling if this user can also schedule sessions.
 
 ### Case F6: avatar menu as an org admin
 
