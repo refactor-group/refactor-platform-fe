@@ -7,24 +7,27 @@ import { type ReviewSessionRequestInput, useReviewSessionRequest } from "@/lib/h
 import { type ListRead, useSessionRequestLink } from "@/lib/hooks/use-session-request-link";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 
-interface SessionRequestsToReviewInput extends ReviewSessionRequestInput {
+interface SessionRequestsToReviewInput extends Omit<ReviewSessionRequestInput, "toReview"> {
+  shown: ShownCoachingSessionRequest[];
   /** What `shown` comes from. */
   reads: ListRead[];
 }
 
 /** Opens Review from a request's card, the message about what's waiting, or an email's link. */
 export function useSessionRequestsToReview({
+  shown,
+  now,
   reads,
-  ...input
+  returnFocus,
 }: SessionRequestsToReviewInput): RequestReview<ShownCoachingSessionRequest> {
   const zone = useUserTimezone();
-  const { review, open } = useReviewSessionRequest(input);
-  const toReview = requestsToReview(input.shown);
+  const toReview = requestsToReview(shown);
+  const { review, open } = useReviewSessionRequest({ toReview, now, returnFocus });
   const openReview = (request: ShownCoachingSessionRequest) => {
     closeMessage();
     review(request);
   };
-  const link = useSessionRequestLink({ toReview, now: input.now, reads, onFound: openReview });
+  const link = useSessionRequestLink({ toReview, now, reads, onFound: openReview });
   const closeMessage = useRequestMessage({
     message: toReviewMessage(toReview, zone),
     action: { label: "Review", onClick: () => openReview(toReview[0]) },

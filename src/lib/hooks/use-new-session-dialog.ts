@@ -28,10 +28,10 @@ import {
   createsCount,
   draftFor,
   entryFor,
+  fixedPersonOf,
   initialDraft,
   lastSessionOf,
   leadFor,
-  moverOf,
   organizationOptions,
   personEntry,
   repeatChoice,
@@ -294,7 +294,7 @@ export function useNewSessionDialog(
 
   return {
     title: moving.some ? moveTitle(following) : "New session",
-    mover: moverOf(request, entry, data),
+    fixedPerson: fixedPersonOf(request, entry, data),
     step: current,
     rail: moving.some
       ? moveRail({ order, step, start, changed, scope: effectiveScope, repeat, ...overlap })

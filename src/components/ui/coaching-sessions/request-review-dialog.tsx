@@ -25,7 +25,6 @@ interface RequestTime {
 }
 
 export interface RequestReviewDialogProps {
-  open: boolean;
   title: string;
   subtitle: Option<string>;
   times: RequestTime[];
@@ -44,7 +43,6 @@ export interface RequestReviewDialogProps {
 
 /** Where whoever schedules answers a request. The caller sends the answer. */
 export function RequestReviewDialog({
-  open,
   title,
   subtitle,
   times,
@@ -63,7 +61,7 @@ export function RequestReviewDialog({
   const [message, setMessage] = useState("");
   return (
     <Dialog
-      open={open}
+      open
       onOpenChange={(next) => {
         if (!next && sending.none) onClose();
       }}

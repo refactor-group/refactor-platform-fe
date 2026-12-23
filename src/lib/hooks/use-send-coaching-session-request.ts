@@ -1,6 +1,7 @@
 "use client";
 
 import { type SendRequestInput, type SendRequestRules, useSendRequest } from "@/lib/hooks/use-send-request";
+import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import { coachingSessionRequestFailedMessage } from "@/lib/coaching-session-request";
 import { CoachingSessionRequestFailure, coachingSessionRequestFailureOf } from "@/types/coaching-session-request";
 
@@ -14,5 +15,6 @@ export const SESSION_REQUEST_RULES: SendRequestRules<CoachingSessionRequestFailu
   refreshOn: new Set([NotPending, RequestedTimePassed]),
 };
 
-export const useSendCoachingSessionRequest = (input: SendRequestInput<CoachingSessionRequestFailure>) =>
-  useSendRequest(SESSION_REQUEST_RULES, input);
+export const useSendCoachingSessionRequest = (
+  input: Omit<SendRequestInput<CoachingSessionRequestFailure>, "refresh">
+) => useSendRequest(SESSION_REQUEST_RULES, { ...input, refresh: useRefreshCoachingSessions() });

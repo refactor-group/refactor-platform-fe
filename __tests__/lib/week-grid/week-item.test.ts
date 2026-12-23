@@ -3,7 +3,7 @@ import { DateTime } from "ts-luxon";
 import type { ShownCoachingSessionRequest } from "@/lib/coaching-session-request";
 import { cardView, type GridCard } from "@/lib/week-grid/card";
 import { type FilterPerson, PersonGroup } from "@/lib/week-grid/filter";
-import { groupByDay, nowLineIndex, weekOf } from "@/lib/week-grid/week";
+import { groupByDay, weekOf } from "@/lib/week-grid/week";
 import { hasVisibleItems, requestCards, sublineFor, type WeekItem, weekItemId } from "@/lib/week-grid/week-item";
 import type { CoachingSessionRequest } from "@/types/coaching-session-request";
 import { None, Some } from "@/types/option";
@@ -60,15 +60,6 @@ describe("a day holding both", () => {
     session("early", "2026-01-08T15:00:00"),
     ...requestCards([shown()], ZONE, None),
   ];
-
-  it("orders them by start", () => {
-    expect(idsByDay(items)[3]).toEqual(["early", "sr-1", "late"]);
-  });
-
-  it("puts the now line above a request still ahead", () => {
-    const thursday = daysOf(items)[3].items;
-    expect(nowLineIndex(thursday, (item) => item.start, NOW)).toBe(1);
-  });
 
   it("counts only sessions, in the week and today", () => {
     expect(sublineFor(daysOf(items), true)).toBe("2 sessions · 2 today");

@@ -13,7 +13,6 @@ const PRIYA = busy("s-priya", "Priya Raman", "2026-08-20T15:30", "2026-08-20T16:
 
 function renderDialog(overrides: Partial<Props> = {}) {
   const props = {
-    open: true,
     requesterFirstName: "James",
     sessionTitle: Some("Finding a rhythm"),
     sessionId: "s-moving",

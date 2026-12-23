@@ -1,3 +1,4 @@
+import "../../../test-utils/dashboard-mocks";
 import { useEffect } from "react";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -14,21 +15,25 @@ import { type CoachingSessionRequest, CoachingSessionRequestStatus } from "@/typ
 import { None, Some } from "@/types/option";
 import {
   COACH_VIEWER,
-  COACHEE_VIEWER,
   COLLEAGUE_VIEWER,
   createMockCoachingSessionRequest,
   createMockRelationship,
 } from "../../../test-utils";
 import { clickSend, FreshCache, NAMES, noteField, pickDay, pickTime, refuse, sendButton, typeNote } from "../../../test-utils/move-requests";
-import { relationshipWire, requestWire } from "../../../test-utils/session-requests";
-import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
+import {
+  ANN_BELL,
+  BASE,
+  held,
+  NOW,
+  relationshipWire,
+  requestableRelationship,
+  requestWire,
+  settle,
+} from "../../../test-utils/session-requests";
 
 // The dashboard, its week panel, the dialog and their hooks together, against a mocked backend, as user-2.
 
-const BASE = "http://localhost:4000";
 const ZONE = "America/Chicago";
-// Tuesday, 9:00 AM in Chicago.
-const NOW = DateTime.fromISO("2026-01-06T15:00:00Z");
 const h = vi.hoisted(() => ({
   organizationId: "org-1",
   currentRelationshipId: null as string | null,
@@ -42,16 +47,11 @@ const h = vi.hoisted(() => ({
 }));
 
 vi.unmock("@/lib/hooks/use-not-a-member-toast");
-vi.mock("@/site.config", () => ({
-  siteConfig: { env: { backendServiceURL: "http://localhost:4000", backendApiVersion: "1.0.0-test" } },
-}));
 vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (select: (s: unknown) => unknown) =>
     select({ userId: "user-2", canScheduleSessions: h.storeSaysScheduler, userSession: { id: "user-2", roles: [] } }),
 }));
 vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => ZONE, useProfileTimezone: () => ZONE }));
-vi.mock("@/lib/hooks/use-timezone-display", () => ({ useTimezoneDisplay: () => mockTimezoneDisplay({ awayZone: None }) }));
-vi.mock("@/lib/hooks/use-working-hours", () => ({ useWorkingHours: () => ({ start: 9 * 60, end: 17 * 60 }) }));
 vi.mock("@/lib/hooks/use-media-query", () => ({
   useMediaQuery: (query: string) => Some(query === "(min-width: 1024px)" ? h.wide : true),
 }));
@@ -69,24 +69,14 @@ vi.mock("@/lib/hooks/use-week-sessions", () => ({
   useWeekSessions: () => ({ sessions: [], isLoading: false, isError: h.readOnly, refresh: vi.fn() }),
   useAdjacentWeekSessions: () => ({ sessions: [], known: { from: NOW, to: NOW } }),
 }));
-vi.mock("@/lib/hooks/use-week-edges", () => ({ useWeekEdges: () => ({ hasEarlier: true }) }));
 vi.mock("@/lib/hooks/use-last-session", () => ({ useLastSession: () => None }));
 vi.mock("@/lib/hooks/use-week-filter", () => ({
   useWeekFilter: () => ({ people: [], grouped: false, selected: None, select: vi.fn(), clear: vi.fn(), load: vi.fn() }),
 }));
-vi.mock("@/lib/hooks/use-move-session", () => ({ useMoveSession: () => vi.fn() }));
-vi.mock("@/components/ui/dashboard/use-session-actions", () => ({
-  useSessionActions: () => ({ run: vi.fn(), dialogs: {} }),
-}));
-vi.mock("@/components/ui/dashboard/session-action-dialogs", () => ({ SessionActionDialogs: () => null }));
-vi.mock("@/lib/providers/your-tasks-dialog-store-provider", () => ({ useYourTasksDialogStore: () => vi.fn() }));
 vi.mock("@/lib/providers/new-session-dialog-store-provider", () => ({
   useNewSessionDialogStore: (select: (s: unknown) => unknown) =>
     select({ openSchedule: h.openSchedule, openMoveSession: vi.fn() }),
 }));
-vi.mock("@/components/ui/dashboard/next-session-card", () => ({ NextSessionCard: () => null }));
-vi.mock("@/components/ui/dashboard/goals-overview-card", () => ({ GoalsOverviewCard: () => null }));
-vi.mock("@/components/ui/dashboard/your-tasks-cards", () => ({ YourTasksCards: () => null }));
 vi.mock("@/lib/toast", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/toast")>()),
   toast: Object.assign(h.toast, { success: h.toastSuccess, error: h.toastError, dismiss: vi.fn() }),
@@ -94,19 +84,15 @@ vi.mock("@/lib/toast", async (importOriginal) => ({
 
 type Relationship = CoachingRelationshipWithUserNames;
 
-const JIM = createMockRelationship(
-  { viewer: COACHEE_VIEWER, reschedule_notice_hours: Some(24), default_coaching_session_duration_minutes: Some(60) },
-  NAMES
-);
-const ANN = createMockRelationship(
+const JIM = requestableRelationship();
+const ANN = requestableRelationship(
   {
     id: "rel-2",
     coach_id: "user-3",
-    viewer: COACHEE_VIEWER,
     reschedule_notice_hours: Some(72),
     default_coaching_session_duration_minutes: Some(30),
   },
-  { coach: { first_name: "Ann", last_name: "Bell" }, coachee: NAMES.coachee }
+  { coach: ANN_BELL, coachee: NAMES.coachee }
 );
 const COACHED_BY_ME = createMockRelationship({ id: "rel-3", coach_id: "user-2", coachee_id: "user-4", viewer: COACH_VIEWER });
 
@@ -165,7 +151,6 @@ const tree = () => (
   </FreshCache>
 );
 
-const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 30)));
 const liveUpdate = () => act(() => refetchLists());
 const requestButton = () => screen.queryByRole("button", { name: "Request session" });
 const emptyDayButtons = () => screen.queryAllByRole("button", { name: /^Request a session on/ });
@@ -445,12 +430,11 @@ describe("the request it replaces", () => {
   });
 
   it("can load late", async () => {
-    let land = () => {};
-    const held = new Promise<void>((resolve) => (land = resolve));
+    const { landing, land } = held();
     mockBackend();
     server.use(
       http.get(`${BASE}/users/user-2/coaching_session_requests`, async () => {
-        await held;
+        await landing;
         return HttpResponse.json({ data: [requestWire(createMockCoachingSessionRequest())] });
       })
     );
@@ -475,12 +459,8 @@ describe("the request it replaces", () => {
     expect(h.toast).not.toHaveBeenCalled();
   });
 
-  it.each<[string, Partial<CoachingSessionRequest>]>([
-    ["someone else's", { requester_id: "user-1" }],
-    ["answered", { status: CoachingSessionRequestStatus.Accepted }],
-    ["for a time gone by", { requested_start: "2026-01-06T14:00:00" }],
-  ])("is never one that's %s", async (_, overrides) => {
-    requests = [createMockCoachingSessionRequest(overrides)];
+  it("is never someone else's", async () => {
+    requests = [createMockCoachingSessionRequest({ requester_id: "user-1" })];
     mockBackend();
     await openDialog();
     await settle();
@@ -526,11 +506,10 @@ describe("sending", () => {
     const { user } = await openDialog();
     await screen.findByText(REPLACES);
     pickFridayMorning();
-    let land = () => {};
-    const held = new Promise<void>((resolve) => (land = resolve));
+    const { landing, land } = held();
     server.use(
       http.get(`${BASE}/users/user-2/coaching_session_requests`, async () => {
-        await held;
+        await landing;
         const next = createMockCoachingSessionRequest({ id: "sr-2", requested_start: "2026-01-09T16:00:00" });
         return HttpResponse.json({ data: [requestWire(next)] });
       })

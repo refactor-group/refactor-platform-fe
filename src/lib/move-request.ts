@@ -84,7 +84,7 @@ export const FAILED_MESSAGES: Record<RequestAction, string> = {
   [RequestAction.Decline]: "Couldn't decline the request · Try again",
 };
 
-export function failedMessage(action: RequestAction, reason: MoveRequestFailure): string {
+export function moveRequestFailedMessage(action: RequestAction, reason: MoveRequestFailure): string {
   return REFUSED[reason] ?? FAILED_MESSAGES[action];
 }
 

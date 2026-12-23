@@ -11,7 +11,7 @@ import { PersonHeader } from "@/components/ui/person-header";
 import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
 import { useNewSessionDialog } from "@/lib/hooks/use-new-session-dialog";
 import { NO_SERIES, type SeriesLoad, useLoadedSeries } from "@/lib/hooks/use-schedule-data";
-import type { MoverModel, NewSessionDialogModel } from "@/lib/new-session-dialog-model";
+import type { FixedPersonModel, NewSessionDialogModel } from "@/lib/new-session-dialog-model";
 import { StepKind } from "@/lib/scheduling";
 import type { NewSessionRequest } from "@/lib/stores/new-session-dialog-store";
 import type { Id } from "@/types/general";
@@ -77,7 +77,7 @@ function railFooter({ summary, moves }: NewSessionDialogModel) {
   return undefined;
 }
 
-function MoverHeader({ detail, requested, ...person }: MoverModel) {
+function FixedPersonHeader({ detail, requested, ...person }: FixedPersonModel) {
   const trailing = requested.some
     ? Some(<span className="w-full truncate font-medium text-brand-strong">{requested.val}</span>)
     : None;
@@ -108,7 +108,7 @@ function NewSessionDialogView({
       title={model.title}
       height={StepDialogHeight.Tall}
       variant={StepDialogVariant.Steps}
-      railHeader={model.mover.some ? <MoverHeader {...model.mover.val} /> : undefined}
+      railHeader={model.fixedPerson.some ? <FixedPersonHeader {...model.fixedPerson.val} /> : undefined}
       rail={flatRail(model.rail)}
       railFooter={railFooter(model)}
       stepTitle={content.title}

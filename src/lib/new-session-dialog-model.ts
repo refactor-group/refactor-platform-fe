@@ -138,7 +138,7 @@ export interface SummaryModel {
 }
 
 /** Who the session is with, when that can't be changed. */
-export interface MoverModel {
+export interface FixedPersonModel {
   userId: Id;
   initials: string;
   fullName: string;
@@ -150,7 +150,7 @@ export interface MoverModel {
 
 export interface NewSessionDialogModel {
   title: string;
-  mover: Option<MoverModel>;
+  fixedPerson: Option<FixedPersonModel>;
   step: StepKind;
   rail: StepRailItem[];
   position: { index: number; total: number };
@@ -429,11 +429,11 @@ export function initialDraft(request: NewSessionRequest, timezone: string): Init
 }
 
 /** None while the person is still being chosen. */
-export function moverOf(
+export function fixedPersonOf(
   request: NewSessionRequest,
   entry: Option<PersonEntry>,
   { timezone, now }: { timezone: string; now: DateTime }
-): Option<MoverModel> {
+): Option<FixedPersonModel> {
   if (entry.none) return None;
   const { userId, initials, fullName } = entry.val.person;
   const person = { userId, initials, fullName };

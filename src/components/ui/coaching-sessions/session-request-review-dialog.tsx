@@ -25,7 +25,6 @@ export function SessionRequestReviewDialog({
   const calendar = useOwnBusyTimes({ start: requested, minutes });
   return (
     <RequestReviewDialog
-      open
       title={`${other.first_name} asked for a session`}
       subtitle={None}
       times={[{ label: "Requested", start: requested, minutes, requested: true }]}

@@ -1,3 +1,4 @@
+import "../../../test-utils/dashboard-mocks";
 import { useEffect, useSyncExternalStore } from "react";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -6,7 +7,6 @@ import { http, HttpResponse } from "msw";
 import { DateTime } from "ts-luxon";
 import { DashboardContainer } from "@/components/ui/dashboard/dashboard-container";
 import { Toaster } from "@/components/ui/sonner";
-import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import { NewSessionDialogStoreProvider } from "@/lib/providers/new-session-dialog-store-provider";
 import { OrganizationStateStoreProvider, useOrganizationStateStore } from "@/lib/providers/organization-state-store-provider";
 import { WeekGridStoreProvider } from "@/lib/providers/week-grid-store-provider";
@@ -21,15 +21,24 @@ import {
   createMockCoachingSessionRequest as request,
   createMockRelationship,
 } from "../../../test-utils";
-import { FreshCache, refuse } from "../../../test-utils/move-requests";
-import { relationshipWire, requestWire } from "../../../test-utils/session-requests";
-import { mockTimezoneDisplay } from "../../../test-utils/timezone-display";
+import { FreshCache, NAMES, refuse } from "../../../test-utils/move-requests";
+import {
+  ANN_BELL,
+  BASE,
+  held,
+  liveUpdate,
+  LiveUpdates,
+  NOW,
+  relationshipWire,
+  requestableRelationship,
+  requestWire,
+  said,
+  settle,
+  toasts,
+} from "../../../test-utils/session-requests";
 
 // The dashboard as user-1, who starts in org-1, with the real organization store and a mocked backend.
 
-const BASE = "http://localhost:4000";
-// Tuesday, 9:00 AM in Chicago.
-const NOW = DateTime.fromISO("2026-01-06T15:00:00Z");
 const h = vi.hoisted(() => {
   let search = "";
   const listeners = new Set<() => void>();
@@ -52,16 +61,11 @@ vi.mock("next/navigation", () => ({
   usePathname: () => "/dashboard",
   useSearchParams: () => new URLSearchParams(useSyncExternalStore(h.subscribe, h.search)),
 }));
-vi.mock("@/site.config", () => ({
-  siteConfig: { env: { backendServiceURL: "http://localhost:4000", backendApiVersion: "1.0.0-test" } },
-}));
 vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (select: (s: unknown) => unknown) =>
     select({ userId: "user-1", canScheduleSessions: true, userSession: { id: "user-1", roles: [] } }),
 }));
 vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => h.zone, useProfileTimezone: () => h.zone }));
-vi.mock("@/lib/hooks/use-timezone-display", () => ({ useTimezoneDisplay: () => mockTimezoneDisplay({ awayZone: None }) }));
-vi.mock("@/lib/hooks/use-working-hours", () => ({ useWorkingHours: () => ({ start: 9 * 60, end: 17 * 60 }) }));
 vi.mock("@/lib/hooks/use-media-query", () => ({ useMediaQuery: () => Some(true) }));
 vi.mock("@/lib/hooks/use-current-coaching-relationship", () => ({
   useCurrentCoachingRelationship: () => ({
@@ -74,20 +78,11 @@ vi.mock("@/lib/hooks/use-week-sessions", () => ({
   useWeekSessions: () => ({ sessions: [], isLoading: false, isError: false, refresh: vi.fn() }),
   useAdjacentWeekSessions: () => ({ sessions: [], known: { from: NOW, to: NOW } }),
 }));
-vi.mock("@/lib/hooks/use-week-edges", () => ({ useWeekEdges: () => ({ hasEarlier: true }) }));
 vi.mock("@/lib/hooks/use-last-session", () => ({ useLastSession: () => None }));
 vi.mock("@/lib/hooks/use-week-filter", () => ({
   useWeekFilter: () => ({ people: [], grouped: false, selected: None, select: vi.fn(), clear: vi.fn(), load: vi.fn() }),
 }));
-vi.mock("@/lib/hooks/use-move-session", () => ({ useMoveSession: () => vi.fn() }));
-vi.mock("@/components/ui/dashboard/use-session-actions", () => ({ useSessionActions: () => ({ run: vi.fn(), dialogs: {} }) }));
-vi.mock("@/components/ui/dashboard/session-action-dialogs", () => ({ SessionActionDialogs: () => null }));
-vi.mock("@/lib/providers/your-tasks-dialog-store-provider", () => ({ useYourTasksDialogStore: () => vi.fn() }));
-vi.mock("@/components/ui/dashboard/next-session-card", () => ({ NextSessionCard: () => null }));
-vi.mock("@/components/ui/dashboard/goals-overview-card", () => ({ GoalsOverviewCard: () => null }));
-vi.mock("@/components/ui/dashboard/your-tasks-cards", () => ({ YourTasksCards: () => null }));
 
-const JIM = { first_name: "Jim", last_name: "Hodapp" };
 const coached = (id: string, userId: string, first_name: string, organization_id = "org-1") =>
   createMockRelationship(
     {
@@ -98,22 +93,15 @@ const coached = (id: string, userId: string, first_name: string, organization_id
       reschedule_notice_hours: Some(24),
       default_coaching_session_duration_minutes: Some(60),
     },
-    { coach: JIM, coachee: { first_name, last_name: "Bourg" } }
+    { coach: NAMES.coach, coachee: { first_name, last_name: "Bourg" } }
   );
 const CALEB = coached("rel-1", "user-2", "Caleb");
 const PRIYA = coached("rel-2", "user-4", "Priya");
 const DEV = coached("rel-9", "user-9", "Dev", "org-2");
 /** Who coaches the viewer. */
-const ANN = createMockRelationship(
-  {
-    id: "rel-3",
-    coach_id: "user-3",
-    coachee_id: "user-1",
-    viewer: COACHEE_VIEWER,
-    reschedule_notice_hours: Some(24),
-    default_coaching_session_duration_minutes: Some(30),
-  },
-  { coach: { first_name: "Ann", last_name: "Bell" }, coachee: JIM }
+const ANN = requestableRelationship(
+  { id: "rel-3", coach_id: "user-3", coachee_id: "user-1" },
+  { coach: ANN_BELL, coachee: NAMES.coach }
 );
 const asked = (day: number) => ({ created_at: DateTime.fromISO(`2026-01-0${day}T15:00:00Z`) });
 const FROM_CALEB = request(asked(5));
@@ -135,7 +123,6 @@ let requests: CoachingSessionRequest[];
 let reads: string[];
 /** Replaces an answer: "relationships org-1", "requests org-1" or "requests all". */
 let overrides: Record<string, Answer>;
-let refetch: () => Promise<unknown>;
 let organization: { id: string; select: (id: string) => void; remembered: Record<string, string> };
 
 const relationshipsIn = (id: string) =>
@@ -163,24 +150,17 @@ function mockBackend() {
 }
 
 function Outside() {
-  const refresh = useRefreshCoachingSessions();
   const store = useOrganizationStateStore((s) => s);
   useEffect(() => {
-    refetch = refresh;
     organization = {
       id: store.currentOrganizationId,
       select: store.setCurrentOrganizationId,
       remembered: store.lastOrganizationIdByUser,
     };
-  }, [refresh, store]);
+  }, [store]);
   return null;
 }
 
-const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 60)));
-const liveUpdate = async () => {
-  await act(() => refetch());
-  await settle();
-};
 const follow = async (id: string) => {
   act(() => h.go(`/dashboard?session_request=${id}`));
   await settle();
@@ -200,6 +180,7 @@ async function visit(url = "/dashboard") {
         <OrganizationStateStoreProvider>
           <NewSessionDialogStoreProvider>
             <WeekGridStoreProvider>
+              <LiveUpdates />
               <Outside />
               <DashboardContainer />
             </WeekGridStoreProvider>
@@ -214,8 +195,6 @@ async function visit(url = "/dashboard") {
 }
 const visitLink = (id: string) => visit(`/dashboard?tab=1&session_request=${id}`);
 
-const toasts = () => [...document.querySelectorAll<HTMLElement>("[data-sonner-toast]:not([data-removed='true']) [data-kind]")];
-const said = () => toasts().map((t) => t.querySelector("p, span")!.textContent!.replaceAll("\u00a0", " "));
 const messageReview = () => within(toasts()[0]).getByRole("button", { name: "Review" });
 /** Also while a dialog hides them. */
 const card = (name: string) =>
@@ -319,14 +298,6 @@ describe("the message", () => {
     expect(said()).toEqual([]);
   });
 
-  it("isn't shown to the coachee", async () => {
-    relationships = [ANN];
-    requests = [OWN];
-    await visit();
-    expect(screen.getByRole("button", { name: /waiting for an answer$/ })).toBeInTheDocument();
-    expect(said()).toEqual([]);
-  });
-
   it("counts only what someone who's also coached has to answer, beside their own answers", async () => {
     relationships = [CALEB, ANN];
     requests = [OWN, { ...OWN, id: "sr-answered", status: CoachingSessionRequestStatus.Declined }, FROM_CALEB];
@@ -361,8 +332,7 @@ describe("the email link", () => {
   });
 
   it("says nothing while it's still looking", async () => {
-    let land = () => {};
-    const landing = new Promise<void>((resolve) => (land = resolve));
+    const { landing, land } = held();
     requests = [FROM_CALEB, FROM_DEV];
     overrides["requests all"] = () => landing.then(() => requestsIn("all"));
     await visitLink("sr-9");

@@ -8,7 +8,6 @@ import { openRequests, type RequestableCoach, requestableCoaches } from "@/lib/c
 import { useNow } from "@/lib/hooks/use-now";
 import { draftOf, type RequestDraft } from "@/lib/hooks/use-request-dialog";
 import { useSendCoachingSessionRequest } from "@/lib/hooks/use-send-coaching-session-request";
-import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { NO_LONGER_OPEN } from "@/lib/move-request";
 import { participantName } from "@/lib/participants";
@@ -99,7 +98,6 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
   const chosen = coaches.find((c) => open.some && c.relationshipId === open.val.relationshipId);
   const { sending, send } = useSendCoachingSessionRequest({
     nameOf: () => (chosen ? Some(participantName(chosen.coach)) : None),
-    refresh: useRefreshCoachingSessions(),
     onClose: close,
     onRefused: (reason) => {
       if (reason === CoachingSessionRequestFailure.InsideNoticePeriod) void refreshRelationships();

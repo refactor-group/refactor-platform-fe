@@ -3,11 +3,7 @@
 import type { DateTime } from "ts-luxon";
 import { scheduledMessage } from "@/components/ui/dashboard/session-change-message";
 import { CoachingSessionRequestApi } from "@/lib/api/coaching-session-requests";
-import {
-  requestsToReview,
-  sessionRequestInterruption,
-  type ShownCoachingSessionRequest,
-} from "@/lib/coaching-session-request";
+import { sessionRequestInterruption, type ShownCoachingSessionRequest } from "@/lib/coaching-session-request";
 import { type RequestReview, useRequestReview } from "@/lib/hooks/use-request-review";
 import { SESSION_REQUEST_RULES } from "@/lib/hooks/use-send-coaching-session-request";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
@@ -19,8 +15,9 @@ import type { Id } from "@/types/general";
 import { None, Some } from "@/types/option";
 
 export interface ReviewSessionRequestInput {
-  shown: ShownCoachingSessionRequest[];
-  /** What `shown` was worked out at. */
+  /** The requests waiting for the viewer's answer. */
+  toReview: ShownCoachingSessionRequest[];
+  /** What `toReview` was worked out at. */
   now: DateTime;
   /** Runs once Review of that request closes. */
   returnFocus: (requestId: Id) => void;
@@ -28,13 +25,12 @@ export interface ReviewSessionRequestInput {
 
 /** The scheduler's review of a request for a new session. */
 export function useReviewSessionRequest({
-  shown,
+  toReview,
   now,
   returnFocus,
 }: ReviewSessionRequestInput): RequestReview<ShownCoachingSessionRequest> {
   const zone = useUserTimezone();
   const openForSessionRequest = useNewSessionDialogStore((s) => s.openForSessionRequest);
-  const toReview = requestsToReview(shown);
 
   return useRequestReview({
     rules: SESSION_REQUEST_RULES,

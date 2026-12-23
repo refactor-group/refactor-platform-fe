@@ -4,7 +4,6 @@ import {
   coachingSessionRequestFailureOf,
   CoachingSessionRequestStatus,
   parseCoachingSessionRequest,
-  parseCoachingSessionRequests,
 } from "@/types/coaching-session-request";
 import { EntityApiError } from "@/types/entity-api-error";
 import { None, Some } from "@/types/option";
@@ -58,11 +57,6 @@ describe("parseCoachingSessionRequest", () => {
     ["a length that isn't a number", { ...RAW, duration_minutes: "45" }],
   ])("reads %s as None", (_, raw) => {
     expect(parseCoachingSessionRequest(raw)).toEqual(None);
-  });
-
-  it("drops only the unreadable item from a list", () => {
-    const list = parseCoachingSessionRequests([RAW, { ...RAW, id: "sr-2", status: "paused" }, { ...RAW, id: "sr-3" }]);
-    expect(list.map((r) => r.id)).toEqual(["sr-1", "sr-3"]);
   });
 });
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import {
-  canRequestSessionIn,
   coachingSessionRequestFailedMessage,
   coachingSessionRequestText,
   earliestRequestStart,
   openRequests,
+  requestableCoaches,
   sessionRequestInterruption,
   sessionRequestHint,
   shownCoachingSessionRequest,
@@ -36,9 +36,11 @@ const relationship = (overrides: Partial<Relationship> = {}) =>
     ...overrides,
   });
 
-describe("canRequestSessionIn", () => {
-  it("is true for someone coached here", () => {
-    expect(canRequestSessionIn(relationship())).toBe(true);
+describe("requestableCoaches", () => {
+  const coachesFor = (overrides: Partial<Relationship> = {}) => requestableCoaches([relationship(overrides)], "user-2");
+
+  it("has the coach of someone coached here", () => {
+    expect(coachesFor()).toMatchObject([{ relationshipId: "rel-1", coach: { first_name: "Jim" }, minutes: 60, noticeHours: 24 }]);
   });
 
   it.each<[string, Partial<Relationship>]>([
@@ -49,8 +51,8 @@ describe("canRequestSessionIn", () => {
     ["scheduling is blocked", { scheduling_blocked_by: "user-1" }],
     ["the notice period isn't known", { reschedule_notice_hours: None }],
     ["the default length isn't known", { default_coaching_session_duration_minutes: None }],
-  ])("is false when %s", (_, overrides) => {
-    expect(canRequestSessionIn(relationship(overrides))).toBe(false);
+  ])("has none when %s", (_, overrides) => {
+    expect(coachesFor(overrides)).toEqual([]);
   });
 });
 

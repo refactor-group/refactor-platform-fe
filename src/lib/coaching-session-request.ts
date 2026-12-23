@@ -33,17 +33,15 @@ import { RelationshipRole } from "@/types/relationship-role";
 
 // ─── Asking ──────────────────────────────────────────────────────────
 
-/** Whether the viewer is coached here and can ask for a new session. */
-export function canRequestSessionIn(relationship: CoachingRelationship): boolean {
+/** Whether the viewer is coached here and leaves scheduling to their coach. */
+function asksForSessionsIn(relationship: CoachingRelationship): boolean {
   const viewer = viewerOf(relationship);
   return (
     relationship.kind === RelationshipKind.Coaching &&
     viewer.some &&
     viewer.val.role === RelationshipRole.Coachee &&
     !viewer.val.can_schedule_sessions &&
-    schedulingBlockedBy(relationship).none &&
-    relationship.reschedule_notice_hours.some &&
-    relationship.default_coaching_session_duration_minutes.some
+    schedulingBlockedBy(relationship).none
   );
 }
 
@@ -56,12 +54,12 @@ export interface RequestableCoach {
   noticeHours: number;
 }
 
-/** In name order. */
+/** In name order. An older backend sends no notice period or default length, and can't be asked. */
 export function requestableCoaches(
   relationships: readonly CoachingRelationshipWithUserNames[],
   userId: Id
 ): RequestableCoach[] {
-  return sortRelationshipsByParticipantName(relationships.filter(canRequestSessionIn), userId).flatMap((r) => {
+  return sortRelationshipsByParticipantName(relationships.filter(asksForSessionsIn), userId).flatMap((r) => {
     const { reschedule_notice_hours: notice, default_coaching_session_duration_minutes: minutes } = r;
     if (notice.none || minutes.none) return [];
     return [{ relationshipId: r.id, coach: otherParticipantOf(r, userId), minutes: minutes.val, noticeHours: notice.val }];

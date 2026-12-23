@@ -55,7 +55,6 @@ function ReviewDialog({ reviewed: { request, other }, session, now, zone, onAcce
   const calendar = useOwnBusyTimes({ start: requested, minutes });
   return (
     <MoveRequestReviewDialog
-      open
       requesterFirstName={other.first_name}
       sessionTitle={session.title}
       sessionId={session.id}
