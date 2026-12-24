@@ -537,6 +537,24 @@ describe("a link followed while a request is being answered", () => {
     expect(newSession()).not.toBeInTheDocument();
   });
 
+  it("waits for any other open dialog, without switching organizations under it", async () => {
+    const { landing, land } = held();
+    requests = [FROM_DEV];
+    overrides["requests all"] = () => landing.then(() => requestsIn("all"));
+    const user = await visitLink("sr-9");
+    await user.click(press("Schedule session"));
+    await waitFor(() => expect(newSession()).toBeInTheDocument());
+    land();
+    await settle();
+    await settle();
+    expect(newSession()).toBeInTheDocument();
+    expect(organization.id).toBe("org-1");
+    expect(review("Dev")).not.toBeInTheDocument();
+    await user.keyboard("{Escape}");
+    await expectFresh("Dev");
+    expect(organization.id).toBe("org-2");
+  });
+
   it("is dropped when it's to the request in Review", async () => {
     const user = await decliningCaleb();
     act(() => h.go("/dashboard?tab=1&session_request=sr-1"));

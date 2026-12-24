@@ -11,7 +11,7 @@ interface SessionRequestsToReviewInput extends Omit<ReviewSessionRequestInput, "
   shown: ShownCoachingSessionRequest[];
   /** What `shown` comes from. */
   reads: ListRead[];
-  /** Another dialog is open, so the message waits. */
+  /** Another dialog is open, so the message and the link wait. */
   held: boolean;
 }
 
@@ -30,7 +30,7 @@ export function useSessionRequestsToReview({
     closeMessage();
     review(request);
   };
-  const link = useSessionRequestLink({ toReview, now, reads, answering, onFound: openReview });
+  const link = useSessionRequestLink({ toReview, now, reads, answering, held, onFound: openReview });
   const closeMessage = useRequestMessage({
     message: toReviewMessage(toReview, zone),
     action: { label: "Review", onClick: () => openReview(toReview[0]) },

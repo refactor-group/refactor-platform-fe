@@ -505,6 +505,20 @@ describe("sending", () => {
     expect(h.toast).not.toHaveBeenCalled();
   });
 
+  it("can't change the coach while it's being sent", async () => {
+    relationships = [JIM, ANN];
+    const { landing, land } = held();
+    mockBackend(() => landing.then(() => HttpResponse.json({ data: requestWire(createMockCoachingSessionRequest()) })));
+    await openDialog();
+    pickFridayMorning();
+    const picker = screen.getByRole("combobox", { name: "Coach" });
+    expect(picker).toBeEnabled();
+    clickSend();
+    await waitFor(() => expect(picker).toBeDisabled());
+    land();
+    await waitFor(() => expect(dialog()).not.toBeInTheDocument());
+  });
+
   const sendRefused = async (status: number, reason: string, details = {}) => {
     mockBackend(refuse(status, reason, details));
     await openDialog();

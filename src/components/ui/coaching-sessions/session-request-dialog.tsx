@@ -69,6 +69,7 @@ export function SessionRequestDialog(props: SessionRequestDialogProps) {
               label="Coach"
               options={coaches.map((c) => ({ id: c.relationshipId, name: participantName(c.coach) }))}
               selectedId={chosen.relationshipId}
+              disabled={rest.submitting}
               onChange={onCoachChange}
             />
           )}

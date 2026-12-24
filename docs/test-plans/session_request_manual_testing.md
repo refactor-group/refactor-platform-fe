@@ -221,7 +221,7 @@ Open `/dashboard?session_request=<id>` from C's email, in each of these states:
 | Signed in as E | The same |
 | Backend stopped, once the page has loaded and with the link followed in it | `Couldn't open the request · Try again`, never that it's no longer open |
 
-Then, with the network slowed, follow a link to one request and open another's Review from its card before the link loads. Choose `Decline…` and type a message. **Pass:** Review doesn't change. Once it's closed, the linked request opens with an empty message. A link to the request already in Review does nothing.
+Then, with the network slowed, follow a link to one request and open another's Review from its card before the link loads. Choose `Decline…` and type a message. **Pass:** Review doesn't change. Once it's closed, the linked request opens with an empty message. A link to the request already in Review does nothing. The same with `Schedule session` open instead of Review: it stays as it was, in the same organization, until it's closed.
 
 **Pass, every time:** the address ends as `/dashboard`, and a reload doesn't open Review again.
 
