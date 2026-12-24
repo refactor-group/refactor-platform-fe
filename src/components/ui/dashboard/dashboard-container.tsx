@@ -73,7 +73,7 @@ export function DashboardContainer() {
     shown,
     now,
     reads: [relationshipList, requestList],
-    held: scheduling || moveRequests.open.some,
+    held: scheduling || moveRequests.reviewing,
     returnFocus: headerFocus.focusRequest,
   });
 

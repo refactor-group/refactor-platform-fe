@@ -60,6 +60,8 @@ function Moving() {
   return <p>{`Moving ${id}, ${minutes} minutes`}</p>;
 }
 
+/** What was open at each render, to catch a gap between two dialogs. */
+let states: { reviewing: boolean; moving: boolean }[];
 let rerenderAt: (now: typeof NOW) => void;
 
 function Dashboard({ held }: { held: boolean }) {
@@ -70,6 +72,8 @@ function Dashboard({ held }: { held: boolean }) {
   const viewer = h.userId === "user-1" ? COACH_VIEWER : COACHEE_VIEWER;
   const [relationships] = useState([createMockRelationship({ viewer }, NAMES)]);
   const moves = useSessionMoveRequests({ organizationId: Some("org-1"), relationships, now, returnFocus });
+  const moving = useNewSessionDialogStore((s) => s.open.some);
+  states.push({ reviewing: moves.reviewing, moving });
   return <SessionMoveRequests {...moves} now={now} held={held} />;
 }
 
@@ -107,6 +111,7 @@ beforeEach(() => {
   returnFocus.mockClear();
   sessions = [session()];
   posts = [];
+  states = [];
   server.use(
     http.get(`${BASE}/users/:id/coaching_sessions`, () => HttpResponse.json({ data: sessions })),
     http.post(`${BASE}/coaching_sessions/*`, async ({ request }) => {
@@ -146,6 +151,9 @@ describe("a request to move a session, on the dashboard", () => {
     await openReview(user);
     await user.click(screen.getByRole("button", { name: "Pick another time…" }));
     expect(await screen.findByText("Moving session-1, 60 minutes")).toBeInTheDocument();
+    // An email's link waits on these, so it can't open its own Review in between.
+    const opened = states.findIndex((s) => s.reviewing);
+    expect(states.slice(opened).every((s) => s.reviewing || s.moving)).toBe(true);
   });
 
   it.each([

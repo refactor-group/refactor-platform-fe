@@ -20,5 +20,5 @@ vi.mock("@/components/ui/dashboard/next-session-card", () => ({ NextSessionCard:
 vi.mock("@/components/ui/dashboard/goals-overview-card", () => ({ GoalsOverviewCard: () => null }));
 vi.mock("@/components/ui/dashboard/your-tasks-cards", () => ({ YourTasksCards: () => null }));
 vi.mock("@/lib/hooks/use-session-move-requests", () => ({
-  useSessionMoveRequests: () => ({ requests: [], review: vi.fn(), open: None }),
+  useSessionMoveRequests: () => ({ requests: [], review: vi.fn(), open: None, reviewing: false }),
 }));

@@ -16,7 +16,7 @@ interface SessionMoveRequestsProps extends SessionMoveRequestsModel {
 }
 
 /** The dashboard's messages about moving sessions: requests to review, and answers to the viewer's own. */
-export function SessionMoveRequests({ requests, review, open, now, held }: SessionMoveRequestsProps) {
+export function SessionMoveRequests({ requests, review, open, reviewing, now, held }: SessionMoveRequestsProps) {
   const zone = useUserTimezone();
   return (
     <>
@@ -25,7 +25,7 @@ export function SessionMoveRequests({ requests, review, open, now, held }: Sessi
           key={headerRequestKey(current)}
           current={current}
           zone={zone}
-          held={held || open.some}
+          held={held || reviewing}
           onReview={() => review(current)}
         />
       ))}

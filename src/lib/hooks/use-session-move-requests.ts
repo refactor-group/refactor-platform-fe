@@ -33,6 +33,8 @@ export interface SessionMoveRequestsModel {
   review: (request: SessionMoveRequest) => void;
   /** None while Review is closed; `session` is as it is now. */
   open: Option<OpenReview<SessionMoveRequest> & { session: CoachingSession }>;
+  /** From Review opening until whatever follows it has opened, or its answer has landed. */
+  reviewing: boolean;
 }
 
 /** Requests to move the viewer's upcoming sessions, their answers, and Review. */
@@ -62,7 +64,7 @@ export function useSessionMoveRequests(input: SessionMoveRequestsInput): Session
   });
 
   const latest = ({ session: { id } }: SessionMoveRequest) => sessions.find((s) => s.id === id);
-  const { review, open } = useReviewMoveRequest({
+  const { review, open, answering } = useReviewMoveRequest({
     zone,
     currentOf: (reviewed) => {
       const session = latest(reviewed);
@@ -76,5 +78,6 @@ export function useSessionMoveRequests(input: SessionMoveRequestsInput): Session
     requests,
     review,
     open: open.some ? Some({ ...open.val, session: latest(open.val.reviewed) ?? open.val.reviewed.session }) : None,
+    reviewing: answering.length > 0,
   };
 }
