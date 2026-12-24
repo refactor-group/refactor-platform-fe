@@ -51,7 +51,7 @@ function DropSlot({ slot, hovered, name }: DropSlotProps) {
         hovered ? "border-inverse bg-inverse text-inverse-foreground" : look.className
       )}
     >
-      {timeOfDay(slot.start)}
+      <span className="shrink-0">{timeOfDay(slot.start)}</span>
       {look.note.some && (
         <span className={cn("truncate text-[10.5px]", hovered ? "opacity-70" : "text-faint")}>{look.note.val}</span>
       )}
@@ -75,6 +75,8 @@ function slotLook(state: SlotState, name: string): SlotLook {
         className: "border-dashed border-brand bg-brand-tint text-brand-strong",
         note: Some(`${name} · current`),
       };
+    case "busy":
+      return { className: "border-transparent text-faint", note: Some("Busy") };
     case "past":
       return { className: "border-transparent text-faint", note: None };
     default: {

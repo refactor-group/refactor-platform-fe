@@ -1,7 +1,7 @@
 import type { DateTime } from "ts-luxon";
 import { timeOfDay } from "@/lib/session-window";
 import type { CardView } from "@/lib/week-grid/card";
-import type { DropOutcome, DropTarget } from "@/lib/week-grid/slots";
+import type { DaySlot, DropOutcome, DropTarget } from "@/lib/week-grid/slots";
 import { type Option, None, Some } from "@/types/option";
 
 export const CANCELLED_LINE = "Move cancelled.";
@@ -15,12 +15,16 @@ export function pickedUpLine(view: Pick<CardView, "name" | "start">): string {
 export function overLine(target: Option<DropTarget>): Option<string> {
   if (target.none) return None;
   if (target.val.kind === "day") return Some(`${target.val.day.toFormat("cccc")}.`);
-  const { start, state } = target.val.slot;
+  const { start, state, unknownLine } = target.val.slot;
+  const unknown = unknownLine.some ? ` ${unknownLine.val}` : "";
   switch (state.kind) {
     case "free":
-      return Some(`${dayTime(start)}, free.`);
+      return Some(`${dayTime(start)}${unknownLine.some ? "" : ", free"}.${unknown}`);
     case "taken":
-      return Some(`${dayTime(start)}, taken by ${state.holder}.`);
+      return Some(`${dayTime(start)}, taken by ${state.holder}.${unknown}`);
+    // Reached only when a held time turns out to be busy; otherwise it's never a target.
+    case "busy":
+      return Some(`${dayTime(start)}, busy.`);
     case "current":
     case "past":
       return Some(`${start.toFormat("cccc")}.`);
@@ -29,6 +33,15 @@ export function overLine(target: Option<DropTarget>): Option<string> {
       throw new Error(`Unhandled slot state: ${JSON.stringify(_exhaustive)}`);
     }
   }
+}
+
+/** The held slot again, when its line has changed since dnd-kit announced it, as once a calendar is read. */
+export function changedLine(announced: Option<DropTarget>, now: Option<DaySlot>): Option<string> {
+  if (now.none || announced.none || announced.val.kind !== "slot") return None;
+  const before = announced.val.slot.unknownLine;
+  const { unknownLine: line } = now.val;
+  const same = before.some === line.some && (before.none || line.none || before.val === line.val);
+  return same ? None : overLine(Some({ kind: "slot", slot: now.val }));
 }
 
 /** The first over after a pick-up also carries the pick-up line, since the live region keeps only its last message. */

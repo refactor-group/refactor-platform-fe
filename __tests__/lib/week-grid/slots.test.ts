@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import type { BusySession } from "@/lib/scheduling";
 import { daySlots, dropOutcome } from "@/lib/week-grid/slots";
-import { Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 
 const TZ = "America/Chicago";
 const at = (iso: string) => DateTime.fromISO(iso, { zone: TZ });
@@ -21,7 +21,7 @@ const MOVING = busy("moving", "Ehab Bandar", "2026-08-18T14:30");
 const PRIYA = busy("priya", "Priya Raman", "2026-08-18T09:00");
 
 const slots = (input: Partial<Parameters<typeof daySlots>[0]> = {}) =>
-  daySlots({ day: TUESDAY, moving: MOVING, busy: [MOVING, PRIYA], hours: HOURS, now: NOW, ...input });
+  daySlots({ day: TUESDAY, moving: MOVING, busy: [MOVING, PRIYA], hours: HOURS, now: NOW, personBusyAt: () => false, unknownLine: None, ...input });
 const label = (s: { start: DateTime }) => s.start.toFormat("HH:mm");
 
 describe("daySlots", () => {
@@ -51,6 +51,15 @@ describe("daySlots", () => {
     expect(byTime.get("09:00")).toEqual({ kind: "taken", holder: "Priya" });
     expect(byTime.get("09:30")).toEqual({ kind: "taken", holder: "Priya" });
     expect(byTime.get("10:00")).toEqual({ kind: "free" });
+  });
+
+  it("never takes a drop where the other person is busy, even over the viewer's own session", () => {
+    const personBusyAt = (start: DateTime) => start.hour === 9 || start.hour === 14;
+    const byTime = new Map(slots({ personBusyAt }).map((s) => [label(s), s]));
+    expect(byTime.get("09:00")!.state).toEqual({ kind: "busy" });
+    expect(dropOutcome(byTime.get("09:00")!)).toEqual({ kind: "ignore" });
+    expect(byTime.get("08:30")!.state).toEqual({ kind: "taken", holder: "Priya" });
+    expect(byTime.get("14:30")!.state).toEqual({ kind: "current" });
   });
 
   it("marks the moving session's own start as current, never as taken by itself", () => {
@@ -90,15 +99,15 @@ describe("dropOutcome", () => {
   const start = at("2026-08-20T10:00");
 
   it("moves straight away onto a free slot", () => {
-    expect(dropOutcome({ start, state: { kind: "free" } })).toEqual({ kind: "move", start });
+    expect(dropOutcome({ start, state: { kind: "free" }, unknownLine: None })).toEqual({ kind: "move", start });
   });
 
   it("sends a taken slot to the reschedule dialog to resolve", () => {
-    expect(dropOutcome({ start, state: { kind: "taken", holder: "Priya" } })).toEqual({ kind: "resolve", start });
+    expect(dropOutcome({ start, state: { kind: "taken", holder: "Priya" }, unknownLine: None })).toEqual({ kind: "resolve", start });
   });
 
   it("ignores the session's own slot and past slots", () => {
-    expect(dropOutcome({ start, state: { kind: "current" } })).toEqual({ kind: "ignore" });
-    expect(dropOutcome({ start, state: { kind: "past" } })).toEqual({ kind: "ignore" });
+    expect(dropOutcome({ start, state: { kind: "current" }, unknownLine: None })).toEqual({ kind: "ignore" });
+    expect(dropOutcome({ start, state: { kind: "past" }, unknownLine: None })).toEqual({ kind: "ignore" });
   });
 });

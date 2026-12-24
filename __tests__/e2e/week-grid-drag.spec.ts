@@ -36,7 +36,7 @@ const json = (data: unknown) => ({ status: 200, contentType: 'application/json',
 
 let writes: { id: string; date: string }[]
 
-async function dragTo(page: Page, from: Locator, overDay: Locator, to: () => Locator) {
+async function dragTo(page: Page, from: Locator, overDay: Locator, to: () => Locator, beforeDrop = async () => {}) {
   const a = await from.boundingBox()
   if (!a) throw new Error('no source box')
   await page.mouse.move(a.x + a.width / 2, a.y + 20)
@@ -52,6 +52,7 @@ async function dragTo(page: Page, from: Locator, overDay: Locator, to: () => Loc
   await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 10 })
   // On a busy runner the release can outrun the hover's render and drop on the slot passed on the way.
   await expect(target).toHaveAttribute('data-hovered', 'true')
+  await beforeDrop()
   await page.mouse.up()
 }
 
@@ -129,6 +130,37 @@ test.describe('Week grid drag to move', { tag: '@cross-browser' }, () => {
     await expect(slot(page, '2026-10-23', '17:00')).toHaveCount(0)
     await expect(slot(page, '2026-10-23', '09:00')).toContainText('Jane')
     await page.mouse.up()
+  })
+
+  test("times the other person is busy are named and take no drop", async ({ page }) => {
+    const asked: string[] = []
+    await page.route(
+      (url) => /\/busy_times$/.test(url.pathname),
+      (route) => {
+        const query = new URL(route.request().url()).searchParams
+        asked.push(query.get('except_session_id') ?? '')
+        // Friday 11:00 AM to noon in Chicago.
+        const busy = [{ start: '2026-10-23T16:00:00', end: '2026-10-23T17:00:00' }]
+        return route.fulfill(json({ from: query.get('from'), to: query.get('to'), busy }))
+      }
+    )
+    const friday = (time: string) => slot(page, '2026-10-23', time)
+    await dragTo(page, page.getByTestId('session-card-thursday'), day(page, 'Friday, October 23'), () => friday('12:00'), async () => {
+      // A 50-minute session at 10:30 runs into it.
+      for (const time of ['10:30', '11:00', '11:30']) {
+        await expect(friday(time)).toHaveAttribute('data-state', 'busy')
+        await expect(friday(time)).toContainText('Busy')
+      }
+      for (const time of ['10:00', '12:00']) await expect(friday(time)).toHaveAttribute('data-state', 'free')
+      const busy = await friday('11:00').boundingBox()
+      if (!busy) throw new Error('no busy box')
+      await page.mouse.move(busy.x + busy.width / 2, busy.y + busy.height / 2, { steps: 5 })
+      await expect(friday('12:00')).toHaveAttribute('data-hovered', 'false')
+    })
+    await expect(page.getByTestId(/^drop-slot-/)).toHaveCount(0)
+    await expect(page.getByTestId('session-card-thursday')).toBeVisible()
+    expect(writes).toEqual([])
+    expect(new Set(asked)).toEqual(new Set(['thursday']))
   })
 
   test('dropping on a taken slot opens the reschedule dialog at that time, without moving', async ({ page }) => {
