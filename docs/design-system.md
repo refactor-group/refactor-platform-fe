@@ -476,8 +476,9 @@ hover or focus turns it `border-brand-border bg-brand-tint` and reveals "+ Sched
 `text-xs font-medium text-brand`; today shows "No sessions today" in
 `text-muted-foreground` at rest. Drop slots during a drag: 22px `rounded-[6px]` rows,
 target `border-dashed border-brand bg-brand-tint text-brand-strong`, hovered
-`bg-inverse text-inverse-foreground`. A slot the other person is busy at reads "Busy" and still
-takes the drop; the full line shows in a `bg-inverse rounded-lg` bubble under the dragged card. Phone agenda placeholders: see [Phones](#phones).
+`bg-inverse text-inverse-foreground`. A slot the other person is busy at is `text-faint`,
+reads "Busy" and takes no drop. When their calendar isn't known, a `bg-inverse rounded-lg` bubble under
+the dragged card says so. Phone agenda placeholders: see [Phones](#phones).
 
 ### Global header
 

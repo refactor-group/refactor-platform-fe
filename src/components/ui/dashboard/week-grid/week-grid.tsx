@@ -23,7 +23,7 @@ import {
 import type { DateTime } from "ts-luxon";
 import { firstNameOf } from "@/lib/scheduling-copy";
 import type { CardView, GridCard } from "@/lib/week-grid/card";
-import { CANCELLED_LINE, droppedLine, overAnnouncement, pickedUpLine } from "@/lib/week-grid/drag-announcements";
+import { CANCELLED_LINE, changedLine, droppedLine, overAnnouncement, pickedUpLine } from "@/lib/week-grid/drag-announcements";
 import type { EmptyDayOffer } from "@/lib/week-grid/empty-day-offer";
 import { settledOutcome, targetOutcome, type DaySlot, type DropOutcome, type DropTarget } from "@/lib/week-grid/slots";
 import { nowLineOn, type DayGroup } from "@/lib/week-grid/week";
@@ -119,7 +119,8 @@ export function WeekGrid({ days, handlers, emptyDay, drag, now, isLoading, isUnl
     dragged.some && hovered.some
       ? drag.slotsFor(dragged.val.session)(hovered.val.startOf("day")).find((s) => s.start.equals(hovered.val))
       : undefined;
-  const ghostLine = hoveredNow ? hoveredNow.person.line : None;
+  const ghostLine = hoveredNow ? hoveredNow.unknownLine : None;
+  const changed = changedLine(over, hoveredNow ? Some(hoveredNow) : None);
 
   return (
     <SessionCardHint active={days.some((d) => d.items.some(isSessionCard))}>
@@ -149,6 +150,9 @@ export function WeekGrid({ days, handlers, emptyDay, drag, now, isLoading, isUnl
             />
           ))}
         </div>
+        <p role="status" className="sr-only">
+          {changed.some && changed.val}
+        </p>
         <DragOverlay dropAnimation={null}>
           {dragged.some ? <DragGhost view={dragged.val} hovered={hovered} line={ghostLine} /> : null}
         </DragOverlay>

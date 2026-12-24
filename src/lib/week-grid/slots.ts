@@ -11,26 +11,22 @@ import { busySessions } from "@/lib/schedule-draft";
 import { busyPersonName, firstNameOf } from "@/lib/scheduling-copy";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
-import { type Option, Some } from "@/types/option";
+import { type Option, None } from "@/types/option";
 import type { MoveChoices } from "./move-choices";
 
-type SlotState =
+export type SlotState =
   | { kind: "free" }
   | { kind: "taken"; holder: string }
+  /** The other person's busy time, which can't be dropped on. */
+  | { kind: "busy" }
   | { kind: "current" }
   | { kind: "past" };
-
-/** What a slot says about the other person. */
-interface PersonAtSlot {
-  busy: boolean;
-  line: Option<string>;
-}
 
 export interface DaySlot {
   start: DateTime;
   state: SlotState;
-  /** Only informs: a slot they're busy at still takes the drop. */
-  person: PersonAtSlot;
+  /** Why the other person's busy times aren't known here. */
+  unknownLine: Option<string>;
 }
 
 /** What a drop target carries in its `data`. */
@@ -42,7 +38,8 @@ export interface DaySlotsInput {
   busy: BusySession[];
   hours: WorkingHours;
   now: DateTime;
-  personAt: (start: DateTime) => PersonAtSlot;
+  personBusyAt: (start: DateTime) => boolean;
+  unknownLine: Option<string>;
 }
 
 function workingStarts(day: DateTime, hours: WorkingHours, minutes: number): DateTime[] {
@@ -62,6 +59,7 @@ function withCurrent(starts: DateTime[], day: DateTime, current: DateTime): Date
 function stateOf(slot: Slot, input: DaySlotsInput, others: BusySession[]): SlotState {
   if (slot.start.toMillis() === input.moving.start.toMillis()) return { kind: "current" };
   if (slot.start < input.now) return { kind: "past" };
+  if (input.personBusyAt(slot.start)) return { kind: "busy" };
   const [holder] = overlapping(slot, others);
   return holder ? { kind: "taken", holder: firstNameOf(busyPersonName(holder)) } : { kind: "free" };
 }
@@ -73,7 +71,7 @@ export function daySlots(input: DaySlotsInput): DaySlot[] {
   return withCurrent(workingStarts(day, hours, minutes), day, moving.start).map((start) => ({
     start,
     state: stateOf({ start, minutes }, input, others),
-    person: input.personAt(start),
+    unknownLine: input.unknownLine,
   }));
 }
 
@@ -94,8 +92,7 @@ export function slotsForMove(
   const { sessions, viewerId, timezone, hours, now } = context;
   const busy = busySessions(sessions, viewerId, timezone);
   const [moving] = busySessions([session], viewerId, timezone);
-  const personAt = (start: DateTime) => ({ busy: personBusyAt(start), line: personLineAt(start, Some(start)) });
-  return (day) => daySlots({ day, moving, busy, hours, now, personAt });
+  return (day) => daySlots({ day, moving, busy, hours, now, personBusyAt, unknownLine: personLineAt(day, None) });
 }
 
 export type DropOutcome = { kind: "move"; start: DateTime } | { kind: "resolve"; start: DateTime } | { kind: "ignore" };
@@ -109,6 +106,7 @@ export function dropOutcome(slot: DaySlot): DropOutcome {
       return { kind: "move", start };
     case "taken":
       return { kind: "resolve", start };
+    case "busy":
     case "current":
     case "past":
       return { kind: "ignore" };

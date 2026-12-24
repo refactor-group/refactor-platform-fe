@@ -2,7 +2,7 @@ import { useDroppable } from "@dnd-kit/core";
 import type { DateTime } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
 import { timeOfDay } from "@/lib/session-window";
-import { dropOutcome, type DaySlot, type DropTarget } from "@/lib/week-grid/slots";
+import { dropOutcome, type DaySlot, type DropTarget, type SlotState } from "@/lib/week-grid/slots";
 import { type Option, None, Some } from "@/types/option";
 
 export interface DropSlotsProps {
@@ -39,7 +39,7 @@ function DropSlot({ slot, hovered, name }: DropSlotProps) {
     data: { kind: "slot", slot } satisfies DropTarget,
     disabled: dropOutcome(slot).kind === "ignore",
   });
-  const look = slotLook(slot, name);
+  const look = slotLook(slot.state, name);
   return (
     <div
       ref={setNodeRef}
@@ -64,10 +64,10 @@ interface SlotLook {
   note: Option<string>;
 }
 
-function slotLook({ state, person }: DaySlot, name: string): SlotLook {
+function slotLook(state: SlotState, name: string): SlotLook {
   switch (state.kind) {
     case "free":
-      return { className: "border-hairline bg-card text-ink-2", note: person.busy ? Some("Busy") : None };
+      return { className: "border-hairline bg-card text-ink-2", note: None };
     case "taken":
       return { className: "border-transparent bg-fill text-ink-2", note: Some(state.holder) };
     case "current":
@@ -75,6 +75,8 @@ function slotLook({ state, person }: DaySlot, name: string): SlotLook {
         className: "border-dashed border-brand bg-brand-tint text-brand-strong",
         note: Some(`${name} · current`),
       };
+    case "busy":
+      return { className: "border-transparent text-faint", note: Some("Busy") };
     case "past":
       return { className: "border-transparent text-faint", note: None };
     default: {

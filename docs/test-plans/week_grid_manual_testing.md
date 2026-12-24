@@ -382,10 +382,12 @@ Drop on the panel header, or outside the grid.
 Give C a session with another coach on Friday, then drag C's card over Friday.
 
 **Pass:**
-- The slots that meet it read `Busy`, in full at 1024px wide too, and nothing says who or what with.
-- Holding over one shows `<first name> is busy then.` or `This will overlap with a time <first name> is not available.` under the dragged card.
-- Dropping there still moves the session. C's own dragged session never counts as busy.
-- With `/users/*/busy_times*` blocked, holding over a slot says `Couldn't check <first name>'s calendar.` and the drop still works.
+- The slots that meet it, including earlier ones the session would run into, are grayed out and read `Busy`, in full at 1024px wide too. Nothing says who or what with.
+- They never turn dark, and dropping on one moves nothing. The slots around them still take the drop.
+- C's own dragged session never counts as busy.
+- With `/users/*/busy_times*` blocked, holding over a slot says `Couldn't check <first name>'s calendar.` under the dragged card, inside the window on Saturday and Sunday too, and the drop works.
+
+To move there anyway, use Reschedule, which says they're busy and still allows it.
 
 ### Case 5.9: right-click and drag
 

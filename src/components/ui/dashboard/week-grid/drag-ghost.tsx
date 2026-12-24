@@ -1,4 +1,5 @@
 import type { DateTime } from "ts-luxon";
+import { cn } from "@/components/lib/utils";
 import { timeOfDay } from "@/lib/session-window";
 import type { CardView } from "@/lib/week-grid/card";
 import type { Option } from "@/types/option";
@@ -6,7 +7,7 @@ import type { Option } from "@/types/option";
 export interface DragGhostProps {
   view: CardView;
   hovered: Option<DateTime>;
-  /** What the hovered time means for the other person. */
+  /** Why the other person's busy times aren't known at the hovered time. */
   line: Option<string>;
 }
 
@@ -22,7 +23,11 @@ export function DragGhost({ view, hovered, line }: DragGhostProps) {
       {line.some && (
         <p
           data-testid="drag-line"
-          className="absolute left-0 top-full mt-2 w-max max-w-[200px] rounded-lg bg-inverse px-2.5 py-1.5 text-[11px] text-inverse-foreground"
+          className={cn(
+            "absolute top-full mt-2 w-max max-w-[200px] rounded-lg bg-inverse px-2.5 py-1.5 text-[11px] text-inverse-foreground",
+            // Opens leftward over the last columns, where it would run off the window.
+            hovered.some && hovered.val.isWeekend ? "right-1/2" : "left-0"
+          )}
         >
           {line.val}
         </p>

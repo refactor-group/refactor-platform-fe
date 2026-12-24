@@ -132,7 +132,7 @@ test.describe('Week grid drag to move', { tag: '@cross-browser' }, () => {
     await page.mouse.up()
   })
 
-  test("says when the other person is busy, and still moves", async ({ page }) => {
+  test("times the other person is busy are named and take no drop", async ({ page }) => {
     const asked: string[] = []
     await page.route(
       (url) => /\/busy_times$/.test(url.pathname),
@@ -144,18 +144,22 @@ test.describe('Week grid drag to move', { tag: '@cross-browser' }, () => {
         return route.fulfill(json({ from: query.get('from'), to: query.get('to'), busy }))
       }
     )
-    await dragTo(
-      page,
-      page.getByTestId('session-card-thursday'),
-      day(page, 'Friday, October 23'),
-      () => slot(page, '2026-10-23', '10:30'),
-      async () => {
-        await expect(slot(page, '2026-10-23', '11:00')).toContainText('Busy')
-        await expect(slot(page, '2026-10-23', '12:00')).not.toContainText('Busy')
-        await expect(page.getByTestId('drag-line')).toHaveText('This will overlap with a time Jane is not available.')
+    const friday = (time: string) => slot(page, '2026-10-23', time)
+    await dragTo(page, page.getByTestId('session-card-thursday'), day(page, 'Friday, October 23'), () => friday('12:00'), async () => {
+      // A 50-minute session at 10:30 runs into it.
+      for (const time of ['10:30', '11:00', '11:30']) {
+        await expect(friday(time)).toHaveAttribute('data-state', 'busy')
+        await expect(friday(time)).toContainText('Busy')
       }
-    )
-    await expect(page.getByText('Moved Jane to Fri, 10:30 AM · this session only')).toBeVisible()
+      for (const time of ['10:00', '12:00']) await expect(friday(time)).toHaveAttribute('data-state', 'free')
+      const busy = await friday('11:00').boundingBox()
+      if (!busy) throw new Error('no busy box')
+      await page.mouse.move(busy.x + busy.width / 2, busy.y + busy.height / 2, { steps: 5 })
+      await expect(friday('12:00')).toHaveAttribute('data-hovered', 'false')
+    })
+    await expect(page.getByTestId(/^drop-slot-/)).toHaveCount(0)
+    await expect(page.getByTestId('session-card-thursday')).toBeVisible()
+    expect(writes).toEqual([])
     expect(new Set(asked)).toEqual(new Set(['thursday']))
   })
 
