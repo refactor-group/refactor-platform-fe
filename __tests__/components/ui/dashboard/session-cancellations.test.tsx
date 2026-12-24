@@ -2,6 +2,7 @@ import "../../../test-utils/backend-url";
 import { fireEvent, render, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { http, HttpResponse } from "msw";
+import { SWRConfig } from "swr";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SessionCancellations } from "@/components/ui/dashboard/session-cancellations";
 import { Toaster } from "@/components/ui/sonner";
@@ -104,13 +105,23 @@ describe("SessionCancellations", () => {
     expect(posts).toEqual([]);
   });
 
-  it("says nothing when they can't be read, as from an older backend, and doesn't ask again", async () => {
-    const read = vi.fn(refuse(404, "not_found"));
+  it.each([
+    ["an older backend's 404", 404, false],
+    ["a server error", 500, true],
+  ])("says nothing after %s, and asks again only if that can help", async (_, status, retries) => {
+    const read = vi.fn(refuse(status, "boom"));
     server.use(http.get(`${BASE}/users/user-2/coaching_session_cancellations`, read));
-    render(tree());
+    render(
+      <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, errorRetryInterval: 5 }}>
+        <Toaster theme="light" />
+        <SessionCancellations organizationId={Some("org-1")} relationships={[requestableRelationship()]} held={false} />
+      </SWRConfig>
+    );
+    await waitFor(() => expect(read).toHaveBeenCalled());
+    await settle();
     await settle();
     expect(said()).toEqual([]);
-    expect(read).toHaveBeenCalledTimes(1);
+    expect(read.mock.calls.length > 1).toBe(retries);
   });
 
   /** Holds the reads that `isHeld` picks; each `land` answers one with what's canceled then. */
