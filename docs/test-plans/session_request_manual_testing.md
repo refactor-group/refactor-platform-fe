@@ -73,10 +73,13 @@ Have D coach E too, for this case only. As E, open the dialog, and change `Coach
 **Pass:** the length, the notice hint and the busy times follow the coach. Send one to D: only D sees it.
 
 ### Case 1.7: busy times
-As E, pick B1's day, then B1's time, then a free day, then a day more than 90 days ahead.
+As E, pick B1's day, then B1's time, then a time that starts before B1 and runs into it, then a time when E has another session, then a free day, then a day more than 90 days ahead.
 
 **Pass:**
 - B1's day has a dot and lists the time with no name or title. At that time: `<C's first name> is busy then.`, and `Choose another time.` takes the place of `Send request`.
+- Running into B1: `This will overlap with a time <C's first name> is not available.`, and it can't be sent either.
+- E's own session: `You have another session then.`, and it can still be sent.
+- No suggested time overlaps B1 or E's own sessions.
 - The free day reads `Nothing booked for <C's first name> on <day>.`
 - The far day reads `<C's first name>'s busy times aren't known this far ahead.`
 

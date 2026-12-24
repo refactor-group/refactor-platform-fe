@@ -432,6 +432,10 @@ Tap **Move** on C.
 - **Move session** stays disabled until a different time is picked, and never targets a time already past.
 - A time that overlaps another session names it, offers "Use … instead", and turns the button into **Resolve overlap…**, which opens the reschedule dialog on its overlap step.
 
+Give the person a session with another coach that week, then open the sheet again.
+
+**Pass:** no chip overlaps it. At its time: `<first name> is busy then.` Starting before it and running into it: `This will overlap with a time <first name> is not available.` `Move session` works in both. The session's own time never counts.
+
 ### Case 6.4: confirming a move
 
 Pick Friday, then 10:00, and confirm.

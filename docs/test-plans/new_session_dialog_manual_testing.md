@@ -200,7 +200,7 @@ Pick a day with sessions, then an empty day.
 
 Look at the chips, then change the date, the person and the duration in turn.
 
-**Pass:** at most five chips, in time order, none overlapping a session that day. Each change recalculates them.
+**Pass:** at most five chips, in time order, none overlapping a session of yours or a busy time of the person's (Case C16). Each change recalculates them.
 
 ### Case C8: overlap
 
@@ -249,6 +249,28 @@ Tab into the calendar and use the arrow keys, then Enter.
 Have one past session at an odd time (say 12:01 AM) and two at another (say 7:30 AM).
 
 **Pass:** the time used twice can show as a chip, even outside 9 AM to 5 PM; the one used once never does.
+
+### Case C16: when the other person is busy
+
+The person needs sessions you're not in: give B a session with another coach, called X, from 10 to 11 AM on a day next week when you have a session with C from noon to 1 PM. Pick B, choose that day, and set a 45 minute duration. Try 10:15 AM, 9:30 AM, 11 AM and noon, then finish scheduling at 9:30 AM.
+
+**Pass:**
+- No chip overlaps X or your session with C.
+- 10:15 AM: `<B's first name> is busy then.` 9:30 AM: `This will overlap with a time <B's first name> is not available.` 11 AM: no such line.
+- Noon: only the pill about C, whose "Use {time} instead" is free for both of you.
+- Nothing about X shows but these lines: no dot, name or time. The arrows and the confirm work throughout.
+
+### Case C17: when their calendar isn't known
+
+Pick B, then a day more than 90 days ahead. Then block `*busy_times*` (prerequisite 7), reload, and pick B and a day.
+
+**Pass:** `<B's first name>'s busy times aren't known this far ahead.`, then `Couldn't check <B's first name>'s calendar.` (after a few retries; until then `Checking <B's first name>'s calendar…` with no chips). In both, chips come back using your own calendar, and you can still schedule.
+
+### Case C18: what is read
+
+In DevTools' Network tab, filter on `busy_times`. Open the dialog, pick B, page through two months, then pick C. Then schedule with yourself, if you have such a relationship.
+
+**Pass:** nothing is read before a person is chosen. After that it's one read for each month shown or picked, only for the chosen person, and never for yourself.
 
 ## 5. Part D: Repeat (PR 5)
 
@@ -299,6 +321,8 @@ Weekly on Tuesday and Thursday, ending on a date four weeks out.
 ### Case E1: the step
 
 Overlap B's session (Case C8), then go to the last step.
+
+If B also has a session with another coach that week, its times are left out of the chips too (the person being scheduled doesn't matter here).
 
 **Pass:** "Resolve overlap", with "{B}'s session on {Ddd D} at {time} overlaps the new one. Move it to:". Day circles run Monday to Sunday of that week with past days dimmed, chips show only free 30-minute starts within 9 AM to 5 PM, and "Or keep both at {time}" sits below. The footer says "Choose a new time for {B}, or keep both." and there's no confirm yet.
 
