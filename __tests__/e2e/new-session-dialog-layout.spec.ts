@@ -35,6 +35,7 @@ const dialog = (page: Page) => page.locator('[role="dialog"][data-state="open"]'
 const button = (page: Page, name: string | RegExp) => dialog(page).getByRole('button', { name })
 const personCard = (page: Page, name: string) => dialog(page).locator('button[aria-pressed]').filter({ hasText: name })
 const day = (page: Page, label: string) => button(page, new RegExp(`^${label}`))
+const suggestedTimes = (page: Page) => button(page, /^\d{1,2}:\d{2} [AP]M$/)
 const startTime = (page: Page) => dialog(page).getByLabel('Start time')
 const stepTitle = (page: Page, title: string) => dialog(page).getByRole('heading', { name: title, exact: true })
 
@@ -223,12 +224,13 @@ for (const viewport of VIEWPORTS) {
       await setTime(page, '15:00')
       await next(page)
       await next(page)
-      await inState(page, viewport, 'Resolve › movable clash (time chips)', async () => {
+      await inState(page, viewport, 'Resolve › movable clash (suggested times)', async () => {
         await expect(stepTitle(page, 'Resolve overlap')).toBeVisible()
-        await expect(button(page, '9:00 AM')).toBeVisible()
+        await expect(suggestedTimes(page).first()).toBeVisible()
+        await expect(startTime(page)).toBeVisible()
       })
       await inState(page, viewport, 'Resolve › moved (last step, confirm)', async () => {
-        await button(page, '9:00 AM').click()
+        await suggestedTimes(page).first().click()
         await expect(button(page, 'Schedule session')).toBeVisible()
       })
       await prev(page)
@@ -240,7 +242,8 @@ for (const viewport of VIEWPORTS) {
       await inState(page, viewport, 'Resolve › unmovable clash (keep both only)', async () => {
         await expect(stepTitle(page, 'Resolve overlap')).toBeVisible()
         await expect(button(page, /^Keep both at/)).toBeVisible()
-        await expect(button(page, '9:00 AM')).toHaveCount(0)
+        await expect(suggestedTimes(page)).toHaveCount(0)
+        await expect(startTime(page)).toHaveCount(0)
       })
       await inState(page, viewport, 'Resolve › kept both (last step, confirm)', async () => {
         await button(page, /^Keep both at/).click()
