@@ -659,7 +659,12 @@ const ANIMATE =
 
 const NO_ENTRANCE = "data-[state=open]:!animate-none";
 
-type StepLayout = "desktop" | "sheet" | "fullScreen";
+/** A sheet is pinned while its summary holds still and only the step scrolls; otherwise they scroll together. */
+type StepLayout = "desktop" | "pinnedSheet" | "scrollingSheet" | "fullScreen";
+
+function isSheet(layout: StepLayout): boolean {
+  return layout === "pinnedSheet" || layout === "scrollingSheet";
+}
 
 const SHEET =
   "fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[92dvh] max-w-[640px] flex-col overflow-hidden rounded-t-card bg-well outline-none dark:border-x dark:border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom";
@@ -676,7 +681,8 @@ function contentClass(layout: StepLayout, height: StepDialogHeight): string {
         ANIMATE,
         "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]"
       );
-    case "sheet":
+    case "pinnedSheet":
+    case "scrollingSheet":
       return cn(SHEET, ANIMATE);
     case "fullScreen":
       return cn("fixed inset-0 z-50 flex flex-col bg-well outline-none", ANIMATE);
@@ -691,10 +697,29 @@ function bodyClass(layout: StepLayout): string {
   switch (layout) {
     case "desktop":
       return "relative flex min-h-0 flex-col bg-well pb-7 pl-11 pr-9 pt-8";
-    case "sheet":
+    case "pinnedSheet":
       return "relative flex min-h-0 flex-1 flex-col overflow-y-auto scroll-pb-24 px-4 pb-6 pt-5";
+    case "scrollingSheet":
+      return "px-4 pt-5";
     case "fullScreen":
       return "min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-6";
+    default: {
+      const _exhaustive: never = layout;
+      throw new Error(`Unhandled StepLayout: ${_exhaustive}`);
+    }
+  }
+}
+
+/** Around the summary, the step and what confirming will do. */
+function scrollerClass(layout: StepLayout): string {
+  switch (layout) {
+    case "desktop":
+    case "fullScreen":
+      return "contents";
+    case "pinnedSheet":
+      return "flex min-h-0 flex-1 flex-col";
+    case "scrollingSheet":
+      return "relative min-h-0 flex-1 overflow-y-auto scroll-pb-24 pb-6";
     default: {
       const _exhaustive: never = layout;
       throw new Error(`Unhandled StepLayout: ${_exhaustive}`);
@@ -705,7 +730,7 @@ function bodyClass(layout: StepLayout): string {
 function childrenClass(layout: StepLayout): string {
   // Desktop insets the scroll box by its negative margins so edge focus rings aren't clipped.
   if (layout === "desktop") return "-mx-1 -mb-1 mt-5 min-h-0 flex-1 overflow-y-auto p-1";
-  return layout === "sheet" ? "mt-5 flex-1" : "mt-6";
+  return isSheet(layout) ? "mt-5 flex-1" : "mt-6";
 }
 
 /** Above the keyboard, the phone view takes only the visible part of the screen, and the focused field scrolls into it. */
@@ -769,27 +794,16 @@ function StepDialogContent({
   const focusKey = useMemo(() => (rawFocusKey === undefined ? None : Some(rawFocusKey)), [rawFocusKey]);
   const phoneTitleMark = !desktop && titleMark !== undefined ? Some(titleMark) : None;
   const single = props.variant === StepDialogVariant.Single;
-  const layout: StepLayout = desktop ? "desktop" : sheetSummary ? "sheet" : "fullScreen";
   const contentRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const aboveKeyboard = useAboveKeyboard(desktop, contentRef);
   useFocusOnKeyChange(focusKey, headingRef, contentRef);
   const returnFocus = useReturnFocus();
   const roomy = unwrapOr(useMediaQuery(ROOMY_QUERY), false);
-  // On a short screen, or with the keyboard up, they scroll with the step instead.
-  const pinned = roomy && aboveKeyboard === undefined;
+  const sheet = roomy && aboveKeyboard === undefined ? "pinnedSheet" : "scrollingSheet";
+  const layout: StepLayout = desktop ? "desktop" : sheetSummary ? sheet : "fullScreen";
   // A sheet has its summary, so what confirming will do waits for the last step.
   const showsRailFooter = props.railFooter && props.onNext.none;
-  const summary = layout === "sheet" && sheetSummary && (
-    <div className={cn("shrink-0 border-b border-hairline bg-card px-4 py-2", !pinned && "-mx-4 -mt-5 mb-5")}>
-      <StepSummary header={props.railHeader} lines={sheetSummary} />
-    </div>
-  );
-  const outcome = layout === "sheet" && showsRailFooter && (
-    <div className={cn("shrink-0 border-t border-hairline bg-card px-4 py-3", !pinned && "-mx-4 -mb-6 mt-6")}>
-      {props.railFooter}
-    </div>
-  );
   return (
     <DialogPrimitive.Content
       ref={contentRef}
@@ -811,7 +825,7 @@ function StepDialogContent({
         />
       ) : (
         <>
-          {layout === "sheet" && (
+          {isSheet(layout) && (
             <div aria-hidden className="shrink-0 bg-card pt-2.5">
               <div className="mx-auto h-1 w-10 rounded-full bg-border" />
             </div>
@@ -819,31 +833,40 @@ function StepDialogContent({
           <MobileTopBar title={props.title} position={props.position} single={single} />
         </>
       )}
-      {pinned && summary}
-      <div className={bodyClass(layout)}>
-        {desktop && !closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
-        {!pinned && summary}
-        {layout === "fullScreen" && props.railHeader && <div className="mb-6">{props.railHeader}</div>}
-        <StepHeading
-          desktop={desktop}
-          stepTitle={props.stepTitle}
-          stepSubline={props.stepSubline}
-          sublineAdornment={props.sublineAdornment}
-          focusable={focusKey.some}
-          clamp={titleClamp}
-          mark={phoneTitleMark}
-          headingRef={headingRef}
-        />
-        <div className={childrenClass(layout)}>{props.children}</div>
-        {desktop
-          ? !single && (
-              <PaneFooter lead={props.lead} position={props.position} onPrev={props.onPrev} onNext={props.onNext} />
-            )
-          : layout === "fullScreen" && props.railFooter && <div className="mt-8">{props.railFooter}</div>}
-        {!pinned && outcome}
-        {desktop && closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
+      {/* One element whatever scrolls, so a focused part of the summary keeps its focus. */}
+      <div className={scrollerClass(layout)}>
+        {isSheet(layout) && sheetSummary && (
+          <div className="shrink-0 border-b border-hairline bg-card px-4 py-2">
+            <StepSummary header={props.railHeader} lines={sheetSummary} />
+          </div>
+        )}
+        <div className={bodyClass(layout)}>
+          {desktop && !closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
+          {layout === "fullScreen" && props.railHeader && <div className="mb-6">{props.railHeader}</div>}
+          <StepHeading
+            desktop={desktop}
+            stepTitle={props.stepTitle}
+            stepSubline={props.stepSubline}
+            sublineAdornment={props.sublineAdornment}
+            focusable={focusKey.some}
+            clamp={titleClamp}
+            mark={phoneTitleMark}
+            headingRef={headingRef}
+          />
+          <div className={childrenClass(layout)}>{props.children}</div>
+          {desktop
+            ? !single && (
+                <PaneFooter lead={props.lead} position={props.position} onPrev={props.onPrev} onNext={props.onNext} />
+              )
+            : layout === "fullScreen" && props.railFooter && <div className="mt-8">{props.railFooter}</div>}
+          {desktop && closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
+        </div>
+        {isSheet(layout) && showsRailFooter && (
+          <div className={cn("shrink-0 border-t border-hairline bg-card px-4 py-3", layout === "scrollingSheet" && "-mb-6 mt-6")}>
+            {props.railFooter}
+          </div>
+        )}
       </div>
-      {pinned && outcome}
       {!desktop && !single && (
         <MobileStepFooter layout={mobileFooter} lead={props.lead} onPrev={props.onPrev} onNext={props.onNext} />
       )}
