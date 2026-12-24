@@ -1,6 +1,7 @@
 import type { DateTime } from "ts-luxon";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
+import type { RequestableCoach } from "@/lib/coaching-session-request";
 import { MoveScope } from "@/lib/scheduling";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { CoachingSessionRequest } from "@/types/coaching-session-request";
@@ -16,8 +17,20 @@ interface AskedSession {
   returnFocus: () => void;
 }
 
+/** The coaches someone who also schedules can ask instead. */
+interface CoachesToAsk {
+  organizationId: Id;
+  coaches: RequestableCoach[];
+  /** Opens the request that takes this dialog's place. */
+  onAsk: (relationshipId: Id) => void;
+  /** Back from that request. */
+  resumed: boolean;
+  /** Runs once the dialog closes. */
+  returnFocus: () => void;
+}
+
 export type NewSessionRequest =
-  | { kind: "schedule"; date: Option<DateTime>; person: Option<Id> }
+  | { kind: "schedule"; date: Option<DateTime>; person: Option<Id>; ask: Option<CoachesToAsk> }
   | { kind: "move"; session: EnrichedCoachingSession; scope: MoveScope; target: Option<DateTime> }
   | ({ kind: "answer" } & AskedSession);
 
@@ -28,7 +41,7 @@ interface NewSessionDialogState {
 
 interface NewSessionDialogActions {
   /** `person` opens with that person picked. */
-  openSchedule: (date: Option<DateTime>, person: Option<Id>) => void;
+  openSchedule: (date: Option<DateTime>, person: Option<Id>, ask?: Option<CoachesToAsk>) => void;
   /** `target` is a dropped start, which opens straight on resolving its overlap. */
   openMoveSession: (session: EnrichedCoachingSession, scope?: MoveScope, target?: Option<DateTime>) => void;
   openForSessionRequest: (asked: AskedSession) => void;
@@ -48,7 +61,7 @@ export const createNewSessionDialogStore = () => {
       };
       return {
         open: None,
-        openSchedule: (date, person) => openWith({ kind: "schedule", date, person }),
+        openSchedule: (date, person, ask = None) => openWith({ kind: "schedule", date, person, ask }),
         openMoveSession: (session, scope = MoveScope.This, target = None) =>
           openWith({ kind: "move", session, scope, target }),
         openForSessionRequest: (asked) => openWith({ kind: "answer", ...asked }),

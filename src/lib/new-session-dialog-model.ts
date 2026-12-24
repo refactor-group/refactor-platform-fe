@@ -1,6 +1,7 @@
 import type { DateTime } from "ts-luxon";
 import type { PickerPerson } from "@/components/ui/person-picker";
 import type { StepDialogLead, StepRailItem } from "@/components/ui/step-dialog";
+import type { RequestableCoach } from "@/lib/coaching-session-request";
 import type { ScheduleData } from "@/lib/hooks/use-schedule-data";
 import { movePerson, moveStart, relationshipPerson } from "@/lib/move-draft";
 import type { PersonEntry } from "@/lib/people";
@@ -56,9 +57,16 @@ export interface OrganizationChoice {
   onChange: (organizationId: Id) => void;
 }
 
+/** The user's own coaches, whom they ask rather than schedule. */
+export interface CoachChoice {
+  coaches: RequestableCoach[];
+  onPick: (relationshipId: Id) => void;
+}
+
 export interface WhoModel {
   /** None unless the user is in more than one org. */
   organization: Option<OrganizationChoice>;
+  coaches: Option<CoachChoice>;
   state: WhoState;
   selectedId: Option<Id>;
   onSelect: (userId: Id) => void;
@@ -188,6 +196,20 @@ export function organizationOptions(organizations: readonly Organization[]): Org
     .filter((o) => !o.archived_at)
     .map(({ id, name }) => ({ id, name }))
     .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/** Coaches belong to the organization the dialog was opened in. */
+export function coachChoice(request: NewSessionRequest, organizationId: Id, onClose: () => void): Option<CoachChoice> {
+  if (request.kind !== "schedule" || request.ask.none) return None;
+  const { coaches, onAsk, organizationId: askedIn } = request.ask.val;
+  if (askedIn !== organizationId) return None;
+  return Some({
+    coaches,
+    onPick: (relationshipId) => {
+      onClose();
+      onAsk(relationshipId);
+    },
+  });
 }
 
 export function whoState(data: ScheduleData): WhoState {

@@ -84,12 +84,13 @@ function FixedPersonHeader({ detail, requested, ...person }: FixedPersonModel) {
   return <PersonHeader {...person} detail={Some(detail)} trailing={trailing} />;
 }
 
-/** A request's card may be gone by the time the dialog closes, so its own way back is used. */
+/** What opened it may be gone by the time the dialog closes, so its own way back is used. */
 function closeFocus(request: NewSessionRequest) {
-  if (request.kind !== "answer") return undefined;
+  const own = request.kind === "answer" ? Some(request) : request.kind === "schedule" ? request.ask : None;
+  if (own.none) return undefined;
   return (event: Event) => {
     event.preventDefault();
-    request.returnFocus();
+    own.val.returnFocus();
   };
 }
 
@@ -106,6 +107,7 @@ function NewSessionDialogView({
       onClose={onClose}
       onCloseAutoFocus={closeFocus(request)}
       title={model.title}
+      swappedIn={request.kind === "schedule" && request.ask.some && request.ask.val.resumed}
       height={StepDialogHeight.Tall}
       variant={StepDialogVariant.Steps}
       railHeader={model.fixedPerson.some ? <FixedPersonHeader {...model.fixedPerson.val} /> : undefined}

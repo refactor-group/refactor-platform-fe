@@ -482,7 +482,7 @@ describe("Pick another time…", () => {
     await waitFor(() => expect(card()).not.toBeInTheDocument());
     await waitFor(() => expect(heading()).toHaveFocus());
     expect(posts).toEqual([
-      { path: "/coaching_sessions", body: expect.objectContaining({ session_request_id: "sr-1" }) },
+      { path: "/coaching_sessions", body: expect.objectContaining({ coaching_session_request_id: "sr-1" }) },
     ]);
     expect(requestReads).toBe(2);
     await settle();
@@ -534,7 +534,7 @@ describe("someone who both coaches and is coached", () => {
     expect(screen.queryByRole("dialog", { name: "Your session request" })).not.toBeInTheDocument();
   });
 
-  describe("moves focus to the week's heading, not Request session, once the reviewed card is gone", () => {
+  describe("moves focus to the week's heading, not Schedule session, once the reviewed card is gone", () => {
     const openAsBoth = () => {
       relationships = [CALEB, ANN];
       return openReview();
@@ -542,7 +542,7 @@ describe("someone who both coaches and is coached", () => {
     const expectHeading = async () => {
       await waitFor(() => expect(card()).not.toBeInTheDocument());
       await settle();
-      expect(button("Request session")).toBeEnabled();
+      expect(button("Schedule session")).toBeEnabled();
       expect(heading()).toHaveFocus();
     };
 
@@ -586,7 +586,7 @@ describe("someone who both coaches and is coached", () => {
     });
   });
 
-  it("still moves focus from their own request to Request session", async () => {
+  it("still moves focus from their own request to Schedule session", async () => {
     relationships = [CALEB, ANN];
     requests = [request({ coaching_relationship_id: "rel-2", requester_id: "user-1" })];
     mockBackend();
@@ -595,6 +595,6 @@ describe("someone who both coaches and is coached", () => {
     await user.click(own);
     await user.click(button("Withdraw")!);
     await waitFor(() => expect(own).not.toBeInTheDocument());
-    await waitFor(() => expect(button("Request session")).toHaveFocus());
+    await waitFor(() => expect(button("Schedule session")).toHaveFocus());
   });
 });

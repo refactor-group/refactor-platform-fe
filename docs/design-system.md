@@ -324,8 +324,6 @@ A dialog's or popover's buttons sit on the right (`DialogFooter`, `AlertDialogFo
 
 The "Schedule session" button (`dashboard/week-grid/week-panel-header.tsx`) overrides its
 fill to `bg-brand`, so in dark mode it is `#7b7ff0` rather than the `primary` `#5b5fe8`.
-"Request session" looks the same alone; beside "Schedule session" it comes first, `secondary` with
-`CalendarClock`.
 
 The week grid's person filter opens from **`FilterTrigger`** (`filter-trigger.tsx`): a
 `secondary` `sm` button with `ListFilter`, the label and a `text-faint` chevron from `lg` up;

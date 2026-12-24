@@ -1,5 +1,5 @@
 import { type ReactNode, type RefObject, useState } from "react";
-import { CalendarClock, ChevronLeft, ChevronRight, House, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, House, Plus } from "lucide-react";
 import { cn } from "@/components/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FilterChip } from "@/components/ui/chip";
@@ -18,8 +18,8 @@ export interface WeekNavigation {
 
 export interface WeekHeaderFocus {
   heading: RefObject<HTMLHeadingElement | null>;
-  requestButton: RefObject<HTMLButtonElement | null>;
-  /** Focuses Request session, or the heading when that can't take it. */
+  scheduleButton: RefObject<HTMLButtonElement | null>;
+  /** Focuses Schedule session, or the heading when that can't take it. */
   focus: () => void;
   focusHeading: () => void;
   /** Focuses a session request's card, or the heading when it isn't on screen. */
@@ -28,13 +28,13 @@ export interface WeekHeaderFocus {
 
 function createHeaderFocus(): WeekHeaderFocus {
   const heading: WeekHeaderFocus["heading"] = { current: null };
-  const requestButton: WeekHeaderFocus["requestButton"] = { current: null };
+  const scheduleButton: WeekHeaderFocus["scheduleButton"] = { current: null };
   const focusHeading = () => heading.current?.focus();
   return {
     heading,
-    requestButton,
+    scheduleButton,
     focus: () => {
-      const button = requestButton.current;
+      const button = scheduleButton.current;
       if (button && !button.disabled) button.focus();
       else focusHeading();
     },
@@ -59,8 +59,7 @@ export interface WeekPanelHeaderProps {
   navigation: WeekNavigation;
   filter: Option<WeekFilterProps>;
   onSchedule: Option<() => void>;
-  onRequest: Option<() => void>;
-  /** The server can't be reached, so Schedule session and Request session stay visible but disabled. */
+  /** The server can't be reached, so Schedule session stays visible but disabled. */
   readOnly: boolean;
   /** Renders nothing while the zones match; it places itself with {@link ZONE_CHIP_PLACEMENT}. */
   zoneChip: ReactNode;
@@ -70,7 +69,7 @@ export interface WeekPanelHeaderProps {
 export const ZONE_CHIP_PLACEMENT = "self-start lg:self-center";
 
 export function WeekPanelHeader({
-  headerFocus: { heading, requestButton },
+  headerFocus: { heading, scheduleButton },
   titleId,
   title,
   range,
@@ -78,11 +77,9 @@ export function WeekPanelHeader({
   navigation,
   filter,
   onSchedule,
-  onRequest,
   readOnly,
   zoneChip,
 }: WeekPanelHeaderProps) {
-  const gap = onRequest.some && onSchedule.some ? SIX_BUTTONS_GAP : "gap-2";
   const chip = filter.some && filter.val.selected.some ? filter.val.selected : None;
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
@@ -106,65 +103,35 @@ export function WeekPanelHeader({
           {filter.some && chip.some && <FilterChip label={chip.val.fullName} onClear={filter.val.onClear} />}
         </div>
       </div>
-      {/* Below lg one row of icons: filter, arrows, then round Request and Schedule at the far right. */}
-      <div className={cn("flex w-full flex-wrap items-center lg:w-auto lg:gap-4", gap)}>
+      {/* Below lg one row of icons: filter, arrows, then a round Schedule at the far right. */}
+      <div className={cn("flex w-full items-center lg:w-auto lg:flex-wrap lg:gap-4", ROW_GAP)}>
         {filter.some && <WeekFilter {...filter.val} />}
-        <WeekNavigationControls navigation={navigation} gap={gap} />
-        {(onRequest.some || onSchedule.some) && (
-          <div className={cn("ml-auto flex items-center lg:ml-0", gap)}>
-            {onRequest.some && (
-              <HeaderAction
-                buttonRef={requestButton}
-                label="Request session"
-                main={onSchedule.none}
-                disabled={readOnly}
-                onClick={onRequest.val}
-              />
-            )}
-            {onSchedule.some && (
-              <HeaderAction label="Schedule session" main disabled={readOnly} onClick={onSchedule.val} />
-            )}
-          </div>
+        <WeekNavigationControls navigation={navigation} />
+        {onSchedule.some && (
+          <Button
+            ref={scheduleButton}
+            size="sm"
+            className="ml-auto w-9 bg-brand px-0 text-[13px] hover:bg-brand/90 lg:ml-0 lg:w-auto lg:px-4"
+            disabled={readOnly}
+            onClick={onSchedule.val}
+          >
+            <Plus aria-hidden />
+            <span className="sr-only lg:not-sr-only">Schedule session</span>
+          </Button>
         )}
       </div>
     </div>
   );
 }
 
-interface HeaderActionProps {
-  buttonRef?: RefObject<HTMLButtonElement | null>;
-  label: string;
-  /** The panel's one brand button. */
-  main: boolean;
-  disabled: boolean;
-  onClick: () => void;
-}
-
-function HeaderAction({ buttonRef, label, main, disabled, onClick }: HeaderActionProps) {
-  const Icon = main ? Plus : CalendarClock;
-  return (
-    <Button
-      ref={buttonRef}
-      size="sm"
-      variant={main ? "default" : "secondary"}
-      className={cn("w-9 px-0 text-[13px] lg:w-auto lg:px-4", main && "bg-brand hover:bg-brand/90")}
-      disabled={disabled}
-      onClick={onClick}
-    >
-      <Icon aria-hidden />
-      <span className="sr-only lg:not-sr-only">{label}</span>
-    </Button>
-  );
-}
+// Tighter below 360px, where the buttons would otherwise be squeezed out of round.
+const ROW_GAP = "gap-1 min-[360px]:gap-2";
 
 const ARROW_CLASS = "[&_svg]:size-[15px]";
 
-// Filter, arrows, home, Request and Schedule fit with the usual gap from 378px up.
-const SIX_BUTTONS_GAP = "gap-1 min-[378px]:gap-2";
-
-function WeekNavigationControls({ navigation, gap }: { navigation: WeekNavigation; gap: string }) {
+function WeekNavigationControls({ navigation }: { navigation: WeekNavigation }) {
   return (
-    <div className={cn("flex items-center", gap)}>
+    <div className={cn("flex items-center", ROW_GAP)}>
       <Button
         variant="secondary"
         size="icon-sm"

@@ -1,9 +1,11 @@
 "use client";
 
 import { LabeledSelect } from "@/components/ui/labeled-select";
-import { PersonPicker } from "@/components/ui/person-picker";
+import { PersonCard, PersonPicker } from "@/components/ui/person-picker";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { WhoModel } from "@/lib/new-session-dialog-model";
+import type { CoachChoice, WhoModel } from "@/lib/new-session-dialog-model";
+import { menuPerson } from "@/lib/people";
+import { None } from "@/types/option";
 
 const SKELETON_CARDS = 4;
 
@@ -30,7 +32,7 @@ function WhoNote({ text }: { text: string }) {
   return <p className="text-sm text-muted-foreground">{text}</p>;
 }
 
-function WhoBody({ state, selectedId, onSelect }: Omit<WhoModel, "organization">) {
+function WhoBody({ state, selectedId, onSelect }: Omit<WhoModel, "organization" | "coaches">) {
   switch (state.kind) {
     case "loading":
       return <WhoSkeleton />;
@@ -47,12 +49,50 @@ function WhoBody({ state, selectedId, onSelect }: Omit<WhoModel, "organization">
   }
 }
 
-export function WhoStep({ organization, ...who }: WhoModel) {
-  if (organization.none) return <WhoBody {...who} />;
+/** Apart from the people to schedule with: someone can be both. */
+function Coaches({ coaches, onPick }: CoachChoice) {
+  return (
+    <section aria-labelledby="who-coaches">
+      <h3 id="who-coaches" className="text-label font-medium text-muted-foreground">
+        {coaches.length === 1 ? "Your coach" : "Your coaches"}
+      </h3>
+      <p className="mt-0.5 text-xs text-muted-foreground">You send a request, and they accept it.</p>
+      <div className="mt-2 grid grid-cols-1 gap-2 modal:grid-cols-2">
+        {coaches.map(({ relationshipId, coach }) => (
+          <PersonCard
+            key={relationshipId}
+            person={{
+              ...menuPerson(coach.id, coach.first_name, coach.last_name, coach.email),
+              subline: None,
+              inactive: false,
+              selectable: true,
+            }}
+            selected={false}
+            movesOn
+            onSelect={() => onPick(relationshipId)}
+          />
+        ))}
+      </div>
+    </section>
+  );
+}
+
+export function WhoStep({ organization, coaches, ...who }: WhoModel) {
+  if (organization.none && coaches.none) return <WhoBody {...who} />;
   return (
     <div className="flex flex-col gap-4">
-      <LabeledSelect label="Organization" {...organization.val} />
-      <WhoBody {...who} />
+      {organization.some && <LabeledSelect label="Organization" {...organization.val} />}
+      {coaches.some && <Coaches {...coaches.val} />}
+      {coaches.some ? (
+        <section aria-labelledby="who-schedule">
+          <h3 id="who-schedule" className="mb-2 text-label font-medium text-muted-foreground">
+            People you schedule
+          </h3>
+          <WhoBody {...who} />
+        </section>
+      ) : (
+        <WhoBody {...who} />
+      )}
     </div>
   );
 }

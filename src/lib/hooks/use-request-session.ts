@@ -16,8 +16,7 @@ import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { RequestAction } from "@/lib/request-sending";
 import { toSessionDate } from "@/lib/session-window";
 import { toast } from "@/lib/toast";
-import type { SessionRequestOffer } from "@/lib/week-grid/empty-day-offer";
-import { canScheduleInAny, type CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
+import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import {
   type CoachingSessionRequest,
   CoachingSessionRequestFailure,
@@ -38,9 +37,19 @@ interface RequestSessionInput {
 /** Opens the dialog on a request. `returnFocus` runs once it closes. */
 export type ChangeRequest = (returnFocus: () => void) => void;
 
-interface RequestSession {
-  /** None when there's nobody to ask, or that isn't known yet. */
-  offer: Option<SessionRequestOffer>;
+/** A coach already chosen in New session, which `onBack` returns to. */
+interface PickedCoach {
+  relationshipId: Id;
+  day: Option<DateTime>;
+  onBack: () => void;
+  returnFocus: () => void;
+}
+
+export interface RequestSession {
+  /** Who can be asked; empty until that's known. */
+  coaches: RequestableCoach[];
+  open: (day: Option<DateTime>) => void;
+  openPicked: (picked: PickedCoach) => void;
   /** None while it's closed. */
   dialog: Option<ComponentProps<typeof SessionRequestDialog>>;
   /** None when that coach can't be asked any more. */
@@ -49,13 +58,17 @@ interface RequestSession {
   sending: boolean;
 }
 
+type OpenedBy =
+  | { kind: "button" }
+  | { kind: "picked"; onBack: () => void; returnFocus: () => void }
+  | { kind: "change"; draft: RequestDraft; returnFocus: () => void };
+
 interface OpenDialog {
   relationshipId: Id;
   day: Option<DateTime>;
   /** The request the dialog says it replaces. */
   replacing: Option<Id>;
-  /** Set when it was opened to change `replacing`. */
-  change: Option<{ draft: RequestDraft; returnFocus: () => void }>;
+  by: OpenedBy;
 }
 
 const idOf = (request: Option<CoachingSessionRequest>): Option<Id> =>
@@ -74,13 +87,18 @@ function requestBody(
   };
 }
 
-/** A change starts from what was asked, and stays with its coach. */
-function openedAs({ change }: OpenDialog, coaches: RequestableCoach[], chosen: RequestableCoach) {
-  if (change.none) return { coaches, existing: None };
-  const { draft, returnFocus } = change.val;
+/** Only the button's dialog offers other coaches. */
+function openedAs({ by }: OpenDialog, coaches: RequestableCoach[], chosen: RequestableCoach, close: () => void) {
+  if (by.kind === "button") return { coaches, existing: None, onBack: None };
+  const { returnFocus } = by;
+  const back = () => {
+    close();
+    if (by.kind === "picked") by.onBack();
+  };
   return {
     coaches: [chosen],
-    existing: Some(draft),
+    existing: by.kind === "change" ? Some(by.draft) : None,
+    onBack: by.kind === "picked" ? Some(back) : None,
     onCloseAutoFocus: (event: Event) => {
       event.preventDefault();
       returnFocus();
@@ -133,35 +151,33 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
     if (interrupted.some) toast(interrupted.val);
   }, [interrupted]);
 
-  const openFor = (day: Option<DateTime>) => {
+  const openFromButton = (day: Option<DateTime>) => {
     const current = coaches.find((c) => currentRelationshipId.some && c.relationshipId === currentRelationshipId.val);
     const { relationshipId } = current ?? coaches[0];
-    setOpen(Some({ relationshipId, day, replacing: None, change: None }));
+    setOpen(Some({ relationshipId, day, replacing: None, by: { kind: "button" } }));
   };
+
+  const openPicked = ({ relationshipId, day, onBack, returnFocus }: PickedCoach) =>
+    setOpen(Some({ relationshipId, day, replacing: None, by: { kind: "picked", onBack, returnFocus } }));
 
   const changeFor = (request: CoachingSessionRequest): Option<ChangeRequest> => {
     const { id, coaching_relationship_id: relationshipId } = request;
     if (!coaches.some((c) => c.relationshipId === relationshipId)) return None;
     return Some((returnFocus) =>
       setOpen(
-        Some({ relationshipId, day: None, replacing: Some(id), change: Some({ draft: draftOf(request, zone), returnFocus }) })
+        Some({ relationshipId, day: None, replacing: Some(id), by: { kind: "change", draft: draftOf(request, zone), returnFocus } })
       )
     );
   };
 
   return {
-    offer:
-      coaches.length > 0
-        ? Some({
-            onRequest: openFor,
-            noticeHours: Math.min(...coaches.map((c) => c.noticeHours)),
-            onEmptyDays: !canScheduleInAny(relationships),
-          })
-        : None,
+    coaches,
+    open: openFromButton,
+    openPicked,
     dialog:
       open.some && chosen
         ? Some({
-            ...openedAs(open.val, coaches, chosen),
+            ...openedAs(open.val, coaches, chosen, close),
             chosen,
             day: open.val.day,
             replaces,

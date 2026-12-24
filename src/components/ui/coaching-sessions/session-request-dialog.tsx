@@ -1,7 +1,9 @@
 "use client";
 
 import { useState } from "react";
+import { ArrowLeft } from "lucide-react";
 import { DateTime } from "ts-luxon";
+import { Button } from "@/components/ui/button";
 import { LabeledSelect } from "@/components/ui/labeled-select";
 import { earliestRequestStart, type RequestableCoach, sessionRequestHint } from "@/lib/coaching-session-request";
 import { type CalendarMonths, useCoachBusyTimes } from "@/lib/hooks/use-coach-busy-times";
@@ -19,6 +21,8 @@ interface SessionRequestDialogProps extends Pick<RequestDialogProps, "existing" 
   coaches: RequestableCoach[];
   chosen: RequestableCoach;
   onCoachChange: (relationshipId: Id) => void;
+  /** Returns to choosing who the session is with. */
+  onBack: Option<() => void>;
   /** The day it was opened from. */
   day: Option<DateTime>;
   /** The viewer's open request to the chosen coach. */
@@ -27,7 +31,7 @@ interface SessionRequestDialogProps extends Pick<RequestDialogProps, "existing" 
 
 /** Asks a coach for a new session. The caller sends it. */
 export function SessionRequestDialog(props: SessionRequestDialogProps) {
-  const { coaches, chosen, onCoachChange, day, replaces, existing, ...rest } = props;
+  const { coaches, chosen, onCoachChange, onBack, day, replaces, existing, ...rest } = props;
   const { coach, minutes, noticeHours } = chosen;
   const timezone = useUserTimezone();
   const hours = useWorkingHours();
@@ -44,9 +48,22 @@ export function SessionRequestDialog(props: SessionRequestDialogProps) {
       {...rest}
       {...calendar}
       title="Request a session"
+      swappedIn={onBack.some}
       summary={`${countOf(minutes, "minute")} with ${coach.first_name}`}
       aboveCalendar={
         <>
+          {onBack.some && (
+            <Button
+              variant="tertiary"
+              size="sm"
+              className="-ml-3.5 self-start"
+              disabled={rest.submitting}
+              onClick={onBack.val}
+            >
+              <ArrowLeft aria-hidden />
+              Choose someone else
+            </Button>
+          )}
           {coaches.length > 1 && (
             <LabeledSelect
               label="Coach"

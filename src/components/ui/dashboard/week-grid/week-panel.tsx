@@ -36,7 +36,7 @@ import {
   type CardView,
   type GridCard,
 } from "@/lib/week-grid/card";
-import { emptyDayOffer, type EmptyDayOffer, type SessionRequestOffer } from "@/lib/week-grid/empty-day-offer";
+import { emptyDayOffer, type EmptyDayOffer } from "@/lib/week-grid/empty-day-offer";
 import { isFilteredOut } from "@/lib/week-grid/filter";
 import { moveChoices, type MoveChoicesContext } from "@/lib/week-grid/move-choices";
 import { slotsForMove } from "@/lib/week-grid/slots";
@@ -78,8 +78,8 @@ export interface WeekPanelProps {
   onReschedule: (session: EnrichedCoachingSession, scope?: MoveScope, target?: Option<DateTime>) => void;
   onSeriesMutated: () => void;
   onSchedule: (date: Option<DateTime>) => void;
-  /** None when the viewer can't ask anyone for a session. */
-  request: Option<SessionRequestOffer>;
+  /** The notice a coach needs, when scheduling here only means asking one. */
+  requestNotice: Option<number>;
   requests: WeekRequests;
 }
 
@@ -105,7 +105,7 @@ function moveSheetModel(view: CardView, days: DayGroup<WeekItem>[], context: Mov
   };
 }
 
-export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, request, requests }: WeekPanelProps) {
+export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, requestNotice, requests }: WeekPanelProps) {
   const timezone = useUserTimezone();
   const now = useNow(30_000);
   const weekOffset = useWeekGridStore((s) => s.weekOffset);
@@ -217,6 +217,7 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, request, 
     onReschedule(moveTarget.val.session, MoveScope.This, Some(to));
   };
 
+  const offersSchedule = isScheduler || requestNotice.some;
   const titleId = useId();
   const header = {
     headerFocus,
@@ -234,12 +235,11 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, request, 
           onOpen: filter.load,
         })
       : None,
-    onSchedule: isScheduler ? Some(() => onSchedule(None)) : None,
-    onRequest: request.some ? Some(() => request.val.onRequest(None)) : None,
+    onSchedule: offersSchedule ? Some(() => onSchedule(None)) : None,
     readOnly,
     zoneChip: <TimezoneChip size={TimezoneChipSize.Week} className={ZONE_CHIP_PLACEMENT} />,
   };
-  const emptyDay = readOnly ? None : emptyDayOffer({ isScheduler, onSchedule, request, now });
+  const emptyDay = offersSchedule && !readOnly ? Some(emptyDayOffer(onSchedule, requestNotice, now)) : None;
   const hasSessions = sessions.length > 0;
   // A failed read with nothing cached must not call the week or its days empty.
   const isUnloaded = readOnly && !hasSessions;

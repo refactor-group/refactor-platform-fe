@@ -143,7 +143,7 @@ afterEach(() => {
 });
 
 function renderSchedule() {
-  render(<NewSessionDialog request={{ kind: "schedule", date: None, person: None }} onClose={vi.fn()} />);
+  render(<NewSessionDialog request={{ kind: "schedule", date: None, person: None, ask: None }} onClose={vi.fn()} />);
 }
 
 const next = () => fireEvent.click(screen.getByRole("button", { name: "Next step" }));

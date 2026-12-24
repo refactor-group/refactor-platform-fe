@@ -181,7 +181,7 @@ describe("reading requests", () => {
     mockBackend();
     const { user } = await visit();
     expect(requestReads).toBe(1);
-    expect(button("Request session")).not.toBeInTheDocument();
+    expect(button("Schedule session")).not.toBeInTheDocument();
     await user.click(card()!);
     expect(button("Withdraw")).toBeEnabled();
     expect(button("Change…")).not.toBeInTheDocument();
@@ -196,7 +196,7 @@ describe("the card", () => {
     expect(shown).toHaveTextContent("3:00 PM · 60 minJim HodappSession requestWaiting for Jim");
     expect(shown).toHaveClass("border-dashed", "border-brand-border", "bg-card", "min-h-32");
     expect(shown).not.toHaveClass("shadow-card");
-    expect(within(thursday()).queryByRole("button", { name: /^Request a session on/ })).not.toBeInTheDocument();
+    expect(within(thursday()).queryByRole("button", { name: /^Schedule on/ })).not.toBeInTheDocument();
   });
 
   it("uses the viewer's zone for its day and time", async () => {
@@ -253,7 +253,7 @@ describe("the card", () => {
     requests = [];
     await liveUpdate();
     expect(popover()).not.toBeInTheDocument();
-    await waitFor(() => expect(button("Request session")).toHaveFocus());
+    await waitFor(() => expect(button("Schedule session")).toHaveFocus());
   });
 });
 
@@ -344,7 +344,7 @@ describe("Withdraw", () => {
   };
   const SENT = [{ path: "/coaching_session_requests/sr-1/withdraw", body: {} }];
 
-  it("withdraws, says so, and moves focus to Request session", async () => {
+  it("withdraws, says so, and moves focus to Schedule session", async () => {
     mockBackend(() => {
       requests = [];
       return ok();
@@ -354,12 +354,12 @@ describe("Withdraw", () => {
     expect(posts).toEqual(SENT);
     expect(said()).toEqual(["Request withdrawn"]);
     expect(popover()).not.toBeInTheDocument();
-    await waitFor(() => expect(button("Request session")).toHaveFocus());
+    await waitFor(() => expect(button("Schedule session")).toHaveFocus());
   });
 
   it.each<[string, () => void]>([
-    ["there's no Request session", () => (relationships = [BLOCKED])],
-    ["Request session is disabled", () => (h.weekFailed = true)],
+    ["there's no Schedule session", () => (relationships = [BLOCKED])],
+    ["Schedule session is disabled", () => (h.weekFailed = true)],
   ])("moves focus to the week's heading when %s", async (_, prepare) => {
     prepare();
     mockBackend(() => {
@@ -380,7 +380,7 @@ describe("Withdraw", () => {
     await waitFor(() => expect(card()).not.toBeInTheDocument());
     expect(posts).toEqual(SENT);
     expect(said()).toEqual(["This request is no longer open."]);
-    await waitFor(() => expect(button("Request session")).toHaveFocus());
+    await waitFor(() => expect(button("Schedule session")).toHaveFocus());
   });
 
   it("disables both buttons while it's being sent, and keeps the card after a failure", async () => {
@@ -418,7 +418,7 @@ describe("asking again after Withdraw", () => {
     await user.click(button("Withdraw")!);
     await waitFor(() => expect(card()).not.toBeInTheDocument());
     if (!early) await settle();
-    await user.click(button("Request session")!);
+    await user.click(button("Schedule session")!);
     expect(screen.queryByText(/^This replaces/)).not.toBeInTheDocument();
     pickDay("Friday, January 9");
     pickTime("10:00");
@@ -449,7 +449,7 @@ describe("asking again after Withdraw", () => {
     await user.click(card()!);
     await user.click(button("Withdraw")!);
     await waitFor(() => expect(said()).toEqual(["Request withdrawn"]));
-    await user.click(button("Request session")!);
+    await user.click(button("Schedule session")!);
     typeNote("Dentist");
     land();
     await settle();
@@ -505,7 +505,7 @@ describe("Change…", () => {
     await waitFor(() => expect(button(NAME.replace("3:00", "4:00"))).toBeInTheDocument());
     expect(cards()).toHaveLength(1);
     expect(said()).toEqual(["Request sent"]);
-    await waitFor(() => expect(button("Request session")).toHaveFocus());
+    await waitFor(() => expect(button("Schedule session")).toHaveFocus());
   });
 
   it("shows the month of a request that's further ahead", async () => {
@@ -532,7 +532,7 @@ describe("Change…", () => {
     await liveUpdate();
     expect(requestDialog()).not.toBeInTheDocument();
     expect(said()).toEqual(["This request is no longer open."]);
-    await waitFor(() => expect(button("Request session")).toHaveFocus());
+    await waitFor(() => expect(button("Schedule session")).toHaveFocus());
   });
 });
 

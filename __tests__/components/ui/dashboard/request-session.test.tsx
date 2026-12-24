@@ -37,7 +37,6 @@ const ZONE = "America/Chicago";
 const h = vi.hoisted(() => ({
   organizationId: "org-1",
   currentRelationshipId: null as string | null,
-  storeSaysScheduler: false,
   readOnly: false,
   wide: true,
   openSchedule: vi.fn(),
@@ -49,7 +48,7 @@ const h = vi.hoisted(() => ({
 vi.unmock("@/lib/hooks/use-not-a-member-toast");
 vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (select: (s: unknown) => unknown) =>
-    select({ userId: "user-2", canScheduleSessions: h.storeSaysScheduler, userSession: { id: "user-2", roles: [] } }),
+    select({ userId: "user-2", canScheduleSessions: false, userSession: { id: "user-2", roles: [] } }),
 }));
 vi.mock("@/lib/hooks/use-user-timezone", () => ({ useUserTimezone: () => ZONE, useProfileTimezone: () => ZONE }));
 vi.mock("@/lib/hooks/use-media-query", () => ({
@@ -152,15 +151,15 @@ const tree = () => (
 );
 
 const liveUpdate = () => act(() => refetchLists());
-const requestButton = () => screen.queryByRole("button", { name: "Request session" });
-const emptyDayButtons = () => screen.queryAllByRole("button", { name: /^Request a session on/ });
+const scheduleButton = () => screen.queryByRole("button", { name: "Schedule session" });
+const emptyDayButtons = () => screen.queryAllByRole("button", { name: /^Schedule on/ });
 const dialog = () => screen.queryByRole("dialog", { name: "Request a session" });
 const REPLACES = /^This replaces your request for Thu, Jan 8 at 3:00\sPM\.$/;
 
 async function openDialog() {
   const user = userEvent.setup();
   const view = render(tree());
-  await user.click(await screen.findByRole("button", { name: "Request session" }));
+  await user.click(await screen.findByRole("button", { name: "Schedule session" }));
   expect(dialog()).toBeInTheDocument();
   return { user, ...view };
 }
@@ -183,7 +182,6 @@ beforeEach(() => {
   Object.assign(h, {
     organizationId: "org-1",
     currentRelationshipId: null,
-    storeSaysScheduler: false,
     readOnly: false,
     wide: true,
   });
@@ -197,7 +195,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("who can ask", () => {
   const expectNoOffer = () => {
-    expect(requestButton()).not.toBeInTheDocument();
+    expect(scheduleButton()).not.toBeInTheDocument();
     expect(emptyDayButtons()).toEqual([]);
   };
   const expectNothing = () => {
@@ -263,22 +261,22 @@ describe("the buttons", () => {
   it("gives a coachee the brand button, and empty days once the notice allows", async () => {
     mockBackend();
     render(tree());
-    const request = await screen.findByRole("button", { name: "Request session" });
+    const request = await screen.findByRole("button", { name: "Schedule session" });
     expect(request).toHaveClass("bg-brand");
     expect(request.querySelector(".lucide-plus")).toBeInTheDocument();
     expect(emptyDayButtons().map((b) => b.getAttribute("aria-label"))).toEqual(
       ["Wednesday, January 7", "Thursday, January 8", "Friday, January 9", "Saturday, January 10", "Sunday, January 11"].map(
-        (day) => `Request a session on ${day}`
+        (day) => `Schedule on ${day}`
       )
     );
-    expect(emptyDayButtons()[0]).toHaveTextContent("Request");
+    expect(emptyDayButtons()[0]).toHaveTextContent("Schedule");
   });
 
   it("offers a day any one of the coaches accepts", async () => {
     relationships = [ANN, JIM];
     mockBackend();
     render(tree());
-    await screen.findByRole("button", { name: "Request session" });
+    await screen.findByRole("button", { name: "Schedule session" });
     expect(emptyDayButtons()).toHaveLength(5);
   });
 
@@ -287,7 +285,7 @@ describe("the buttons", () => {
     relationships = [{ ...JIM, reschedule_notice_hours: Some(39) }];
     mockBackend();
     render(tree());
-    await screen.findByRole("button", { name: "Request session" });
+    await screen.findByRole("button", { name: "Schedule session" });
     expect(emptyDayButtons()).toHaveLength(4);
   });
 
@@ -296,7 +294,7 @@ describe("the buttons", () => {
     mockBackend();
     const user = userEvent.setup();
     render(tree());
-    const sunday = await screen.findByRole("button", { name: "Request a session on Sunday, February 1" });
+    const sunday = await screen.findByRole("button", { name: "Schedule on Sunday, February 1" });
     await user.click(sunday);
     expect(within(dialog()!).getByRole("button", { name: /^Sunday, February 1(,|$)/ })).toHaveAttribute("aria-pressed", "true");
     expect(await screen.findByText("Nothing booked for Jim on Sunday, February 1.")).toBeInTheDocument();
@@ -304,45 +302,11 @@ describe("the buttons", () => {
     await waitFor(() => expect(sunday).toHaveFocus());
   });
 
-  it("shows both to someone who also schedules, whose empty days schedule", async () => {
-    h.storeSaysScheduler = true;
-    relationships = [JIM, COACHED_BY_ME];
-    mockBackend();
-    render(tree());
-    const request = await screen.findByRole("button", { name: "Request session" });
-    const schedule = screen.getByRole("button", { name: "Schedule session" });
-    expect(request.nextElementSibling).toBe(schedule);
-    expect(request).toHaveClass("bg-fill");
-    expect(request).not.toHaveClass("bg-brand");
-    expect(request.querySelector(".lucide-calendar-clock")).toBeInTheDocument();
-    expect(schedule).toHaveClass("bg-brand");
-    expect(emptyDayButtons()).toEqual([]);
-    expect(screen.getAllByRole("button", { name: /^Schedule on/ })).toHaveLength(6);
-  });
-
-  it.each([
-    ["tightens only while six buttons need it", true, true],
-    ["keeps its spacing with one action", false, false],
-  ])("lets the row of buttons wrap, and %s", async (_, schedules, tight) => {
-    h.storeSaysScheduler = schedules;
-    mockBackend();
-    render(tree());
-    const actions = (await screen.findByRole("button", { name: "Request session" })).parentElement!;
-    const arrows = screen.getByRole("button", { name: "Next week" }).parentElement!;
-    const row = actions.parentElement!;
-    expect(row).toHaveClass("flex-wrap");
-    for (const group of [row, arrows, actions]) {
-      expect(group).toHaveClass(...(tight ? ["gap-1", "min-[378px]:gap-2"] : ["gap-2"]));
-      if (!tight) expect(group).not.toHaveClass("gap-1");
-    }
-    expect(row).toHaveClass("lg:gap-4");
-  });
-
   it("is disabled on a read-only week, with nothing on empty days", async () => {
     h.readOnly = true;
     mockBackend();
     render(tree());
-    expect(await screen.findByRole("button", { name: "Request session" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Schedule session" })).toBeDisabled();
     expect(emptyDayButtons()).toEqual([]);
   });
 
@@ -350,7 +314,7 @@ describe("the buttons", () => {
     h.wide = false;
     mockBackend();
     render(tree());
-    await screen.findByRole("button", { name: "Request session" });
+    await screen.findByRole("button", { name: "Schedule session" });
     expect(emptyDayButtons()).toEqual([]);
   });
 });
@@ -367,7 +331,7 @@ describe("the dialog", () => {
     pickTime("17:00");
     expect(screen.getByText("Pick a time at least 24 hours from now.")).toBeInTheDocument();
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(requestButton()).toHaveFocus());
+    await waitFor(() => expect(scheduleButton()).toHaveFocus());
   });
 
   it.each([
@@ -376,7 +340,7 @@ describe("the dialog", () => {
     ["rel-3", "Ann Bell"],
   ])("starts on the current relationship (%s), else the first by name", async (current, name) => {
     h.currentRelationshipId = current;
-    relationships = [JIM, ANN, COACHED_BY_ME];
+    relationships = [JIM, ANN];
     mockBackend();
     const { user } = await openDialog();
     const picker = screen.getByRole("combobox", { name: "Coach" });
@@ -430,7 +394,7 @@ describe("the dialog", () => {
     expect(dialog()).not.toBeInTheDocument();
     relationships = [JIM];
     await liveUpdate();
-    expect(requestButton()).toBeInTheDocument();
+    expect(scheduleButton()).toBeInTheDocument();
     expect(dialog()).not.toBeInTheDocument();
   });
 });
@@ -515,7 +479,7 @@ describe("sending", () => {
     ]);
     expect(h.toastSuccess.mock.calls).toEqual([["Request sent"]]);
     await waitFor(() => expect(requestReads).toHaveLength(2));
-    await waitFor(() => expect(requestButton()).toHaveFocus());
+    await waitFor(() => expect(scheduleButton()).toHaveFocus());
   });
 
   it("names only the new request when reopened before the refetch lands", async () => {
@@ -534,7 +498,7 @@ describe("sending", () => {
     );
     clickSend();
     await waitFor(() => expect(dialog()).not.toBeInTheDocument());
-    await user.click(requestButton()!);
+    await user.click(scheduleButton()!);
     expect(screen.queryByText(/This replaces/)).not.toBeInTheDocument();
     land();
     expect(await screen.findByText(/^This replaces your request for Fri, Jan 9 at 10:00\sAM\.$/)).toBeInTheDocument();

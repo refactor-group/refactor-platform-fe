@@ -23,6 +23,8 @@ export interface RequestDialogProps extends RequestDialogInput {
   /** The line under the title. */
   summary: string;
   aboveCalendar?: ReactNode;
+  /** It takes another dialog's place. */
+  swappedIn?: boolean;
   coachFirstName: string;
   submitting: boolean;
   onClose: () => void;
@@ -32,7 +34,7 @@ export interface RequestDialogProps extends RequestDialogInput {
 
 /** Asks the coach for a day and time. The caller sends it. */
 export function RequestDialog(props: RequestDialogProps) {
-  const { title, summary, aboveCalendar, coachFirstName, submitting, onClose, onCloseAutoFocus, ...input } = props;
+  const { title, summary, aboveCalendar, swappedIn, coachFirstName, submitting, onClose, onCloseAutoFocus, ...input } = props;
   const model = useRequestDialog(input);
   const desktop = unwrapOr(useMediaQuery(MODAL_DESKTOP_QUERY), false);
   return (
@@ -43,6 +45,7 @@ export function RequestDialog(props: RequestDialogProps) {
       }}
       onCloseAutoFocus={onCloseAutoFocus}
       title={title}
+      swappedIn={swappedIn}
       height={StepDialogHeight.Tall}
       variant={StepDialogVariant.Single}
       railHeader={<p className="text-sm tabular-nums text-muted-foreground">{summary}</p>}

@@ -31,14 +31,13 @@ After every action, check **both people's windows**, without reloading. Results 
 Open the dashboard as each person.
 
 **Pass:**
-- E: `Request session` where a coach has `Schedule session`, looking the same.
-- M: `Request session` in gray, then `Schedule session`.
-- C: only `Schedule session`.
-- Someone with only a colleague relationship: no `Request session`.
-- As M, switch to an organization where nobody coaches them: the button goes. It never flashes while the organization loads.
+- C, E and M each have one button, `Schedule session`, looking the same.
+- It opens `Request a session` for E and `New session` for C. For M it opens `New session` with their coaches listed (Case 1.8).
+- Someone with only colleagues gets `New session`, with no coaches listed.
+- As E, switch to an organization where nobody coaches them: the button goes. It never flashes while the organization loads.
 
 ### Case 1.2: ask
-As E, choose `Request session`. Pick a free day and time, type a note, and choose `Send request`.
+As E, choose `Schedule session`. Pick a free day and time, type a note, and choose `Send request`.
 
 **Pass:**
 - The dialog is titled `Request a session` and reads `45 minutes with <C's first name>`. There's no Coach choice.
@@ -51,7 +50,7 @@ As E, choose `Request session`. Pick a free day and time, type a note, and choos
 ### Case 1.3: from an empty day
 As E, hover an empty day after the notice period, then click it. Then hover an empty day that's wholly inside it, and a past one.
 
-**Pass:** `+ Request` appears on the first only, and the dialog opens with that day picked. As M, the same day offers `+ Schedule`.
+**Pass:** `+ Schedule` appears on the first only, and `Request a session` opens with that day picked. As M, every day that isn't over offers it.
 
 ### Case 1.4: too soon
 As E, pick a time 23 hours from now. Then set C's `Minimum notice` to `None`, reload as E and pick a time an hour from now. Put it back afterwards.
@@ -64,7 +63,7 @@ As E, pick a time 30 hours ahead. As C, set `Minimum notice` to `2 days`. As E, 
 **Pass:** a toast reads `That time is too soon. Pick a later one.` The dialog stays open with what was picked, and the hint soon says 2 days. Put it back afterwards.
 
 ### Case 1.6: more than one coach
-As M, open the dialog, and change `Coach` between C and D.
+Have D coach E too, for this case only. As E, open the dialog, and change `Coach` between C and D.
 
 **Pass:** the length, the notice hint and the busy times follow the coach. Send one to D: only D sees it.
 
@@ -75,6 +74,17 @@ As E, pick B1's day, then B1's time, then a free day, then a day more than 90 da
 - B1's day has a dot and lists the time with no name or title. At that time: `<C's first name> is busy then.` It can still be sent.
 - The free day reads `Nothing booked for <C's first name> on <day>.`
 - The far day reads `<C's first name>'s busy times aren't known this far ahead.`
+
+### Case 1.8: as someone who also coaches
+As M, open `Schedule session` from the header, then from an empty day.
+
+**Pass:**
+- The first step lists C and D under `Your coaches`, with `You send a request, and they accept it.`, then `People you schedule`. Someone M coaches who also coaches M is in both.
+- Choose C: `Request a session` takes the dialog's place without a flicker. It names C, has no `Coach` choice, and keeps the empty day picked.
+- `Choose someone else` goes back to the first step, on the same day.
+- Send the request: C gets it, and M's focus returns to what opened the dialog. The same after Escape from either dialog.
+- Choose someone M coaches instead: the usual steps, and the session is scheduled at once.
+- With `Organization` on another one, the coaches aren't listed. Back on this one, they are.
 
 ## 3. Part 2: E's own request
 
@@ -87,14 +97,14 @@ With a request waiting, open its card as E and choose `Change…`.
 - Send another time. Both grids move the card, there's still one, and C's message comes back with the new time, even if C had closed it.
 
 ### Case 2.2: ask again from the button
-With a request waiting, choose `Request session` as E.
+With a request waiting, choose `Schedule session` as E.
 
 **Pass:** the dialog says which request it replaces. Sending leaves one card in both grids.
 
 ### Case 2.3: withdraw
 Open the card as E and choose `Withdraw`.
 
-**Pass:** a toast reads `Request withdrawn`. The card goes from both grids and C's message with it. E's focus is on `Request session`. Choose it at once: the dialog doesn't say it replaces anything.
+**Pass:** a toast reads `Request withdrawn`. The card goes from both grids and C's message with it. E's focus is on `Schedule session`. Choose it at once: the dialog doesn't say it replaces anything.
 
 ### Case 2.4: answered while E is busy with it
 Have E open `Change…`, then have C accept.
@@ -172,7 +182,7 @@ As M, in organization 1, ask C for a session. Have the person M coaches ask M fo
 - M's message is only about the one to answer.
 - Each card does only its own thing: a popover with `Withdraw`, or Review.
 - Have C decline while M's message is up: both messages show, and closing one leaves the other.
-- After M answers, focus is on the week's title, not `Request session`.
+- After M answers, focus is on the week's title, not `Schedule session`.
 
 ## 6. Part 5: The grid
 
@@ -215,7 +225,7 @@ Then, with the network slowed, follow a link to one request and open another's R
 Repeat 1.2, 2.1, 3.1, 3.2 and 3.4 at 360×740, in Light and in Dark.
 
 **Pass:**
-- No sideways scrolling. As M, every button in the week's row is round, and the two on the right have different icons. Check 320 wide too.
+- No sideways scrolling, at 320 wide too. Every button in the week's row is round.
 - The day strip has a dot on a day with only a request. Its card is in that day's list.
 - Review's buttons are full width, with `Schedule …` on top. A message never covers a dialog's buttons.
 - The dashed border and `Session request` are readable in Dark.
@@ -226,4 +236,4 @@ With the keyboard alone, ask as E and answer as C. **Pass:** each card is one st
 
 Run against a backend without session requests.
 
-**Pass:** no `Request session`, no cards, and no request to `/coaching_session_requests`. Everything else works as before.
+**Pass:** E has no `Schedule session`, M's lists no coaches, no cards, and no request to `/coaching_session_requests`. Everything else works as before.

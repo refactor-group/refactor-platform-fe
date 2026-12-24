@@ -2,7 +2,7 @@ import type { RefObject } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import type { DateTime } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
-import { type EmptyDayOffer, offerOn } from "@/lib/week-grid/empty-day-offer";
+import { type EmptyDayOffer, scheduleOn } from "@/lib/week-grid/empty-day-offer";
 import type { DaySlot, DropTarget } from "@/lib/week-grid/slots";
 import type { DayGroup } from "@/lib/week-grid/week";
 import { type WeekItem, weekItemId } from "@/lib/week-grid/week-item";
@@ -77,7 +77,7 @@ function DayBody({ group, handlers, emptyDay, drag, justDragged, now, isLoading,
               key="empty"
               day={group.day}
               isToday={group.isToday}
-              offer={offerOn(group.day, emptyDay)}
+              onSchedule={scheduleOn(group.day, emptyDay)}
             />
           ),
         ]

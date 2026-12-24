@@ -18,10 +18,10 @@ import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching
 import { useAutoSelectSingleRelationship } from "@/lib/hooks/use-auto-select-single-relationship";
 import { useForgetRelationshipOutsideOrganization } from "@/lib/hooks/use-forget-relationship-outside-organization";
 import { useRequestSession } from "@/lib/hooks/use-request-session";
+import { useScheduleSession } from "@/lib/hooks/use-schedule-session";
 import { useSessionRequestsToReview } from "@/lib/hooks/use-session-requests-to-review";
 import { useNewSessionDialogStore } from "@/lib/providers/new-session-dialog-store-provider";
-import type { DateTime } from "ts-luxon";
-import { None, Some, type Option } from "@/types/option";
+import { None, Some } from "@/types/option";
 
 export function DashboardContainer() {
   // The dashboard has no relationship selector, so single-relationship users
@@ -54,10 +54,8 @@ export function DashboardContainer() {
     setCurrentCoachingRelationshipId
   );
 
-  const requestList = useCoachingSessionRequests(
-    currentOrganizationId ? Some(currentOrganizationId) : None,
-    relationships
-  );
+  const organizationId = currentOrganizationId ? Some(currentOrganizationId) : None;
+  const requestList = useCoachingSessionRequests(organizationId, relationships);
   const { requests, shown, now } = requestList;
   const requestSession = useRequestSession({
     requests,
@@ -73,12 +71,14 @@ export function DashboardContainer() {
     returnFocus: headerFocus.focusRequest,
   });
 
-  const openSchedule = useNewSessionDialogStore((state) => state.openSchedule);
+  const { requestNotice, schedule } = useScheduleSession({
+    organizationId,
+    relationships,
+    asking: requestSession,
+    fallbackFocus: headerFocus.focus,
+  });
   const openMoveSession = useNewSessionDialogStore((state) => state.openMoveSession);
   const [refreshNextSession, setRefreshNextSession] = useState<(() => void) | null>(() => null);
-
-  const handleCreateSession = () => openSchedule(None, None);
-  const handleSchedule = useCallback((date: Option<DateTime>) => openSchedule(date, None), [openSchedule]);
 
   // Stable, so the card's onRefreshNeeded effect doesn't refire every render.
   const handleNextSessionRefreshNeeded = useCallback(
@@ -94,7 +94,7 @@ export function DashboardContainer() {
     <>
       <TodaysBriefingPanel>
         <NextSessionCard
-          onCreateSession={handleCreateSession}
+          onCreateSession={() => schedule(None)}
           onRefreshNeeded={handleNextSessionRefreshNeeded}
         />
         <GoalsOverviewCard />
@@ -105,8 +105,8 @@ export function DashboardContainer() {
         <WeekPanel
           onReschedule={openMoveSession}
           onSeriesMutated={handleSeriesMutated}
-          onSchedule={handleSchedule}
-          request={requestSession.offer}
+          onSchedule={schedule}
+          requestNotice={requestNotice}
           requests={{
             shown,
             headerFocus,

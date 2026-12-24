@@ -25,6 +25,7 @@ import {
   type NewSessionDialogModel,
   type ResolveDraft,
   UNRESOLVED,
+  coachChoice,
   createsCount,
   draftFor,
   entryFor,
@@ -325,6 +326,7 @@ export function useNewSessionDialog(
     moves,
     who: {
       organization: organizationChoice,
+      coaches: coachChoice(request, organizationId, onClose),
       state: whoState(data),
       selectedId: personId,
       onSelect: selectPerson,
