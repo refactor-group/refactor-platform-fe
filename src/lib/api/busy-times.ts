@@ -1,5 +1,6 @@
 // Interacts with the users/{userId}/busy_times endpoint
 
+import { useMemo } from "react";
 import { errAsync, okAsync, ResultAsync } from "neverthrow";
 import { DateTime } from "ts-luxon";
 import { EntityApi } from "@/lib/api/entity-api";
@@ -46,17 +47,14 @@ export type BusyTimesState = { kind: "loading" } | { kind: "error" } | { kind: "
 // Never shown: the hook reads `loaded`, not `entity`.
 const UNUSED_DEFAULT: BusyTimes = { from: DateTime.fromMillis(0), to: DateTime.fromMillis(0), busy: [] };
 
-/** When a person is busy; no request is made without a window. */
-export function useBusyTimes({
-  window,
-  ...subject
-}: BusyTimesSubject & { window: Option<DateWindow> }): BusyTimesState {
+/** When a person is busy; None makes no request. */
+export function useBusyTimes(params: Option<BusyTimesParams>): BusyTimesState {
   const { loaded, isError } = EntityApi.useEntity<BusyTimes>(
-    window.some ? busyTimesUrl({ ...subject, window: window.val }) : null,
+    params.some ? busyTimesUrl(params.val) : null,
     // SWR wants a rejecting promise; unwrap the Result at this boundary.
     async () => {
-      if (window.none) throw new Error("No busy times window");
-      const result = await BusyTimesApi.get({ ...subject, window: window.val });
+      if (params.none) throw new Error("No busy times to read");
+      const result = await BusyTimesApi.get(params.val);
       if (result.isErr()) throw result.error;
       return result.value;
     },
@@ -64,6 +62,10 @@ export function useBusyTimes({
     // Sessions with other people send the viewer no events, so each look refetches behind the cached one.
     { revalidateIfStale: true }
   );
-  if (loaded.some) return { kind: "loaded", times: loaded.val };
-  return isError ? { kind: "error" } : { kind: "loading" };
+  const times = loaded.some ? loaded.val : undefined;
+  const failed = Boolean(isError);
+  return useMemo(() => {
+    if (times) return { kind: "loaded", times };
+    return { kind: failed ? "error" : "loading" };
+  }, [times, failed]);
 }

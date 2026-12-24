@@ -534,11 +534,11 @@ then the meta line `mt-2.5`), the controls on the right, `gap-2`. The meta line 
   `rounded-xl border px-3.5 py-3` cards, side by side from `sm`; Requested is
   `border-brand bg-brand-tint` with a `text-brand-strong` label. Under them, the calendar check
   in `text-muted-foreground`, or `text-warning-text` with a triangle for an overlap; the note in
-  a `rounded-input border` box; then a `DialogFooter` with Decline… (`tertiary`), Pick
+  a `rounded-input border` box; then a `DialogFooter` with Decline… (`tertiary`), Choose
   another time… (`secondary`) and Move (`default`), full width below `sm`, Move on top. Decline… swaps everything under the cards for an
   optional message field, Back (`tertiary`) and Decline request (`default`).
 - **Request message** (`use-request-message.ts`): a neutral [toast](#toasts) with a `CalendarClock`
-  icon and no countdown, in the `WrapBelow` layout, so a phone never cuts off the time. Its action is
+  icon and no countdown, in the `WrapBelow` layout, so a phone never cuts off the time, and below `modal` the page gets room to scroll clear of it. Its action is
   Review for the scheduler's new request, OK for the requester's answer. Once closed it stays away
   for that browser tab; the mark or card stays. The dashboard shows one for every session request that
   waits ("3 session requests are waiting.") and one per answer.

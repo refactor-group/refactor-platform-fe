@@ -237,3 +237,10 @@ describe("ToastPill", () => {
     expect(onDismiss).toHaveBeenCalledTimes(1);
   });
 });
+
+it.each([
+  [ToastActionsLayout.WrapBelow, true],
+  [ToastActionsLayout.Inline, false],
+])("asks the page for room to scroll clear of it when its layout is %s: %s", (actionsLayout, asks) => {
+  expect(renderPill({ actionsLayout }).pill.hasAttribute("data-page-room")).toBe(asks);
+});

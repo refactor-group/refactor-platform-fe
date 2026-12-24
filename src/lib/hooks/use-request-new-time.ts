@@ -4,7 +4,7 @@ import { type ComponentProps, useState } from "react";
 import type { DateTime } from "ts-luxon";
 import type { MoveRequestDialog } from "@/components/ui/coaching-sessions/move-request-dialog";
 import { MoveRequestApi } from "@/lib/api/move-requests";
-import { type CalendarMonths, useCoachBusyTimes } from "@/lib/hooks/use-coach-busy-times";
+import { type CalendarMonths, usePersonBusyTimes } from "@/lib/hooks/use-person-busy-times";
 import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching-relationship";
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
 import { draftOf, type RequestDraft } from "@/lib/hooks/use-request-dialog";
@@ -58,7 +58,7 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
   const [open, setOpen] = useState<Option<OpenDialog>>(None);
   const [sent, setSent] = useState<Option<RequestDraft>>(None);
   const coach = otherParticipantOf(relationship, userId);
-  const calendar = useCoachBusyTimes({ userId: coach.id, exceptSessionId: Some(session.id) }, open, now);
+  const calendar = usePersonBusyTimes(Some({ userId: coach.id, exceptSessionId: Some(session.id) }), open, now);
   const close = () => setOpen(None);
   const { refresh: refreshSession } = useCurrentCoachingSession();
   const { refresh: refreshRelationship } = useCurrentCoachingRelationship();
@@ -85,7 +85,8 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
     },
     dialog: open.some
       ? Some({
-          ...calendar,
+          calendar,
+          exceptSessionId: Some(session.id),
           start: sessionStartIn(session.date, zone),
           minutes: session.duration_minutes,
           coachFirstName: coach.first_name,

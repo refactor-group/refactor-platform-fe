@@ -6,6 +6,7 @@ import { BottomSheet } from "@/components/ui/bottom-sheet";
 import { Button } from "@/components/ui/button";
 import { DayCircle } from "@/components/ui/day-circle";
 import { BusyNote } from "@/components/ui/new-session/busy-note";
+import { PersonCalendarLine } from "@/components/ui/new-session/person-calendar-line";
 import { TimeField } from "@/components/ui/new-session/time-field";
 import { SheetTitle } from "@/components/ui/sheet";
 import type { MoveChoices } from "@/lib/week-grid/move-choices";
@@ -61,7 +62,7 @@ function startAt(day: DateTime, time: string): DateTime {
 }
 
 function MoveSheetBody({ model, onConfirm, onResolve }: MoveSheetBodyProps) {
-  const { name, current, days, suggestionsFor, busyOn, clashAt } = model;
+  const { name, current, days, suggestionsFor, busyOn, clashAt, personLineAt } = model;
   const [day, setDay] = useState(current.startOf("day"));
   const [time, setTime] = useState<Option<string>>(Some(asTime(current)));
   const start = time.some ? Some(startAt(day, time.val)) : None;
@@ -93,11 +94,14 @@ function MoveSheetBody({ model, onConfirm, onResolve }: MoveSheetBodyProps) {
           clash={clash}
           onUseInstead={(instead) => setTime(Some(asTime(instead)))}
         />
-        <TimeField
-          suggestions={suggestionsFor(day)}
-          value={time}
-          onChange={(t) => setTime(Some(t))}
-        />
+        <div className="flex flex-col gap-2">
+          <TimeField
+            suggestions={suggestionsFor(day)}
+            value={time}
+            onChange={(t) => setTime(Some(t))}
+          />
+          <PersonCalendarLine line={personLineAt(day, start)} />
+        </div>
       </div>
       <div className="shrink-0 border-t px-5 py-4">
         <MoveSheetAction model={model} start={start} clash={clash.some} onConfirm={onConfirm} onResolve={onResolve} />

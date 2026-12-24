@@ -7,6 +7,7 @@ import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useOrganizationList } from "@/lib/api/organizations";
 import { useCurrentOrganization } from "@/lib/hooks/use-current-organization";
 import { DEFAULT_REPEAT_COUNT, type RepeatPrefill, useDialogRecurrence } from "@/lib/hooks/use-dialog-recurrence";
+import { usePersonBusyTimes } from "@/lib/hooks/use-person-busy-times";
 import { type SeriesLoad, useScheduleData } from "@/lib/hooks/use-schedule-data";
 import { useProfileTimezone, useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { type SessionPlan, useScheduleSubmit } from "@/lib/hooks/use-schedule-submit";
@@ -20,7 +21,9 @@ import {
   startMoved,
   storedEndOf,
 } from "@/lib/move-draft";
+import { isWith, otherParticipantInSession } from "@/lib/participants";
 import type { PersonEntry } from "@/lib/people";
+import { busyToAvoid, freedBy, withoutSessions } from "@/lib/person-calendar";
 import {
   type NewSessionDialogModel,
   type ResolveDraft,
@@ -44,8 +47,9 @@ import {
   usualOf,
   whoState,
 } from "@/lib/new-session-dialog-model";
-import { clashFor, prefillWhen, ruleZoneError, scheduleHint, scheduleRail } from "@/lib/schedule-draft";
-import { seriesSlotStart } from "@/lib/session-window";
+import { busySessions, clashFor, prefillWhen, ruleZoneError, scheduleHint, scheduleRail } from "@/lib/schedule-draft";
+import { seriesSlotStart, sessionStartIn } from "@/lib/session-window";
+import { suggestedTimes } from "@/lib/suggested-times";
 import {
   MoveScope,
   StepKind,
@@ -54,10 +58,10 @@ import {
   currentStep,
   meetingProvider,
   nextStep,
+  overlapping,
   prevStep,
   stepOrder,
   stepPosition,
-  suggestTimes,
 } from "@/lib/scheduling";
 import {
   busyPersonName,
@@ -65,6 +69,7 @@ import {
   followingMoveLine,
   moveSubmitLabel,
   moveTitle,
+  personLine,
   rhythmLabel,
   scheduleSubmitLabel,
   seriesRuleLine,
@@ -127,6 +132,8 @@ export function useNewSessionDialog(
   const [month, setMonth] = useState(initial.month);
   const [time, setTime] = useState(initial.time);
   const [whenTouched, setWhenTouched] = useState(initial.whenTouched);
+  /** The usual start, until both calendars can say whether it's free. */
+  const [usualStart, setUsualStart] = useState<Option<DateTime>>(None);
   const [chosenMinutes, setChosenMinutes] = useState(initial.minutes);
   const [step, setStep] = useState<StepKind>(initial.step);
   const [repeating, setRepeating] = useState(false);
@@ -146,6 +153,23 @@ export function useNewSessionDialog(
   const hours = useWorkingHours();
   const minutes = chosenMinutes.some ? chosenMinutes.val : data.defaultMinutes;
   const start = startAt(day, time);
+  const entry = personEntry(request, personId, data);
+  const personName = entry.some ? Some(entry.val.person.fullName) : None;
+  // Resolve shows no month, and may offer the time the session is leaving.
+  const shownMonth =
+    step === StepKind.Resolve && moving.some ? sessionStartIn(moving.val.date, timezone) : data.month;
+  const calendar = usePersonBusyTimes(
+    entry.some
+      ? Some({ userId: entry.val.person.userId, exceptSessionId: moving.some ? Some(moving.val.id) : None })
+      : None,
+    Some({ shown: shownMonth, picked: unwrapOr(day, data.month) }),
+    now
+  );
+  const sharedWith = (userId: Id) => {
+    const ids = new Set(data.busySource.filter((s) => isWith(s, data.userId, userId)).map((s) => s.id));
+    return busy.filter((b) => ids.has(b.id));
+  };
+  const theirs = day.some ? busyToAvoid(calendar, day.val) : None;
   const startWeekday = day.some ? weekdayFromLuxon(day.val.weekday) : null;
   const prefill = repeatPrefill(moving, series, zone);
   const recurrence = useDialogRecurrence({
@@ -179,11 +203,9 @@ export function useNewSessionDialog(
     ? weekdaysIn(recurrence.byWeekdays, start.val, timezone, ruleZone)
     : recurrence.byWeekdays;
 
-  const entry = personEntry(request, personId, data);
-  const personName = entry.some ? Some(entry.val.person.fullName) : None;
   const changed = moving.some && moveChanged(moving.val, { start, minutes }, timezone);
   // Only the first session of a series is checked.
-  const clash = start.some ? clashFor({ start: start.val, minutes }, busy, hours) : None;
+  const clash = start.some ? clashFor({ start: start.val, minutes }, busy, theirs, hours) : None;
   const clashSession = clash.some ? Some(clash.val.session) : None;
   const resolveDraft = start.some ? draftFor(clash, { start: start.val, minutes }, savedResolve) : None;
   const resolution = resolveDraft.some ? resolveDraft.val.resolution : UNRESOLVED;
@@ -201,6 +223,23 @@ export function useNewSessionDialog(
     : { kind: asked.some ? "answer" : "schedule" };
   const order = stepOrder(mode, clash.some || awaitingClash);
   const current = currentStep(order, step);
+  const overlapped =
+    other && movable && current === StepKind.Resolve ? otherParticipantInSession(other, data.userId) : None;
+  const overlappedTimes = usePersonBusyTimes(
+    other && overlapped.some ? Some({ userId: overlapped.val.id, exceptSessionId: Some(other.id) }) : None,
+    clash.some
+      ? Some({ shown: clash.val.session.start.startOf("week"), picked: clash.val.session.start.endOf("week") })
+      : None,
+    now
+  );
+  // Moving one session onto another with the same person frees the first one's time for them too.
+  const swapping = moving.some && overlapped.some && isWith(moving.val, data.userId, overlapped.val.id);
+  const overlappedCalendar = swapping
+    ? withoutSessions(
+        overlappedTimes,
+        busySessions([moving.val], data.userId, timezone).flatMap((session) => freedBy(session, calendar))
+      )
+    : overlappedTimes;
   const next = nextStep(order, current);
   const prev = prevStep(order, current);
 
@@ -278,6 +317,7 @@ export function useNewSessionDialog(
           onChange: (id: Id) => {
             setChosenOrganizationId(Some(id));
             setPersonId(None);
+            setUsualStart(None);
           },
         })
       : None;
@@ -285,9 +325,10 @@ export function useNewSessionDialog(
   const prefillFor = (userId: Id) => {
     if (whenTouched || request.kind !== "schedule") return;
     const usual = usualOf(data, entryFor(data, Some(userId)));
-    const when = prefillWhen({ requested: request.date, usual, busy, minutes, now });
+    const when = prefillWhen({ requested: request.date, usual, now });
     setDay(when.day);
-    setTime(when.time);
+    setTime(None);
+    setUsualStart(when.start);
     if (when.day.some) setMonth(Some(when.day.val.startOf("month")));
   };
 
@@ -302,6 +343,18 @@ export function useNewSessionDialog(
     setPresetPending(false);
     prefillFor(personId.val);
   }
+
+  if (usualStart.some && theirs.some && data.availability.kind !== "loading") {
+    setUsualStart(None);
+    const taken = overlapping({ start: usualStart.val, minutes }, [...busy, ...theirs.val]);
+    if (taken.length === 0) setTime(Some(usualStart.val.toFormat("HH:mm")));
+  }
+
+  // The viewer's own choice; a usual time still being checked no longer fills in.
+  const touchWhen = () => {
+    setWhenTouched(true);
+    setUsualStart(None);
+  };
 
   const rail = moving.some
     ? moveRail({ order, step, start, changed, scope: effectiveScope, repeat, ...overlap })
@@ -374,28 +427,34 @@ export function useNewSessionDialog(
       busy,
       dayBusy: day.some ? busyOn(busy, day.val, None) : [],
       clash,
-      suggestions: day.some
-        ? suggestTimes({
+      // Until both calendars are read, a taken time would be offered as free.
+      suggestions: day.some && data.availability.kind !== "loading"
+        ? suggestedTimes({
             day: day.val,
             minutes,
             usual: usualOf(data, entry),
             coachStarts: data.coachStarts,
-            busy,
+            own: busy,
+            calendar,
             hours,
             now,
           })
         : [],
       time,
       theirTime: theirTimeFor(entry, start),
+      personLine:
+        entry.some && day.some
+          ? personLine({ calendar, firstName: entry.val.person.firstName, day: day.val, start, minutes, shared: sharedWith(entry.val.person.userId) })
+          : None,
       minutes,
       tooltips: desktop,
       onSelectDay: (picked) => {
-        setWhenTouched(true);
+        touchWhen();
         setDay(Some(picked));
       },
       onMonthChange: (shown) => setMonth(Some(shown)),
       onTimeChange: (value) => {
-        setWhenTouched(true);
+        touchWhen();
         setTime(Some(value));
       },
       onMinutesChange: (value) => setChosenMinutes(Some(value)),
@@ -428,6 +487,8 @@ export function useNewSessionDialog(
               movable,
               draft: resolveDraft.val,
               busy,
+              calendar: overlappedCalendar,
+              coachStarts: data.coachStarts,
               hours,
               now,
               onChange: (draft) => setSavedResolve(Some(draft)),

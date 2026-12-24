@@ -1,9 +1,9 @@
 "use client";
 
-import type { DateTime } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
-import { Chip } from "@/components/ui/chip";
 import { DayCircle } from "@/components/ui/day-circle";
+import { PersonCalendarLine } from "@/components/ui/new-session/person-calendar-line";
+import { TimeField } from "@/components/ui/new-session/time-field";
 import type { ResolveModel } from "@/lib/new-session-dialog-model";
 import { keptWord } from "@/lib/schedule-draft";
 import { timeOfDay } from "@/lib/session-window";
@@ -29,10 +29,6 @@ function KeepBoth({ model }: { model: ResolveModel }) {
   );
 }
 
-function isMove(model: ResolveModel, start: DateTime): boolean {
-  return model.resolution.kind === "move" && model.resolution.start.toMillis() === start.toMillis();
-}
-
 export function ResolveStep(model: ResolveModel) {
   return (
     <div className="flex flex-col gap-5">
@@ -49,21 +45,10 @@ export function ResolveStep(model: ResolveModel) {
               />
             ))}
           </div>
-          {model.slots.length > 0 && (
-            <div className="flex flex-wrap gap-x-1.5 gap-y-2.5">
-              {model.slots.map((start) => (
-                <Chip
-                  key={start.toMillis()}
-                  size="md"
-                  selected={isMove(model, start)}
-                  onClick={() => model.onMove(start)}
-                  className="tabular-nums"
-                >
-                  {timeOfDay(start)}
-                </Chip>
-              ))}
-            </div>
-          )}
+          <div className="flex flex-col gap-2">
+            <TimeField suggestions={model.suggestions} value={model.time} onChange={model.onTimeChange} />
+            <PersonCalendarLine line={model.line} />
+          </div>
         </>
       )}
       <KeepBoth model={model} />

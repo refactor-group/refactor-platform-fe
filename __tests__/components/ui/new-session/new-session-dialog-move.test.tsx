@@ -1,3 +1,4 @@
+import "../../../test-utils/backend-url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Settings } from "ts-luxon";
@@ -214,7 +215,7 @@ describe("NewSessionDialog: move", () => {
     expect(
       screen.getByText("Priya's session on Tue 18 at 4:30 PM overlaps the new one. Move it to:")
     ).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "9:00 AM" }));
+    fireEvent.click(await screen.findByRole("button", { name: "9:00 AM" }));
     expect(railRow("Resolve overlap")).toHaveTextContent("Move Priya to Tue 18, 9:00 AM");
     fireEvent.click(screen.getByRole("button", { name: "Reschedule session" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());

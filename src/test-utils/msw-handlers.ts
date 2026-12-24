@@ -75,6 +75,12 @@ export const handlers = [
     return HttpResponse.json({ status_code: 200, data: [] });
   }),
 
+  // Nobody is busy. Tests about busy times override this with server.use().
+  http.get("*/users/:userId/busy_times", ({ request }) => {
+    const query = new URL(request.url).searchParams;
+    return HttpResponse.json({ data: { from: query.get("from"), to: query.get("to"), busy: [] } });
+  }),
+
   // Grant an existing user membership of an organization
   http.post("*/organizations/:organizationId/users/:userId/role", () => {
     return HttpResponse.json({ status_code: 200, data: { id: "user-1" } });

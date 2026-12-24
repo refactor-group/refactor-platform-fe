@@ -73,10 +73,13 @@ Have D coach E too, for this case only. As E, open the dialog, and change `Coach
 **Pass:** the length, the notice hint and the busy times follow the coach. Send one to D: only D sees it.
 
 ### Case 1.7: busy times
-As E, pick B1's day, then B1's time, then a free day, then a day more than 90 days ahead.
+As E, pick B1's day, then B1's time, then a time that starts before B1 and runs into it, then a time when E has another session, then a free day, then a day more than 90 days ahead.
 
 **Pass:**
 - B1's day has a dot and lists the time with no name or title. At that time: `<C's first name> is busy then.`, and `Choose another time.` takes the place of `Send request`.
+- Running into B1: `This will overlap with a time <C's first name> is not available.`, and it can't be sent either.
+- E's own session: `You have another session then.`, and it can still be sent.
+- No suggested time overlaps B1 or E's own sessions.
 - The free day reads `Nothing booked for <C's first name> on <day>.`
 - The far day reads `<C's first name>'s busy times aren't known this far ahead.`
 
@@ -234,6 +237,7 @@ Repeat 1.2, 2.1, 3.1, 3.2 and 3.4 at 360×740, in Light and in Dark.
 - No sideways scrolling, at 320 wide too. Every button in the week's row is round.
 - The day strip has a dot on a day with only a request. Its card is in that day's list.
 - Review's buttons are full width, with `Schedule …` on top. A message never covers a dialog's buttons.
+- With a message showing, scroll the dashboard to the bottom on a day with a session, at 320, 390 and 820 wide: every button on the last card can be tapped.
 - The dashed border and `Session request` are readable in Dark.
 
 With the keyboard alone, ask as E and answer as C. **Pass:** each card is one stop, and focus is never lost when a card or dialog goes. A screen reader hears `<time>, 45 min, <name>, session request`, then `review` or `waiting for an answer`.

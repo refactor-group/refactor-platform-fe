@@ -31,6 +31,7 @@ const MODEL: MoveSheetModel = {
     start >= PRIYA.start && start < PRIYA.end
       ? Some({ session: PRIYA, others: [], instead: Some(at("2026-08-20T10:00")) })
       : None,
+  personLineAt: () => Some("Ehab is busy then."),
   // Sessions are known through Saturday; a Sunday time can't be checked yet.
   covers: (start) => start < at("2026-08-23T00:00"),
 };
@@ -150,6 +151,17 @@ describe("MoveSheet", () => {
     fireEvent.click(within(sheet()).getByRole("button", { name: "Resolve overlap…" }));
     expect(onConfirm).not.toHaveBeenCalled();
     expect(onResolve.mock.calls[0][0].toISO()).toBe(at("2026-08-20T09:15").toISO());
+  });
+
+  it("shows the other person's line under the time, beside the viewer's own overlap too", () => {
+    renderSheet();
+    fireEvent.click(chip("4:00 PM"));
+    expect(within(sheet()).getByRole("status")).toHaveTextContent("Ehab is busy then.");
+    expect(confirm()).toBeEnabled();
+    fireEvent.click(dayButton("Thursday, August 20"));
+    fireEvent.change(timeInput(), { target: { value: "09:15" } });
+    expect(within(sheet()).getByText(/^Overlaps with/)).toBeInTheDocument();
+    expect(within(sheet()).getByRole("status")).toHaveTextContent("Ehab is busy then.");
   });
 
   it("won't resolve an overlap in the past either", () => {

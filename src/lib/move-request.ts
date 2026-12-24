@@ -95,17 +95,17 @@ export function moveRequestFailedMessage(action: RequestAction, reason: MoveRequ
 /** How far ahead the backend gives busy times. */
 const BUSY_TIMES_DAYS_AHEAD = 90;
 
-/** The month to read busy times for; None when all of it is past or too far ahead, which the backend refuses. */
+/** The month to read busy times for, and the day after it for sessions that run past its last midnight; None when all of it is past or too far ahead, which the backend refuses. */
 export function busyTimesWindow(month: DateTime, now: DateTime): Option<DateWindow> {
   const from = month.startOf("month");
-  const to = from.plus({ months: 1 });
+  const monthEnd = from.plus({ months: 1 });
   const horizon = now.toUTC().plus({ days: BUSY_TIMES_DAYS_AHEAD });
-  return to > now && from < horizon ? Some({ from, to }) : None;
+  return monthEnd > now && from < horizon ? Some({ from, to: monthEnd.plus({ days: 1 }) }) : None;
 }
 
 /** False when the busy read stops before the day ends, so its free time isn't known. */
-export function dayCovered(day: DateTime, coveredTo: Option<DateTime>): boolean {
-  return coveredTo.some && dayEnd(day) <= coveredTo.val;
+export function dayCovered(day: DateTime, coveredTo: DateTime): boolean {
+  return dayEnd(day) <= coveredTo;
 }
 
 /** Why the picked time can't be asked for. */

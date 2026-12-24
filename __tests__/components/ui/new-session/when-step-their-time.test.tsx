@@ -18,6 +18,7 @@ const MODEL: WhenModel = {
   suggestions: [],
   time: Some("15:15"),
   theirTime: None,
+  personLine: None,
   minutes: 60,
   tooltips: false,
   onSelectDay: vi.fn(),

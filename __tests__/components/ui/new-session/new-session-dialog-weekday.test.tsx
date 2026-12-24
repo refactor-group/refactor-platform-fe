@@ -1,3 +1,4 @@
+import "../../../test-utils/backend-url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Settings } from "ts-luxon";
@@ -63,9 +64,10 @@ afterEach(() => {
 const button = (name: string) => screen.getByRole("button", { name });
 
 describe("NewSessionDialog: weekly days follow the start date", () => {
-  it("swaps the old start weekday for the new one and keeps the other days", () => {
+  it("swaps the old start weekday for the new one and keeps the other days", async () => {
     render(<NewSessionDialog request={{ kind: "schedule", date: None, person: None, ask: None }} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Sara Lin/ }));
+    await screen.findByText("Thursday, August 20, 9:00 AM");
     fireEvent.click(button("Next step"));
     fireEvent.click(button("Next step"));
     fireEvent.click(button("Weekly"));

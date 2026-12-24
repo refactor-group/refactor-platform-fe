@@ -47,7 +47,7 @@ it.each<[string, Option<string>, string]>([
 it("reads busy times it can't parse as an error, not as free", async () => {
   answer({ busy: [{}] });
   const { result } = renderHook(
-    () => useBusyTimes({ userId: "u-1", exceptSessionId: None, window: Some(NOVEMBER) }),
+    () => useBusyTimes(Some({ userId: "u-1", exceptSessionId: None, window: NOVEMBER })),
     { wrapper: FreshCache }
   );
   await waitFor(() => expect(result.current).toEqual({ kind: "error" }));

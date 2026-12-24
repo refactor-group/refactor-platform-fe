@@ -292,6 +292,7 @@ export function ToastPill({
       role={kind === "error" ? "alert" : "status"}
       aria-live={kind === "error" ? undefined : "polite"}
       data-kind={kind}
+      data-page-room={wrap ? "" : undefined}
       data-paused={paused ? "true" : "false"}
       data-swiping={swiping ? "true" : "false"}
       className={cn(

@@ -387,6 +387,8 @@ As E, open the dialog on R1. Pick B1's day, then B1's time, then each of B2's tw
 
 **Pass:**
 - B1's day has a dot, and lists the time C is busy with no name or title. At B1's time: `<C's first name> is busy then.`, and `Choose another time.` takes the place of `Send request`.
+- A time that starts before B1 and runs into it: `This will overlap with a time <C's first name> is not available.`, and it can't be sent either.
+- No suggested time overlaps C's busy times or E's other sessions. At one of E's other sessions: `You have another session then.`, and it can still be sent.
 - R1 itself never counts: on its own day, a time that overlaps only R1 doesn't say `<C's first name> is busy then.`
 - Both of B2's days have a dot and list `11:30 PM–12:30 AM`.
 - The free day reads `Nothing booked for <C's first name> on <day>.`

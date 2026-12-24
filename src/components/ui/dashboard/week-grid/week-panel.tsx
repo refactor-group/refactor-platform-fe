@@ -16,6 +16,7 @@ import { useYourTasksDialogStore } from "@/lib/providers/your-tasks-dialog-store
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useMoveSession } from "@/lib/hooks/use-move-session";
 import { useNow } from "@/lib/hooks/use-now";
+import { usePersonBusyTimes } from "@/lib/hooks/use-person-busy-times";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWeekAt } from "@/lib/hooks/use-week-at";
 import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
@@ -25,6 +26,7 @@ import { useWeekFilter } from "@/lib/hooks/use-week-filter";
 import { useWeekSlide, WeekSlide } from "@/lib/hooks/use-week-slide";
 import { useAdjacentWeekSessions, useWeekSessions } from "@/lib/hooks/use-week-sessions";
 import { useWorkingHours } from "@/lib/hooks/use-working-hours";
+import { otherParticipantInSession } from "@/lib/participants";
 import { SessionAction } from "@/lib/session-actions";
 import { TimezoneChipSize } from "@/lib/timezone-menu";
 import { MoveScope } from "@/lib/scheduling";
@@ -178,21 +180,32 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, requestNo
 
   const hours = useWorkingHours();
   const slotsContext = { sessions, viewerId, timezone, hours, now };
+  // A failed read leaves availability untrusted, so an open sheet closes.
+  const moving = readOnly ? None : moveTarget;
+  const movingPerson = moving.some ? otherParticipantInSession(moving.val.session, viewerId) : None;
+  const calendar = usePersonBusyTimes(
+    moving.some && movingPerson.some
+      ? Some({ userId: movingPerson.val.id, exceptSessionId: Some(moving.val.session.id) })
+      : None,
+    Some({ shown: week.days[0], picked: week.days[6] }),
+    now
+  );
   const moveModel = useMemo(
     () =>
-      moveTarget.some
+      moving.some
         ? Some(
-            moveSheetModel(moveTarget.val, days, {
+            moveSheetModel(moving.val, days, {
               sessions: [...sessions, ...adjacent.sessions],
               viewerId,
               timezone,
               hours,
               now,
               known: adjacent.known,
+              calendar,
             })
           )
         : None,
-    [moveTarget, days, sessions, adjacent, viewerId, timezone, hours, now]
+    [moving, days, sessions, adjacent, viewerId, timezone, hours, now, calendar]
   );
   const moveSession = useMoveSession();
   const drag: GridDrag = {
@@ -276,8 +289,7 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, requestNo
         />
       </div>
       <SessionActionDialogs {...actions.dialogs} />
-      {/* A failed read leaves availability untrusted, so an open sheet closes. */}
-      <MoveSheet model={readOnly ? None : moveModel} onConfirm={confirmMove} onResolve={resolveMove} onClose={closeMove} />
+      <MoveSheet model={moveModel} onConfirm={confirmMove} onResolve={resolveMove} onClose={closeMove} />
     </section>
   );
 }

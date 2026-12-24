@@ -22,7 +22,8 @@ export default function RootLayout({
     // Suppress SSR hydration warnings for the initial layout to avoid the ThemeProvider
     // setting an out-of-sync theme class between server and client sides
     <html lang="en" className={inter.className} suppressHydrationWarning>
-      <body>
+      {/* Below desktop, room to scroll the last buttons clear of a message that stays. */}
+      <body className="max-modal:has-[[data-page-room]]:pb-36">
         <RootLayoutProviders>{children}</RootLayoutProviders>
         <Toaster />
       </body>

@@ -4,6 +4,7 @@ import { Globe } from "lucide-react";
 import { BusyNote } from "@/components/ui/new-session/busy-note";
 import { DurationField } from "@/components/ui/new-session/duration-field";
 import { MonthGrid } from "@/components/ui/new-session/month-grid";
+import { PersonCalendarLine } from "@/components/ui/new-session/person-calendar-line";
 import { TimeField } from "@/components/ui/new-session/time-field";
 import type { WhenModel } from "@/lib/new-session-dialog-model";
 import { busyOn } from "@/lib/scheduling";
@@ -41,6 +42,7 @@ export function WhenStep(props: WhenModel) {
               {props.theirTime.val}
             </p>
           )}
+          <PersonCalendarLine line={props.personLine} />
         </div>
         <DurationField value={props.minutes} onChange={props.onMinutesChange} />
       </div>

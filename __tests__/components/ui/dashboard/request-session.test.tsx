@@ -99,6 +99,8 @@ let relationships: Relationship[];
 let requests: CoachingSessionRequest[];
 let relationshipReads: string[];
 let requestReads: string[];
+/** The viewer's own, as naive UTC starts of an hour each. */
+let ownSessions: string[];
 let posts: { path: string; body: unknown }[];
 let refetchLists: () => Promise<unknown>;
 
@@ -120,6 +122,19 @@ function mockBackend(create: () => Response | Promise<Response> = created) {
       const busy = params.userId === "user-1" ? [{ start: "2026-01-08T21:00:00", end: "2026-01-08T22:00:00" }] : [];
       return HttpResponse.json({ data: { from: query.get("from"), to: query.get("to"), busy } });
     }),
+    http.get(`${BASE}/users/user-2/coaching_sessions`, () =>
+      HttpResponse.json({
+        data: ownSessions.map((date) => ({
+          id: date,
+          coaching_relationship_id: "rel-1",
+          date,
+          duration_minutes: 60,
+          title: null,
+          created_at: date,
+          updated_at: date,
+        })),
+      })
+    ),
     http.post(`${BASE}/*`, async ({ request }) => {
       posts.push({ path: new URL(request.url).pathname, body: await request.json() });
       return create();
@@ -189,6 +204,7 @@ beforeEach(() => {
   requests = [];
   relationshipReads = [];
   requestReads = [];
+  ownSessions = [];
   posts = [];
 });
 afterEach(() => vi.useRealTimers());
@@ -381,6 +397,40 @@ describe("the dialog", () => {
         body: { coaching_relationship_id: "rel-2", requested_start: "2026-01-12T21:00:00", note: "Dentist", replaces_request_id: "sr-ann" },
       },
     ]);
+  });
+
+  it("suggests times free for both, and never stops for the viewer's own session", async () => {
+    // 10:00 AM on Thursday.
+    ownSessions = ["2026-01-08T16:00:00"];
+    mockBackend();
+    await openDialog();
+    pickDay("Thursday, January 8");
+    expect(await screen.findByRole("button", { name: "9:00 AM" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "10:00 AM" })).not.toBeInTheDocument();
+    pickTime("10:30");
+    expect(screen.getByText("You have another session then.")).toBeInTheDocument();
+    expect(sendButton()).toBeEnabled();
+    pickTime("14:30");
+    expect(screen.getByText("This will overlap with a time Jim is not available.")).toBeInTheDocument();
+    expect(screen.getByText("Choose another time.")).toBeInTheDocument();
+    expect(sendButton()).not.toBeInTheDocument();
+  });
+
+  it("suggests nothing until the viewer's own sessions are read", async () => {
+    const { landing, land } = held();
+    mockBackend();
+    server.use(
+      http.get(`${BASE}/users/user-2/coaching_sessions`, async () => {
+        await landing;
+        return HttpResponse.json({ data: [] });
+      })
+    );
+    await openDialog();
+    pickDay("Thursday, January 8");
+    expect(await screen.findByText(/Jim's busy times on/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "9:00 AM" })).not.toBeInTheDocument();
+    land();
+    expect(await screen.findByRole("button", { name: "9:00 AM" })).toBeInTheDocument();
   });
 
   it("closes quietly once the coach can't be asked any more", async () => {
