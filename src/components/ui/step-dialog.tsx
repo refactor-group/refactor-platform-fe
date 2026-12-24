@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useMemo, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, type UIEvent, useEffect, useId, useLayoutEffect, useMemo, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 
@@ -700,7 +700,7 @@ function bodyClass(layout: StepLayout): string {
     case "pinnedSheet":
       return "relative flex min-h-0 flex-1 flex-col overflow-y-auto scroll-pb-24 px-4 pb-6 pt-5";
     case "scrollingSheet":
-      return "px-4 pt-5";
+      return "flex shrink-0 grow flex-col px-4 pt-5";
     case "fullScreen":
       return "min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-6";
     default: {
@@ -719,7 +719,7 @@ function scrollerClass(layout: StepLayout): string {
     case "pinnedSheet":
       return "flex min-h-0 flex-1 flex-col";
     case "scrollingSheet":
-      return "relative min-h-0 flex-1 overflow-y-auto scroll-pb-24 pb-6";
+      return "relative flex min-h-0 flex-1 flex-col overflow-y-auto scroll-pb-24 pb-6";
     default: {
       const _exhaustive: never = layout;
       throw new Error(`Unhandled StepLayout: ${_exhaustive}`);
@@ -744,6 +744,34 @@ function useAboveKeyboard(desktop: boolean, ref: RefObject<HTMLDivElement | null
     }
   }, [height, ref]);
   return visible.some ? visibleStyle(visible.val) : undefined;
+}
+
+/** Keeps the step where it was when a rotation or the keyboard changes which element scrolls. */
+function useKeepScrollPlace(layout: StepLayout) {
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const bodyRef = useRef<HTMLDivElement>(null);
+  // How far the step itself is scrolled, without the summary above it.
+  const place = useRef(0);
+  useLayoutEffect(() => {
+    const scroller = scrollerRef.current;
+    const body = bodyRef.current;
+    if (!scroller || !body || !isSheet(layout)) return;
+    if (layout === "pinnedSheet") body.scrollTop = place.current;
+    else scroller.scrollTop = place.current > 0 ? body.offsetTop + place.current : 0;
+    const focused = document.activeElement;
+    // A focused field or summary part stays in view; a button already used in the step doesn't pull it back.
+    if (focused instanceof HTMLElement && scroller.contains(focused) && (isField(focused) || !body.contains(focused))) {
+      focused.scrollIntoView({ block: "nearest" });
+    }
+  }, [layout]);
+  const onScrollerScroll = (event: UIEvent<HTMLDivElement>) => {
+    if (layout !== "scrollingSheet" || !bodyRef.current) return;
+    place.current = Math.max(0, event.currentTarget.scrollTop - bodyRef.current.offsetTop);
+  };
+  const onBodyScroll = (event: UIEvent<HTMLDivElement>) => {
+    if (layout === "pinnedSheet") place.current = event.currentTarget.scrollTop;
+  };
+  return { scrollerRef, bodyRef, onScrollerScroll, onBodyScroll };
 }
 
 function fieldHasFocus(content: RefObject<HTMLDivElement | null>): boolean {
@@ -802,6 +830,7 @@ function StepDialogContent({
   const roomy = unwrapOr(useMediaQuery(ROOMY_QUERY), false);
   const sheet = roomy && aboveKeyboard === undefined ? "pinnedSheet" : "scrollingSheet";
   const layout: StepLayout = desktop ? "desktop" : sheetSummary ? sheet : "fullScreen";
+  const { scrollerRef, bodyRef, onScrollerScroll, onBodyScroll } = useKeepScrollPlace(layout);
   // A sheet has its summary, so what confirming will do waits for the last step.
   const showsRailFooter = props.railFooter && props.onNext.none;
   return (
@@ -834,13 +863,13 @@ function StepDialogContent({
         </>
       )}
       {/* One element whatever scrolls, so a focused part of the summary keeps its focus. */}
-      <div className={scrollerClass(layout)}>
+      <div ref={scrollerRef} onScroll={onScrollerScroll} className={scrollerClass(layout)}>
         {isSheet(layout) && sheetSummary && (
           <div className="shrink-0 border-b border-hairline bg-card px-4 py-2">
             <StepSummary header={props.railHeader} lines={sheetSummary} />
           </div>
         )}
-        <div className={bodyClass(layout)}>
+        <div ref={bodyRef} onScroll={onBodyScroll} className={bodyClass(layout)}>
           {desktop && !closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
           {layout === "fullScreen" && props.railHeader && <div className="mb-6">{props.railHeader}</div>}
           <StepHeading
