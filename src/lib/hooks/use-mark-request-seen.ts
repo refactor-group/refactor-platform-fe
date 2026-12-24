@@ -36,5 +36,7 @@ export function useMarkRequestSeen(): (request: MoveRequest) => void {
 export function useMarkCoachingSessionRequestSeen(): (request: CoachingSessionRequest) => void {
   const forget = useForgetCoachingSessionRequest();
   return ({ id }) =>
-    whenSeen(CoachingSessionRequestApi.markSeen(id), coachingSessionRequestFailureOf, () => forget(id));
+    whenSeen(CoachingSessionRequestApi.markSeen(id), coachingSessionRequestFailureOf, () =>
+      forget(id, { refetch: true })
+    );
 }
