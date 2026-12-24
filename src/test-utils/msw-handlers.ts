@@ -81,6 +81,9 @@ export const handlers = [
     return HttpResponse.json({ data: { from: query.get("from"), to: query.get("to"), busy: [] } });
   }),
 
+  // Nobody canceled anything.
+  http.get("*/users/:userId/coaching_session_cancellations", () => HttpResponse.json({ data: [] })),
+
   // Grant an existing user membership of an organization
   http.post("*/organizations/:organizationId/users/:userId/role", () => {
     return HttpResponse.json({ status_code: 200, data: { id: "user-1" } });

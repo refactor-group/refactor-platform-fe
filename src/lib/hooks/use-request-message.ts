@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useEffectEvent, useRef } from "react";
-import { CalendarClock } from "lucide-react";
+import { CalendarClock, type LucideIcon } from "lucide-react";
 import { toast, ToastActionsLayout } from "@/lib/toast";
 import { type Option, None, Some } from "@/types/option";
 
@@ -14,6 +14,7 @@ interface RequestMessageInput {
   }>;
   /** The button's label and what it does; it closes the message too. */
   action: { label: string; onClick: () => void };
+  icon?: LucideIcon;
   /** Not now: it shows once this ends, unless it's been closed. */
   held?: boolean;
 }
@@ -35,8 +36,8 @@ function rememberClosed(key: string): void {
   } catch {}
 }
 
-/** Says what's new about a request until it's closed, once per browser tab. Returns what closes it. */
-export function useRequestMessage({ message, action, held = false }: RequestMessageInput): () => void {
+/** Says what's new about a request or a session until it's closed, once per browser tab. Returns what closes it. */
+export function useRequestMessage({ message, action, icon = CalendarClock, held = false }: RequestMessageInput): () => void {
   const toastId = useRef<Option<string | number>>(None);
   const key = message.some ? message.val.key : "";
   const text = message.some ? message.val.text : "";
@@ -55,7 +56,7 @@ export function useRequestMessage({ message, action, held = false }: RequestMess
     toastId.current = Some(
       toast(text, {
         ...(toastId.current.some && { id: toastId.current.val }),
-        icon: CalendarClock,
+        icon,
         duration: Infinity,
         actionsLayout: ToastActionsLayout.WrapBelow,
         action,

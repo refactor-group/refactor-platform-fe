@@ -27,12 +27,13 @@ function revalidated(keys: unknown[]): unknown[] {
 
 const base = siteConfig.env.backendServiceURL;
 const requests = [`${base}/users/u-1/coaching_session_requests`, { organization_id: "o-1" }];
+const cancellations = [`${base}/users/u-1/coaching_session_cancellations`, { organization_id: "o-1" }];
 const busyTimes = `${base}/users/u-1/busy_times?from=2026-08-01T05%3A00%3A00&except_session_id=s-1`;
 
 beforeEach(() => mutate.mockClear());
 
 describe("coaching_sessions_changed", () => {
-  it("refreshes sessions, busy times, series, session requests and goal progress, and nothing else", () => {
+  it("refreshes sessions, busy times, series, session requests, cancellations and goal progress, and nothing else", () => {
     renderHook(() => useSSECacheInvalidation(null, 0));
     mutate.mockClear();
     handlers.get("coaching_sessions_changed")!();
@@ -44,8 +45,8 @@ describe("coaching_sessions_changed", () => {
     const goals = `${base}/goals`;
     const actions = `${base}/users/u-1/actions`;
     expect(
-      revalidated([week, session, busyTimes, series, requests, goalProgress, relationshipProgress, goals, actions])
-    ).toEqual([week, session, busyTimes, series, requests, goalProgress, relationshipProgress]);
+      revalidated([week, session, busyTimes, series, requests, cancellations, goalProgress, relationshipProgress, goals, actions])
+    ).toEqual([week, session, busyTimes, series, requests, cancellations, goalProgress, relationshipProgress]);
   });
 });
 
@@ -67,6 +68,7 @@ describe("reconnect", () => {
     `${base}/coaching_sessions/s-1`,
     busyTimes,
     requests,
+    cancellations,
     [`${base}/users/u-1/actions`, {}],
     [`${base}/agreements`, {}],
   ];

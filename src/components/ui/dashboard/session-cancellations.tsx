@@ -1,0 +1,60 @@
+"use client";
+
+import { CalendarX2 } from "lucide-react";
+import { CoachingSessionCancellationApi, useCoachingSessionCancellationList } from "@/lib/api/coaching-session-cancellations";
+import { cancellationMessage } from "@/lib/coaching-session-cancellation";
+import { useRequestMessage } from "@/lib/hooks/use-request-message";
+import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
+import { participantOf } from "@/lib/participants";
+import { useAuthStore } from "@/lib/providers/auth-store-provider";
+import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
+import type { CoachingSessionCancellation } from "@/types/coaching-session-cancellation";
+import type { Id } from "@/types/general";
+import { type Option, None, Some } from "@/types/option";
+
+interface SessionCancellationsProps {
+  organizationId: Option<Id>;
+  /** The organization's, once loaded. */
+  relationships: CoachingRelationshipWithUserNames[];
+}
+
+/** The dashboard's messages about sessions someone else canceled, each until the viewer says OK. */
+export function SessionCancellations({ organizationId, relationships }: SessionCancellationsProps) {
+  const { cancellations, refresh } = useCoachingSessionCancellationList(useAuthStore((s) => s.userId), organizationId);
+
+  const markSeen = (id: Id) =>
+    void CoachingSessionCancellationApi.markSeen(id).match(
+      // No live event follows, so it's dropped from the cached list here.
+      () => void refresh((list) => list?.filter((c) => c.id !== id), { revalidate: false }),
+      (error) => console.error("Failed to mark a cancellation seen:", error)
+    );
+  const cancelerOf = ({ coaching_relationship_id, cancelled_by_user_id }: CoachingSessionCancellation) => {
+    const relationship = relationships.find((r) => r.id === coaching_relationship_id);
+    const person = relationship ? participantOf(relationship, cancelled_by_user_id) : None;
+    return person.some ? Some(person.val.first_name) : None;
+  };
+
+  return cancellations.map((cancellation) => (
+    <CancellationMessage
+      key={cancellation.id}
+      cancellation={cancellation}
+      canceler={cancelerOf(cancellation)}
+      onSeen={() => markSeen(cancellation.id)}
+    />
+  ));
+}
+
+interface CancellationMessageProps {
+  cancellation: CoachingSessionCancellation;
+  canceler: Option<string>;
+  onSeen: () => void;
+}
+
+function CancellationMessage({ cancellation, canceler, onSeen }: CancellationMessageProps) {
+  useRequestMessage({
+    message: Some(cancellationMessage(cancellation, canceler, useUserTimezone())),
+    icon: CalendarX2,
+    action: { label: "OK", onClick: onSeen },
+  });
+  return null;
+}

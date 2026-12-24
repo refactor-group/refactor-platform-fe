@@ -86,3 +86,21 @@ On the open page after row 1, 2 or 3, check that nothing can be changed and noth
 - The header has no Join, and ⋯ has only **Copy session link**. Copying and the transcript toggle still work.
 - A later network blip or 5xx doesn't make the page editable again.
 - "Back to dashboard" goes to the dashboard, where the session is gone from the grid.
+
+## 5. Being told a session was canceled
+
+Needs a backend with `GET /users/{user_id}/coaching_session_cancellations`. COACHEE has the dashboard open. COACH cancels upcoming sessions from their own.
+
+| # | COACH does | COACHEE's dashboard shows |
+|---|---|---|
+| 1 | Cancel a one-off session | With no reload, a message that stays: `<COACH's first name> canceled your session on <day, date> at <time>.`, in COACHEE's time zone |
+| 2 | Cancel a series | One message: `<first name> canceled your recurring sessions, starting with <the first one canceled>.` |
+| 3 | Move a session, or reschedule a series | No message |
+| 4 | Cancel while COACHEE is signed out | The message when COACHEE next opens the dashboard |
+
+- COACH gets no such message for their own cancellations.
+- `OK` closes only its own message, and it stays gone after a reload and in a new tab.
+- Closing it another way, such as with Escape, keeps it away in this tab only. A new tab shows it again.
+- With COACHEE's dashboard on another organization, the message waits until they switch back.
+- In a colleague relationship, whoever didn't cancel gets the message.
+- At 360px wide, the page's last buttons can still be scrolled clear of it.

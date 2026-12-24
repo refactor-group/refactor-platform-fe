@@ -5,6 +5,7 @@ import { SessionRequestDialog } from "@/components/ui/coaching-sessions/session-
 import { SessionRequestReviewDialog } from "@/components/ui/coaching-sessions/session-request-review-dialog";
 import { GoalsOverviewCard } from "@/components/ui/dashboard/goals-overview-card";
 import { NextSessionCard } from "@/components/ui/dashboard/next-session-card";
+import { SessionCancellations } from "@/components/ui/dashboard/session-cancellations";
 import { SessionMoveRequests } from "@/components/ui/dashboard/session-move-requests";
 import { SessionRequestAnswer } from "@/components/ui/dashboard/session-request-answer";
 import { TodaysBriefingPanel } from "@/components/ui/dashboard/todays-briefing-panel";
@@ -130,6 +131,7 @@ export function DashboardContainer() {
       {shown.filter(isAnswer).map((answer) => (
         <SessionRequestAnswer key={answer.request.id} shown={answer} />
       ))}
+      {!isLoadingRelationships && <SessionCancellations organizationId={organizationId} relationships={relationships} />}
     </>
   );
 }
