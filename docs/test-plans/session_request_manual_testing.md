@@ -176,6 +176,11 @@ Have E ask, then M.
 
 **Pass:** C has one message, `2 session requests are waiting.`, and two cards. `Review` opens E's, the older. Answer it: the message comes back about M's.
 
+### Case 3.6b: the organization is archived
+Have E ask, and leave E's dashboard, C's Review and a second dialog of E's open. Archive the organization as a super admin, then, without reloading, try each of `Send request`, `Withdraw`, the coach's schedule button and `Decline request`.
+
+**Pass:** each says `This organization is archived · It can't be changed` once, what was open closes, and nothing changes. The same goes for a request to move a session. Unarchive it afterwards.
+
 ### Case 3.7: the time passes
 With C's notice at `None`, have E ask for a time 3 minutes ahead. Leave Review open as C.
 
