@@ -237,6 +237,7 @@ Repeat 1.2, 2.1, 3.1, 3.2 and 3.4 at 360×740, in Light and in Dark.
 - No sideways scrolling, at 320 wide too. Every button in the week's row is round.
 - The day strip has a dot on a day with only a request. Its card is in that day's list.
 - Review's buttons are full width, with `Schedule …` on top. A message never covers a dialog's buttons.
+- With a message showing, scroll the dashboard to the bottom on a day with a session, at 320, 390 and 820 wide: every button on the last card can be tapped.
 - The dashed border and `Session request` are readable in Dark.
 
 With the keyboard alone, ask as E and answer as C. **Pass:** each card is one stop, and focus is never lost when a card or dialog goes. A screen reader hears `<time>, 45 min, <name>, session request`, then `review` or `waiting for an answer`.
