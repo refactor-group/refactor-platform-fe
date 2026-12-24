@@ -667,6 +667,9 @@ const SHEET =
 /** Pinned while the body scrolls, unless a short screen or the keyboard leaves too little room. */
 const PINNED = "[@media(min-height:600px)]:sticky";
 
+/** Keeps a focused control clear of the pinned parts. */
+const CLEAR_OF_PINNED = "[@media(min-height:600px)]:scroll-pb-24 [@media(min-height:600px)]:scroll-pt-36";
+
 /** Sits right above the footer, over the body's bottom padding. */
 const SHEET_RAIL_FOOTER = "-bottom-6 z-10 -mx-4 -mb-6 mt-6 border-t border-hairline bg-card px-4 py-3";
 
@@ -695,7 +698,7 @@ function bodyClass(layout: StepLayout): string {
     case "desktop":
       return "relative flex min-h-0 flex-col bg-well pb-7 pl-11 pr-9 pt-8";
     case "sheet":
-      return "flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-6";
+      return "relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-6";
     case "fullScreen":
       return "min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-6";
     default: {
@@ -810,7 +813,7 @@ function StepDialogContent({
           <MobileTopBar title={props.title} position={props.position} single={single} />
         </>
       )}
-      <div className={bodyClass(layout)}>
+      <div className={cn(bodyClass(layout), layout === "sheet" && pinned && CLEAR_OF_PINNED)}>
         {desktop && !closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
         {!desktop &&
           (sheetSummary ? (
