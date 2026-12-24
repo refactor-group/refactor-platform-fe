@@ -41,7 +41,7 @@ export interface CoachingSession {
 
 export interface NewCoachingSession extends CoachingSession {
   /** The request for a session this one answers. */
-  session_request_id?: Id;
+  coaching_session_request_id?: Id;
 }
 
 /**

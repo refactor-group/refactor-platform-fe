@@ -98,7 +98,7 @@ function firstWrite(plan: SessionPlan): Promise<unknown> {
   switch (plan.kind) {
     case "schedule": {
       const { repeat } = plan;
-      const settles = plan.settles.some && { session_request_id: plan.settles.val };
+      const settles = plan.settles.some && { coaching_session_request_id: plan.settles.val };
       if (repeat.kind === "none") return CoachingSessionApi.create({ ...sessionPayload(plan), ...settles });
       const { frequency, interval, end } = repeat;
       return CoachingSessionSeriesApi.create(

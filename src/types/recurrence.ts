@@ -114,7 +114,7 @@ export interface CreateRecurringSessionRequest {
   recurrence: Recurrence;
   duration_minutes?: number;
   /** The request for a session this series answers. */
-  session_request_id?: Id;
+  coaching_session_request_id?: Id;
 }
 
 /** POST /coaching_session_series/:id/reschedule; `count` counts from `coaching_session_id`. */

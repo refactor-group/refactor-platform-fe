@@ -183,7 +183,7 @@ describe("New session opened for a request", () => {
     await scheduleOne();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(writes).toEqual([
-      { call: "POST /coaching_sessions", body: { ...oneOff("rel-9"), session_request_id: "sr-1" } },
+      { call: "POST /coaching_sessions", body: { ...oneOff("rel-9"), coaching_session_request_id: "sr-1" } },
     ]);
   });
 });
@@ -200,7 +200,7 @@ describe("the last step's hint without a time", () => {
   });
 
   it("still does when scheduling normally", async () => {
-    await open({ kind: "schedule", date: None, person: None });
+    await open({ kind: "schedule", date: None, person: None, ask: None });
     next();
     next();
     expect(screen.getByText(ASKS_ALL)).toBeInTheDocument();
@@ -221,7 +221,7 @@ describe("what is sent", () => {
     next();
     await schedule();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
-    expect(writes).toEqual([{ call, body: { ...body, session_request_id: "sr-1" } }]);
+    expect(writes).toEqual([{ call, body: { ...body, coaching_session_request_id: "sr-1" } }]);
     expect(vi.mocked(toast.success).mock.calls).toEqual([[message]]);
     expect(toast.error).not.toHaveBeenCalled();
   });
@@ -231,7 +231,7 @@ describe("what is sent", () => {
     ["series", weekly, series],
   ])("has no such key for a %s scheduled normally", async (_, schedule, body) => {
     answer = () => HttpResponse.json({ data: seriesWire });
-    const onClose = await open({ kind: "schedule", date: None, person: Some("user-2") });
+    const onClose = await open({ kind: "schedule", date: None, person: Some("user-2"), ask: None });
     await waitFor(() => expect(rail()[0]).toHaveTextContent("Caleb Bourg"));
     next();
     pickDay("Thursday, January 8");
@@ -241,7 +241,7 @@ describe("what is sent", () => {
     await schedule();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(writes.map((w) => w.body)).toEqual([body]);
-    expect(writes[0].body).not.toHaveProperty("session_request_id");
+    expect(writes[0].body).not.toHaveProperty("coaching_session_request_id");
   });
 });
 
@@ -262,7 +262,7 @@ describe("an overlap settled by moving the other session", () => {
     const onClose = await toConfirm();
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(writes).toEqual([
-      { call: "POST /coaching_sessions", body: { ...oneOff(), date: "2026-01-08T22:00:00", session_request_id: "sr-1" } },
+      { call: "POST /coaching_sessions", body: { ...oneOff(), date: "2026-01-08T22:00:00", coaching_session_request_id: "sr-1" } },
       { call: "PUT /coaching_sessions/s-priya", body: { date: "2026-01-08T15:00:00", duration_minutes: 60 } },
     ]);
   });
