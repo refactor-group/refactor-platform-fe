@@ -323,7 +323,7 @@ describe("the dialog", () => {
   it("names the only coach, with no picker and no day picked", async () => {
     mockBackend();
     const { user } = await openDialog();
-    expect(screen.getByText("60 minutes with Jim")).toBeInTheDocument();
+    expect(screen.getByText("60 minutes with Jim Hodapp")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(within(dialog()!).queryByRole("button", { pressed: true })).not.toBeInTheDocument();
     expect(screen.getByText("Pick a date and time.")).toBeInTheDocument();
@@ -359,11 +359,11 @@ describe("the dialog", () => {
     pickTime("15:00");
     typeNote("Dentist");
     expect(await screen.findByText("Jim is busy then.")).toBeInTheDocument();
-    expect(sendButton()).toBeInTheDocument();
+    expect(sendButton()).not.toBeInTheDocument();
     expect(screen.queryByText(REPLACES)).not.toBeInTheDocument();
 
     await chooseCoach(user, "Ann Bell");
-    expect(screen.getByText("30 minutes with Ann")).toBeInTheDocument();
+    expect(screen.getByText("30 minutes with Ann Bell")).toBeInTheDocument();
     expect(screen.getByText("Pick a time at least 3 days from now.")).toBeInTheDocument();
     expect(screen.getByText(REPLACES)).toBeInTheDocument();
     expect(await screen.findByText("Nothing booked for Ann on Thursday, January 8.")).toBeInTheDocument();
@@ -522,6 +522,20 @@ describe("sending", () => {
     expect(noteField()).toHaveValue("Private");
     expect(relationshipReads).toHaveLength(2);
     expect(vi.mocked(console.error).mock.calls).toEqual([["Failed to create a session request:", "inside_notice_period"]]);
+  });
+
+  it("stays open and refetches the busy times when the coach has just become busy", async () => {
+    let reads = 0;
+    const countBusyReads = ({ request }: { request: Request }) => {
+      if (request.url.includes("/busy_times")) reads += 1;
+    };
+    server.events.on("request:start", countBusyReads);
+    await sendRefused(409, "coach_busy");
+    server.events.removeListener("request:start", countBusyReads);
+    expect(h.toastError).toHaveBeenCalledWith("Your coach is busy then. Pick another time.");
+    expect(dialog()).toBeInTheDocument();
+    expect(noteField()).toHaveValue("Private");
+    expect(reads).toBe(2);
   });
 
   it("closes and refetches when the replaced request was already answered", async () => {

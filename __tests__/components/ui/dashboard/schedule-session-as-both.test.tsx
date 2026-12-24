@@ -138,7 +138,7 @@ describe("Schedule session for someone who is coached and coaches", () => {
     await user.click(coaches("Your coaches").getByRole("button", { name: /Jim Hodapp/ }));
     expect(newSession()).not.toBeInTheDocument();
     expect(request()).toBeInTheDocument();
-    expect(screen.getByText("60 minutes with Jim")).toBeInTheDocument();
+    expect(screen.getByText("60 minutes with Jim Hodapp")).toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Coach" })).not.toBeInTheDocument();
     expect(within(request()!).getByRole("button", { name: /^Friday, January 9/ })).toHaveAttribute("aria-pressed", "true");
     pickTime("10:00");

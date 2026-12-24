@@ -5,6 +5,7 @@ import { SessionRequestDialog } from "@/components/ui/coaching-sessions/session-
 import { SessionRequestReviewDialog } from "@/components/ui/coaching-sessions/session-request-review-dialog";
 import { GoalsOverviewCard } from "@/components/ui/dashboard/goals-overview-card";
 import { NextSessionCard } from "@/components/ui/dashboard/next-session-card";
+import { SessionMoveRequests } from "@/components/ui/dashboard/session-move-requests";
 import { SessionRequestAnswer } from "@/components/ui/dashboard/session-request-answer";
 import { TodaysBriefingPanel } from "@/components/ui/dashboard/todays-briefing-panel";
 import { WeekPanel } from "@/components/ui/dashboard/week-grid/week-panel";
@@ -120,6 +121,12 @@ export function DashboardContainer() {
       {openReview.some && (
         <SessionRequestReviewDialog key={openReview.val.reviewed.request.id} {...openReview.val} now={now} />
       )}
+      <SessionMoveRequests
+        organizationId={organizationId}
+        relationships={relationships}
+        now={now}
+        returnFocus={headerFocus.focus}
+      />
       {shown.filter(isAnswer).map((answer) => (
         <SessionRequestAnswer key={answer.request.id} shown={answer} />
       ))}

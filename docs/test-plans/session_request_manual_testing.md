@@ -40,7 +40,7 @@ Open the dashboard as each person.
 As E, choose `Schedule session`. Pick a free day and time, type a note, and choose `Send request`.
 
 **Pass:**
-- The dialog is titled `Request a session` and reads `45 minutes with <C's first name>`. There's no Coach choice.
+- The dialog is titled `Request a session` and reads `45 minutes with <C's full name>`. There's no Coach choice.
 - Until a day and time are picked, `Pick a date and time.` shows instead of the button.
 - A toast reads `Request sent`, and focus returns to the button.
 - **E's grid:** a dashed card on that day, in E's zone, with the time and length, C's name, `Session request` and `Waiting for <C's first name>`.
@@ -62,6 +62,11 @@ As E, pick a time 30 hours ahead. As C, set `Minimum notice` to `2 days`. As E, 
 
 **Pass:** a toast reads `That time is too soon. Pick a later one.` The dialog stays open with what was picked, and the hint soon says 2 days. Put it back afterwards.
 
+### Case 1.5b: the coach gets busy while the dialog is open
+As E, pick a free time. As C, schedule a session with someone else at that time. As E, choose `Send request`.
+
+**Pass:** a toast reads `Your coach is busy then. Pick another time.` The dialog stays open with what was typed, and soon shows C busy then. `Request a new time…` on a session's page does the same.
+
 ### Case 1.6: more than one coach
 Have D coach E too, for this case only. As E, open the dialog, and change `Coach` between C and D.
 
@@ -71,7 +76,7 @@ Have D coach E too, for this case only. As E, open the dialog, and change `Coach
 As E, pick B1's day, then B1's time, then a free day, then a day more than 90 days ahead.
 
 **Pass:**
-- B1's day has a dot and lists the time with no name or title. At that time: `<C's first name> is busy then.` It can still be sent.
+- B1's day has a dot and lists the time with no name or title. At that time: `<C's first name> is busy then.`, and `Pick another time.` takes the place of `Send request`.
 - The free day reads `Nothing booked for <C's first name> on <day>.`
 - The far day reads `<C's first name>'s busy times aren't known this far ahead.`
 

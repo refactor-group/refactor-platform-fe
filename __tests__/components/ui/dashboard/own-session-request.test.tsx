@@ -488,7 +488,7 @@ describe("Change…", () => {
     });
     await openChange();
     const dialog = within(requestDialog()!);
-    expect(dialog.getByText("60 minutes with Jim")).toBeInTheDocument();
+    expect(dialog.getByText("60 minutes with Jim Hodapp")).toBeInTheDocument();
     expect(dialog.queryByRole("combobox")).not.toBeInTheDocument();
     expect(dialog.getByRole("button", { name: /^Thursday, January 8/ })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Start time")).toHaveValue("15:00");

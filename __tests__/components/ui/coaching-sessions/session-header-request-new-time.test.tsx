@@ -290,6 +290,7 @@ describe("a refused request", () => {
 
   it.each([
     [409, "inside_notice_period", "It's too late to request a new time for this session."],
+    [409, "coach_busy", "Your coach is busy then. Pick another time."],
     [422, "requested_start_in_past", "Pick a time in the future."],
     [422, "requested_start_unchanged", "That's the session's current time."],
     [500, "boom", "Couldn't send your request · Try again"],

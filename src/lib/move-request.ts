@@ -25,7 +25,7 @@ export type MoveRequestAvailability =
   | { kind: "open" }
   | { kind: "tooLate"; startsIn: string; noticeHours: number };
 
-interface SessionStateInput {
+export interface SessionStateInput {
   session: CoachingSession;
   now: DateTime;
   isCancelled: boolean;
@@ -34,6 +34,7 @@ interface SessionStateInput {
 export const MOVE_REQUEST_TITLE = "Request a new time";
 const SESSION_STARTED = "This session has already started.";
 export const NO_LONGER_OPEN = "This request is no longer open.";
+export const COACH_BUSY = "Your coach is busy then. Pick another time.";
 export const TIME_PASSED = "That time has already passed.";
 
 const MINUTES_PER_HOUR = 60;
@@ -70,6 +71,7 @@ export function moveRequestTooLateText({
 
 const REFUSED: Partial<Record<MoveRequestFailure, string>> = {
   [MoveRequestFailure.InsideNoticePeriod]: "It's too late to request a new time for this session.",
+  [MoveRequestFailure.CoachBusy]: COACH_BUSY,
   [MoveRequestFailure.NotPending]: NO_LONGER_OPEN,
   [MoveRequestFailure.SessionStarted]: SESSION_STARTED,
   [MoveRequestFailure.RequestedStartInPast]: "Pick a time in the future.",
@@ -161,6 +163,12 @@ function headerRequestKind(status: MoveRequestStatus, own: boolean, canSchedule:
   }
 }
 
+/** A request with the session it's about. */
+export interface SessionMoveRequest extends HeaderRequest {
+  session: CoachingSession;
+  relationship: CoachingRelationshipWithUserNames;
+}
+
 interface HeaderRequestInput extends SessionStateInput {
   relationship: CoachingRelationshipWithUserNames;
   userId: Id;
@@ -202,19 +210,35 @@ export function requestTimeText(start: string, zone: string): string {
   return `${weekdayDate(time)} at ${timeOfDay(time).replace(" ", "\u00a0")}`;
 }
 
-export function headerRequestText({ kind, other, start }: HeaderRequest, zone: string): string {
+/** How a message names the session: its page needs no more than "this session". */
+interface SessionNames {
+  /** By its current time. */
+  dated: string;
+  /** Beside the time it moved to. */
+  plain: string;
+}
+
+const ON_ITS_PAGE: SessionNames = { dated: "this session", plain: "this session" };
+
+/** For a message shown away from the session's page. */
+const awayFromPage = (session: CoachingSession, zone: string): SessionNames => ({
+  dated: `your session on ${requestTimeText(session.date, zone)}`,
+  plain: "your session",
+});
+
+export function headerRequestText({ kind, other, start }: HeaderRequest, zone: string, names = ON_ITS_PAGE): string {
   const when = requestTimeText(start, zone);
   switch (kind) {
     case "toReview":
-      return `${other.first_name} asked to move this session to ${when}.`;
+      return `${other.first_name} asked to move ${names.dated} to ${when}.`;
     case "waiting":
-      return `You asked to move this session to ${when}. Waiting for ${other.first_name}.`;
+      return `You asked to move ${names.dated} to ${when}. Waiting for ${other.first_name}.`;
     case "accepted":
-      return `${other.first_name} moved this session to ${when}, as you asked.`;
+      return `${other.first_name} moved ${names.plain} to ${when}, as you asked.`;
     case "declined":
-      return `${other.first_name} declined your request to move this session to ${when}.`;
+      return `${other.first_name} declined your request to move ${names.dated} to ${when}.`;
     case "moved":
-      return `${other.first_name} moved this session to ${when} instead.`;
+      return `${other.first_name} moved ${names.plain} to ${when} instead.`;
     default: {
       const _exhaustive: never = kind;
       throw new Error(`Unhandled request: ${_exhaustive}`);
@@ -228,10 +252,14 @@ export function withAnswerNote(text: string, note: Option<string>): string {
 }
 
 /** What the header's toast says about a request. */
-export const headerRequestMessage = (current: HeaderRequest, zone: string) => ({
+export const headerRequestMessage = (current: HeaderRequest, zone: string, names = ON_ITS_PAGE) => ({
   key: headerRequestKey(current),
-  text: withAnswerNote(headerRequestText(current, zone), current.request.answer_note),
+  text: withAnswerNote(headerRequestText(current, zone, names), current.request.answer_note),
 });
+
+/** What the dashboard's toast says; closing either toast closes both. */
+export const dashboardRequestMessage = (current: SessionMoveRequest, zone: string) =>
+  headerRequestMessage(current, zone, awayFromPage(current.session, zone));
 
 // ─── The Review dialog ───────────────────────────────────────────────
 

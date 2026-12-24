@@ -9,6 +9,7 @@ import { useForgetCoachingSessionRequest } from "@/lib/hooks/use-forget-coaching
 import { useNow } from "@/lib/hooks/use-now";
 import { draftOf, type RequestDraft } from "@/lib/hooks/use-request-dialog";
 import { useSendCoachingSessionRequest } from "@/lib/hooks/use-send-coaching-session-request";
+import { useRefreshBusyTimes } from "@/lib/hooks/use-sse-cache-invalidation";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { NO_LONGER_OPEN } from "@/lib/move-request";
 import { participantName } from "@/lib/participants";
@@ -115,6 +116,7 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
   const coaches = requestableCoaches(relationships, userId);
   const [open, setOpen] = useState<Option<OpenDialog>>(None);
   const forget = useForgetCoachingSessionRequest();
+  const refreshBusyTimes = useRefreshBusyTimes();
   const [interrupted, setInterrupted] = useState<Option<string>>(None);
   const close = () => setOpen(None);
 
@@ -124,6 +126,7 @@ export function useRequestSession(input: RequestSessionInput): RequestSession {
     onClose: close,
     onRefused: (reason) => {
       if (reason === CoachingSessionRequestFailure.InsideNoticePeriod) void refreshRelationships();
+      if (reason === CoachingSessionRequestFailure.CoachBusy) void refreshBusyTimes();
     },
   });
 

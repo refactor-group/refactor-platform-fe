@@ -81,6 +81,12 @@ export function revalidateGoalProgressCaches(mutate: ScopedMutator, baseUrl: str
   ]);
 }
 
+/** Refetches busy times: a coach's sessions with other people send the viewer no events. */
+export function useRefreshBusyTimes(): () => Promise<unknown> {
+  const { mutate } = useSWRConfig();
+  return () => revalidateEndpointCaches(mutate, siteConfig.env.backendServiceURL, '/busy_times');
+}
+
 /** A stable callback that revalidates every coaching session and session request cache. */
 export function useRefreshCoachingSessions(): () => Promise<unknown> {
   const { mutate } = useSWRConfig();

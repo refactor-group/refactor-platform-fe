@@ -34,6 +34,7 @@ export interface NewMoveRequest {
 /** Why the backend refused; values match an error body's `details.reason`. */
 export enum MoveRequestFailure {
   InsideNoticePeriod = "inside_notice_period",
+  CoachBusy = "coach_busy",
   NotPending = "move_request_not_pending",
   SessionStarted = "session_started",
   RequestedStartInPast = "requested_start_in_past",

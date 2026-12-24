@@ -386,7 +386,7 @@ As C, open Settings → Preferences → Scheduling and set `Minimum notice` unde
 As E, open the dialog on R1. Pick B1's day, then B1's time, then each of B2's two days, then a day with nothing booked, then a day more than 90 days ahead.
 
 **Pass:**
-- B1's day has a dot, and lists the time C is busy with no name or title. At B1's time: `<C's first name> is busy then.` The request can still be sent.
+- B1's day has a dot, and lists the time C is busy with no name or title. At B1's time: `<C's first name> is busy then.`, and `Pick another time.` takes the place of `Send request`.
 - R1 itself never counts: on its own day, a time that overlaps only R1 doesn't say `<C's first name> is busy then.`
 - Both of B2's days have a dot and list `11:30 PM–12:30 AM`.
 - The free day reads `Nothing booked for <C's first name> on <day>.`
@@ -399,8 +399,8 @@ As E, ask to move R1 to a time C has free, with a note. As C, choose `Review` in
 - The dialog shows who asked, R1's title if it has one, the current and requested times, `You have no other session booked at this time.`, and the note. Its buttons sit on the right: `Decline…`, `Pick another time…`, then `Move to …`.
 - The message goes. Escape closes the dialog, changes nothing, and focus returns to the mark, which opens it again.
 - Reload: the mark is there and the message doesn't return.
-- Have E change the request, and close the new message by clicking it, swiping it or pressing Escape: the mark stays, and the message doesn't return after going to the dashboard and back.
-- Have E change it again, and leave for the dashboard with the message up: it goes, and returns with the session page.
+- Have E change the request, and close the new message by clicking it, swiping it or pressing Escape: the mark stays, and the message doesn't show on the dashboard, or after coming back.
+- Have E change it again, and leave for the dashboard with the message up: the dashboard's own message (case 14.13b) takes its place, and it returns with the session page.
 
 ### Case 14.7: Review with an overlap
 As E, change the request to B1's time. As C, open Review from the mark.
@@ -429,7 +429,7 @@ As E, ask to move R3 again. As C, open Review and choose `Pick another time…`.
 - Review closes and the reschedule dialog opens for R3. Close it: the request is still open and focus is on ⋯.
 - Do it again and save a different time: the session moves and the `New time requested` mark goes from both windows.
 - E gets a gray `Session moved` mark and a message, which both say `<C's first name> moved this session to <day> at <time> instead.`, with the time C picked. `OK` in either one clears both.
-- Do it once more from the dashboard, and choose `Undo` in C's toast: E's mark and message go, and don't return.
+- Do it once more from the dashboard card, and choose `Undo` in C's toast: E's mark and message go, and don't return.
 
 ### Case 14.11: decline
 As E, ask to move R3 again, and stay on R3. As C, open Review and choose `Decline…`.
@@ -461,6 +461,15 @@ As E, ask to move R1 and R3. Open the dashboard as C and as E, on their week.
 - As E, ask to move R1 again while C stays on the dashboard: C's card reads `New time requested` again.
 - As C, drag R1 once more and choose `Undo`: it returns to its day, with neither `Moved` nor `New time requested`.
 - With C's `reschedule_notice_hours` at 0, ask to move a session that starts within the hour: its card reads `New time requested` above `in N min · …`, and it goes once the session starts.
+
+### Case 14.13b: the dashboard's messages
+Keep C and E both on the dashboard. As E, open R1 in another window, ask for a new time, and go back to the dashboard. As C, answer from the dashboard: `Move to …`, then with new requests `Decline…` with a message, and `Pick another time…`.
+
+**Pass:**
+- Without a reload, C gets a message that stays: `<E's first name> asked to move your session on <day> at <time> to <day> at <time>.` `Review` opens the same dialog as the session page, without leaving the dashboard.
+- After each answer, both week grids are right without a reload, and E gets a message on the dashboard: `<C's first name> moved your session to …, as you asked.`, `… declined your request to move your session on … to ….` with the message below, or `… moved your session to … instead.`
+- E's `OK` clears it here and on the session page, and it doesn't return after a reload.
+- With C's Review open, have E withdraw: it closes, and a toast reads `This request is no longer open.`
 
 ### Case 14.14: phone and Dark
 Repeat 14.1, 14.6, 14.7, 14.12 and 14.13 at 360×740, in Light and in Dark.

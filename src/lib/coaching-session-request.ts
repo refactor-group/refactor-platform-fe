@@ -1,5 +1,6 @@
 import type { DateTime } from "ts-luxon";
 import {
+  COACH_BUSY,
   FAILED_MESSAGES,
   NO_LONGER_OPEN,
   otherInRequest,
@@ -83,6 +84,7 @@ export function sessionRequestHint(picked: Option<DateTime>, noticeHours: number
 
 const REFUSED: Partial<Record<CoachingSessionRequestFailure, string>> = {
   [CoachingSessionRequestFailure.InsideNoticePeriod]: "That time is too soon. Pick a later one.",
+  [CoachingSessionRequestFailure.CoachBusy]: COACH_BUSY,
   [CoachingSessionRequestFailure.NotPending]: NO_LONGER_OPEN,
   [CoachingSessionRequestFailure.RequestedStartInPast]: "Pick a time in the future.",
   [CoachingSessionRequestFailure.RequestedTimePassed]: TIME_PASSED,

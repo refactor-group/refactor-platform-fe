@@ -43,6 +43,7 @@ export interface NewCoachingSessionRequest {
 /** Why the backend refused; values match an error body's `details.reason`. */
 export enum CoachingSessionRequestFailure {
   InsideNoticePeriod = "inside_notice_period",
+  CoachBusy = "coach_busy",
   NotPending = "session_request_not_pending",
   RequestedStartInPast = "requested_start_in_past",
   RequestedTimePassed = "requested_time_passed",

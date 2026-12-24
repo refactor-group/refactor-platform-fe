@@ -19,3 +19,4 @@ vi.mock("@/lib/providers/your-tasks-dialog-store-provider", () => ({ useYourTask
 vi.mock("@/components/ui/dashboard/next-session-card", () => ({ NextSessionCard: () => null }));
 vi.mock("@/components/ui/dashboard/goals-overview-card", () => ({ GoalsOverviewCard: () => null }));
 vi.mock("@/components/ui/dashboard/your-tasks-cards", () => ({ YourTasksCards: () => null }));
+vi.mock("@/components/ui/dashboard/session-move-requests", () => ({ SessionMoveRequests: () => null }));

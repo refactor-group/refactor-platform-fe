@@ -86,14 +86,16 @@ describe("MoveRequestDialog", () => {
     expect(onSend.mock.calls[0][0].note).toEqual(None);
   });
 
-  it("says the coach is busy, and still sends", () => {
-    const { onSend } = renderDialog();
+  it("can't ask for a time the coach is busy", () => {
+    renderDialog();
     pickDay("Friday, August 21");
     expect(screen.queryByText("Jim is busy then.")).not.toBeInTheDocument();
     pickTime("14:30");
     expect(screen.getByText("Jim is busy then.")).toBeInTheDocument();
-    clickSend();
-    expect(onSend).toHaveBeenCalledTimes(1);
+    expect(screen.getByText("Pick another time.")).toBeInTheDocument();
+    expect(sendButton()).not.toBeInTheDocument();
+    pickTime("15:20");
+    expect(sendButton()).toBeEnabled();
   });
 
   it("can't send the current time or a past one", () => {
@@ -141,14 +143,14 @@ describe("MoveRequestDialog", () => {
   it.each([
     ["loading", "Checking Jim's calendar…"],
     ["error", "Couldn't check Jim's calendar."],
-  ] as const)("suggests nothing while the calendar is %s, but takes an exact time", (kind, line) => {
+  ] as const)("suggests nothing while the calendar is %s, and waits for it to load", (kind, line) => {
     renderDialog({ busy: [], availability: { kind } });
     pickDay("Friday, August 21");
     expect(screen.getByText(line)).toBeInTheDocument();
     expect(screen.queryByText(/Nothing booked/)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "10:00 AM" })).not.toBeInTheDocument();
     pickTime("10:00");
-    expect(sendButton()).toBeEnabled();
+    expect(sendButton()!.hasAttribute("disabled")).toBe(kind === "loading");
   });
 
   it.each([

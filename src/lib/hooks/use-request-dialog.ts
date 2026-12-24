@@ -77,7 +77,11 @@ export function useRequestDialog(input: RequestDialogInput) {
   const dayKnown = day.some && dayCovered(day.val, coveredTo);
   const checked = availability.kind === "loaded" && dayKnown;
   const picked = startAt(day, time);
-  const hint = hintFor(picked);
+  const coachBusy = checked && picked.some && clashFor({ start: picked.val, minutes }, busy, hours).some;
+  const unfit = hintFor(picked);
+  const hint = unfit.none && coachBusy ? Some("Pick another time.") : unfit;
+  // An error doesn't stop a request, since the times may never load.
+  const checking = picked.some && availability.kind === "loading";
 
   return {
     month,
@@ -96,7 +100,8 @@ export function useRequestDialog(input: RequestDialogInput) {
           )
         : [],
     time,
-    coachBusy: checked && picked.some && clashFor({ start: picked.val, minutes }, busy, hours).some,
+    coachBusy,
+    checking,
     note,
     hint,
     onSelectDay: (next: DateTime) => {
@@ -110,7 +115,7 @@ export function useRequestDialog(input: RequestDialogInput) {
     onTimeChange: (next: string) => setTime(Some(next)),
     onNoteChange: setNote,
     send: () => {
-      if (picked.some && hint.none) onSend({ start: picked.val, note: typedNote(note) });
+      if (picked.some && hint.none && !checking) onSend({ start: picked.val, note: typedNote(note) });
     },
   };
 }

@@ -9,6 +9,7 @@ import { useCurrentCoachingRelationship } from "@/lib/hooks/use-current-coaching
 import { useCurrentCoachingSession } from "@/lib/hooks/use-current-coaching-session";
 import { draftOf, type RequestDraft } from "@/lib/hooks/use-request-dialog";
 import { useSendMoveRequest } from "@/lib/hooks/use-send-move-request";
+import { useRefreshBusyTimes } from "@/lib/hooks/use-sse-cache-invalidation";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWorkingHours } from "@/lib/hooks/use-working-hours";
 import { headerRequest } from "@/lib/move-request";
@@ -61,12 +62,14 @@ export function useRequestNewTime({ session, relationship, now, isCancelled }: R
   const close = () => setOpen(None);
   const { refresh: refreshSession } = useCurrentCoachingSession();
   const { refresh: refreshRelationship } = useCurrentCoachingRelationship();
+  const refreshBusyTimes = useRefreshBusyTimes();
   const { sending, send } = useSendMoveRequest({
     nameOf: () => Some(participantName(coach)),
     refresh: refreshSession,
     onClose: close,
     onRefused: (reason) => {
       if (reason === MoveRequestFailure.InsideNoticePeriod) void refreshRelationship();
+      if (reason === MoveRequestFailure.CoachBusy) void refreshBusyTimes();
     },
   });
 
