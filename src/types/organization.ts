@@ -21,14 +21,13 @@ export interface Organization {
 
 /** Filter for the admin org list, mapped to the backend `?status=` query param. */
 export enum OrganizationStatusFilter {
-  Active = "active",
-  Archived = "archived",
   All = "all",
+  Archived = "archived",
 }
 
 export function isOrganizationArchived(organization: Organization): boolean {
   // Loose != null treats both null and a not-yet-present field (before the
-  // backend ships archived_at) as active; only a real timestamp is archived.
+  // backend ships archived_at) as not archived; only a real timestamp is archived.
   return organization.archived_at != null;
 }
 

@@ -156,7 +156,7 @@ Give B the same first and last name as A (Members page, or the backend's user ed
 
 Log in as someone in two or more organizations who can schedule in each (for example a colleague in one and a coach in the other), with the header on the first. Open the dialog. Switch the Organization field to the other organization, then back.
 
-**Pass:** an Organization field above the search shows the header's organization, and lists every active organization the user belongs to, by name, never an archived one. Switching lists that organization's people and clears any pick (the rail's Who reads "Choose a person"). The header still shows the first organization, before and after the session is created. Someone in only one organization sees no Organization field. A session made in the other organization appears on the dashboard and, after switching the header, in that organization.
+**Pass:** an Organization field above the search shows the header's organization, and lists every organization the user belongs to, by name, never an archived one. Switching lists that organization's people and clears any pick (the rail's Who reads "Choose a person"). The header still shows the first organization, before and after the session is created. Someone in only one organization sees no Organization field. A session made in the other organization appears on the dashboard and, after switching the header, in that organization.
 
 ## 4. Part C: When (PR 5)
 

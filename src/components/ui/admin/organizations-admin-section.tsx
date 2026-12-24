@@ -11,14 +11,13 @@ import { OrganizationRow } from "./organization-row";
 import { OrganizationFormDialog } from "./organization-form-dialog";
 
 const STATUS_FILTERS: { value: OrganizationStatusFilter; label: string }[] = [
-  { value: OrganizationStatusFilter.Active, label: "Active" },
-  { value: OrganizationStatusFilter.Archived, label: "Archived" },
   { value: OrganizationStatusFilter.All, label: "All" },
+  { value: OrganizationStatusFilter.Archived, label: "Archived" },
 ];
 
 export function OrganizationsAdminSection() {
   const [status, setStatus] = useState<OrganizationStatusFilter>(
-    OrganizationStatusFilter.Active
+    OrganizationStatusFilter.All
   );
   const { organizations, isLoading, isError, refresh } =
     useAllOrganizations(status);
