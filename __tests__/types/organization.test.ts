@@ -83,7 +83,6 @@ describe("organizationInitials", () => {
 
 describe("OrganizationStatusFilter", () => {
   it("maps to the backend ?status= values", () => {
-    expect(OrganizationStatusFilter.Active).toBe("active");
     expect(OrganizationStatusFilter.Archived).toBe("archived");
     expect(OrganizationStatusFilter.All).toBe("all");
   });

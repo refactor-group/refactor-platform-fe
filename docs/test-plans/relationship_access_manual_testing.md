@@ -163,6 +163,7 @@ Each of these has produced a false result before:
 | ADM-05 | Members page, By relationship: R1–R3's coachees nest under their coaches with **Coaching** pills; All people's **Coached by** names each coach | ADMIN, SUPER | Lists every relationship pairing | REL-05, REL-06 |
 | ADM-06 | Member row **⋯**: Pair with other member, Change relationship type, Grant/Revoke organization admin access, Remove from organization, Delete account… | ADMIN | All shown on others (Resend invitation first on an expired invite). On their own row only Pair with other member and Change relationship type | REL-15, ORG-03 to ORG-07 |
 | ADM-07 | `/admin/organizations` | anyone but SUPER | 404 page | |
+| ADM-07b | `/admin/organizations`, with one organization archived | SUPER | Two choices, **All** (chosen) and **Archived**. All lists every organization, with an Archived badge on that one; Archived lists only that one | |
 | ADM-08 | `/members/{other id}/profile` | any | "You can only update your own profile." | |
 | ADM-09 | `/settings` typed in the address bar | all | Opens Scheduling for people who can schedule sessions, Notifications for the rest. The same when signed out first and logging in from there | |
 

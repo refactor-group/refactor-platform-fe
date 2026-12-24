@@ -280,7 +280,7 @@ describe("NewSessionDialog: organization", () => {
     expect(screen.getAllByRole("option").map((o) => o.textContent)).toEqual(["Acme Corp", "Refactor Group"]);
   });
 
-  it("starts on an active organization when the header's is archived", () => {
+  it("starts on one that isn't archived when the header's is", () => {
     serveOrganizations([
       { id: "org-1", name: "Acme Corp", archived_at: "2026-01-01T00:00:00Z" },
       { id: "org-2", name: "Refactor Group" },

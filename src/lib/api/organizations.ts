@@ -35,20 +35,17 @@ const OrganizationApi = {
    * Fetches every organization on the platform. SuperAdmin-gated on the backend
    * (no user_id scoping); a 403 is expected for any non-SuperAdmin caller.
    *
-   * @param status Which lifecycle subset to return (active | archived | all);
-   *   the backend defaults to active when the param is omitted.
+   * @param status Which organizations to return: all of them, or only archived ones
    * @returns Promise resolving to an array of all Organization objects
    */
-  listAll: async (
-    status: OrganizationStatusFilter = OrganizationStatusFilter.Active
-  ): Promise<Organization[]> =>
+  listAll: async (status: OrganizationStatusFilter): Promise<Organization[]> =>
     EntityApi.listFn<Organization>(ORGANIZATIONS_BASEURL, {
       params: { status },
     }),
 
   /**
    * Archives an organization (reversible). Sets archived_at server-side; the org
-   * drops out of active reads but keeps all data. SuperAdmin-gated, idempotent.
+   * drops out of its members' lists but keeps all data. SuperAdmin-gated, idempotent.
    *
    * @param id The ID of the organization to archive
    * @returns Promise resolving to the updated Organization object
@@ -60,7 +57,7 @@ const OrganizationApi = {
     ),
 
   /**
-   * Reverses an archive, restoring the organization to active. SuperAdmin-gated,
+   * Reverses an archive, restoring the organization. SuperAdmin-gated,
    * idempotent.
    *
    * @param id The ID of the organization to unarchive
@@ -168,20 +165,18 @@ export const useOrganizationList = (userId: Id) => {
  * A custom React hook that fetches every organization on the platform.
  *
  * SuperAdmin-only: the backend returns 403 for non-SuperAdmin callers, surfaced
- * here as `isError`. The `status` is part of the SWR key, so the active /
- * archived / all subsets cache independently and never collide with the
+ * here as `isError`. The `status` is part of the SWR key, so all
+ * and archived cache independently and never collide with the
  * per-user {@link useOrganizationList} cache.
  *
- * @param status Which lifecycle subset to fetch (defaults to active)
+ * @param status Which organizations to fetch
  * @returns An object containing:
  * * organizations: Array of all Organization objects (empty until loaded)
  * * isLoading: Boolean indicating if the data is currently being fetched
  * * isError: Error object if the fetch failed (e.g. 403 for non-SuperAdmins)
  * * refresh: Function to manually trigger a refresh of the data
  */
-export const useAllOrganizations = (
-  status: OrganizationStatusFilter = OrganizationStatusFilter.Active
-) => {
+export const useAllOrganizations = (status: OrganizationStatusFilter) => {
   const { entities, isLoading, isError, refresh } =
     EntityApi.useEntityList<Organization>(
       ORGANIZATIONS_BASEURL,
