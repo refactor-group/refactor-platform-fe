@@ -26,7 +26,7 @@ export interface CoachingSessionRequest {
   /** The coach's message with a decline. */
   answer_note: Option<string>;
   status: CoachingSessionRequestStatus;
-  /** The session that came of it, at the requested time or, once lapsed, another. */
+  /** The session that came of it, at the requested time or, once lapsed, another. None once it's canceled. */
   coaching_session_id: Option<Id>;
   created_at: DateTime;
 }

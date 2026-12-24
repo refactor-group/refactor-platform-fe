@@ -6,18 +6,20 @@ import { useCancelledCoachingSession } from "@/lib/hooks/use-cancelled-coaching-
 import { useMarkCoachingSessionRequestSeen } from "@/lib/hooks/use-mark-request-seen";
 import { useRequestMessage } from "@/lib/hooks/use-request-message";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
-import type { CoachingSessionRequest } from "@/types/coaching-session-request";
+import { type CoachingSessionRequest, CoachingSessionRequestStatus } from "@/types/coaching-session-request";
 import { type Option, None, Some } from "@/types/option";
 
 /** What's known of the session that came of a request; `start` is naive UTC. */
 type AnswerSession = { kind: "loading" } | { kind: "canceled" } | { kind: "settled"; start: Option<string> };
 
-function useAnswerSession({ coaching_session_id: id }: CoachingSessionRequest): AnswerSession {
+function useAnswerSession({ coaching_session_id: id, status }: CoachingSessionRequest): AnswerSession {
   const { loadedCoachingSession: session, isError } = useCoachingSession(id.some ? id.val : "", {
     // It may have moved since it was cached.
     revalidateIfStale: true,
   });
-  if (useCancelledCoachingSession(id, isError).some) return { kind: "canceled" };
+  const canceled = useCancelledCoachingSession(id, isError).some;
+  // A canceled session's id is cleared from its request; a decline never had one.
+  if (canceled || (id.none && status !== CoachingSessionRequestStatus.Declined)) return { kind: "canceled" };
   if (session.some) return { kind: "settled", start: Some(session.val.date) };
   return id.none || isError ? { kind: "settled", start: None } : { kind: "loading" };
 }

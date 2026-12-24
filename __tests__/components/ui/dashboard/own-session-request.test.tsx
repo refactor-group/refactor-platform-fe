@@ -551,10 +551,8 @@ describe("the answer", () => {
     server.use(http.get(`${BASE}/coaching_sessions/s-9`, answer));
 
   it.each<[string, Partial<CoachingSessionRequest>, string]>([
-    ["accepted with no session known", { status: Accepted }, ACCEPTED],
     ["declined", { status: Declined }, DECLINED],
     ["declined with a note", { status: Declined, answer_note: Some("Away\nthat week") }, `${DECLINED}\n"Away that week"`],
-    ["lapsed with no session known", { status: Lapsed }, INSTEAD],
   ])("is told for a request that was %s, whatever week is showing", async (_, overrides, text) => {
     requests = [request({ requested_start: "2026-01-08T21:00:00", ...overrides })];
     mockBackend();
@@ -604,6 +602,17 @@ describe("the answer", () => {
     expect(said()).toEqual([]);
   });
 
+  it.each([Accepted, Lapsed])("isn't told once the request has lost its canceled session (%s)", async (status) => {
+    requests = [answeredAs(status)];
+    mockBackend();
+    readSession(ON_FRIDAY);
+    await visit();
+    expect(said()).toEqual([ANOTHER_TIME]);
+    requests = [request({ status, coaching_session_id: None })];
+    await liveUpdate();
+    expect(said()).toEqual([]);
+  });
+
   it("reads the session again on coming back to the dashboard", async () => {
     requests = [answeredAs(Accepted)];
     mockBackend();
@@ -619,11 +628,12 @@ describe("the answer", () => {
   });
 
   it("is marked seen by OK, and stays gone", async () => {
-    requests = [request({ status: Accepted })];
+    requests = [answeredAs(Accepted)];
     mockBackend(() => {
       requests = [];
       return ok();
     });
+    readSession(AS_ASKED);
     const { user, rerender } = await visit();
     await user.click(okIn(ACCEPTED));
     await waitFor(() => expect(posts).toEqual([{ path: "/coaching_session_requests/sr-1/seen", body: {} }]));
@@ -639,11 +649,12 @@ describe("the answer", () => {
   });
 
   it("stays gone after a refetch", async () => {
-    requests = [request({ status: Accepted })];
+    requests = [answeredAs(Accepted)];
     mockBackend(() => {
       requests = [];
       return ok();
     });
+    readSession(AS_ASKED);
     const { user } = await visit();
     await user.click(okIn(ACCEPTED));
     await settle();
@@ -665,11 +676,12 @@ describe("the answer", () => {
   });
 
   it("can wait beside another, and closing one leaves the other", async () => {
-    requests = [request({ status: Accepted }), request({ id: "sr-2", status: Declined })];
+    requests = [answeredAs(Accepted), request({ id: "sr-2", status: Declined })];
     mockBackend((path) => {
       requests = requests.filter((r) => !path.includes(r.id));
       return ok();
     });
+    readSession(AS_ASKED);
     const { user } = await visit();
     await waitFor(() => expect([...said()].sort()).toEqual([DECLINED, ACCEPTED].sort()));
     await user.click(okIn(ACCEPTED));
