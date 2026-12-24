@@ -1,16 +1,18 @@
-import { render, screen, waitFor } from "@testing-library/react";
+import { useEffect, useState } from "react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { http, HttpResponse } from "msw";
 import { SessionMoveRequests } from "@/components/ui/dashboard/session-move-requests";
 import { Toaster } from "@/components/ui/sonner";
+import { useSessionMoveRequests } from "@/lib/hooks/use-session-move-requests";
 import { NewSessionDialogStoreProvider, useNewSessionDialogStore } from "@/lib/providers/new-session-dialog-store-provider";
 import { toast } from "@/lib/toast";
 import { server } from "@/test-utils/msw-server";
 import { Some } from "@/types/option";
 import { COACH_VIEWER, COACHEE_VIEWER, createMockRelationship } from "../../../test-utils";
-import { FreshCache, NAMES } from "../../../test-utils/move-requests";
-import { BASE, liveUpdate, LiveUpdates, NOW, said, settle } from "../../../test-utils/session-requests";
+import { FreshCache, NAMES, refuse } from "../../../test-utils/move-requests";
+import { BASE, held, liveUpdate, LiveUpdates, NOW, said, settle } from "../../../test-utils/session-requests";
 
 // The dashboard's messages about moving sessions, against a mocked backend. James (user-2) is coached by Jim (user-1).
 
@@ -53,12 +55,26 @@ const returnFocus = vi.fn();
 
 function Moving() {
   const open = useNewSessionDialogStore((s) => s.open);
-  return open.some && open.val.request.kind === "move" ? <p>Moving {open.val.request.session.id}</p> : null;
+  if (open.none || open.val.request.kind !== "move") return null;
+  const { id, duration_minutes: minutes } = open.val.request.session;
+  return <p>{`Moving ${id}, ${minutes} minutes`}</p>;
 }
 
-async function visit(userId = "user-1") {
+let rerenderAt: (now: typeof NOW) => void;
+
+function Dashboard({ held }: { held: boolean }) {
+  const [now, setNow] = useState(NOW);
+  useEffect(() => {
+    rerenderAt = setNow;
+  }, []);
+  const viewer = h.userId === "user-1" ? COACH_VIEWER : COACHEE_VIEWER;
+  const [relationships] = useState([createMockRelationship({ viewer }, NAMES)]);
+  const moves = useSessionMoveRequests({ organizationId: Some("org-1"), relationships, now, returnFocus });
+  return <SessionMoveRequests {...moves} now={now} held={held} />;
+}
+
+async function visit(userId = "user-1", held = false) {
   h.userId = userId;
-  const viewer = userId === "user-1" ? COACH_VIEWER : COACHEE_VIEWER;
   render(
     <>
       <Toaster theme="light" />
@@ -66,12 +82,7 @@ async function visit(userId = "user-1") {
         <NewSessionDialogStoreProvider>
           <LiveUpdates />
           <Moving />
-          <SessionMoveRequests
-            organizationId={Some("org-1")}
-            relationships={[createMockRelationship({ viewer }, NAMES)]}
-            now={NOW}
-            returnFocus={returnFocus}
-          />
+          <Dashboard held={held} />
         </NewSessionDialogStoreProvider>
       </FreshCache>
     </>
@@ -134,7 +145,7 @@ describe("a request to move a session, on the dashboard", () => {
     const user = await visit();
     await openReview(user);
     await user.click(screen.getByRole("button", { name: "Pick another time…" }));
-    expect(await screen.findByText("Moving session-1")).toBeInTheDocument();
+    expect(await screen.findByText("Moving session-1, 60 minutes")).toBeInTheDocument();
   });
 
   it.each([
@@ -147,6 +158,48 @@ describe("a request to move a session, on the dashboard", () => {
     await liveUpdate();
     await waitFor(() => expect(review()).not.toBeInTheDocument());
     await waitFor(() => expect(said()).toEqual(["This request is no longer open."]));
+  });
+
+  it("picks another time with the session as it is now", async () => {
+    const user = await visit();
+    sessions = [session({ duration_minutes: 90 })];
+    await liveUpdate();
+    await openReview(user);
+    await user.click(screen.getByRole("button", { name: "Pick another time…" }));
+    expect(await screen.findByText("Moving session-1, 90 minutes")).toBeInTheDocument();
+  });
+
+  it("keeps Review open past midnight, while the next day's list loads", async () => {
+    const user = await visit();
+    await openReview(user);
+    const { landing, land } = held();
+    server.use(
+      http.get(`${BASE}/users/:id/coaching_sessions`, async () => {
+        await landing;
+        return HttpResponse.json({ data: sessions });
+      })
+    );
+    act(() => rerenderAt(NOW.plus({ days: 1 })));
+    await settle();
+    expect(review()).toBeInTheDocument();
+    land();
+    await settle();
+    expect(review()).toBeInTheDocument();
+    expect(said()).toEqual([]);
+  });
+
+  it("says the session was canceled when an answer finds it so", async () => {
+    server.use(http.post(`${BASE}/coaching_sessions/*`, refuse(410, "cancelled")));
+    const user = await visit();
+    await openReview(user);
+    await user.click(screen.getByRole("button", { name: /^Move to/ }));
+    await waitFor(() => expect(review()).not.toBeInTheDocument());
+    await waitFor(() => expect(said()).toContain("This session was canceled."));
+  });
+
+  it("waits while another dialog is open", async () => {
+    await visit("user-1", true);
+    expect(said()).toEqual([]);
   });
 
   it("says nothing to the person waiting", async () => {

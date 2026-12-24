@@ -11,6 +11,8 @@ interface SessionRequestsToReviewInput extends Omit<ReviewSessionRequestInput, "
   shown: ShownCoachingSessionRequest[];
   /** What `shown` comes from. */
   reads: ListRead[];
+  /** Another dialog is open, so the message waits. */
+  held: boolean;
 }
 
 /** Opens Review from a request's card, the message about what's waiting, or an email's link. */
@@ -18,6 +20,7 @@ export function useSessionRequestsToReview({
   shown,
   now,
   reads,
+  held,
   returnFocus,
 }: SessionRequestsToReviewInput): RequestReview<ShownCoachingSessionRequest> {
   const zone = useUserTimezone();
@@ -31,7 +34,7 @@ export function useSessionRequestsToReview({
   const closeMessage = useRequestMessage({
     message: toReviewMessage(toReview, zone),
     action: { label: "Review", onClick: () => openReview(toReview[0]) },
-    held: link.pending || open.some,
+    held: held || link.pending || open.some,
   });
   return { review: openReview, open, answering };
 }

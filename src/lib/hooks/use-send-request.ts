@@ -28,6 +28,8 @@ export interface SendRequestInput<Failure> {
   refresh: () => unknown;
   onClose?: () => void;
   onRefused?: (reason: Failure) => void;
+  /** The session was cancelled; the session page's own banner says so. */
+  onCancelled?: () => void;
 }
 
 interface SendRequest {
@@ -39,7 +41,7 @@ interface SendRequest {
 /** Sends one thing about a request at a time, and explains a refusal. */
 export function useSendRequest<Failure>(
   { noun, failureOf, messageFor, closeOn, refreshOn }: SendRequestRules<Failure>,
-  { nameOf, refresh, onClose = () => {}, onRefused = () => {} }: SendRequestInput<Failure>
+  { nameOf, refresh, onClose = () => {}, onRefused = () => {}, onCancelled = () => {} }: SendRequestInput<Failure>
 ): SendRequest {
   const showNotAMember = useNotAMemberToast();
   const [sending, setSending] = useState<Option<RequestAction>>(None);
@@ -52,8 +54,8 @@ export function useSendRequest<Failure>(
       return onClose();
     }
     if (cancelReasonOf(error).some) {
-      // The refetch answers 410 too, and the page's own banner explains it.
       onClose();
+      onCancelled();
       return refresh();
     }
     const reason = failureOf(error);

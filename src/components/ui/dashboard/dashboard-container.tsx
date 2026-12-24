@@ -20,6 +20,7 @@ import { useAutoSelectSingleRelationship } from "@/lib/hooks/use-auto-select-sin
 import { useForgetRelationshipOutsideOrganization } from "@/lib/hooks/use-forget-relationship-outside-organization";
 import { useRequestSession } from "@/lib/hooks/use-request-session";
 import { useScheduleSession } from "@/lib/hooks/use-schedule-session";
+import { useSessionMoveRequests } from "@/lib/hooks/use-session-move-requests";
 import { useSessionRequestsToReview } from "@/lib/hooks/use-session-requests-to-review";
 import { useNewSessionDialogStore } from "@/lib/providers/new-session-dialog-store-provider";
 import { None, Some } from "@/types/option";
@@ -65,10 +66,14 @@ export function DashboardContainer() {
     currentRelationshipId,
   });
   const headerFocus = useWeekHeaderFocus();
+  const moveRequests = useSessionMoveRequests({ organizationId, relationships, now, returnFocus: headerFocus.focus });
+  const newSessionOpen = useNewSessionDialogStore((state) => state.open.some);
+  const scheduling = newSessionOpen || requestSession.dialog.some;
   const { review, open: openReview } = useSessionRequestsToReview({
     shown,
     now,
     reads: [relationshipList, requestList],
+    held: scheduling || moveRequests.open.some,
     returnFocus: headerFocus.focusRequest,
   });
 
@@ -121,12 +126,7 @@ export function DashboardContainer() {
       {openReview.some && (
         <SessionRequestReviewDialog key={openReview.val.reviewed.request.id} {...openReview.val} now={now} />
       )}
-      <SessionMoveRequests
-        organizationId={organizationId}
-        relationships={relationships}
-        now={now}
-        returnFocus={headerFocus.focus}
-      />
+      <SessionMoveRequests {...moveRequests} now={now} held={scheduling || openReview.some} />
       {shown.filter(isAnswer).map((answer) => (
         <SessionRequestAnswer key={answer.request.id} shown={answer} />
       ))}

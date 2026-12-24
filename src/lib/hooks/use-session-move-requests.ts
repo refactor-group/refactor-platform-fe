@@ -2,13 +2,17 @@
 
 import type { DateTime } from "ts-luxon";
 import { useEnrichedCoachingSessionsForUser } from "@/lib/api/coaching-sessions";
+import { KEEP_WHILE_LOADING } from "@/lib/api/swr-options";
+import type { OpenReview } from "@/lib/hooks/use-request-review";
+import { useReviewMoveRequest } from "@/lib/hooks/use-review-move-request";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { headerRequest, type SessionMoveRequest } from "@/lib/move-request";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
+import { toast } from "@/lib/toast";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import type { CoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
-import type { Option } from "@/types/option";
+import { None, type Option, Some } from "@/types/option";
 
 /** Requests about sessions further ahead show only on the session's page. */
 const DAYS_AHEAD = 90;
@@ -18,16 +22,21 @@ interface SessionMoveRequestsInput {
   /** The organization's. */
   relationships: CoachingRelationshipWithUserNames[];
   now: DateTime;
+  /** Focuses something that stays once Review closes. */
+  returnFocus: () => void;
 }
 
-interface SessionMoveRequests {
-  sessions: CoachingSession[];
+export interface SessionMoveRequestsModel {
   /** What the viewer is told about a move, soonest session first. */
   requests: SessionMoveRequest[];
+  review: (request: SessionMoveRequest) => void;
+  /** None while Review is closed; `session` is as it is now. */
+  open: Option<OpenReview<SessionMoveRequest> & { session: CoachingSession }>;
 }
 
-/** Requests to move the viewer's upcoming sessions, and their answers. */
-export function useSessionMoveRequests({ organizationId, relationships, now }: SessionMoveRequestsInput): SessionMoveRequests {
+/** Requests to move the viewer's upcoming sessions, their answers, and Review. */
+export function useSessionMoveRequests(input: SessionMoveRequestsInput): SessionMoveRequestsModel {
+  const { organizationId, relationships, now, returnFocus } = input;
   const userId = useAuthStore((s) => s.userId);
   const zone = useUserTimezone();
   const today = now.setZone(zone);
@@ -40,7 +49,9 @@ export function useSessionMoveRequests({ organizationId, relationships, now }: S
     "asc",
     undefined,
     zone,
-    organizationId.some ? organizationId.val : undefined
+    organizationId.some ? organizationId.val : undefined,
+    // A new day or zone mustn't look like every session is gone. Another organization's match no relationship here.
+    KEEP_WHILE_LOADING
   );
   const requests = sessions.flatMap((session) => {
     const relationship = relationships.find((r) => r.id === session.coaching_relationship_id);
@@ -48,5 +59,21 @@ export function useSessionMoveRequests({ organizationId, relationships, now }: S
     const request = headerRequest({ session, relationship, userId, now, isCancelled: false });
     return request.some && request.val.kind !== "waiting" ? [{ ...request.val, session, relationship }] : [];
   });
-  return { sessions, requests };
+
+  const latest = ({ session: { id } }: SessionMoveRequest) => sessions.find((s) => s.id === id);
+  const { review, open } = useReviewMoveRequest({
+    zone,
+    currentOf: (reviewed) => {
+      const session = latest(reviewed);
+      return session ? Some({ session, now, isCancelled: false }) : None;
+    },
+    focusForMove: returnFocus,
+    returnFocus,
+    onCancelled: () => toast("This session was canceled."),
+  });
+  return {
+    requests,
+    review,
+    open: open.some ? Some({ ...open.val, session: latest(open.val.reviewed) ?? open.val.reviewed.session }) : None,
+  };
 }

@@ -25,11 +25,12 @@ interface ReviewMoveRequestInput {
   /** Focuses what the move dialog should return to. */
   focusForMove: () => void;
   returnFocus: () => void;
+  onCancelled?: () => void;
 }
 
 /** The scheduler's review of a request to move a session. */
 export function useReviewMoveRequest(input: ReviewMoveRequestInput): RequestReview<SessionMoveRequest> {
-  const { zone, currentOf, focusForMove, returnFocus } = input;
+  const { zone, currentOf, focusForMove, returnFocus, onCancelled } = input;
   const openMoveSession = useNewSessionDialogStore((s) => s.openMoveSession);
 
   return useRequestReview({
@@ -47,13 +48,15 @@ export function useReviewMoveRequest(input: ReviewMoveRequestInput): RequestRevi
       const now = currentOf(reviewed);
       return now.some ? interruptionMessage(reviewed.other.first_name, now.val) : Some(NO_LONGER_OPEN);
     },
+    onCancelled,
     accept: ({ request }) => MoveRequestApi.accept(request.coaching_session_id, request.id),
     onAccepted: ({ request, other }) =>
       toast(movedMessage(participantName(other), sessionStartIn(request.requested_start, zone))),
     decline: ({ request }, note) => MoveRequestApi.decline(request.coaching_session_id, request.id, note),
-    onPickAnother: ({ session, relationship }) => {
+    onPickAnother: (reviewed) => {
+      const now = currentOf(reviewed);
       focusForMove();
-      openMoveSession(withRelationship(session, relationship));
+      openMoveSession(withRelationship(now.some ? now.val.session : reviewed.session, reviewed.relationship));
     },
     returnFocus,
   });

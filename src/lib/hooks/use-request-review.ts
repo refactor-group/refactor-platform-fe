@@ -21,6 +21,8 @@ interface RequestReviewInput<Reviewed, Failure> {
   isOpen: (reviewed: Reviewed) => boolean;
   /** Why Review closed itself; None when something else explains it. */
   interruptionMessage: (reviewed: Reviewed) => Option<string>;
+  /** An answer found the session cancelled. */
+  onCancelled?: () => void;
   accept: (reviewed: Reviewed) => Call;
   onAccepted: (reviewed: Reviewed) => void;
   decline: (reviewed: Reviewed, note: Option<string>) => Call;
@@ -63,6 +65,7 @@ export function useRequestReview<Reviewed extends { request: { id: Id } }, Failu
     nameOf: (userId) => (reviewed.some ? input.nameOf(reviewed.val)(userId) : None),
     refresh: useRefreshCoachingSessions(),
     onClose: close,
+    onCancelled: input.onCancelled,
   });
   const picking = useRef(false);
 
