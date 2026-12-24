@@ -664,14 +664,8 @@ type StepLayout = "desktop" | "sheet" | "fullScreen";
 const SHEET =
   "fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[92dvh] max-w-[640px] flex-col overflow-hidden rounded-t-card bg-well outline-none dark:border-x dark:border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom";
 
-/** Pinned while the body scrolls, unless a short screen or the keyboard leaves too little room. */
-const PINNED = "[@media(min-height:600px)]:sticky";
-
-/** Keeps a focused control clear of the pinned parts. */
-const CLEAR_OF_PINNED = "[@media(min-height:600px)]:scroll-pb-24 [@media(min-height:600px)]:scroll-pt-36";
-
-/** Sits right above the footer, over the body's bottom padding. */
-const SHEET_RAIL_FOOTER = "-bottom-6 z-10 -mx-4 -mb-6 mt-6 border-t border-hairline bg-card px-4 py-3";
+/** Enough height to keep the summary in place while the step scrolls. */
+const ROOMY_QUERY = "(min-height: 600px)";
 
 function contentClass(layout: StepLayout, height: StepDialogHeight): string {
   switch (layout) {
@@ -698,7 +692,7 @@ function bodyClass(layout: StepLayout): string {
     case "desktop":
       return "relative flex min-h-0 flex-col bg-well pb-7 pl-11 pr-9 pt-8";
     case "sheet":
-      return "relative flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-6";
+      return "relative flex min-h-0 flex-1 flex-col overflow-y-auto scroll-pb-24 px-4 pb-6 pt-5";
     case "fullScreen":
       return "min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-6";
     default: {
@@ -781,9 +775,21 @@ function StepDialogContent({
   const aboveKeyboard = useAboveKeyboard(desktop, contentRef);
   useFocusOnKeyChange(focusKey, headingRef, contentRef);
   const returnFocus = useReturnFocus();
-  const pinned = aboveKeyboard === undefined && PINNED;
+  const roomy = unwrapOr(useMediaQuery(ROOMY_QUERY), false);
+  // On a short screen, or with the keyboard up, they scroll with the step instead.
+  const pinned = roomy && aboveKeyboard === undefined;
   // A sheet has its summary, so what confirming will do waits for the last step.
-  const showsRailFooter = props.railFooter && (layout !== "sheet" || props.onNext.none);
+  const showsRailFooter = props.railFooter && props.onNext.none;
+  const summary = layout === "sheet" && sheetSummary && (
+    <div className={cn("shrink-0 border-b border-hairline bg-card px-4 py-2", !pinned && "-mx-4 -mt-5 mb-5")}>
+      <StepSummary header={props.railHeader} lines={sheetSummary} />
+    </div>
+  );
+  const outcome = layout === "sheet" && showsRailFooter && (
+    <div className={cn("shrink-0 border-t border-hairline bg-card px-4 py-3", !pinned && "-mx-4 -mb-6 mt-6")}>
+      {props.railFooter}
+    </div>
+  );
   return (
     <DialogPrimitive.Content
       ref={contentRef}
@@ -813,16 +819,11 @@ function StepDialogContent({
           <MobileTopBar title={props.title} position={props.position} single={single} />
         </>
       )}
-      <div className={cn(bodyClass(layout), layout === "sheet" && pinned && CLEAR_OF_PINNED)}>
+      {pinned && summary}
+      <div className={bodyClass(layout)}>
         {desktop && !closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
-        {!desktop &&
-          (sheetSummary ? (
-            <div className={cn("top-0 z-10 -mx-4 mb-5 border-b border-hairline bg-card px-4 py-2", pinned)}>
-              <StepSummary header={props.railHeader} lines={sheetSummary} />
-            </div>
-          ) : (
-            props.railHeader && <div className="mb-6">{props.railHeader}</div>
-          ))}
+        {!pinned && summary}
+        {layout === "fullScreen" && props.railHeader && <div className="mb-6">{props.railHeader}</div>}
         <StepHeading
           desktop={desktop}
           stepTitle={props.stepTitle}
@@ -838,11 +839,11 @@ function StepDialogContent({
           ? !single && (
               <PaneFooter lead={props.lead} position={props.position} onPrev={props.onPrev} onNext={props.onNext} />
             )
-          : showsRailFooter && (
-              <div className={layout === "sheet" ? cn(SHEET_RAIL_FOOTER, pinned) : "mt-8"}>{props.railFooter}</div>
-            )}
+          : layout === "fullScreen" && props.railFooter && <div className="mt-8">{props.railFooter}</div>}
+        {!pinned && outcome}
         {desktop && closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
       </div>
+      {pinned && outcome}
       {!desktop && !single && (
         <MobileStepFooter layout={mobileFooter} lead={props.lead} onPrev={props.onPrev} onNext={props.onNext} />
       )}
