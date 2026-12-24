@@ -137,7 +137,7 @@ test.describe('Session header controls', () => {
     await page.getByRole('menuitem', { name: 'Cancel session…' }).click()
     await page.getByRole('alertdialog').getByRole('button', { name: 'Cancel session' }).click()
 
-    await expect(page.getByText('This session was cancelled.')).toBeVisible()
+    await expect(page.getByText('This session was canceled.')).toBeVisible()
     await expect(page.getByRole('timer')).toHaveText('Cancelled')
     await expect(page.getByRole('button', { name: 'Join on Google Meet' })).toHaveCount(0)
   })

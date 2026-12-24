@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { ChevronRight } from "lucide-react";
 import { cn } from "@/components/lib/utils";
 import { PersonAvatar } from "@/components/ui/avatar";
 import { CheckDisc } from "@/components/ui/check-disc";
@@ -59,14 +60,16 @@ function Subline({ text }: { text: string }) {
 interface PersonCardProps {
   person: PickerPerson;
   selected: boolean;
+  /** Choosing them moves on at once, so they're never shown as selected. */
+  movesOn?: boolean;
   onSelect: (userId: Id) => void;
 }
 
-function PersonCard({ person, selected, onSelect }: PersonCardProps) {
+export function PersonCard({ person, selected, movesOn = false, onSelect }: PersonCardProps) {
   return (
     <button
       type="button"
-      aria-pressed={selected}
+      aria-pressed={movesOn ? undefined : selected}
       disabled={!person.selectable}
       onClick={() => onSelect(person.userId)}
       className={cn(
@@ -86,6 +89,7 @@ function PersonCard({ person, selected, onSelect }: PersonCardProps) {
         )}
       </span>
       {selected && <CheckDisc size={20} tone="brand" />}
+      {movesOn && <ChevronRight aria-hidden className="h-4 w-4 shrink-0 text-faint" />}
     </button>
   );
 }

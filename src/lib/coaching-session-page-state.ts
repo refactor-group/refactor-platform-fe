@@ -24,9 +24,9 @@ export function latchCancelled(
 export function cancelledSessionMessage(reason: CancelReason): string {
   switch (reason) {
     case CancelReason.Cancelled:
-      return "This session was cancelled.";
+      return "This session was canceled.";
     case CancelReason.SeriesCancelled:
-      return "This session's series was cancelled.";
+      return "This session's series was canceled.";
     case CancelReason.RescheduledAway:
       return "This session was removed when its series was rescheduled.";
     default: {

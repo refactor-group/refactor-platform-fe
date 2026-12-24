@@ -11,7 +11,7 @@ import { PersonHeader } from "@/components/ui/person-header";
 import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
 import { useNewSessionDialog } from "@/lib/hooks/use-new-session-dialog";
 import { NO_SERIES, type SeriesLoad, useLoadedSeries } from "@/lib/hooks/use-schedule-data";
-import type { MoverModel, NewSessionDialogModel } from "@/lib/new-session-dialog-model";
+import type { FixedPersonModel, NewSessionDialogModel } from "@/lib/new-session-dialog-model";
 import { StepKind } from "@/lib/scheduling";
 import type { NewSessionRequest } from "@/lib/stores/new-session-dialog-store";
 import type { Id } from "@/types/general";
@@ -77,11 +77,21 @@ function railFooter({ summary, moves }: NewSessionDialogModel) {
   return undefined;
 }
 
-function MoverHeader({ currently, requested, ...person }: MoverModel) {
+function FixedPersonHeader({ detail, requested, ...person }: FixedPersonModel) {
   const trailing = requested.some
     ? Some(<span className="w-full truncate font-medium text-brand-strong">{requested.val}</span>)
     : None;
-  return <PersonHeader {...person} detail={Some(currently)} trailing={trailing} />;
+  return <PersonHeader {...person} detail={Some(detail)} trailing={trailing} />;
+}
+
+/** What opened it may be gone by the time the dialog closes, so its own way back is used. */
+function closeFocus(request: NewSessionRequest) {
+  const own = request.kind === "answer" ? Some(request) : request.kind === "schedule" ? request.ask : None;
+  if (own.none) return undefined;
+  return (event: Event) => {
+    event.preventDefault();
+    own.val.returnFocus();
+  };
 }
 
 function NewSessionDialogView({
@@ -95,10 +105,12 @@ function NewSessionDialogView({
     <StepDialog
       open
       onClose={onClose}
+      onCloseAutoFocus={closeFocus(request)}
       title={model.title}
+      swappedIn={request.kind === "schedule" && request.ask.some && request.ask.val.resumed}
       height={StepDialogHeight.Tall}
       variant={StepDialogVariant.Steps}
-      railHeader={model.mover.some ? <MoverHeader {...model.mover.val} /> : undefined}
+      railHeader={model.fixedPerson.some ? <FixedPersonHeader {...model.fixedPerson.val} /> : undefined}
       rail={flatRail(model.rail)}
       railFooter={railFooter(model)}
       stepTitle={content.title}

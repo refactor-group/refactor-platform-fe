@@ -36,9 +36,9 @@ it("withdraws a request", async () => {
 });
 
 describe("a relationship write", () => {
-  const relationship = { ...createMockRelationship(), reschedule_notice_hours: 24 };
+  const relationship = { ...createMockRelationship(), reschedule_notice_hours: 24, default_coaching_session_duration_minutes: 45 };
 
-  it("never sends the notice hours", async () => {
+  it("never sends the notice hours or the default length", async () => {
     const requests = recordAll(relationship);
     const created = await CoachingRelationshipApi.createNested("org-1", {
       coach_id: "user-1",
@@ -46,6 +46,7 @@ describe("a relationship write", () => {
       kind: RelationshipKind.Coaching,
     });
     expect(created.reschedule_notice_hours).toEqual(Some(24));
+    expect(created.default_coaching_session_duration_minutes).toEqual(Some(45));
     await CoachingRelationshipApi.changeKind("org-1", "rel-1", { kind: RelationshipKind.Colleague, confirmed: true });
     expect(requests.map((r) => r.body)).toEqual([
       { coach_id: "user-1", coachee_id: "user-2", kind: "coaching" },

@@ -64,7 +64,7 @@ const button = (name: string) => screen.getByRole("button", { name });
 
 describe("NewSessionDialog: weekly days follow the start date", () => {
   it("swaps the old start weekday for the new one and keeps the other days", () => {
-    render(<NewSessionDialog request={{ kind: "schedule", date: None, person: None }} onClose={vi.fn()} />);
+    render(<NewSessionDialog request={{ kind: "schedule", date: None, person: None, ask: None }} onClose={vi.fn()} />);
     fireEvent.click(screen.getByRole("button", { name: /Sara Lin/ }));
     fireEvent.click(button("Next step"));
     fireEvent.click(button("Next step"));

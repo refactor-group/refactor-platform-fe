@@ -53,6 +53,7 @@ export type Resolution =
   | { kind: "keep" };
 
 const MISSING_HINT = "Choose a person, date and time to schedule.";
+const MISSING_WHEN_HINT = "Choose a date and time to schedule.";
 
 /** Whether the busy read for the shown range has come back. */
 export type Availability = { kind: "loading" } | { kind: "error" } | { kind: "loaded" };
@@ -576,9 +577,15 @@ export function resolveHint({ clash, keepOnly, several, resolution }: ClashState
 }
 
 export function scheduleHint(
-  input: ClashState & { personName: Option<string>; start: Option<DateTime>; availability: Availability }
+  input: ClashState & {
+    personName: Option<string>;
+    /** There's no one to choose, as for a session request. */
+    personFixed: boolean;
+    start: Option<DateTime>;
+    availability: Availability;
+  }
 ): Option<string> {
-  if (input.personName.none || input.start.none) return Some(MISSING_HINT);
+  if (input.personName.none || input.start.none) return Some(input.personFixed ? MISSING_WHEN_HINT : MISSING_HINT);
   const checking = availabilityHint(input.availability);
   return checking.some ? checking : resolveHint(input);
 }

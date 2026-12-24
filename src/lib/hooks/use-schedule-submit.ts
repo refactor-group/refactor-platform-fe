@@ -19,6 +19,7 @@ import { SessionWrite, sessionWriteFailure } from "@/lib/api/coaching-session-er
 import { revalidateEndpointCaches, useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import { type StoredEnd, followingPayload } from "@/lib/move-draft";
 import { seriesPayload, sessionPayload } from "@/lib/schedule-draft";
+import { NO_LONGER_OPEN } from "@/lib/move-request";
 import { writeSessionMove } from "@/lib/session-move";
 import type { RepeatChoice } from "@/lib/scheduling";
 import { toast } from "@/lib/toast";
@@ -27,6 +28,8 @@ import { useNotAMemberToast } from "@/lib/hooks/use-not-a-member-toast";
 import { notAMemberRefusalOf } from "@/types/membership";
 import { siteConfig } from "@/site.config";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
+import { CoachingSessionRequestFailure, coachingSessionRequestFailureOf } from "@/types/coaching-session-request";
+import { EntityApiError } from "@/types/entity-api-error";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 import type { Provider } from "@/types/provider";
@@ -53,6 +56,8 @@ export type SessionPlan =
   | {
       kind: "schedule";
       relationshipId: Id;
+      /** The request for a session this one answers. */
+      settles: Option<Id>;
       personName: string;
       start: DateTime;
       minutes: number;
@@ -78,6 +83,12 @@ export type SessionPlan =
       storedEnd: Option<StoredEnd>;
     } & MovePlan);
 
+/** The request can't be settled any more, so nothing was scheduled. */
+const REQUEST_CLOSED: ReadonlySet<CoachingSessionRequestFailure> = new Set([
+  CoachingSessionRequestFailure.NotPending,
+  CoachingSessionRequestFailure.Invalid,
+]);
+
 type MoveOutcome =
   | { kind: "none" }
   | { kind: "moved"; otherMove: OtherMove }
@@ -87,12 +98,13 @@ function firstWrite(plan: SessionPlan): Promise<unknown> {
   switch (plan.kind) {
     case "schedule": {
       const { repeat } = plan;
-      return repeat.kind === "repeat"
-        ? CoachingSessionSeriesApi.create(
-            seriesPayload({ ...plan, frequency: repeat.frequency, interval: repeat.interval, end: repeat.end }),
-            plan.timezone
-          )
-        : CoachingSessionApi.create(sessionPayload(plan));
+      const settles = plan.settles.some && { coaching_session_request_id: plan.settles.val };
+      if (repeat.kind === "none") return CoachingSessionApi.create({ ...sessionPayload(plan), ...settles });
+      const { frequency, interval, end } = repeat;
+      return CoachingSessionSeriesApi.create(
+        { ...seriesPayload({ ...plan, frequency, interval, end }), ...settles },
+        plan.timezone
+      );
     }
     case "move":
       return writeSessionMove(plan.session.id, plan.start, plan.minutes);
@@ -185,8 +197,18 @@ export function useScheduleSubmit(onClose: () => void): ScheduleSubmit {
       onClose();
       return;
     }
-    const failure = sessionWriteFailure(error, writeKind(plan));
     const logMessage = `Failed to ${plan.kind === "schedule" ? "schedule" : "reschedule"} coaching session:`;
+    const reason = coachingSessionRequestFailureOf(error);
+    if (REQUEST_CLOSED.has(reason)) {
+      console.error(logMessage, reason);
+      toast.error(NO_LONGER_OPEN);
+      refreshCoachingSessions();
+      onClose();
+      return;
+    }
+    const failure = sessionWriteFailure(error, writeKind(plan));
+    // An API error holds the payload.
+    const logged = error instanceof EntityApiError ? error.message : error;
     switch (failure.kind) {
       case "reconnect":
         toast.error(failure.message);
@@ -195,10 +217,10 @@ export function useScheduleSubmit(onClose: () => void): ScheduleSubmit {
         break;
       case "toast":
         toast.error(failure.message);
-        console.error(logMessage, error);
+        console.error(logMessage, logged);
         break;
       case "unexpected":
-        console.error(logMessage, error);
+        console.error(logMessage, logged);
         break;
       default: {
         const _exhaustive: never = failure;

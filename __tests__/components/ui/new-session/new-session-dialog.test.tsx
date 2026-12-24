@@ -132,7 +132,7 @@ afterEach(() => {
 
 function renderDialog(date = None as Parameters<typeof NewSessionDialog>[0]["request"]["date"]) {
   const onClose = vi.fn();
-  render(<NewSessionDialog request={{ kind: "schedule", date, person: None }} onClose={onClose} />);
+  render(<NewSessionDialog request={{ kind: "schedule", date, person: None, ask: None }} onClose={onClose} />);
   return onClose;
 }
 
@@ -571,13 +571,13 @@ describe("NewSessionDialog: submit", () => {
 
 describe("NewSessionDialog opened for a person", () => {
   it("starts with that person picked", () => {
-    render(<NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara") }} onClose={vi.fn()} />);
+    render(<NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara"), ask: None }} onClose={vi.fn()} />);
     expect(person("Sara Lin")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("1 session with Sara")).toBeInTheDocument();
   });
 
   it("prefills that person's usual day and time on When", () => {
-    render(<NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara") }} onClose={vi.fn()} />);
+    render(<NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara"), ask: None }} onClose={vi.fn()} />);
     next();
     expect(day("Thursday, August 20")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Start time")).toHaveValue("09:00");
@@ -586,10 +586,10 @@ describe("NewSessionDialog opened for a person", () => {
   it("prefills once the sessions it reads have loaded", () => {
     vi.mocked(useNearestEachCoachingSessions).mockReturnValue({ sessions: [], isLoading: true, isError: undefined });
     const { rerender } = render(
-      <NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara") }} onClose={vi.fn()} />
+      <NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara"), ask: None }} onClose={vi.fn()} />
     );
     vi.mocked(useNearestEachCoachingSessions).mockReturnValue({ sessions: NEAREST, isLoading: false, isError: undefined });
-    rerender(<NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara") }} onClose={vi.fn()} />);
+    rerender(<NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara"), ask: None }} onClose={vi.fn()} />);
     next();
     expect(day("Thursday, August 20")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Start time")).toHaveValue("09:00");

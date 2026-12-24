@@ -201,9 +201,16 @@ function errorDetailsOf(error: unknown): Option<Record<string, unknown>> {
 }
 
 /** An error body's `details.reason`, whatever its status. */
-export function errorReasonOf(error: unknown): Option<string> {
+function errorReasonOf(error: unknown): Option<string> {
   const details = errorDetailsOf(error);
   return details.some && typeof details.val.reason === "string" ? Some(details.val.reason) : None;
+}
+
+/** An error body's `details.reason`, when it's one of an enum's values. */
+export function knownReasonOf<T extends string>(error: unknown, reasons: Record<string, T>): Option<T> {
+  const reason = errorReasonOf(error);
+  const known = Object.values(reasons).find((r) => reason.some && r === reason.val);
+  return known === undefined ? None : Some(known);
 }
 
 /** A 409's `details` object, which carries the backend's structured refusal. */

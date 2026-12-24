@@ -1,4 +1,5 @@
 import { type MoveRequest, MoveRequestStatus } from "@/types/move-request";
+import { type CoachingSessionRequest, CoachingSessionRequestStatus } from "@/types/coaching-session-request";
 import { DateTime } from "ts-luxon";
 import { type WireInstant, wireInstantOf } from "@/types/wire-instant";
 import { Action } from "@/types/action";
@@ -129,6 +130,7 @@ export function createMockRelationship(
     suggests_actions: true,
     scheduling_blocked_by: null,
     reschedule_notice_hours: None,
+    default_coaching_session_duration_minutes: None,
     ...overrides,
   };
   return {
@@ -202,6 +204,24 @@ export function createMockMoveRequest(overrides?: Partial<MoveRequest>): MoveReq
   };
 }
 
+/** A request from user-2 for a session at 3:00 PM on Jan 8 in Chicago. */
+export function createMockCoachingSessionRequest(overrides?: Partial<CoachingSessionRequest>): CoachingSessionRequest {
+  return {
+    id: "sr-1",
+    coaching_relationship_id: "rel-1",
+    organization_id: "org-1",
+    requester_id: "user-2",
+    requested_start: "2026-01-08T21:00:00",
+    duration_minutes: 60,
+    note: None,
+    answer_note: None,
+    status: CoachingSessionRequestStatus.Pending,
+    coaching_session_id: None,
+    created_at: DateTime.fromISO("2026-01-05T15:00:00Z"),
+    ...overrides,
+  };
+}
+
 /**
  * Create a session at a specific time relative to "now"
  * Story: "Make it easy to test different time scenarios"
@@ -245,6 +265,7 @@ export function createMockEnrichedSession(
       suggests_actions: true,
       scheduling_blocked_by: null,
       reschedule_notice_hours: None,
+      default_coaching_session_duration_minutes: None,
     },
     organization: {
       id: "org-1",

@@ -70,8 +70,8 @@ COACHEE has the session page open, with notes typed, a topic, an action and an a
 
 | # | COACH does | COACHEE's open page shows |
 |---|---|---|
-| 1 | Cancel a one-off session | Banner "This session was cancelled." with "Back to dashboard" |
-| 2 | Cancel the series the session belongs to | Banner "This session's series was cancelled." |
+| 1 | Cancel a one-off session | Banner "This session was canceled." with "Back to dashboard" |
+| 2 | Cancel the series the session belongs to | Banner "This session's series was canceled." |
 | 3 | "Reschedule from here" on an earlier session so this one gets no slot | Banner "This session was removed when its series was rescheduled." |
 | 4 | Open the cancelled session's URL in a fresh tab | A full page, "This session is no longer scheduled", with the banner's sentence and a way to the dashboard. Not "Not Found" |
 | 5 | Open a session id that never existed | "Coaching Session Not Found", as before |

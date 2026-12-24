@@ -9,6 +9,7 @@ import { SessionActionDialogs } from "@/components/ui/dashboard/session-action-d
 import { TimezoneChip } from "@/components/ui/timezone/timezone-chip";
 import { useSessionActions } from "@/components/ui/dashboard/use-session-actions";
 import { WEEK_GRID_QUERY } from "@/lib/breakpoints";
+import type { ShownCoachingSessionRequest } from "@/lib/coaching-session-request";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import { useWeekGridStore } from "@/lib/providers/week-grid-store-provider";
 import { useYourTasksDialogStore } from "@/lib/providers/your-tasks-dialog-store-provider";
@@ -35,6 +36,7 @@ import {
   type CardView,
   type GridCard,
 } from "@/lib/week-grid/card";
+import { emptyDayOffer, type EmptyDayOffer } from "@/lib/week-grid/empty-day-offer";
 import { isFilteredOut } from "@/lib/week-grid/filter";
 import { moveChoices, type MoveChoicesContext } from "@/lib/week-grid/move-choices";
 import { slotsForMove } from "@/lib/week-grid/slots";
@@ -49,11 +51,11 @@ import {
   waiting,
   weekOffsetOf,
   weekRange,
-  weekSubline,
   weekTitle,
   type DayGroup,
   type Week,
 } from "@/lib/week-grid/week";
+import { hasVisibleItems, requestCards, sublineFor, type WeekItem } from "@/lib/week-grid/week-item";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { type Option, None, Some } from "@/types/option";
 import { DayAgenda } from "./day-agenda";
@@ -61,13 +63,24 @@ import { DayStrip } from "./day-strip";
 import { CalloutPlacement, EmptyWeekCallout, type EmptyWeekCalloutModel } from "./empty-week-callout";
 import { MoveSheet, type MoveSheetModel } from "./move-sheet";
 import type { SessionCardHandlers } from "./session-card";
+import type { SessionRequestCardHandlers } from "./session-request-card";
 import { WeekGrid, type GridDrag } from "./week-grid";
-import { WeekPanelHeader, ZONE_CHIP_PLACEMENT, type WeekNavigation } from "./week-panel-header";
+import type { WeekItemHandlers } from "./week-item-card";
+import { type WeekHeaderFocus, type WeekNavigation, WeekPanelHeader, ZONE_CHIP_PLACEMENT } from "./week-panel-header";
+
+/** The organization's requests, and how one is changed or answered. */
+interface WeekRequests extends Omit<SessionRequestCardHandlers, "refocus" | "refocusReviewed"> {
+  shown: ShownCoachingSessionRequest[];
+  headerFocus: WeekHeaderFocus;
+}
 
 export interface WeekPanelProps {
   onReschedule: (session: EnrichedCoachingSession, scope?: MoveScope, target?: Option<DateTime>) => void;
   onSeriesMutated: () => void;
   onSchedule: (date: Option<DateTime>) => void;
+  /** The notice a coach needs, when scheduling here only means asking one. */
+  requestNotice: Option<number>;
+  requests: WeekRequests;
 }
 
 function useWeekNavigation(isCurrentWeek: boolean, week: Week): WeekNavigation {
@@ -82,7 +95,7 @@ function useWeekNavigation(isCurrentWeek: boolean, week: Week): WeekNavigation {
   };
 }
 
-function moveSheetModel(view: CardView, days: DayGroup<GridCard>[], context: MoveChoicesContext): MoveSheetModel {
+function moveSheetModel(view: CardView, days: DayGroup<WeekItem>[], context: MoveChoicesContext): MoveSheetModel {
   return {
     name: firstNameOf(view.name),
     current: view.start,
@@ -92,7 +105,7 @@ function moveSheetModel(view: CardView, days: DayGroup<GridCard>[], context: Mov
   };
 }
 
-export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPanelProps) {
+export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, requestNotice, requests }: WeekPanelProps) {
   const timezone = useUserTimezone();
   const now = useNow(30_000);
   const weekOffset = useWeekGridStore((s) => s.weekOffset);
@@ -121,19 +134,21 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
   const clearMoved = useWeekGridStore((s) => s.clearMoved);
   useEffect(() => clearMoved, [clearMoved]);
 
+  const { shown, headerFocus, ...requestHandlers } = requests;
   const days = useMemo(() => {
     const cards = sessions.map((s): GridCard => {
       const base = cardView(s, { viewerId, now, timezone });
       const moved = recentlyMoved.find((m) => m.id === s.id);
       const view = readOnly ? readOnlyView(base) : base;
       return {
+        kind: "session",
         ...(moved ? markMoved(view, moved.closedRequest) : view),
-        dimmed: isFilteredOut(s, selected),
+        dimmed: isFilteredOut(s.coaching_relationship_id, selected),
         highlighted: highlighted.some && highlighted.val === s.id,
       };
     });
-    return groupByDay(cards, (c) => c.start, week, now);
-  }, [sessions, viewerId, now, timezone, week, selected, recentlyMoved, readOnly, highlighted]);
+    return groupByDay<WeekItem>([...cards, ...requestCards(shown, timezone, selected)], (item) => item.start, week, now);
+  }, [sessions, viewerId, now, timezone, week, selected, recentlyMoved, readOnly, highlighted, shown]);
 
   const [moveTarget, setMoveTarget] = useState<Option<CardView>>(None);
 
@@ -147,7 +162,7 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
 
   const { run } = actions;
   const openPrepare = useYourTasksDialogStore((s) => s.openSession);
-  const handlers = useMemo<SessionCardHandlers>(
+  const sessionHandlers = useMemo<SessionCardHandlers>(
     () => ({
       onAction: run,
       onOpen: (view) => run(SessionAction.OpenSession, view),
@@ -157,6 +172,9 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
     }),
     [run, openPrepare, readOnly, canSchedule, clearHighlight]
   );
+
+  const { focus: refocus, focusHeading: refocusReviewed } = headerFocus;
+  const handlers = { session: sessionHandlers, request: { ...requestHandlers, refocus, refocusReviewed } };
 
   const hours = useWorkingHours();
   const slotsContext = { sessions, viewerId, timezone, hours, now };
@@ -199,8 +217,10 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
     onReschedule(moveTarget.val.session, MoveScope.This, Some(to));
   };
 
+  const offersSchedule = isScheduler || requestNotice.some;
   const titleId = useId();
   const header = {
+    headerFocus,
     titleId,
     title: weekTitle(weekOffset, week),
     range: weekRange(week),
@@ -215,16 +235,16 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
           onOpen: filter.load,
         })
       : None,
-    onSchedule: isScheduler ? Some(() => onSchedule(None)) : None,
+    onSchedule: offersSchedule ? Some(() => onSchedule(None)) : None,
     readOnly,
     zoneChip: <TimezoneChip size={TimezoneChipSize.Week} className={ZONE_CHIP_PLACEMENT} />,
   };
-  const scheduleDay = canSchedule ? Some((day: DateTime) => onSchedule(Some(day))) : None;
+  const emptyDay = offersSchedule && !readOnly ? Some(emptyDayOffer(onSchedule, requestNotice, now)) : None;
   const hasSessions = sessions.length > 0;
   // A failed read with nothing cached must not call the week or its days empty.
   const isUnloaded = readOnly && !hasSessions;
   // Nothing loaded is not the same as nothing matching.
-  const isEmpty = !isLoading && !isUnloaded && visibleCount(days) === 0;
+  const isEmpty = !isLoading && !isUnloaded && !hasVisibleItems(days);
   // Asked only for an empty week, the one place the link shows.
   const lastSession = useLastSession(selected, now, isEmpty);
   const callout = isEmpty ? emptyWeekCallout(selected.some, lastSession, { now, timezone, jump: jumpToSession }) : None;
@@ -249,7 +269,7 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule }: WeekPan
           week={week}
           now={now}
           handlers={handlers}
-          onSchedule={scheduleDay}
+          emptyDay={emptyDay}
           callout={callout}
           isUnloaded={isUnloaded}
           drag={drag}
@@ -270,14 +290,14 @@ interface WeekBodyProps extends WeekAgendaProps {
 
 /** Until the width is known, both loading layouts render and CSS shows one. */
 function WeekBody({ width, isLoading, drag, ...agenda }: WeekBodyProps) {
-  const { days, now, handlers, onSchedule, callout, isUnloaded } = agenda;
+  const { days, now, handlers, emptyDay, callout, isUnloaded } = agenda;
   if (width.none) return <PendingLayouts {...agenda} drag={drag} />;
   const wide = width.val;
-  if (isLoading) return wide ? <WeekGrid days={days} handlers={handlers} onSchedule={onSchedule} drag={drag} now={now} isLoading isUnloaded={isUnloaded} /> : <WeekAgenda {...agenda} callout={None} isLoading />;
+  if (isLoading) return wide ? <WeekGrid days={days} handlers={handlers} emptyDay={emptyDay} drag={drag} now={now} isLoading isUnloaded={isUnloaded} /> : <WeekAgenda {...agenda} callout={None} isLoading />;
   if (!wide) return <WeekAgenda {...agenda} isLoading={false} />;
   return (
     <div className="relative">
-      <WeekGrid days={days} handlers={handlers} onSchedule={onSchedule} drag={drag} now={now} isLoading={false} isUnloaded={isUnloaded} />
+      <WeekGrid days={days} handlers={handlers} emptyDay={emptyDay} drag={drag} now={now} isLoading={false} isUnloaded={isUnloaded} />
       {callout.some && (
         // Centred on the grid's minimum height (week-grid.tsx), below the first row's Schedule
         // buttons, so it holds still as weeks change. Only the link takes clicks.
@@ -289,11 +309,11 @@ function WeekBody({ width, isLoading, drag, ...agenda }: WeekBodyProps) {
   );
 }
 
-function PendingLayouts({ days, now, handlers, onSchedule, isUnloaded, drag }: WeekAgendaProps & { drag: GridDrag }) {
+function PendingLayouts({ days, now, handlers, emptyDay, isUnloaded, drag }: WeekAgendaProps & { drag: GridDrag }) {
   return (
     <>
       <div data-testid="week-grid-pending" className="hidden lg:block">
-        <WeekGrid days={days} handlers={handlers} onSchedule={onSchedule} drag={drag} now={now} isLoading isUnloaded={isUnloaded} />
+        <WeekGrid days={days} handlers={handlers} emptyDay={emptyDay} drag={drag} now={now} isLoading isUnloaded={isUnloaded} />
       </div>
       <div data-testid="day-agenda-pending" className="lg:hidden">
         <DayAgendaSkeleton />
@@ -303,11 +323,11 @@ function PendingLayouts({ days, now, handlers, onSchedule, isUnloaded, drag }: W
 }
 
 interface WeekAgendaProps {
-  days: DayGroup<GridCard>[];
+  days: DayGroup<WeekItem>[];
   week: Week;
   now: DateTime;
-  handlers: SessionCardHandlers;
-  onSchedule: Option<(day: DateTime) => void>;
+  handlers: WeekItemHandlers;
+  emptyDay: Option<EmptyDayOffer>;
   callout: Option<EmptyWeekCalloutModel>;
   isUnloaded: boolean;
 }
@@ -339,17 +359,6 @@ const SLIDE_CLASS: Record<WeekSlide, string> = {
   [WeekSlide.FromLeft]: "animate-week-enter-from-left motion-reduce:animate-none",
   [WeekSlide.FromRight]: "animate-week-enter-from-right motion-reduce:animate-none",
 };
-
-const visible = (cards: GridCard[]) => cards.filter((c) => !c.dimmed).length;
-
-function visibleCount(days: DayGroup<GridCard>[]): number {
-  return days.reduce((sum, d) => sum + visible(d.items), 0);
-}
-
-function sublineFor(days: DayGroup<GridCard>[], isCurrentWeek: boolean): string {
-  const today = visible(days.find((d) => d.isToday)?.items ?? []);
-  return weekSubline(visibleCount(days), isCurrentWeek ? Some(today) : None);
-}
 
 interface JumpContext {
   now: DateTime;

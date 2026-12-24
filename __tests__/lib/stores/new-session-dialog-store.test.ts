@@ -15,7 +15,7 @@ describe("newSessionDialogStore", () => {
     const store = createNewSessionDialogStore();
     store.getState().openSchedule(Some(AUG_20), None);
     const open = store.getState().open;
-    expect(open.some && open.val.request).toEqual({ kind: "schedule", date: Some(AUG_20), person: None });
+    expect(open.some && open.val.request).toEqual({ kind: "schedule", date: Some(AUG_20), person: None, ask: None });
     store.getState().close(open.some ? open.val.id : -1);
     expect(store.getState().open).toEqual(None);
   });
@@ -24,7 +24,7 @@ describe("newSessionDialogStore", () => {
     const store = createNewSessionDialogStore();
     store.getState().openSchedule(None, Some("sara"));
     const open = store.getState().open;
-    expect(open.some && open.val.request).toEqual({ kind: "schedule", date: None, person: Some("sara") });
+    expect(open.some && open.val.request).toEqual({ kind: "schedule", date: None, person: Some("sara"), ask: None });
   });
 
   it("gives every open a new id, so the dialog remounts fresh", () => {

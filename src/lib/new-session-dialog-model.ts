@@ -1,8 +1,9 @@
 import type { DateTime } from "ts-luxon";
 import type { PickerPerson } from "@/components/ui/person-picker";
 import type { StepDialogLead, StepRailItem } from "@/components/ui/step-dialog";
+import type { RequestableCoach } from "@/lib/coaching-session-request";
 import type { ScheduleData } from "@/lib/hooks/use-schedule-data";
-import { moveStart } from "@/lib/move-draft";
+import { movePerson, moveStart, relationshipPerson } from "@/lib/move-draft";
 import type { PersonEntry } from "@/lib/people";
 import {
   type OccurrenceInput,
@@ -36,7 +37,6 @@ import {
 import { pendingRequest } from "@/lib/move-request";
 import { sessionStartIn } from "@/lib/session-window";
 import type { NewSessionRequest } from "@/lib/stores/new-session-dialog-store";
-import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { Id } from "@/types/general";
 import type { Organization } from "@/types/organization";
 import { type Option, None, Some } from "@/types/option";
@@ -57,9 +57,16 @@ export interface OrganizationChoice {
   onChange: (organizationId: Id) => void;
 }
 
+/** The user's own coaches, whom they ask rather than schedule. */
+export interface CoachChoice {
+  coaches: RequestableCoach[];
+  onPick: (relationshipId: Id) => void;
+}
+
 export interface WhoModel {
   /** None unless the user is in more than one org. */
   organization: Option<OrganizationChoice>;
+  coaches: Option<CoachChoice>;
   state: WhoState;
   selectedId: Option<Id>;
   onSelect: (userId: Id) => void;
@@ -138,19 +145,20 @@ export interface SummaryModel {
   meeting: MeetingLink;
 }
 
-/** Who and when the session being moved is. */
-export interface MoverModel {
+/** Who the session is with, when that can't be changed. */
+export interface FixedPersonModel {
   userId: Id;
   initials: string;
   fullName: string;
-  currently: string;
+  /** When the session being moved is, or the time asked for. */
+  detail: string;
   /** The new time they've asked for, while that's unanswered. */
   requested: Option<string>;
 }
 
 export interface NewSessionDialogModel {
   title: string;
-  mover: Option<MoverModel>;
+  fixedPerson: Option<FixedPersonModel>;
   step: StepKind;
   rail: StepRailItem[];
   position: { index: number; total: number };
@@ -190,6 +198,25 @@ export function organizationOptions(organizations: readonly Organization[]): Org
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
+/** `coaches` are the shown organization's. */
+export function coachChoice(
+  request: NewSessionRequest,
+  organizationId: Id,
+  coaches: RequestableCoach[],
+  onClose: () => void
+): Option<CoachChoice> {
+  if (request.kind !== "schedule" || request.ask.none || coaches.length === 0) return None;
+  const { onAsk, organizationId: askedIn } = request.ask.val;
+  if (askedIn !== organizationId) return None;
+  return Some({
+    coaches,
+    onPick: (relationshipId) => {
+      onClose();
+      onAsk(relationshipId);
+    },
+  });
+}
+
 export function whoState(data: ScheduleData): WhoState {
   switch (data.people.kind) {
     case "loading":
@@ -204,7 +231,7 @@ export function whoState(data: ScheduleData): WhoState {
   }
 }
 
-export function peopleEntries(data: ScheduleData): PersonEntry[] {
+function peopleEntries(data: ScheduleData): PersonEntry[] {
   return data.people.kind === "loaded" ? data.people.entries : [];
 }
 
@@ -212,6 +239,21 @@ export function entryFor(data: ScheduleData, personId: Option<Id>): Option<Perso
   if (personId.none) return None;
   const entry = peopleEntries(data).find((e) => e.person.userId === personId.val);
   return entry ? Some(entry) : None;
+}
+
+export function personEntry(request: NewSessionRequest, personId: Option<Id>, data: ScheduleData): Option<PersonEntry> {
+  switch (request.kind) {
+    case "schedule":
+      return entryFor(data, personId);
+    case "move":
+      return movePerson(request.session, data.userId, peopleEntries(data));
+    case "answer":
+      return relationshipPerson(request.asked.coaching_relationship_id, Some(request.requester), peopleEntries(data));
+    default: {
+      const _exhaustive: never = request;
+      throw new Error(`Unhandled new session request: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
 }
 
 export function theirTimeFor(entry: Option<PersonEntry>, start: Option<DateTime>): Option<string> {
@@ -394,6 +436,18 @@ export function initialDraft(request: NewSessionRequest, timezone: string): Init
         person: None,
       };
     }
+    case "answer": {
+      const day = sessionStartIn(request.asked.requested_start, timezone).startOf("day");
+      return {
+        day: Some(day),
+        month: Some(day.startOf("month")),
+        time: None,
+        minutes: Some(request.asked.duration_minutes),
+        whenTouched: false,
+        step: StepKind.When,
+        person: None,
+      };
+    }
     default: {
       const _exhaustive: never = request;
       throw new Error(`Unhandled new session request: ${JSON.stringify(_exhaustive)}`);
@@ -401,18 +455,33 @@ export function initialDraft(request: NewSessionRequest, timezone: string): Init
   }
 }
 
-export function moverOf(
-  entry: PersonEntry,
-  session: EnrichedCoachingSession,
+/** None while the person is still being chosen. */
+export function fixedPersonOf(
+  request: NewSessionRequest,
+  entry: Option<PersonEntry>,
   { timezone, now }: { timezone: string; now: DateTime }
-): MoverModel {
-  const { userId, initials, fullName } = entry.person;
-  const request = pendingRequest({ session, now, isCancelled: false });
-  return {
-    userId,
-    initials,
-    fullName,
-    currently: currentlyLine(sessionStartIn(session.date, timezone)),
-    requested: request.some ? Some(requestedLine(sessionStartIn(request.val.requested_start, timezone))) : None,
-  };
+): Option<FixedPersonModel> {
+  if (entry.none) return None;
+  const { userId, initials, fullName } = entry.val.person;
+  const person = { userId, initials, fullName };
+  const requestedAt = (start: string) => requestedLine(sessionStartIn(start, timezone));
+  switch (request.kind) {
+    case "schedule":
+      return None;
+    case "move": {
+      const { session } = request;
+      const pending = pendingRequest({ session, now, isCancelled: false });
+      return Some({
+        ...person,
+        detail: currentlyLine(sessionStartIn(session.date, timezone)),
+        requested: pending.some ? Some(requestedAt(pending.val.requested_start)) : None,
+      });
+    }
+    case "answer":
+      return Some({ ...person, detail: requestedAt(request.asked.requested_start), requested: None });
+    default: {
+      const _exhaustive: never = request;
+      throw new Error(`Unhandled new session request: ${JSON.stringify(_exhaustive)}`);
+    }
+  }
 }

@@ -1,10 +1,10 @@
 import type { DateTime } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
-import type { GridCard } from "@/lib/week-grid/card";
 import type { DayGroup } from "@/lib/week-grid/week";
+import type { WeekItem } from "@/lib/week-grid/week-item";
 
 export interface DayStripProps {
-  days: DayGroup<GridCard>[];
+  days: DayGroup<WeekItem>[];
   selected: DateTime;
   onSelect: (day: DateTime) => void;
 }
@@ -25,7 +25,7 @@ export function DayStrip({ days, selected, onSelect }: DayStripProps) {
 }
 
 interface DayPillProps {
-  group: DayGroup<GridCard>;
+  group: DayGroup<WeekItem>;
   isSelected: boolean;
   onSelect: () => void;
 }
@@ -60,7 +60,7 @@ function DayPill({ group, isSelected, onSelect }: DayPillProps) {
   );
 }
 
-function pillTone(group: DayGroup<GridCard>, isSelected: boolean): string {
+function pillTone(group: DayGroup<WeekItem>, isSelected: boolean): string {
   if (isSelected) return "bg-brand text-primary-foreground";
   const fill = group.isToday ? "bg-brand-tint" : "bg-fill hover:bg-fill-hover";
   const text = group.isPast ? "text-muted-foreground" : group.isToday ? "text-brand-strong" : "text-foreground";

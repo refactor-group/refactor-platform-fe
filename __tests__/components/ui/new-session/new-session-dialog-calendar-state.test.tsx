@@ -108,7 +108,7 @@ afterEach(() => {
 
 function renderDialog(date = None as Parameters<typeof NewSessionDialog>[0]["request"]["date"]) {
   const onClose = vi.fn();
-  render(<NewSessionDialog request={{ kind: "schedule", date, person: None }} onClose={onClose} />);
+  render(<NewSessionDialog request={{ kind: "schedule", date, person: None, ask: None }} onClose={onClose} />);
   return onClose;
 }
 

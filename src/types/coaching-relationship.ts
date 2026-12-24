@@ -27,10 +27,20 @@ export interface CoachingRelationship {
   scheduling_blocked_by: Id | null;
   /** Read-only: how long before a session a request to move it must be made. None from an older backend. */
   reschedule_notice_hours: Option<number>;
+  /** Read-only: how long the coach's sessions run by default. None from an older backend. */
+  default_coaching_session_duration_minutes: Option<number>;
 }
 
-export function parseNoticeHours(raw: unknown): Option<number> {
-  return typeof raw === "number" ? Some(raw) : None;
+const optionalNumber = (raw: unknown): Option<number> => (typeof raw === "number" ? Some(raw) : None);
+
+/** The scheduling settings a relationship read carries. */
+export function parseSchedulingSettings(
+  wire: Record<string, unknown>
+): Pick<CoachingRelationship, "reschedule_notice_hours" | "default_coaching_session_duration_minutes"> {
+  return {
+    reschedule_notice_hours: optionalNumber(wire.reschedule_notice_hours),
+    default_coaching_session_duration_minutes: optionalNumber(wire.default_coaching_session_duration_minutes),
+  };
 }
 
 /**
@@ -142,7 +152,7 @@ export function parseCoachingRelationship(value: unknown): CoachingRelationshipW
   return {
     ...(value as CoachingRelationshipWithUserNames),
     participants: participants.val,
-    reschedule_notice_hours: parseNoticeHours(object.reschedule_notice_hours),
+    ...parseSchedulingSettings(object),
   };
 }
 
@@ -161,6 +171,7 @@ export function defaultCoachingRelationshipWithUserNames(): CoachingRelationship
     suggests_actions: true,
     scheduling_blocked_by: null,
     reschedule_notice_hours: None,
+    default_coaching_session_duration_minutes: None,
     participants: [
       placeholderParticipant(RelationshipRole.Coach),
       placeholderParticipant(RelationshipRole.Coachee),

@@ -24,13 +24,16 @@ import type { DateTime } from "ts-luxon";
 import { firstNameOf } from "@/lib/scheduling-copy";
 import type { CardView, GridCard } from "@/lib/week-grid/card";
 import { CANCELLED_LINE, droppedLine, overAnnouncement, pickedUpLine } from "@/lib/week-grid/drag-announcements";
+import type { EmptyDayOffer } from "@/lib/week-grid/empty-day-offer";
 import { settledOutcome, targetOutcome, type DaySlot, type DropOutcome, type DropTarget } from "@/lib/week-grid/slots";
 import { nowLineOn, type DayGroup } from "@/lib/week-grid/week";
+import { isSessionCard, type WeekItem } from "@/lib/week-grid/week-item";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { type Option, None, Some } from "@/types/option";
 import { DayColumn, type ColumnDrag } from "./day-column";
 import { DragGhost } from "./drag-ghost";
-import { SessionCardHint, type SessionCardHandlers } from "./session-card";
+import { SessionCardHint } from "./session-card";
+import type { WeekItemHandlers } from "./week-item-card";
 
 export interface GridDrag {
   slotsFor: (session: EnrichedCoachingSession) => (day: DateTime) => DaySlot[];
@@ -39,9 +42,9 @@ export interface GridDrag {
 }
 
 export interface WeekGridProps {
-  days: DayGroup<GridCard>[];
-  handlers: SessionCardHandlers;
-  onSchedule: Option<(day: DateTime) => void>;
+  days: DayGroup<WeekItem>[];
+  handlers: WeekItemHandlers;
+  emptyDay: Option<EmptyDayOffer>;
   drag: GridDrag;
   now: DateTime;
   isLoading: boolean;
@@ -65,7 +68,7 @@ const AUTO_SCROLL = { threshold: { x: 0, y: 0.1 } };
 // The keyboard has no pointer, so it falls back to the dragged rect.
 const collision: CollisionDetection = (args) => (args.pointerCoordinates ? pointerWithin(args) : rectIntersection(args));
 
-export function WeekGrid({ days, handlers, onSchedule, drag, now, isLoading, isUnloaded }: WeekGridProps) {
+export function WeekGrid({ days, handlers, emptyDay, drag, now, isLoading, isUnloaded }: WeekGridProps) {
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor, { keyboardCodes: KEYBOARD_CODES })
@@ -99,7 +102,7 @@ export function WeekGrid({ days, handlers, onSchedule, drag, now, isLoading, isU
   };
 
   const hovered = hoveredSlot(over);
-  const columnDrag = (group: DayGroup<GridCard>): ColumnDrag => {
+  const columnDrag = (group: DayGroup<WeekItem>): ColumnDrag => {
     if (dragged.none || group.isPast) return IDLE;
     const day = overDay(over);
     if (day.none || !day.val.hasSame(group.day, "day")) return OPEN;
@@ -108,7 +111,7 @@ export function WeekGrid({ days, handlers, onSchedule, drag, now, isLoading, isU
   };
 
   return (
-    <SessionCardHint active={days.some((d) => d.items.length > 0)}>
+    <SessionCardHint active={days.some((d) => d.items.some(isSessionCard))}>
       <DndContext
         sensors={sensors}
         collisionDetection={collision}
@@ -126,7 +129,7 @@ export function WeekGrid({ days, handlers, onSchedule, drag, now, isLoading, isU
               key={group.day.toISODate()}
               group={group}
               handlers={handlers}
-              onSchedule={onSchedule}
+              emptyDay={emptyDay}
               drag={columnDrag(group)}
               justDragged={justDragged}
               now={nowLineOn(group, now)}
@@ -146,8 +149,8 @@ export function WeekGrid({ days, handlers, onSchedule, drag, now, isLoading, isU
 const IDLE: ColumnDrag = { kind: "idle" };
 const OPEN: ColumnDrag = { kind: "open" };
 
-function cardWith(days: DayGroup<GridCard>[], id: UniqueIdentifier): Option<GridCard> {
-  const card = days.flatMap((d) => d.items).find((c) => c.session.id === id);
+function cardWith(days: DayGroup<WeekItem>[], id: UniqueIdentifier): Option<GridCard> {
+  const card = days.flatMap((d) => d.items).filter(isSessionCard).find((c) => c.session.id === id);
   return card ? Some(card) : None;
 }
 

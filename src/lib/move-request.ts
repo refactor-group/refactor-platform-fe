@@ -1,5 +1,6 @@
 import type { DateTime } from "ts-luxon";
 import { otherParticipantOf, participantOf } from "@/lib/participants";
+import { RequestAction } from "@/lib/request-sending";
 import { noticeText } from "@/lib/reschedule-notice";
 import type { Availability } from "@/lib/schedule-draft";
 import { type BusySession, dayEnd, overlapping } from "@/lib/scheduling";
@@ -24,17 +25,17 @@ export type MoveRequestAvailability =
   | { kind: "open" }
   | { kind: "tooLate"; startsIn: string; noticeHours: number };
 
-interface SessionStateInput {
+export interface SessionStateInput {
   session: CoachingSession;
   now: DateTime;
   isCancelled: boolean;
 }
 
 export const MOVE_REQUEST_TITLE = "Request a new time";
-export const MOVE_REQUEST_NOTE_LIMIT = 500;
-export const DECLINE_NOTE_LIMIT = 200;
 const SESSION_STARTED = "This session has already started.";
-const NO_LONGER_OPEN = "This request is no longer open.";
+export const NO_LONGER_OPEN = "This request is no longer open.";
+export const COACH_BUSY = "Your coach is busy then. Pick another time.";
+export const TIME_PASSED = "That time has already passed.";
 
 const MINUTES_PER_HOUR = 60;
 
@@ -68,38 +69,25 @@ export function moveRequestTooLateText({
 
 // ─── Sending ─────────────────────────────────────────────────────────
 
-/** What can be sent about a request. */
-export enum MoveRequestAction {
-  Create = "create",
-  Withdraw = "withdraw",
-  Accept = "accept",
-  Decline = "decline",
-}
-
 const REFUSED: Partial<Record<MoveRequestFailure, string>> = {
   [MoveRequestFailure.InsideNoticePeriod]: "It's too late to request a new time for this session.",
+  [MoveRequestFailure.CoachBusy]: COACH_BUSY,
   [MoveRequestFailure.NotPending]: NO_LONGER_OPEN,
   [MoveRequestFailure.SessionStarted]: SESSION_STARTED,
   [MoveRequestFailure.RequestedStartInPast]: "Pick a time in the future.",
   [MoveRequestFailure.RequestedStartUnchanged]: "That's the session's current time.",
-  [MoveRequestFailure.RequestedTimePassed]: "That time has already passed.",
+  [MoveRequestFailure.RequestedTimePassed]: TIME_PASSED,
 };
 
-const FAILED: Record<MoveRequestAction, string> = {
-  [MoveRequestAction.Create]: "Couldn't send your request · Try again",
-  [MoveRequestAction.Withdraw]: "Couldn't withdraw your request · Try again",
-  [MoveRequestAction.Accept]: "Couldn't move the session · Try again",
-  [MoveRequestAction.Decline]: "Couldn't decline the request · Try again",
+export const FAILED_MESSAGES: Record<RequestAction, string> = {
+  [RequestAction.Create]: "Couldn't send your request · Try again",
+  [RequestAction.Withdraw]: "Couldn't withdraw your request · Try again",
+  [RequestAction.Accept]: "Couldn't move the session · Try again",
+  [RequestAction.Decline]: "Couldn't decline the request · Try again",
 };
 
-export function failedMessage(action: MoveRequestAction, reason: MoveRequestFailure): string {
-  return REFUSED[reason] ?? FAILED[action];
-}
-
-/** What was typed in a note field; None when it's blank. */
-export function typedNote(value: string): Option<string> {
-  const text = value.trim();
-  return text ? Some(text) : None;
+export function moveRequestFailedMessage(action: RequestAction, reason: MoveRequestFailure): string {
+  return REFUSED[reason] ?? FAILED_MESSAGES[action];
 }
 
 // ─── The request dialog ──────────────────────────────────────────────
@@ -175,12 +163,27 @@ function headerRequestKind(status: MoveRequestStatus, own: boolean, canSchedule:
   }
 }
 
+/** A request with the session it's about. */
+export interface SessionMoveRequest extends HeaderRequest {
+  session: CoachingSession;
+  relationship: CoachingRelationshipWithUserNames;
+}
+
 interface HeaderRequestInput extends SessionStateInput {
   relationship: CoachingRelationshipWithUserNames;
   userId: Id;
 }
 
-const sameStart = (a: string, b: string) => +sessionStartIn(a, "utc") === +sessionStartIn(b, "utc");
+/** The other person in a request: whoever answers the viewer's own, the requester otherwise. */
+export function otherInRequest(
+  relationship: CoachingRelationshipWithUserNames,
+  requesterId: Id,
+  userId: Id
+): Option<Participant> {
+  return requesterId === userId ? Some(otherParticipantOf(relationship, userId)) : participantOf(relationship, requesterId);
+}
+
+export const sameStart = (a: string, b: string) => +sessionStartIn(a, "utc") === +sessionStartIn(b, "utc");
 
 /** The request the header shows the viewer, until the session starts. */
 export function headerRequest({ userId, ...input }: HeaderRequestInput): Option<HeaderRequest> {
@@ -191,7 +194,7 @@ export function headerRequest({ userId, ...input }: HeaderRequestInput): Option<
   const kind = headerRequestKind(request.status, own, canScheduleSessionsIn(relationship));
   // The session can move again before an acceptance is seen.
   if (request.status === MoveRequestStatus.Accepted && !sameStart(request.requested_start, session.date)) return None;
-  const other = own ? Some(otherParticipantOf(relationship, userId)) : participantOf(relationship, request.requester_id);
+  const other = otherInRequest(relationship, request.requester_id, userId);
   if (kind.none || other.none) return None;
   const start = kind.val === "moved" ? session.date : request.requested_start;
   return Some({ kind: kind.val, request, other: other.val, start });
@@ -200,21 +203,42 @@ export function headerRequest({ userId, ...input }: HeaderRequestInput): Option<
 /** Changes whenever there's something new to say. */
 export const headerRequestKey = ({ kind, request }: HeaderRequest): string => `${kind}:${request.id}`;
 
-export function headerRequestText({ kind, other, start }: HeaderRequest, zone: string): string {
+/** "Thu, Jan 8 at 3:00 PM" for a naive UTC start. */
+export function requestTimeText(start: string, zone: string): string {
   const time = sessionStartIn(start, zone);
   // Non-breaking, so a narrow line never leaves "PM" alone.
-  const when = `${weekdayDate(time)} at ${timeOfDay(time).replace(" ", "\u00a0")}`;
+  return `${weekdayDate(time)} at ${timeOfDay(time).replace(" ", "\u00a0")}`;
+}
+
+/** How a message names the session: its page needs no more than "this session". */
+interface SessionNames {
+  /** By its current time. */
+  dated: string;
+  /** Beside the time it moved to. */
+  plain: string;
+}
+
+const ON_ITS_PAGE: SessionNames = { dated: "this session", plain: "this session" };
+
+/** For a message shown away from the session's page. */
+const awayFromPage = (session: CoachingSession, zone: string): SessionNames => ({
+  dated: `your session on ${requestTimeText(session.date, zone)}`,
+  plain: "your session",
+});
+
+export function headerRequestText({ kind, other, start }: HeaderRequest, zone: string, names = ON_ITS_PAGE): string {
+  const when = requestTimeText(start, zone);
   switch (kind) {
     case "toReview":
-      return `${other.first_name} asked to move this session to ${when}.`;
+      return `${other.first_name} asked to move ${names.dated} to ${when}.`;
     case "waiting":
-      return `You asked to move this session to ${when}. Waiting for ${other.first_name}.`;
+      return `You asked to move ${names.dated} to ${when}. Waiting for ${other.first_name}.`;
     case "accepted":
-      return `${other.first_name} moved this session to ${when}, as you asked.`;
+      return `${other.first_name} moved ${names.plain} to ${when}, as you asked.`;
     case "declined":
-      return `${other.first_name} declined your request to move this session to ${when}.`;
+      return `${other.first_name} declined your request to move ${names.dated} to ${when}.`;
     case "moved":
-      return `${other.first_name} moved this session to ${when} instead.`;
+      return `${other.first_name} moved ${names.plain} to ${when} instead.`;
     default: {
       const _exhaustive: never = kind;
       throw new Error(`Unhandled request: ${_exhaustive}`);
@@ -222,26 +246,45 @@ export function headerRequestText({ kind, other, start }: HeaderRequest, zone: s
   }
 }
 
+/** An answer's note goes on a line of its own; its own line breaks would make the toast too tall. */
+export function withAnswerNote(text: string, note: Option<string>): string {
+  return note.some ? `${text}\n"${note.val.replace(/\s+/g, " ")}"` : text;
+}
+
+/** What the header's toast says about a request. */
+export const headerRequestMessage = (current: HeaderRequest, zone: string, names = ON_ITS_PAGE) => ({
+  key: headerRequestKey(current),
+  text: withAnswerNote(headerRequestText(current, zone, names), current.request.answer_note),
+});
+
+/** What the dashboard's toast says; closing either toast closes both. */
+export const dashboardRequestMessage = (current: SessionMoveRequest, zone: string) =>
+  headerRequestMessage(current, zone, awayFromPage(current.session, zone));
+
 // ─── The Review dialog ───────────────────────────────────────────────
+
+export const requestChangedText = (requesterFirstName: string): string => `${requesterFirstName} changed this request.`;
 
 /** Why Review closed itself; None for a cancelled session, which the page's own banner explains. */
 export function interruptionMessage(requesterFirstName: string, input: SessionStateInput): Option<string> {
   if (input.isCancelled) return None;
   if (isOver(input)) return Some(SESSION_STARTED);
-  return Some(pendingRequest(input).some ? `${requesterFirstName} changed this request.` : NO_LONGER_OPEN);
+  return Some(pendingRequest(input).some ? requestChangedText(requesterFirstName) : NO_LONGER_OPEN);
 }
 
 const WEEKDAY_ONLY_DAYS = 6;
 
-/** "Move to Thu 3:00 PM", or "Move to Aug 20 3:00 PM" once the weekday alone could mean another week. */
-export function moveToLabel(requested: DateTime, now: DateTime): string {
-  const soon = calendarDaysUntil(requested, now) <= WEEKDAY_ONLY_DAYS;
-  return `Move to ${soon ? weekdayTime(requested) : `${shortDate(requested)} ${timeOfDay(requested)}`}`;
+/** "Thu 3:00 PM", or "Aug 20 3:00 PM" once the weekday alone could mean another week. */
+export function shortStart(start: DateTime, now: DateTime): string {
+  const soon = calendarDaysUntil(start, now) <= WEEKDAY_ONLY_DAYS;
+  return soon ? weekdayTime(start) : `${shortDate(start)} ${timeOfDay(start)}`;
 }
 
+export const moveToLabel = (requested: DateTime, now: DateTime): string => `Move to ${shortStart(requested, now)}`;
+
 export interface RequestedTimeInput {
-  /** The session being moved, which never counts as busy. */
-  sessionId: Id;
+  /** A session that never counts as busy, such as the one being moved. */
+  exceptSessionId: Option<Id>;
   requested: DateTime;
   minutes: number;
   now: DateTime;
@@ -250,15 +293,15 @@ export interface RequestedTimeInput {
   availability: Availability;
 }
 
-interface RequestedTimeCheck {
-  /** "info" is free or not known, and never stops the move. */
+export interface RequestedTimeCheck {
+  /** "info" is free or not known, and never stops an accept. */
   kind: "passed" | "busy" | "info";
   line: string;
 }
 
 /** Its line is written in `requested`'s zone. */
 export function checkRequestedTime(input: RequestedTimeInput): RequestedTimeCheck {
-  const { sessionId, requested, minutes, now, busy, availability } = input;
+  const { exceptSessionId, requested, minutes, now, busy, availability } = input;
   if (requested <= now) return { kind: "passed", line: "This time has passed." };
   switch (availability.kind) {
     case "loading":
@@ -266,7 +309,7 @@ export function checkRequestedTime(input: RequestedTimeInput): RequestedTimeChec
     case "error":
       return { kind: "info", line: "Couldn't check your calendar." };
     case "loaded": {
-      const others = busy.filter((session) => session.id !== sessionId);
+      const others = busy.filter(({ id }) => exceptSessionId.none || id !== exceptSessionId.val);
       const { zone } = requested;
       const [clash] = overlapping({ start: requested, minutes }, others);
       return clash

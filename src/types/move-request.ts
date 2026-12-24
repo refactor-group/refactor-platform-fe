@@ -1,7 +1,7 @@
 import { DateTime } from "ts-luxon";
-import { errorReasonOf } from "@/types/entity-api-error";
+import { knownReasonOf } from "@/types/entity-api-error";
 import type { Id } from "@/types/general";
-import { type Option, None, Some } from "@/types/option";
+import { type Option, None, Some, unwrapOr } from "@/types/option";
 
 export enum MoveRequestStatus {
   Pending = "pending",
@@ -34,6 +34,7 @@ export interface NewMoveRequest {
 /** Why the backend refused; values match an error body's `details.reason`. */
 export enum MoveRequestFailure {
   InsideNoticePeriod = "inside_notice_period",
+  CoachBusy = "coach_busy",
   NotPending = "move_request_not_pending",
   SessionStarted = "session_started",
   RequestedStartInPast = "requested_start_in_past",
@@ -43,7 +44,7 @@ export enum MoveRequestFailure {
   Other = "other",
 }
 
-const optionalText = (raw: unknown): Option<string> => (typeof raw === "string" ? Some(raw) : None);
+export const optionalText = (raw: unknown): Option<string> => (typeof raw === "string" ? Some(raw) : None);
 
 /** None for a missing, null or unreadable request. */
 export function parseMoveRequest(raw: unknown): Option<MoveRequest> {
@@ -74,7 +75,5 @@ export function parseMoveRequest(raw: unknown): Option<MoveRequest> {
 }
 
 export function moveRequestFailureOf(error: unknown): MoveRequestFailure {
-  const reason = errorReasonOf(error);
-  const known = Object.values(MoveRequestFailure).find((r) => reason.some && r === reason.val);
-  return known ?? MoveRequestFailure.Other;
+  return unwrapOr(knownReasonOf(error, MoveRequestFailure), MoveRequestFailure.Other);
 }

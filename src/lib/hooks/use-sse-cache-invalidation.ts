@@ -81,11 +81,22 @@ export function revalidateGoalProgressCaches(mutate: ScopedMutator, baseUrl: str
   ]);
 }
 
-/** A stable callback that revalidates every coaching session cache. */
+/** Refetches busy times: a coach's sessions with other people send the viewer no events. */
+export function useRefreshBusyTimes(): () => Promise<unknown> {
+  const { mutate } = useSWRConfig();
+  return () => revalidateEndpointCaches(mutate, siteConfig.env.backendServiceURL, '/busy_times');
+}
+
+/** A stable callback that revalidates every coaching session and session request cache. */
 export function useRefreshCoachingSessions(): () => Promise<unknown> {
   const { mutate } = useSWRConfig();
   return useCallback(
-    () => refetchEndpointCaches(mutate, siteConfig.env.backendServiceURL, '/coaching_sessions'),
+    () =>
+      Promise.all(
+        ['/coaching_sessions', '/coaching_session_requests'].map((path) =>
+          refetchEndpointCaches(mutate, siteConfig.env.backendServiceURL, path)
+        )
+      ),
     [mutate]
   );
 }
@@ -139,6 +150,7 @@ const SSE_BACKED_ENDPOINTS = [
   '/goal_progress',
   '/coaching_sessions',
   '/coaching_session_series',
+  '/coaching_session_requests',
   '/coaching_relationships',
   '/busy_times',
   '/transcriptions',
@@ -344,14 +356,16 @@ export function useSSECacheInvalidation(eventSource: EventSource | null, reconne
     invalidateEndpoint('/coaching_relationships', 'coaching_relationship_kind_changed');
     invalidateEndpoint('/coaching_sessions', 'coaching_relationship_kind_changed');
     invalidateEndpoint('/actions', 'coaching_relationship_kind_changed');
+    invalidateEndpoint('/coaching_session_requests', 'coaching_relationship_kind_changed');
   });
 
   // SCHEDULE EVENTS - Coarse: a session or series was scheduled, moved or cancelled,
-  // or a request to move a session changed.
+  // or a request to move one, or for a new one, changed.
   // Goal progress carries each goal's linked session count and last session date.
   useSSEEventHandler(eventSource, 'coaching_sessions_changed', () => {
     invalidateEndpoint('/coaching_sessions', 'coaching_sessions_changed');
     invalidateEndpoint('/coaching_session_series', 'coaching_sessions_changed');
+    invalidateEndpoint('/coaching_session_requests', 'coaching_sessions_changed');
     invalidateEndpoint('/busy_times', 'coaching_sessions_changed');
     void revalidateGoalProgressCaches(mutate, baseUrl);
   });

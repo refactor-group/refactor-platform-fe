@@ -87,6 +87,8 @@ interface StepDialogProps {
   /** Overrides returning focus to what had it on open, for an opener that's gone by then, like a menu item. */
   onCloseAutoFocus?: (event: Event) => void;
   title: string;
+  /** It takes another dialog's place, so it appears without fading in. */
+  swappedIn?: boolean;
   railHeader?: ReactNode;
   rail: StepRail;
   railFooter?: ReactNode;
@@ -652,6 +654,8 @@ function MobileStepFooter({
 const ANIMATE =
   "duration-200 data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none";
 
+const NO_ENTRANCE = "data-[state=open]:!animate-none";
+
 function contentClass(desktop: boolean, height: StepDialogHeight): string {
   return desktop
     ? cn(
@@ -717,6 +721,7 @@ function StepDialogContent({
   focusKey: rawFocusKey,
   titleClamp = false,
   titleMark,
+  swappedIn = false,
   ...props
 }: StepDialogProps & { desktop: boolean }) {
   const focusKey = useMemo(() => (rawFocusKey === undefined ? None : Some(rawFocusKey)), [rawFocusKey]);
@@ -737,7 +742,7 @@ function StepDialogContent({
       onInteractOutside={keepOpenForToasts}
       aria-describedby={undefined}
       onKeyDown={single ? undefined : confirmOnEnter(props.lead)}
-      className={contentClass(desktop, props.height)}
+      className={cn(contentClass(desktop, props.height), swappedIn && NO_ENTRANCE)}
     >
       {desktop ? (
         <Rail
@@ -794,7 +799,7 @@ export function StepDialog(props: StepDialogProps) {
   return (
     <DialogPrimitive.Root open={props.open} onOpenChange={(open) => !open && props.onClose()}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className={cn("fixed inset-0 z-50 bg-scrim", ANIMATE)} />
+        <DialogPrimitive.Overlay className={cn("fixed inset-0 z-50 bg-scrim", ANIMATE, props.swappedIn && NO_ENTRANCE)} />
         <StepDialogContent desktop={desktop} {...props} />
       </DialogPrimitive.Portal>
     </DialogPrimitive.Root>

@@ -2,14 +2,15 @@ import type { RefObject } from "react";
 import { useDroppable } from "@dnd-kit/core";
 import type { DateTime } from "ts-luxon";
 import { cn } from "@/components/lib/utils";
-import type { GridCard } from "@/lib/week-grid/card";
+import { type EmptyDayOffer, scheduleOn } from "@/lib/week-grid/empty-day-offer";
 import type { DaySlot, DropTarget } from "@/lib/week-grid/slots";
-import { scheduleOn, type DayGroup } from "@/lib/week-grid/week";
+import type { DayGroup } from "@/lib/week-grid/week";
+import { type WeekItem, weekItemId } from "@/lib/week-grid/week-item";
 import { type Option, Some } from "@/types/option";
 import { DropSlots } from "./drop-slots";
 import { EmptyDay, UnloadedDay } from "./empty-day";
 import { withNowLine } from "./now-line";
-import { SessionCard, type SessionCardHandlers } from "./session-card";
+import { WeekItemCard, type WeekItemHandlers } from "./week-item-card";
 
 /** How a column looks while a card is dragged. */
 export type ColumnDrag =
@@ -18,9 +19,9 @@ export type ColumnDrag =
   | { kind: "over"; slots: DaySlot[]; hovered: Option<DateTime>; name: string };
 
 export interface DayColumnProps {
-  group: DayGroup<GridCard>;
-  handlers: SessionCardHandlers;
-  onSchedule: Option<(day: DateTime) => void>;
+  group: DayGroup<WeekItem>;
+  handlers: WeekItemHandlers;
+  emptyDay: Option<EmptyDayOffer>;
   drag: ColumnDrag;
   justDragged: RefObject<boolean>;
   now: Option<DateTime>;
@@ -28,7 +29,7 @@ export interface DayColumnProps {
   isUnloaded: boolean;
 }
 
-export function DayColumn({ group, handlers, onSchedule, drag, justDragged, now, isLoading, isUnloaded }: DayColumnProps) {
+export function DayColumn({ group, handlers, emptyDay, drag, justDragged, now, isLoading, isUnloaded }: DayColumnProps) {
   const { setNodeRef } = useDroppable({
     id: `day:${group.day.toISODate()}`,
     data: { kind: "day", day: group.day } satisfies DropTarget,
@@ -52,7 +53,7 @@ export function DayColumn({ group, handlers, onSchedule, drag, justDragged, now,
       <DayBody
         group={group}
         handlers={handlers}
-        onSchedule={onSchedule}
+        emptyDay={emptyDay}
         drag={drag}
         justDragged={justDragged}
         now={now}
@@ -63,7 +64,7 @@ export function DayColumn({ group, handlers, onSchedule, drag, justDragged, now,
   );
 }
 
-function DayBody({ group, handlers, onSchedule, drag, justDragged, now, isLoading, isUnloaded }: DayColumnProps) {
+function DayBody({ group, handlers, emptyDay, drag, justDragged, now, isLoading, isUnloaded }: DayColumnProps) {
   if (isLoading) return <UnloadedDay />;
   if (drag.kind === "over") return <DropSlots slots={drag.slots} hovered={drag.hovered} name={drag.name} />;
   const nodes =
@@ -76,24 +77,17 @@ function DayBody({ group, handlers, onSchedule, drag, justDragged, now, isLoadin
               key="empty"
               day={group.day}
               isToday={group.isToday}
-              onSchedule={scheduleOn(group, onSchedule)}
+              onSchedule={scheduleOn(group.day, emptyDay)}
             />
           ),
         ]
-      : group.items.map((card) => (
-          <SessionCard
-            key={card.session.id}
-            view={card}
-            dimmed={card.dimmed}
-            highlighted={card.highlighted}
-            justDragged={Some(justDragged)}
-            {...handlers}
-          />
+      : group.items.map((item) => (
+          <WeekItemCard key={weekItemId(item)} item={item} justDragged={Some(justDragged)} handlers={handlers} />
         ));
   return withNowLine(nodes, group.items, now);
 }
 
-function DayLabel({ group }: { group: DayGroup<GridCard> }) {
+function DayLabel({ group }: { group: DayGroup<WeekItem> }) {
   return (
     <div
       className={cn(

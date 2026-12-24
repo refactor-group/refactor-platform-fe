@@ -1,6 +1,6 @@
 import { DateTime } from "ts-luxon";
 import { Id, parseViewerMarker } from "@/types/general";
-import { CoachingRelationship, type CoachingRelationshipWithUserNames, parseNoticeHours } from "@/types/coaching-relationship";
+import { CoachingRelationship, type CoachingRelationshipWithUserNames, parseSchedulingSettings } from "@/types/coaching-relationship";
 import { type MoveRequest, parseMoveRequest } from "@/types/move-request";
 import { parseParticipants, type Participants } from "@/types/participant";
 import { Organization } from "@/types/organization";
@@ -37,6 +37,11 @@ export interface CoachingSession {
   move_request: Option<MoveRequest>;
   created_at: DateTime;
   updated_at: DateTime;
+}
+
+export interface NewCoachingSession extends CoachingSession {
+  /** The request for a session this one answers. */
+  coaching_session_request_id?: Id;
 }
 
 /**
@@ -156,7 +161,7 @@ export function transformCoachingSession(raw: any): EnrichedCoachingSession {
 }
 
 function transformRelationship(raw: any): CoachingRelationship | undefined {
-  return raw ? { ...raw, reschedule_notice_hours: parseNoticeHours(raw.reschedule_notice_hours) } : undefined;
+  return raw ? { ...raw, ...parseSchedulingSettings(raw) } : undefined;
 }
 
 function transformParticipants(raw: any): Option<Participants> {

@@ -10,6 +10,7 @@ import {
   useNearestEachCoachingSessions,
 } from "@/lib/api/coaching-sessions";
 import { useCoachingSessionSeries } from "@/lib/api/coaching-session-series";
+import { type RequestableCoach, requestableCoaches } from "@/lib/coaching-session-request";
 import { useOAuthConnections } from "@/lib/api/oauth-connection";
 import { useUser } from "@/lib/api/users";
 import { type PersonEntry, schedulablePeople } from "@/lib/people";
@@ -40,6 +41,8 @@ export interface ScheduleData {
   /** The month shown: the chosen one, else the selected day's, else this one. */
   month: DateTime;
   people: PeopleState;
+  /** The user's own coaches, whom they can ask for a session. */
+  coaches: RequestableCoach[];
   /** Nearest and history reads together, for usual slots. */
   known: EnrichedCoachingSession[];
   /** Whether `known` has been read, so a usual slot found now is final. */
@@ -87,6 +90,8 @@ export function useScheduleData(range: BusyRange, organizationId: Id): ScheduleD
     () => schedulablePeople(userId, relationshipList),
     [userId, relationshipList]
   );
+
+  const coaches = useMemo(() => requestableCoaches(relationshipList, userId), [relationshipList, userId]);
 
   const activity = useNearestEachCoachingSessions(
     entries.length > 0
@@ -157,6 +162,7 @@ export function useScheduleData(range: BusyRange, organizationId: Id): ScheduleD
     now,
     month,
     people,
+    coaches,
     known,
     knownReady: nearestReady && !historyRead.isLoading,
     busySource,

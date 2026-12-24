@@ -2,14 +2,14 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
 import { weekOf, type DayGroup } from "@/lib/week-grid/week";
-import type { GridCard } from "@/lib/week-grid/card";
+import type { WeekItem } from "@/lib/week-grid/week-item";
 import { DayStrip } from "@/components/ui/dashboard/week-grid/day-strip";
 
 const TZ = "America/Chicago";
 const NOW = DateTime.fromISO("2026-08-19T10:00:00", { zone: TZ });
 const week = weekOf(0, NOW, TZ);
-const card = {} as GridCard;
-const days: DayGroup<GridCard>[] = week.days.map((day, i) => ({
+const card = {} as WeekItem;
+const days: DayGroup<WeekItem>[] = week.days.map((day, i) => ({
   day,
   isToday: i === 2,
   isPast: i < 2,

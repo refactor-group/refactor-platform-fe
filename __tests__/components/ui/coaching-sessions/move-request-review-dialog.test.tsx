@@ -3,7 +3,7 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { MoveRequestReviewDialog } from "@/components/ui/coaching-sessions/move-request-review-dialog";
-import { MoveRequestAction } from "@/lib/move-request";
+import { RequestAction } from "@/lib/request-sending";
 import { None, Some } from "@/types/option";
 import { at, busy, NOW } from "../../../lib/scheduling/fixtures";
 
@@ -13,7 +13,6 @@ const PRIYA = busy("s-priya", "Priya Raman", "2026-08-20T15:30", "2026-08-20T16:
 
 function renderDialog(overrides: Partial<Props> = {}) {
   const props = {
-    open: true,
     requesterFirstName: "James",
     sessionTitle: Some("Finding a rhythm"),
     sessionId: "s-moving",
@@ -116,11 +115,11 @@ describe("MoveRequestReviewDialog", () => {
   });
 
   it.each([
-    [MoveRequestAction.Accept, ANSWERS],
-    [MoveRequestAction.Decline, DECLINING],
+    [RequestAction.Accept, ANSWERS],
+    [RequestAction.Decline, DECLINING],
   ])("while sending %s, holds every action and stays open", async (answer, names) => {
     const { onClose, update } = renderDialog();
-    if (answer === MoveRequestAction.Decline) await userEvent.click(button("Decline…"));
+    if (answer === RequestAction.Decline) await userEvent.click(button("Decline…"));
     update({ sending: Some(answer) });
     for (const name of names) {
       expect(button(name)).toBeDisabled();

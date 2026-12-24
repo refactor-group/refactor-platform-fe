@@ -23,9 +23,9 @@ describe("latchCancelled", () => {
 
 describe("cancelledSessionMessage", () => {
   it("names each cause", () => {
-    expect(cancelledSessionMessage(CancelReason.Cancelled)).toBe("This session was cancelled.");
+    expect(cancelledSessionMessage(CancelReason.Cancelled)).toBe("This session was canceled.");
     expect(cancelledSessionMessage(CancelReason.SeriesCancelled)).toBe(
-      "This session's series was cancelled."
+      "This session's series was canceled."
     );
     expect(cancelledSessionMessage(CancelReason.RescheduledAway)).toBe(
       "This session was removed when its series was rescheduled."
