@@ -23,9 +23,11 @@ function validateRedirectUrl(
     // Only allow same origin (internal) URLs
     const isSameOrigin = parsed.origin === base.origin;
 
-    // Must be a pathname (starts with /) and not just root
+    // Must be a pathname and not just root. Browsers read a leading "//" as another site.
     const isValidPath =
-      parsed.pathname.startsWith("/") && parsed.pathname !== "/";
+      parsed.pathname.startsWith("/") &&
+      !parsed.pathname.startsWith("//") &&
+      parsed.pathname !== "/";
 
     // Reject dangerous protocols that URL constructor might allow
     const isSafeProtocol =
