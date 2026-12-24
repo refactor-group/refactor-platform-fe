@@ -1132,7 +1132,7 @@ describe("GlobalSearch results by person", () => {
     expect(push).toHaveBeenCalledTimes(1);
   });
 
-  it("lets Enter on a focused chip pick the person instead of opening a result", async () => {
+  it("lets Enter on a focused chip choose the person instead of opening a result", async () => {
     mockRelationships([EHAB, CALEB]);
     mockSearch(loaded([hitFor("rel-ehab", "e1"), hitFor("rel-caleb", "c1")]));
     render(<GlobalSearch />, { wrapper: TestProviders });

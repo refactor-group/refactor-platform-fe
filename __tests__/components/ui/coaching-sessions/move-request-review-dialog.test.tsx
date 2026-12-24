@@ -97,7 +97,7 @@ describe("MoveRequestReviewDialog", () => {
   });
 
   // In order: the main one is last.
-  const ANSWERS = ["Decline…", "Pick another time…", "Move to Thu 3:00 PM"];
+  const ANSWERS = ["Decline…", "Choose another time…", "Move to Thu 3:00 PM"];
   const DECLINING = ["Back", "Decline request"];
   const buttonNames = () => screen.getAllByRole("button").map((b) => b.textContent);
 
@@ -134,7 +134,7 @@ describe("MoveRequestReviewDialog", () => {
     renderDialog({ requested: NOW, busy: [PRIYA], availability: { kind: "loading" } });
     expect(line()).toBe("This time has passed.");
     expect(screen.queryByRole("button", { name: /^Move to/ })).not.toBeInTheDocument();
-    expect(button("Pick another time…")).toBeEnabled();
+    expect(button("Choose another time…")).toBeEnabled();
     expect(button("Decline…")).toBeEnabled();
     expect(screen.getByRole("dialog")).not.toHaveAttribute("aria-describedby");
     // Radix warns about a missing description.

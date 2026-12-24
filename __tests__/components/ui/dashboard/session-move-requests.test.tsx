@@ -146,10 +146,10 @@ describe("a request to move a session, on the dashboard", () => {
     expect(said()).toEqual([ASKED]);
   });
 
-  it("opens the move dialog to pick another time", async () => {
+  it("opens the move dialog to choose another time", async () => {
     const user = await visit();
     await openReview(user);
-    await user.click(screen.getByRole("button", { name: "Pick another time…" }));
+    await user.click(screen.getByRole("button", { name: "Choose another time…" }));
     expect(await screen.findByText("Moving session-1, 60 minutes")).toBeInTheDocument();
     // An email's link waits on these, so it can't open its own Review in between.
     const opened = states.findIndex((s) => s.reviewing);
@@ -173,7 +173,7 @@ describe("a request to move a session, on the dashboard", () => {
     sessions = [session({ duration_minutes: 90 })];
     await liveUpdate();
     await openReview(user);
-    await user.click(screen.getByRole("button", { name: "Pick another time…" }));
+    await user.click(screen.getByRole("button", { name: "Choose another time…" }));
     expect(await screen.findByText("Moving session-1, 90 minutes")).toBeInTheDocument();
   });
 

@@ -141,8 +141,8 @@ describe("NewSessionDialog: a time over several sessions", () => {
     toTwoOverlaps();
     expect(screen.getByText("Ehab's and Priya's sessions overlap the new one.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^\d{1,2}:\d{2} [AP]M$/ })).not.toBeInTheDocument();
-    expect(railRow("Resolve overlap")).toHaveTextContent("Keep all or pick another time");
-    expect(screen.getByText("Keep all, or go back and pick another time.")).toBeInTheDocument();
+    expect(railRow("Resolve overlap")).toHaveTextContent("Keep all or choose another time");
+    expect(screen.getByText("Keep all, or go back and choose another time.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^Schedule/ })).not.toBeInTheDocument();
   });
 

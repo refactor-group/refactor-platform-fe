@@ -104,7 +104,7 @@ function saveErrorMessage(error: unknown, sent: UserPreferencesUpdate): string {
     const hours = "working_hours_start" in sent;
     if (duration && hours) return "Your preferences didn't save · Check the duration and hours";
     if (hours) return "Those hours didn't save · Start must be before end";
-    if (duration) return "That length isn't allowed · Pick a different duration";
+    if (duration) return "That length isn't allowed · Choose a different duration";
   }
   return "Couldn't save your preferences · Try again";
 }

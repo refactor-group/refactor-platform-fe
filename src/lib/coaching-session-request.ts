@@ -74,19 +74,19 @@ export function earliestRequestStart(noticeHours: number, now: DateTime): DateTi
 
 /** Why the picked time can't be asked for. */
 export function sessionRequestHint(picked: Option<DateTime>, noticeHours: number, now: DateTime): Option<string> {
-  if (picked.none) return Some("Pick a date and time.");
-  if (startedBy(picked.val, now)) return Some("That time has passed. Pick a later one.");
+  if (picked.none) return Some("Choose a date and time.");
+  if (startedBy(picked.val, now)) return Some("That time has passed. Choose a later one.");
   if (picked.val < earliestRequestStart(noticeHours, now)) {
-    return Some(`Pick a time at least ${noticeText(noticeHours)} from now.`);
+    return Some(`Choose a time at least ${noticeText(noticeHours)} from now.`);
   }
   return None;
 }
 
 const REFUSED: Partial<Record<CoachingSessionRequestFailure, string>> = {
-  [CoachingSessionRequestFailure.InsideNoticePeriod]: "That time is too soon. Pick a later one.",
+  [CoachingSessionRequestFailure.InsideNoticePeriod]: "That time is too soon. Choose a later one.",
   [CoachingSessionRequestFailure.CoachBusy]: COACH_BUSY,
   [CoachingSessionRequestFailure.NotPending]: NO_LONGER_OPEN,
-  [CoachingSessionRequestFailure.RequestedStartInPast]: "Pick a time in the future.",
+  [CoachingSessionRequestFailure.RequestedStartInPast]: "Choose a time in the future.",
   [CoachingSessionRequestFailure.RequestedTimePassed]: TIME_PASSED,
 };
 

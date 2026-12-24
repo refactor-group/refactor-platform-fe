@@ -306,7 +306,7 @@ describe("WeekPanel", () => {
 });
 
 describe("WeekPanel before the screen width is known", () => {
-  it("shows both loading layouts, letting CSS pick one, and no cards yet", () => {
+  it("shows both loading layouts, letting CSS choose one, and no cards yet", () => {
     widthKnown = false;
     renderPanel();
     const grid = screen.getByTestId("week-grid-pending");

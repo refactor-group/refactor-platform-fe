@@ -203,9 +203,9 @@ describe("Resolve overlap with a session that isn't mine to move", () => {
     next();
     next();
     expect(screen.getByRole("heading", { name: "Resolve overlap" })).toBeInTheDocument();
-    expect(screen.getByText("Keep both, or go back and pick another time.")).toBeInTheDocument();
-    expect(screen.queryByText(/Pick a new time for Ehab/)).not.toBeInTheDocument();
-    expect(railRow("Resolve overlap")).toHaveTextContent("Keep both or pick another time");
+    expect(screen.getByText("Keep both, or go back and choose another time.")).toBeInTheDocument();
+    expect(screen.queryByText(/Choose a new time for Ehab/)).not.toBeInTheDocument();
+    expect(railRow("Resolve overlap")).toHaveTextContent("Keep both or choose another time");
   });
 });
 

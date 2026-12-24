@@ -280,7 +280,7 @@ describe("validateRecurrence", () => {
         ...baseInput,
         end: { kind: "until", until: "" },
       })
-    ).toBe("Pick an end date.");
+    ).toBe("Choose an end date.");
   });
 
   it("rejects an invalid `until` string", () => {
@@ -319,7 +319,7 @@ describe("validateRecurrence", () => {
         ...baseInput,
         end: { kind: "until", until: tooFar },
       })
-    ).toBe("That end date is too far out. Pick an earlier one.");
+    ).toBe("That end date is too far out. Choose an earlier one.");
   });
 
   it("accepts an `until` exactly at the 366-day cap", () => {
@@ -355,7 +355,7 @@ describe("validateRecurrence", () => {
         ...baseInput,
         byWeekdays: [],
       })
-    ).toBe("Pick at least one day of the week.");
+    ).toBe("Choose at least one day of the week.");
   });
 
   it("rejects empty by_weekdays on biweekly frequency", () => {
@@ -365,7 +365,7 @@ describe("validateRecurrence", () => {
         frequency: Frequency.Biweekly,
         byWeekdays: [],
       })
-    ).toBe("Pick at least one day of the week.");
+    ).toBe("Choose at least one day of the week.");
   });
 
   it("does NOT require by_weekdays for daily frequency", () => {
@@ -424,7 +424,7 @@ describe("validateRecurrence", () => {
 
   describe("monthly start day", () => {
     const MONTHLY_DAY_MESSAGE =
-      "Monthly sessions can't start on the 29th, 30th or 31st. Pick the 28th or earlier.";
+      "Monthly sessions can't start on the 29th, 30th or 31st. Choose the 28th or earlier.";
     const marchDay = (day: number) =>
       DateTime.fromObject({ year: 2026, month: 3, day, hour: 10 }, { zone: TZ });
     const monthly = (start: DateTime | null) =>

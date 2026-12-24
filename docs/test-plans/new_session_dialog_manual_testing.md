@@ -287,7 +287,7 @@ Weekly on Tuesday and Thursday, ending on a date four weeks out.
 
 Overlap B's session (Case C8), then go to the last step.
 
-**Pass:** "Resolve overlap", with "{B}'s session on {Ddd D} at {time} overlaps the new one. Move it to:". Day circles run Monday to Sunday of that week with past days dimmed, chips show only free 30-minute starts within 9 AM to 5 PM, and "Or keep both at {time}" sits below. The footer says "Pick a new time for {B}, or keep both." and there's no confirm yet.
+**Pass:** "Resolve overlap", with "{B}'s session on {Ddd D} at {time} overlaps the new one. Move it to:". Day circles run Monday to Sunday of that week with past days dimmed, chips show only free 30-minute starts within 9 AM to 5 PM, and "Or keep both at {time}" sits below. The footer says "Choose a new time for {B}, or keep both." and there's no confirm yet.
 
 ### Case E2: moving
 
@@ -317,7 +317,7 @@ Block `PUT /coaching_sessions/*` and schedule with a move.
 
 Overlap a session where you're the coachee.
 
-**Pass:** no day circles or chips, only "Keep both at {time}". The footer reads "Keep both, or go back and pick another time." and the rail "Keep both or pick another time".
+**Pass:** no day circles or chips, only "Keep both at {time}". The footer reads "Keep both, or go back and choose another time." and the rail "Keep both or choose another time".
 
 ### Case E7: later clashes (known limit)
 
@@ -341,7 +341,7 @@ Pick a move on Resolve, then go back to When and change the time so it clashes w
 
 Overlap B's session, move B to a free chip on Resolve, then go back to When. Change the start time by 15 or 30 minutes so it still overlaps B. Then do it again, this time changing only the duration.
 
-**Pass:** each time, the rail goes back to "Choose a new time for {B}" without a check, and Resolve starts unresolved: no chip is highlighted, the footer says "Pick a new time for {B}, or keep both." and there's no confirm. The chips are free times around the new time, so picking one and scheduling leaves no overlap between the new session and B's. The same goes for "keep both".
+**Pass:** each time, the rail goes back to "Choose a new time for {B}" without a check, and Resolve starts unresolved: no chip is highlighted, the footer says "Choose a new time for {B}, or keep both." and there's no confirm. The chips are free times around the new time, so picking one and scheduling leaves no overlap between the new session and B's. The same goes for "keep both".
 
 ## 7. Part F: submit (PR 5)
 
@@ -399,7 +399,7 @@ On the dashboard, open a session row's menu › Reschedule, then the Upcoming ca
 
 Look at the footer before changing anything.
 
-**Pass:** "Pick a new date or time." and no confirm. The session's own day doesn't count it as busy, and its own time doesn't overlap.
+**Pass:** "Choose a new date or time." and no confirm. The session's own day doesn't count it as busy, and its own time doesn't overlap.
 
 ### Case G3: moving
 
@@ -441,7 +441,7 @@ Open a series session row's menu › Edit series, on an upcoming session and the
 
 Open Edit series and look at the last step before changing anything.
 
-**Pass:** no "Pick a new date or time." hint; the confirm "Reschedule this and following" is available, because changing only the rule is allowed. The rail shows Applies to and Repeats rows.
+**Pass:** no "Choose a new date or time." hint; the confirm "Reschedule this and following" is available, because changing only the rule is allowed. The rail shows Applies to and Repeats rows.
 
 ### Case G6d: the series splits
 

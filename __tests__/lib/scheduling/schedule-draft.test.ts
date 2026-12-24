@@ -392,7 +392,7 @@ describe("scheduleHint", () => {
 
   it("asks to resolve an unresolved clash", () => {
     expect(scheduleHint({ ...ready, clash: Some(EHAB), resolution: { kind: "unresolved" } })).toEqual(
-      Some("Pick a new time for Ehab, or keep both.")
+      Some("Choose a new time for Ehab, or keep both.")
     );
   });
 

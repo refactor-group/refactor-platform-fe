@@ -225,7 +225,7 @@ export function validateRecurrence({
       return "That's too many sessions. End the series sooner.";
     }
   } else {
-    if (!end.until) return "Pick an end date.";
+    if (!end.until) return "Choose an end date.";
     if (start) {
       const startOfDay = start.startOf("day");
       const until = DateTime.fromISO(end.until, { zone: timezone }).startOf(
@@ -237,16 +237,16 @@ export function validateRecurrence({
       }
       const spanDays = Math.floor(until.diff(startOfDay, "days").days) + 1;
       if (spanDays > MAX_SPAN_DAYS) {
-        return "That end date is too far out. Pick an earlier one.";
+        return "That end date is too far out. Choose an earlier one.";
       }
     }
   }
   if (frequency === Frequency.Monthly && monthDay !== undefined && monthDay > 28) {
-    return "Monthly sessions can't start on the 29th, 30th or 31st. Pick the 28th or earlier.";
+    return "Monthly sessions can't start on the 29th, 30th or 31st. Choose the 28th or earlier.";
   }
   if (frequencySupportsWeekdays(frequency)) {
     if (byWeekdays.length === 0) {
-      return "Pick at least one day of the week.";
+      return "Choose at least one day of the week.";
     }
     if (startWeekday && !byWeekdays.includes(startWeekday)) {
       return `Include ${weekdayLabel(startWeekday)}, which is your first session's day.`;

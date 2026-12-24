@@ -528,7 +528,7 @@ describe("a link followed while a request is being answered", () => {
     const user = await visit();
     await user.click(card("Caleb")!);
     await follow("sr-2");
-    await user.click(press("Pick another time…"));
+    await user.click(press("Choose another time…"));
     await waitFor(() => expect(newSession()).toBeInTheDocument());
     await settle();
     expect(review("Priya")).not.toBeInTheDocument();
@@ -592,7 +592,7 @@ describe("a link followed while a request is being answered", () => {
   it("is dropped when it's to the request New session is open for", async () => {
     const user = await visit();
     await user.click(card("Caleb")!);
-    await user.click(press("Pick another time…"));
+    await user.click(press("Choose another time…"));
     await waitFor(() => expect(newSession()).toBeInTheDocument());
     await follow("sr-1");
     await user.keyboard("{Escape}");

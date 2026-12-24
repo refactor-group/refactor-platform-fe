@@ -241,7 +241,7 @@ describe("Review", () => {
     expect(times.map((t) => t.parentElement!.textContent)).toEqual(["RequestedThu, Jan 83:00 to 4:00 PM"]);
     expect(dialog.querySelector("blockquote")).toHaveTextContent("Dentist");
     expect(within(dialog).getAllByRole("button").map((b) => b.textContent)).toEqual(
-      expect.arrayContaining(["Decline…", "Pick another time…", "Schedule Thu 3:00 PM"])
+      expect.arrayContaining(["Decline…", "Choose another time…", "Schedule Thu 3:00 PM"])
     );
   });
 
@@ -448,12 +448,12 @@ describe("a request that changes while Review is open", () => {
   });
 });
 
-describe("Pick another time…", () => {
+describe("Choose another time…", () => {
   const newSessionDialog = () => screen.queryByRole("dialog", { name: "New session" });
 
   async function pickAnother(answer?: Answer) {
     const user = await openReview(answer);
-    await user.click(button("Pick another time…")!);
+    await user.click(button("Choose another time…")!);
     await closed();
     await waitFor(() => expect(newSessionDialog()).toBeInTheDocument());
     await settle();
@@ -577,7 +577,7 @@ describe("someone who both coaches and is coached", () => {
 
     it("after New session opened for it", async () => {
       const user = await openAsBoth();
-      await user.click(button("Pick another time…")!);
+      await user.click(button("Choose another time…")!);
       await waitFor(() => expect(screen.getByRole("dialog", { name: "New session" })).toBeInTheDocument());
       requests = [];
       await liveUpdate();

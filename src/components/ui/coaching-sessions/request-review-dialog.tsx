@@ -67,7 +67,7 @@ export function RequestReviewDialog({
       }}
     >
       <DialogContent
-        className="max-h-dvh overflow-y-auto outline-none"
+        className="max-h-dvh max-w-xl overflow-y-auto outline-none"
         onOpenAutoFocus={focusContent}
         onCloseAutoFocus={onCloseAutoFocus}
         onInteractOutside={keepOpenForToasts}
@@ -127,7 +127,7 @@ export function RequestReviewDialog({
                 Decline…
               </Button>
               <Button variant="secondary" className={ACTION} disabled={sending.some} onClick={onPickAnother}>
-                Pick another time…
+                Choose another time…
               </Button>
               {check.kind !== "passed" && (
                 <AnswerButton answer={RequestAction.Accept} sending={sending} onClick={onAccept}>

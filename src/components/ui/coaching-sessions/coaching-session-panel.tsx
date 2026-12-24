@@ -299,7 +299,7 @@ export function GoalFlowPages({
     case GoalFlowStep.SelectingSwap: {
       const isLinkRecovery = flow.pendingLinkGoalId !== undefined;
       const prompt = isLinkRecovery
-        ? `You already have ${maxActiveGoals()} goals in progress. Pick one to put on hold so this one can replace it.`
+        ? `You already have ${maxActiveGoals()} goals in progress. Choose one to put on hold so this one can replace it.`
         : `You already have ${maxActiveGoals()} goals in progress. Select an existing goal to replace with a new one.`;
       return (
         <SlidePanel direction={goalFlow.direction}>

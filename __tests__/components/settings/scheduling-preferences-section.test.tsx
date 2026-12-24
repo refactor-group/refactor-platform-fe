@@ -153,7 +153,7 @@ describe("SchedulingPreferencesSection", () => {
       });
 
       expect(mockToastError).toHaveBeenCalledWith(
-        "That length isn't allowed · Pick a different duration"
+        "That length isn't allowed · Choose a different duration"
       );
       expect(mockToastError).not.toHaveBeenCalledWith(
         "default_coaching_session_duration_minutes must be between 1 and 480 (got 999)"

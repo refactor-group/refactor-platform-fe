@@ -386,7 +386,7 @@ As C, open Settings → Preferences → Scheduling and set `Minimum notice` unde
 As E, open the dialog on R1. Pick B1's day, then B1's time, then each of B2's two days, then a day with nothing booked, then a day more than 90 days ahead.
 
 **Pass:**
-- B1's day has a dot, and lists the time C is busy with no name or title. At B1's time: `<C's first name> is busy then.`, and `Pick another time.` takes the place of `Send request`.
+- B1's day has a dot, and lists the time C is busy with no name or title. At B1's time: `<C's first name> is busy then.`, and `Choose another time.` takes the place of `Send request`.
 - R1 itself never counts: on its own day, a time that overlaps only R1 doesn't say `<C's first name> is busy then.`
 - Both of B2's days have a dot and list `11:30 PM–12:30 AM`.
 - The free day reads `Nothing booked for <C's first name> on <day>.`
@@ -396,7 +396,7 @@ As E, open the dialog on R1. Pick B1's day, then B1's time, then each of B2's tw
 As E, ask to move R1 to a time C has free, with a note. As C, choose `Review` in the message.
 
 **Pass:**
-- The dialog shows who asked, R1's title if it has one, the current and requested times, `You have no other session booked at this time.`, and the note. Its buttons sit on the right: `Decline…`, `Pick another time…`, then `Move to …`.
+- The dialog shows who asked, R1's title if it has one, the current and requested times, `You have no other session booked at this time.`, and the note. Its buttons sit on the right: `Decline…`, `Choose another time…`, then `Move to …`.
 - The message goes. Escape closes the dialog, changes nothing, and focus returns to the mark, which opens it again.
 - Reload: the mark is there and the message doesn't return.
 - Have E change the request, and close the new message by clicking it, swiping it or pressing Escape: the mark stays, and the message doesn't show on the dashboard, or after coming back.
@@ -423,7 +423,7 @@ As E, ask to move R3, and stay on R3. As C, open Review and choose `Move to …`
 - E has a `New time accepted` mark and a message, which both say `<C's first name> moved this session to <day> at <time>, as you asked.` `OK` in either one clears both, and they don't return after a reload.
 
 ### Case 14.10: pick another time
-As E, ask to move R3 again. As C, open Review and choose `Pick another time…`. Under E's name, the dialog shows R3's time (`Currently …`) and then the time E asked for (`Requested …`). `Reschedule…` in ⋯ and on the dashboard card show the same.
+As E, ask to move R3 again. As C, open Review and choose `Choose another time…`. Under E's name, the dialog shows R3's time (`Currently …`) and then the time E asked for (`Requested …`). `Reschedule…` in ⋯ and on the dashboard card show the same.
 
 **Pass:**
 - Review closes and the reschedule dialog opens for R3. Close it: the request is still open and focus is on ⋯.
@@ -463,7 +463,7 @@ As E, ask to move R1 and R3. Open the dashboard as C and as E, on their week.
 - With C's `reschedule_notice_hours` at 0, ask to move a session that starts within the hour: its card reads `New time requested` above `in N min · …`, and it goes once the session starts.
 
 ### Case 14.13b: the dashboard's messages
-Keep C and E both on the dashboard. As E, open R1 in another window, ask for a new time, and go back to the dashboard. As C, answer from the dashboard: `Move to …`, then with new requests `Decline…` with a message, and `Pick another time…`.
+Keep C and E both on the dashboard. As E, open R1 in another window, ask for a new time, and go back to the dashboard. As C, answer from the dashboard: `Move to …`, then with new requests `Decline…` with a message, and `Choose another time…`.
 
 **Pass:**
 - Without a reload, C gets a message that stays: `<E's first name> asked to move your session on <day> at <time> to <day> at <time>.` `Review` opens the same dialog as the session page, without leaving the dashboard.

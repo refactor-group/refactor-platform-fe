@@ -59,7 +59,7 @@ const WEEK_GRID_CLASS = "mt-6 grid min-h-[428px] grid-cols-7 items-start gap-4";
 const KEYBOARD_CODES = { start: [KeyboardCode.Space], cancel: [KeyboardCode.Esc], end: [KeyboardCode.Space] };
 
 const SCREEN_READER_INSTRUCTIONS = {
-  draggable: "To move a session, press Space, use the arrow keys to pick a time, then press Space to drop or Escape to cancel.",
+  draggable: "To move a session, press Space, use the arrow keys to choose a time, then press Space to drop or Escape to cancel.",
 };
 
 // Only near the top or bottom edge, so picking up a low card doesn't scroll the page away.
