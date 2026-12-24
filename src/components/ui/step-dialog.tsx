@@ -1,6 +1,6 @@
 "use client";
 
-import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, type ReactNode, type RefObject, type UIEvent, useEffect, useEffectEvent, useId, useLayoutEffect, useMemo, useRef } from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { ArrowLeft, ArrowRight, X } from "lucide-react";
 
@@ -746,31 +746,32 @@ function useAboveKeyboard(desktop: boolean, ref: RefObject<HTMLDivElement | null
   return visible.some ? visibleStyle(visible.val) : undefined;
 }
 
-/** Keeps the step where it was when a rotation or the keyboard changes which element scrolls. */
-function useKeepScrollPlace(layout: StepLayout) {
+/** Opens each step at its top, and keeps it where it was when a rotation or the keyboard changes which element scrolls. */
+function useKeepScrollPlace(layout: StepLayout, step: string) {
   const scrollerRef = useRef<HTMLDivElement>(null);
   const bodyRef = useRef<HTMLDivElement>(null);
   // How far the step itself is scrolled, without the summary above it.
   const place = useRef(0);
-  const record = () => {
-    const scroller = scrollerRef.current;
-    const body = bodyRef.current;
-    if (!scroller || !body) return;
-    if (layout === "pinnedSheet") place.current = body.scrollTop;
-    else if (layout === "scrollingSheet") place.current = Math.max(0, scroller.scrollTop - body.offsetTop);
-    else place.current = 0;
-  };
   const restore = useEffectEvent(() => {
-    const scroller = scrollerRef.current;
-    const body = bodyRef.current;
-    if (!scroller || !body) return;
-    if (layout === "pinnedSheet") body.scrollTop = place.current;
-    if (layout === "scrollingSheet") scroller.scrollTop = place.current > 0 ? body.offsetTop + place.current : 0;
-    // A step too short to scroll that far must not leave its place for the next one.
-    record();
+    if (!scrollerRef.current || !bodyRef.current) return;
+    if (layout === "pinnedSheet") bodyRef.current.scrollTop = place.current;
+    if (layout === "scrollingSheet") {
+      scrollerRef.current.scrollTop = place.current > 0 ? bodyRef.current.offsetTop + place.current : 0;
+    }
   });
+  useLayoutEffect(() => {
+    place.current = 0;
+    restore();
+  }, [step]);
   useLayoutEffect(() => restore(), [layout]);
-  return { scrollerRef, bodyRef, onScroll: record };
+  const onScroll = ({ currentTarget }: UIEvent<HTMLDivElement>) => {
+    const above = layout === "scrollingSheet" ? (bodyRef.current?.offsetTop ?? 0) : 0;
+    const next = Math.max(0, currentTarget.scrollTop - above);
+    // Room running out moves it back too, and that isn't the person scrolling.
+    const outOfRoom = currentTarget.scrollTop + currentTarget.clientHeight >= currentTarget.scrollHeight - 1;
+    if (isSheet(layout) && (next > place.current || !outOfRoom)) place.current = next;
+  };
+  return { scrollerRef, bodyRef, onScroll };
 }
 
 function fieldHasFocus(content: RefObject<HTMLDivElement | null>): boolean {
@@ -829,7 +830,7 @@ function StepDialogContent({
   const roomy = unwrapOr(useMediaQuery(ROOMY_QUERY), false);
   const sheet = roomy && aboveKeyboard === undefined ? "pinnedSheet" : "scrollingSheet";
   const layout: StepLayout = desktop ? "desktop" : sheetSummary ? sheet : "fullScreen";
-  const { scrollerRef, bodyRef, onScroll } = useKeepScrollPlace(layout);
+  const { scrollerRef, bodyRef, onScroll } = useKeepScrollPlace(layout, props.stepTitle);
   // A sheet has its summary, so what confirming will do waits for the last step.
   const showsRailFooter = props.railFooter && props.onNext.none;
   return (

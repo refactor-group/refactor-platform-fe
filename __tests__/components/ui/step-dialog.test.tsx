@@ -911,6 +911,16 @@ describe("StepDialog as a phone sheet", () => {
     }
   });
 
+  it("opens the next step at its top, not where the last one was scrolled", () => {
+    phone(true);
+    const { view, ...props } = renderDialog({ sheetSummary, children: <p>First step</p> });
+    const body = screen.getByText("First step").parentElement!.parentElement!;
+    body.scrollTop = 120;
+    fireEvent.scroll(body);
+    view.rerender(<StepDialog {...props} stepTitle="Another step" />);
+    expect(body.scrollTop).toBe(0);
+  });
+
   it("says what confirming will do on the last step only", () => {
     phone(true);
     const railFooter = <p>Scheduling will create</p>;
