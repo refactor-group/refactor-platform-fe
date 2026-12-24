@@ -1,9 +1,10 @@
 import type { DateTime } from "ts-luxon";
 import { isWith, otherParticipantInSession } from "@/lib/participants";
 import { type PersonCalendar, busyToAvoid } from "@/lib/person-calendar";
-import { busyOn, suggestTimes, type BusyClash, type BusySession } from "@/lib/scheduling";
+import { busyOn, type BusyClash, type BusySession } from "@/lib/scheduling";
 import { busySessions, clashFor } from "@/lib/schedule-draft";
 import { personLine } from "@/lib/scheduling-copy";
+import { suggestedTimes } from "@/lib/suggested-times";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import { type Option, None, Some } from "@/types/option";
 import type { MoveSlotsContext } from "./slots";
@@ -36,12 +37,8 @@ export function moveChoices(session: EnrichedCoachingSession, context: MoveChoic
   const shared = others.filter((b) => sharedIds.has(b.id));
   const isCurrent = (start: DateTime) => start.toMillis() === moving.start.toMillis();
   return {
-    suggestionsFor: (day) => {
-      const theirs = busyToAvoid(calendar, day);
-      if (theirs.none) return [];
-      const busy = [...others, ...theirs.val];
-      return suggestTimes({ day, minutes, usual, coachStarts: [], busy, hours, now }).filter((t) => !isCurrent(t));
-    },
+    suggestionsFor: (day) =>
+      suggestedTimes({ day, minutes, usual, coachStarts: [], own: others, calendar, hours, now }).filter((t) => !isCurrent(t)),
     busyOn: (day) => busyOn(others, day, None),
     clashAt: (start) => clashFor({ start, minutes }, others, busyToAvoid(calendar, start), hours),
     personLineAt: (day, start) =>

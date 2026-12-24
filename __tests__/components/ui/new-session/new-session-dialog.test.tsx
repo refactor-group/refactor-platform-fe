@@ -421,9 +421,28 @@ describe("NewSessionDialog: Resolve overlap", () => {
     expect(screen.queryByRole("button", { name: "2:30 PM" })).not.toBeInTheDocument();
   });
 
+  it("suggests a few times and takes an exact one, saying when it's taken or over", async () => {
+    toResolve();
+    expect(await screen.findByRole("button", { name: "9:00 AM" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^\d{1,2}:\d\d [AP]M$/ }).length).toBeLessThanOrEqual(5);
+    // It overlaps the session being scheduled, which informs and never blocks.
+    typeTime("14:15");
+    expect(screen.getByRole("status")).toHaveTextContent("You have another session then.");
+    expect(screen.getByRole("button", { name: "Schedule session" })).toBeEnabled();
+    fireEvent.click(day("Monday, August 17"));
+    expect(railRow("Resolve overlap")).toHaveTextContent("Move Ehab to Mon 17, 2:15 PM");
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    // It's 10 AM.
+    typeTime("09:00");
+    expect(screen.getByText("That time has passed. Choose a later one.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Start time")).toHaveValue("09:00");
+    expect(railRow("Resolve overlap")).toHaveTextContent("Choose a new time for Ehab");
+    expect(screen.queryByRole("button", { name: "Schedule session" })).not.toBeInTheDocument();
+  });
+
   it("creates the session, then moves the other one", async () => {
     const onClose = toResolve();
-    fireEvent.click(await screen.findByRole("button", { name: "3:30 PM" }));
+    typeTime("15:30");
     expect(railRow("Resolve overlap")).toHaveTextContent("Move Ehab to Tue 18, 3:30 PM");
     fireEvent.click(screen.getByRole("button", { name: "Schedule session" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -444,7 +463,7 @@ describe("NewSessionDialog: Resolve overlap", () => {
 
   it("asks again when the new time changes but still overlaps the same session", async () => {
     toResolve();
-    fireEvent.click(await screen.findByRole("button", { name: "3:30 PM" }));
+    typeTime("15:30");
     fireEvent.click(screen.getByRole("button", { name: "Previous step" }));
     fireEvent.click(screen.getByRole("button", { name: "Previous step" }));
     typeTime("14:45");
@@ -457,7 +476,7 @@ describe("NewSessionDialog: Resolve overlap", () => {
 
   it("asks again when the duration changes", async () => {
     toResolve();
-    fireEvent.click(await screen.findByRole("button", { name: "3:30 PM" }));
+    typeTime("15:30");
     fireEvent.click(screen.getByRole("button", { name: "Previous step" }));
     fireEvent.click(screen.getByRole("button", { name: "Previous step" }));
     fireEvent.click(screen.getByRole("button", { name: "60 min" }));
@@ -477,7 +496,7 @@ describe("NewSessionDialog: Resolve overlap", () => {
   it("keeps the new session when the move fails", async () => {
     move.mockRejectedValue(apiError(500));
     const onClose = toResolve();
-    fireEvent.click(await screen.findByRole("button", { name: "3:30 PM" }));
+    typeTime("15:30");
     fireEvent.click(screen.getByRole("button", { name: "Schedule session" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(toast.success).toHaveBeenCalledWith("Scheduled · Priya Raman · Tuesday, August 18 · 2:30 PM · 50 min");

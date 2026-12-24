@@ -118,21 +118,6 @@ export function nextFreeStart(slot: Slot, busy: BusySession[], hours: WorkingHou
   }
 }
 
-export function freeSlots(
-  day: DateTime,
-  busy: BusySession[],
-  minutes: number,
-  hours: WorkingHours,
-  now: DateTime
-): DateTime[] {
-  const starts: DateTime[] = [];
-  for (let minute = hours.start; minute + minutes <= hours.end; minute += SLOT_STEP_MINUTES) {
-    const slot = { start: atMinute(day, minute), minutes };
-    if (slot.start >= now && overlapping(slot, busy).length === 0) starts.push(slot.start);
-  }
-  return starts;
-}
-
 interface SlotTally {
   slot: UsualSlot;
   count: number;

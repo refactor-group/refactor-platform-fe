@@ -14,7 +14,6 @@ import {
   MoveScope,
   StepKind,
   currentStep,
-  freeSlots,
   nextFreeStart,
   overlapping,
   usualSlot,
@@ -50,6 +49,8 @@ import {
 export type Resolution =
   | { kind: "unresolved" }
   | { kind: "move"; start: DateTime }
+  /** A time that's over, so it settles nothing. */
+  | { kind: "passed"; start: DateTime }
   | { kind: "keep" };
 
 const MISSING_HINT = "Choose a person, date and time to schedule.";
@@ -280,26 +281,11 @@ export function resolveDays(clashDay: DateTime, now: DateTime): { day: DateTime;
   });
 }
 
-interface ResolveSlotsInput {
-  day: DateTime;
-  clash: BusySession;
-  newSlot: Slot;
-  busy: BusySession[];
-  hours: WorkingHours;
-  now: DateTime;
-}
-
-export function resolveSlots(input: ResolveSlotsInput): DateTime[] {
-  const { day, clash, newSlot, busy, hours, now } = input;
-  const asBusy: BusySession = {
-    id: `new:${newSlot.start.toMillis()}`,
-    personName: None,
-    start: newSlot.start,
-    end: newSlot.start.plus({ minutes: newSlot.minutes }),
-  };
-  const others = [...busy.filter((b) => b.id !== clash.id), asBusy];
-  const minutes = clash.end.diff(clash.start, "minutes").minutes;
-  return freeSlots(day, others, minutes, hours, now);
+/** What the overlapped session has to fit around once it moves: the viewer's other sessions and the new one. */
+export function busyBesides(clash: BusySession, newSlot: Slot, busy: BusySession[]): BusySession[] {
+  const { start, minutes } = newSlot;
+  const asBusy = { id: `new:${start.toMillis()}`, personName: None, start, end: start.plus({ minutes }) };
+  return [...busy.filter((b) => b.id !== clash.id), asBusy];
 }
 
 // ─── Repeat ──────────────────────────────────────────────────────────
@@ -521,6 +507,7 @@ function resolutionValue(input: StepRailInput): string {
   const first = firstNameOf(busyPersonName(clash.val));
   switch (resolution.kind) {
     case "unresolved":
+    case "passed":
       return keepOnly ? `Keep ${kept} or choose another time` : `Choose a new time for ${first}`;
     case "move":
       return `Move ${first} to ${shortDay(resolution.start)}, ${timeOfDay(resolution.start)}`;
@@ -547,7 +534,7 @@ function railRow(kind: StepKind, input: StepRailInput, current: StepKind): Omit<
         done: repeat.kind === "repeat" || order.indexOf(kind) < order.indexOf(current),
       };
     case StepKind.Resolve:
-      return { label: "Resolve overlap", value: resolutionValue(input), done: resolution.kind !== "unresolved" };
+      return { label: "Resolve overlap", value: resolutionValue(input), done: resolution.kind === "move" || resolution.kind === "keep" };
     case StepKind.AppliesTo:
       return {
         label: "Applies to",
@@ -574,7 +561,8 @@ export function scheduleRail(input: ScheduleRailInput): ScheduleRailItem[] {
 
 /** Asks how to settle an overlap that's still open. */
 export function resolveHint({ clash, keepOnly, several, resolution }: ClashState): Option<string> {
-  if (clash.none || resolution.kind !== "unresolved") return None;
+  if (clash.none || resolution.kind === "move" || resolution.kind === "keep") return None;
+  if (resolution.kind === "passed") return Some("That time has passed. Choose a later one.");
   return Some(
     keepOnly
       ? `Keep ${keptWord(several)}, or go back and choose another time.`

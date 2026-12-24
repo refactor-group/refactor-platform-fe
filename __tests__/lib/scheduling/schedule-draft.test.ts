@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { schedulablePeople } from "@/lib/people";
 import {
+  busyBesides,
   busySessions,
   clashFor,
   occurrenceCount,
   pickerPeople,
   prefillWhen,
   resolveDays,
-  resolveSlots,
   scheduleHint,
   scheduleRail,
   seriesPayload,
@@ -26,7 +26,6 @@ import { RelationshipKind } from "@/types/coaching-relationship";
 const NINE_TO_FIVE = { start: 9 * 60, end: 17 * 60 };
 
 const iso = (dt: Option<{ toISO: () => string | null }>) => (dt.some ? dt.val.toISO() : "none");
-const times = (dts: { toFormat: (f: string) => string }[]) => dts.map((d) => d.toFormat("HH:mm"));
 const people = () => schedulablePeople(ME, RELATIONSHIPS);
 
 describe("schedulablePeople", () => {
@@ -199,34 +198,13 @@ describe("resolveDays", () => {
   });
 });
 
-describe("resolveSlots", () => {
-  const newSlot = { start: fixtureAt("2026-08-18T14:30"), minutes: 50 };
-
-  it("lists free 30-minute starts for the other session, around the new one", () => {
-    const slots = resolveSlots({
-      day: fixtureAt("2026-08-18T00:00"),
-      clash: EHAB,
-      newSlot,
-      busy: [EHAB, PRIYA],
-      hours: NINE_TO_FIVE,
-      now: fixtureAt("2026-08-17T10:00"),
-    });
-    expect(times(slots)).toEqual([
-      "09:00", "09:30", "10:00", "10:30", "11:00", "11:30", "12:00", "12:30", "13:00", "13:30", "15:30",
-    ]);
-  });
-
-  it("fills a free day inside working hours", () => {
-    const slots = resolveSlots({
-      day: fixtureAt("2026-08-19T00:00"),
-      clash: EHAB,
-      newSlot,
-      busy: [EHAB, PRIYA],
-      hours: NINE_TO_FIVE,
-      now: fixtureAt("2026-08-17T10:00"),
-    });
-    expect(slots).toHaveLength(15);
-    expect(times(slots).slice(-1)).toEqual(["16:00"]);
+describe("busyBesides", () => {
+  it("is every other session and the new one", () => {
+    const newSlot = { start: fixtureAt("2026-08-18T14:30"), minutes: 50 };
+    const busy = busyBesides(EHAB, newSlot, [EHAB, PRIYA]);
+    expect(busy).toHaveLength(2);
+    expect(busy[0]).toBe(PRIYA);
+    expect(busy[1]).toMatchObject({ personName: None, start: newSlot.start, end: fixtureAt("2026-08-18T15:20") });
   });
 });
 

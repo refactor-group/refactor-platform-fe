@@ -23,7 +23,7 @@ import {
 } from "@/lib/move-draft";
 import { isWith, otherParticipantInSession } from "@/lib/participants";
 import type { PersonEntry } from "@/lib/people";
-import { busyToAvoid, withoutSessions } from "@/lib/person-calendar";
+import { busyToAvoid, freedBy, withoutSessions } from "@/lib/person-calendar";
 import {
   type NewSessionDialogModel,
   type ResolveDraft,
@@ -49,6 +49,7 @@ import {
 } from "@/lib/new-session-dialog-model";
 import { busySessions, clashFor, prefillWhen, ruleZoneError, scheduleHint, scheduleRail } from "@/lib/schedule-draft";
 import { seriesSlotStart } from "@/lib/session-window";
+import { suggestedTimes } from "@/lib/suggested-times";
 import {
   MoveScope,
   StepKind,
@@ -61,7 +62,6 @@ import {
   prevStep,
   stepOrder,
   stepPosition,
-  suggestTimes,
 } from "@/lib/scheduling";
 import {
   busyPersonName,
@@ -232,7 +232,10 @@ export function useNewSessionDialog(
   // Moving one session onto another with the same person frees the first one's time for them too.
   const swapping = moving.some && overlapped.some && isWith(moving.val, data.userId, overlapped.val.id);
   const overlappedCalendar = swapping
-    ? withoutSessions(overlappedTimes, busySessions([moving.val], data.userId, timezone))
+    ? withoutSessions(
+        overlappedTimes,
+        busySessions([moving.val], data.userId, timezone).flatMap((session) => freedBy(session, calendar))
+      )
     : overlappedTimes;
   const next = nextStep(order, current);
   const prev = prevStep(order, current);
@@ -422,13 +425,14 @@ export function useNewSessionDialog(
       dayBusy: day.some ? busyOn(busy, day.val, None) : [],
       clash,
       // Until both calendars are read, a taken time would be offered as free.
-      suggestions: day.some && theirs.some && data.availability.kind !== "loading"
-        ? suggestTimes({
+      suggestions: day.some && data.availability.kind !== "loading"
+        ? suggestedTimes({
             day: day.val,
             minutes,
             usual: usualOf(data, entry),
             coachStarts: data.coachStarts,
-            busy: [...busy, ...theirs.val],
+            own: busy,
+            calendar,
             hours,
             now,
           })
@@ -481,6 +485,7 @@ export function useNewSessionDialog(
               draft: resolveDraft.val,
               busy,
               calendar: overlappedCalendar,
+              coachStarts: data.coachStarts,
               hours,
               now,
               onChange: (draft) => setSavedResolve(Some(draft)),

@@ -4,7 +4,6 @@ import {
   busyDuring,
   busyOn,
   currentStep,
-  freeSlots,
   nextFreeStart,
   nextStep,
   overlapping,
@@ -104,24 +103,6 @@ describe("nextFreeStart", () => {
   it("gives up when nothing free ends inside working hours", () => {
     const next = nextFreeStart({ start: at("2026-08-18T16:00"), minutes: 50 }, [EHAB, PRIYA], NINE_TO_FIVE);
     expect(next).toEqual(None);
-  });
-});
-
-describe("freeSlots", () => {
-  it("lists free half-hour starts that end inside working hours", () => {
-    const hours = { start: 14 * 60, end: 16 * 60 + 30 };
-    expect(hhmm(freeSlots(TUESDAY, [EHAB, PRIYA], 30, hours, NOW))).toEqual(["14:00", "15:30", "16:00"]);
-  });
-
-  it("drops starts before now", () => {
-    const hours = { start: 9 * 60, end: 12 * 60 };
-    expect(hhmm(freeSlots(TUESDAY, [], 50, hours, at("2026-08-18T09:45")))).toEqual(["10:00", "10:30", "11:00"]);
-  });
-
-  it("returns slots on the day, in its zone", () => {
-    const [first] = freeSlots(TUESDAY, [], 50, NINE_TO_FIVE, NOW);
-    expect(first.zoneName).toBe(TUESDAY.zoneName);
-    expect(first.toISODate()).toBe("2026-08-18");
   });
 });
 

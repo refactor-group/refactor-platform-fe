@@ -6,15 +6,15 @@ import type { RequestableCoach } from "@/lib/coaching-session-request";
 import type { ScheduleData } from "@/lib/hooks/use-schedule-data";
 import { movePerson, moveStart, relationshipPerson } from "@/lib/move-draft";
 import type { PersonEntry } from "@/lib/people";
-import { type PersonCalendar, busyToAvoid, personClash } from "@/lib/person-calendar";
+import { type PersonCalendar, personClash } from "@/lib/person-calendar";
 import {
   type OccurrenceInput,
   type Resolution,
+  busyBesides,
   lastOccurrence,
   lastSessionText,
   occurrenceCount,
   resolveDays,
-  resolveSlots,
   usualFor,
 } from "@/lib/schedule-draft";
 import {
@@ -24,9 +24,11 @@ import {
   type MeetingLink,
   type MoveScope,
   type RepeatChoice,
+  type Slot,
   StepKind,
   type UsualSlot,
   type WorkingHours,
+  overlapping,
 } from "@/lib/scheduling";
 import {
   busyPersonName,
@@ -42,6 +44,7 @@ import {
 } from "@/lib/scheduling-copy";
 import { pendingRequest } from "@/lib/move-request";
 import { sessionStartIn } from "@/lib/session-window";
+import { suggestedTimes } from "@/lib/suggested-times";
 import type { NewSessionRequest } from "@/lib/stores/new-session-dialog-store";
 import type { Id } from "@/types/general";
 import type { Organization } from "@/types/organization";
@@ -138,12 +141,13 @@ export interface ResolveModel {
   newStart: DateTime;
   days: { day: DateTime; past: boolean }[];
   selectedDay: DateTime;
-  /** Why the other person's calendar isn't reflected in `slots`. */
-  calendarLine: Option<string>;
-  slots: DateTime[];
+  suggestions: DateTime[];
+  time: Option<string>;
+  /** How the shown day or the chosen time stands with both calendars. */
+  line: Option<string>;
   resolution: Resolution;
   onSelectDay: (day: DateTime) => void;
-  onMove: (start: DateTime) => void;
+  onTimeChange: (time: string) => void;
   onKeep: () => void;
 }
 
@@ -367,49 +371,72 @@ interface ResolveInput {
   busy: BusySession[];
   /** The overlapped session's other person. */
   calendar: PersonCalendar;
+  coachStarts: DateTime[];
   hours: WorkingHours;
   now: DateTime;
   onChange: (draft: ResolveDraft) => void;
 }
 
-/** The shown day's calendar, else a chosen time that has since been taken. */
-function resolveCalendarLine(calendar: PersonCalendar, draft: ResolveDraft, overlapped: BusySession): Option<string> {
-  const firstName = firstNameOf(busyPersonName(overlapped));
-  const line = calendarLine(calendar.calendarOn(draft.day), firstName);
-  if (line.some || draft.resolution.kind !== "move") return line;
-  const minutes = overlapped.end.diff(overlapped.start, "minutes").minutes;
-  return personClashLine(personClash({ start: draft.resolution.start, minutes }, calendar.busy), firstName);
+/** The other person's calendar first; the viewer's own overlap only informs. */
+function resolveLine(chosen: Option<Slot>, day: DateTime, calendar: PersonCalendar, firstName: string, own: BusySession[]): Option<string> {
+  const theirs = calendarLine(calendar.calendarOn(day), firstName);
+  if (chosen.none) return theirs;
+  const clash = personClashLine(personClash(chosen.val, calendar.busy), firstName);
+  const lines = [
+    ...(theirs.some ? [theirs.val] : clash.some ? [clash.val] : []),
+    ...(overlapping(chosen.val, own).length > 0 ? ["You have another session then."] : []),
+  ];
+  return lines.length > 0 ? Some(lines.join(" ")) : None;
 }
 
 export function resolveModel(input: ResolveInput): ResolveModel {
-  const { clash, start, minutes, movable, draft, busy, calendar, hours, now, onChange } = input;
-  const theirs = busyToAvoid(calendar, draft.day);
+  const { clash, start, minutes, movable, draft, busy, calendar, coachStarts, hours, now, onChange } = input;
+  const { session } = clash;
+  const { day, resolution } = draft;
   const several = clash.others.length > 0;
+  const own = busyBesides(session, { start, minutes }, busy);
+  const length = session.end.diff(session.start, "minutes").minutes;
+  const chosen = "start" in resolution ? Some(resolution.start) : None;
+  const time = chosen.some ? Some(chosen.val.toFormat("HH:mm")) : None;
+  const resolutionAt = (on: DateTime, at: Option<string>): Resolution => {
+    const moveTo = startAt(Some(on), at);
+    if (moveTo.none) return resolution;
+    return { kind: moveTo.val <= now ? "passed" : "move", start: moveTo.val };
+  };
   return {
     subline: several
-      ? overlapsNewLines([clash.session, ...clash.others])
+      ? overlapsNewLines([session, ...clash.others])
       : movable
-        ? resolveSubline(clash.session)
-        : overlapsNewLine(clash.session),
+        ? resolveSubline(session)
+        : overlapsNewLine(session),
     movable,
     several,
     newStart: start,
-    days: resolveDays(clash.session.start, now),
-    selectedDay: draft.day,
-    calendarLine: resolveCalendarLine(calendar, draft, clash.session),
-    slots: movable && theirs.some
-      ? resolveSlots({
-          day: draft.day,
-          clash: clash.session,
-          newSlot: { start, minutes },
-          busy: [...busy, ...theirs.val],
+    days: resolveDays(session.start, now),
+    selectedDay: day,
+    suggestions: movable
+      ? suggestedTimes({
+          day,
+          minutes: length,
+          usual: Some({ weekday: session.start.weekday, minute: session.start.hour * 60 + session.start.minute }),
+          coachStarts,
+          own,
+          calendar,
           hours,
           now,
         })
       : [],
-    resolution: draft.resolution,
-    onSelectDay: (day) => onChange({ ...draft, day }),
-    onMove: (moveTo) => onChange({ ...draft, resolution: { kind: "move", start: moveTo } }),
+    time,
+    line: resolveLine(
+      chosen.some ? Some({ start: chosen.val, minutes: length }) : None,
+      day,
+      calendar,
+      firstNameOf(busyPersonName(session)),
+      own
+    ),
+    resolution,
+    onSelectDay: (picked) => onChange({ ...draft, day: picked, resolution: resolutionAt(picked, time) }),
+    onTimeChange: (typed) => onChange({ ...draft, resolution: resolutionAt(day, Some(typed)) }),
     onKeep: () => onChange({ ...draft, resolution: { kind: "keep" } }),
   };
 }

@@ -180,7 +180,7 @@ const startTime = () => screen.getByLabelText("Start time");
 const line = () => screen.getByText((_, element) => element?.getAttribute("role") === "status");
 const nextMonth = () => fireEvent.click(button("Next month"));
 
-/** Busy times by person, in Chicago. */
+/** Busy times in Chicago by person, or by "person except session" for a read that leaves one out. */
 let busyTimes: Record<string, [string, string][]>;
 /** Every read, as "person month", with any session left out. */
 let asked: string[];
@@ -202,7 +202,7 @@ function serveBusyTimes() {
       } catch {
         return new HttpResponse(null, { status: 500 });
       }
-      const busy = (busyTimes[person] ?? [])
+      const busy = (busyTimes[`${person} except ${except}`] ?? busyTimes[person] ?? [])
         .map(([start, end]) => ({ start: toSessionDate(at(start)), end: toSessionDate(at(end)) }))
         .filter((b) => b.end > from && b.start < to);
       return HttpResponse.json({ data: { from, to: to > HORIZON ? HORIZON : to, busy } });
@@ -371,6 +371,16 @@ describe("NewSessionDialog: the other person's calendar", () => {
     expect(line()).toHaveTextContent("Sara's busy times aren't known this far ahead.");
     await settle();
     expect(asked).not.toContain("sara 2026-12");
+  });
+
+  it("still skips what's known on the day the busy times stop", async () => {
+    busyTimes.sara = [["2026-11-15T09:00", "2026-11-15T09:50"]];
+    toTuesday("Sara Lin");
+    for (let i = 0; i < 3; i += 1) nextMonth();
+    fireEvent.click(day("Sunday, November 15"));
+    await waitFor(() => expect(line()).toHaveTextContent("Sara's busy times aren't known this far ahead."));
+    expect(button("10:00 AM")).toBeInTheDocument();
+    expect(chip("9:00 AM")).not.toBeInTheDocument();
   });
 
   it("shows only the second person's times after a quick switch", async () => {
@@ -567,14 +577,19 @@ describe("NewSessionDialog: moving the overlapped session", () => {
     expect(chip("10:00 AM")).not.toBeInTheDocument();
   });
 
-  it("lets two sessions with the same person swap times", async () => {
-    const other = { ...E_18, id: "e-20", date: toSessionDate(at("2026-08-20T14:30")) };
-    serveOwn([E_18, other]);
-    busyTimes.ehab = [["2026-08-18T14:30", "2026-08-18T16:30"], ["2026-08-18T09:00", "2026-08-18T10:00"]];
-    open({ kind: "move", session: { ...E_18, coaching_session_series_id: None }, scope: MoveScope.This, target: Some(at("2026-08-20T14:30")) });
-    fireEvent.click(await screen.findByRole("button", { name: /^Tue\s*18$|Tuesday, August 18/ }));
-    expect(await screen.findByRole("button", { name: "2:30 PM" })).toBeInTheDocument();
-    expect(chip("9:00 AM")).not.toBeInTheDocument();
+  it.each<[string, [string, string][], boolean]>([
+    ["offers its old time", [], true],
+    ["doesn't offer its old time when they have someone else's session then", [["2026-08-18T14:30", "2026-08-18T15:30"]], false],
+  ])("moving a session onto another with the same person %s", async (_, elsewhere, offered) => {
+    const [moved, onto] = [["2026-08-18T14:30", "2026-08-18T15:20"], ["2026-08-20T14:30", "2026-08-20T15:20"]] as [string, string][];
+    serveOwn([E_18, { ...E_18, id: "e-20", date: toSessionDate(at(onto[0])) }]);
+    busyTimes["ehab except e-18"] = [onto, ...elsewhere];
+    busyTimes["ehab except e-20"] = [moved, ...elsewhere];
+    open({ ...reschedule(E_18), target: Some(at(onto[0])) } as NewSessionRequest);
+    fireEvent.click(await screen.findByRole("button", { name: "Tuesday, August 18" }));
+    expect(await screen.findByRole("button", { name: "10:00 AM" })).toBeInTheDocument();
+    await settle();
+    expect(chip("2:30 PM") !== null).toBe(offered);
   });
 
   it("reads both months of a week that spans two", async () => {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
-import { type CalendarState, busyToAvoid, personClash, unnamedBusy, withoutSessions } from "@/lib/person-calendar";
+import { type CalendarState, busyToAvoid, freedBy, personClash, unnamedBusy, withoutSessions } from "@/lib/person-calendar";
 import { personLine } from "@/lib/scheduling-copy";
 import { type Option, None, Some } from "@/types/option";
 
@@ -57,11 +57,25 @@ const calendar = (kind: CalendarState["kind"]) => ({ busy: BUSY, calendarOn: () 
 it.each<[CalendarState["kind"], Option<unknown>]>([
   ["checking", None],
   ["known", Some(BUSY)],
-  ["failed", Some([])],
-  ["unknown", Some([])],
-  ["notRead", Some([])],
+  ["failed", Some(BUSY)],
+  ["unknown", Some(BUSY)],
+  ["notRead", Some(BUSY)],
 ])("busyToAvoid for a calendar that's %s", (kind, avoided) => {
   expect(busyToAvoid(calendar(kind), DAY)).toEqual(avoided);
+});
+
+describe("freedBy", () => {
+  const moved = { id: "s", personName: Some("Jim"), start: at("2026-08-18T14:00"), end: at("2026-08-18T15:00") };
+
+  it.each<[CalendarState["kind"], string[]]>([
+    ["known", ["14:00-14:30"]],
+    ["checking", []],
+    ["failed", []],
+    ["notRead", []],
+  ])("with a calendar that's %s, frees only what nobody else has", (kind, freed) => {
+    const parts = freedBy(moved, calendar(kind));
+    expect(parts.map((b) => `${b.start.toFormat("HH:mm")}-${b.end.toFormat("HH:mm")}`)).toEqual(freed);
+  });
 });
 
 describe("withoutSessions", () => {

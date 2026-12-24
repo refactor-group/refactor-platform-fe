@@ -8,9 +8,10 @@ import { startAt } from "@/lib/new-session-dialog-model";
 import { type CalendarState, type PersonCalendar, type PersonClash, personClash } from "@/lib/person-calendar";
 import { typedNote } from "@/lib/request-sending";
 import type { Availability } from "@/lib/schedule-draft";
-import { type BusySession, type UsualSlot, type WorkingHours, busyDuring, suggestTimes } from "@/lib/scheduling";
+import { type BusySession, type UsualSlot, type WorkingHours, busyDuring } from "@/lib/scheduling";
 import { personClashLine } from "@/lib/scheduling-copy";
 import { sessionStartIn } from "@/lib/session-window";
+import { suggestedTimes } from "@/lib/suggested-times";
 import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
@@ -107,12 +108,13 @@ export function useRequestDialog(input: RequestDialogInput) {
     // Until both calendars are known, a taken time would be offered as free.
     suggestions:
       day.some && coachDay.kind === "known" && own.availability.kind !== "loading"
-        ? suggestTimes({
+        ? suggestedTimes({
             day: day.val,
             minutes,
             usual,
             coachStarts: [],
-            busy: [...ownBusy, ...calendar.busy],
+            own: ownBusy,
+            calendar,
             hours,
             now: earliest,
           }).filter((start) => hintFor(Some(start)).none)

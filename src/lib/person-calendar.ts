@@ -58,27 +58,20 @@ function outside(block: BusySession, session: BusySession): BusySession[] {
   ];
 }
 
+const without = (blocks: BusySession[], taken: BusySession[]): BusySession[] =>
+  taken.reduce((left, session) => left.flatMap((block) => outside(block, session)), blocks);
+
 /** Without the time of `sessions`, which the person is in. The backend joins sessions that touch, so only part of a block may go. */
 export function withoutSessions(calendar: PersonCalendar, sessions: BusySession[]): PersonCalendar {
-  const busy = sessions.reduce((blocks, session) => blocks.flatMap((block) => outside(block, session)), calendar.busy);
-  return { ...calendar, busy };
+  return { ...calendar, busy: without(calendar.busy, sessions) };
 }
 
-/** The person's times to suggest around on `day`; None while they're still being read. */
+/** The parts of `session` its person has free once it moves away, by their calendar read without it. */
+export function freedBy(session: BusySession, calendarWithout: PersonCalendar): BusySession[] {
+  return calendarWithout.calendarOn(session.start).kind === "known" ? without([session], calendarWithout.busy) : [];
+}
+
+/** The person's times to suggest around on `day`, as far as they're known; None while they're still being read. */
 export function busyToAvoid({ busy, calendarOn }: PersonCalendar, day: DateTime): Option<BusySession[]> {
-  const state = calendarOn(day);
-  switch (state.kind) {
-    case "checking":
-      return None;
-    case "known":
-      return Some(busy);
-    case "notRead":
-    case "failed":
-    case "unknown":
-      return Some([]);
-    default: {
-      const _exhaustive: never = state;
-      throw new Error(`Unhandled calendar state: ${JSON.stringify(_exhaustive)}`);
-    }
-  }
+  return calendarOn(day).kind === "checking" ? None : Some(busy);
 }

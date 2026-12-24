@@ -103,13 +103,13 @@ describe("moveChoices around the other person", () => {
     expect(withCalendar(BUSY).clashAt(at("2026-08-20T14:30"))).toEqual(None);
   });
 
-  it("suggests nothing while they're being read, and goes by the viewer alone when they can't be", () => {
+  it("suggests nothing while they're being read, and skips what's known when they can't all be", () => {
     const stuck = (kind: "checking" | "failed" | "unknown"): PersonCalendar => ({ ...BUSY, calendarOn: () => ({ kind }) });
     expect(withCalendar(stuck("checking")).suggestionsFor(THURSDAY)).toEqual([]);
     expect(instead(stuck("checking"))).toBe("none");
     for (const kind of ["failed", "unknown"] as const) {
-      expect(clock(withCalendar(stuck(kind)).suggestionsFor(THURSDAY))).toContain("14:30");
-      expect(instead(stuck(kind))).toBe("11:15");
+      expect(clock(withCalendar(stuck(kind)).suggestionsFor(THURSDAY))).toEqual(clock(withCalendar(BUSY).suggestionsFor(THURSDAY)));
+      expect(instead(stuck(kind))).toBe("11:45");
     }
   });
 
