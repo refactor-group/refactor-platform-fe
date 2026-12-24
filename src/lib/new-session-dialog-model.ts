@@ -1,6 +1,7 @@
 import type { DateTime } from "ts-luxon";
 import type { PickerPerson } from "@/components/ui/person-picker";
 import type { StepDialogLead, StepRailItem } from "@/components/ui/step-dialog";
+import type { SummaryPart } from "@/components/ui/step-summary";
 import type { RequestableCoach } from "@/lib/coaching-session-request";
 import type { ScheduleData } from "@/lib/hooks/use-schedule-data";
 import { movePerson, moveStart, relationshipPerson } from "@/lib/move-draft";
@@ -142,6 +143,8 @@ export interface SummaryModel {
   initials: string;
   firstName: string;
   count: number;
+  /** "Tue, Jan 12 at 10:00 AM · 45 min · Weekly". */
+  detail: Option<string>;
   meeting: MeetingLink;
 }
 
@@ -161,6 +164,8 @@ export interface NewSessionDialogModel {
   fixedPerson: Option<FixedPersonModel>;
   step: StepKind;
   rail: StepRailItem[];
+  /** The rail's place on a phone. */
+  sheetSummary: SummaryPart[][];
   position: { index: number; total: number };
   onPrev: Option<() => void>;
   onNext: Option<() => void>;
@@ -320,9 +325,12 @@ export function lastSessionOf(
   return last.some ? Some(lastSessionText(last.val.setZone(displayZone), start.val.setZone(displayZone))) : None;
 }
 
-export function summaryOf(entry: PersonEntry, count: number, meeting: MeetingLink): SummaryModel {
+export function summaryOf(
+  entry: PersonEntry,
+  { count, detail, meeting }: Pick<SummaryModel, "count" | "detail" | "meeting">
+): SummaryModel {
   const { userId, initials, firstName } = entry.person;
-  return { userId, initials, firstName, count, meeting };
+  return { userId, initials, firstName, count, detail, meeting };
 }
 
 export interface LeadInput {

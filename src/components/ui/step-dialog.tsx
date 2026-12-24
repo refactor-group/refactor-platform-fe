@@ -9,6 +9,7 @@ import { PersonAvatar } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import { CheckDisc } from "@/components/ui/check-disc";
 import { Spinner } from "@/components/ui/spinner";
+import { StepSummary, type SummaryPart } from "@/components/ui/step-summary";
 import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { useVisibleViewport, type VisibleViewport } from "@/lib/hooks/use-visible-viewport";
@@ -103,6 +104,8 @@ interface StepDialogProps {
   height: StepDialogHeight;
   variant: StepDialogVariant;
   mobileFooter?: MobileFooterLayout;
+  /** Phones show a bottom sheet with these choices at the top, instead of the full-screen view. */
+  sheetSummary?: SummaryPart[][];
   closeLast?: boolean;
   focusKey?: string;
   titleClamp?: boolean;
@@ -559,7 +562,7 @@ function PaneFooter({
   );
 }
 
-// ─── Mobile: full-screen step view ───────────────────────────────────
+// ─── Mobile: full-screen step view, or a sheet ───────────────────────
 
 function MobileTopBar({
   title,
@@ -656,15 +659,56 @@ const ANIMATE =
 
 const NO_ENTRANCE = "data-[state=open]:!animate-none";
 
-function contentClass(desktop: boolean, height: StepDialogHeight): string {
-  return desktop
-    ? cn(
+type StepLayout = "desktop" | "sheet" | "fullScreen";
+
+const SHEET =
+  "fixed inset-x-0 bottom-0 z-50 mx-auto flex h-[92dvh] max-w-[640px] flex-col overflow-hidden rounded-t-card bg-well outline-none dark:border-x dark:border-t data-[state=closed]:slide-out-to-bottom data-[state=open]:slide-in-from-bottom";
+
+/** Pinned while the body scrolls, unless a short screen or the keyboard leaves too little room. */
+const PINNED = "[@media(min-height:600px)]:sticky";
+
+/** Sits right above the footer, over the body's bottom padding. */
+const SHEET_RAIL_FOOTER = "-bottom-6 z-10 -mx-4 -mb-6 mt-6 border-t border-hairline bg-card px-4 py-3";
+
+function contentClass(layout: StepLayout, height: StepDialogHeight): string {
+  switch (layout) {
+    case "desktop":
+      return cn(
         "fixed left-1/2 top-1/2 z-50 grid w-[860px] max-h-[calc(100vh-48px)] -translate-x-1/2 -translate-y-1/2 grid-cols-[300px_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] overflow-hidden rounded-card shadow-modal outline-none dark:border",
         heightClass(height),
         ANIMATE,
         "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-[48%] data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-[48%]"
-      )
-    : cn("fixed inset-0 z-50 flex flex-col bg-well outline-none", ANIMATE);
+      );
+    case "sheet":
+      return cn(SHEET, ANIMATE);
+    case "fullScreen":
+      return cn("fixed inset-0 z-50 flex flex-col bg-well outline-none", ANIMATE);
+    default: {
+      const _exhaustive: never = layout;
+      throw new Error(`Unhandled StepLayout: ${_exhaustive}`);
+    }
+  }
+}
+
+function bodyClass(layout: StepLayout): string {
+  switch (layout) {
+    case "desktop":
+      return "relative flex min-h-0 flex-col bg-well pb-7 pl-11 pr-9 pt-8";
+    case "sheet":
+      return "flex min-h-0 flex-1 flex-col overflow-y-auto px-4 pb-6";
+    case "fullScreen":
+      return "min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-6";
+    default: {
+      const _exhaustive: never = layout;
+      throw new Error(`Unhandled StepLayout: ${_exhaustive}`);
+    }
+  }
+}
+
+function childrenClass(layout: StepLayout): string {
+  // Desktop insets the scroll box by its negative margins so edge focus rings aren't clipped.
+  if (layout === "desktop") return "-mx-1 -mb-1 mt-5 min-h-0 flex-1 overflow-y-auto p-1";
+  return layout === "sheet" ? "mt-5 flex-1" : "mt-6";
 }
 
 /** Above the keyboard, the phone view takes only the visible part of the screen, and the focused field scrolls into it. */
@@ -722,16 +766,21 @@ function StepDialogContent({
   titleClamp = false,
   titleMark,
   swappedIn = false,
+  sheetSummary,
   ...props
 }: StepDialogProps & { desktop: boolean }) {
   const focusKey = useMemo(() => (rawFocusKey === undefined ? None : Some(rawFocusKey)), [rawFocusKey]);
   const phoneTitleMark = !desktop && titleMark !== undefined ? Some(titleMark) : None;
   const single = props.variant === StepDialogVariant.Single;
+  const layout: StepLayout = desktop ? "desktop" : sheetSummary ? "sheet" : "fullScreen";
   const contentRef = useRef<HTMLDivElement>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const aboveKeyboard = useAboveKeyboard(desktop, contentRef);
   useFocusOnKeyChange(focusKey, headingRef, contentRef);
   const returnFocus = useReturnFocus();
+  const pinned = aboveKeyboard === undefined && PINNED;
+  // A sheet has its summary, so what confirming will do waits for the last step.
+  const showsRailFooter = props.railFooter && (layout !== "sheet" || props.onNext.none);
   return (
     <DialogPrimitive.Content
       ref={contentRef}
@@ -742,7 +791,7 @@ function StepDialogContent({
       onInteractOutside={keepOpenForToasts}
       aria-describedby={undefined}
       onKeyDown={single ? undefined : confirmOnEnter(props.lead)}
-      className={cn(contentClass(desktop, props.height), swappedIn && NO_ENTRANCE)}
+      className={cn(contentClass(layout, props.height), swappedIn && NO_ENTRANCE)}
     >
       {desktop ? (
         <Rail
@@ -752,17 +801,25 @@ function StepDialogContent({
           railFooter={props.railFooter}
         />
       ) : (
-        <MobileTopBar title={props.title} position={props.position} single={single} />
+        <>
+          {layout === "sheet" && (
+            <div aria-hidden className="shrink-0 bg-card pt-2.5">
+              <div className="mx-auto h-1 w-10 rounded-full bg-border" />
+            </div>
+          )}
+          <MobileTopBar title={props.title} position={props.position} single={single} />
+        </>
       )}
-      <div
-        className={
-          desktop
-            ? "relative flex min-h-0 flex-col bg-well pb-7 pl-11 pr-9 pt-8"
-            : "min-h-0 flex-1 overflow-y-auto px-4 pb-6 pt-6"
-        }
-      >
+      <div className={bodyClass(layout)}>
         {desktop && !closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
-        {!desktop && props.railHeader && <div className="mb-6">{props.railHeader}</div>}
+        {!desktop &&
+          (sheetSummary ? (
+            <div className={cn("top-0 z-10 -mx-4 mb-5 border-b border-hairline bg-card px-4 py-2", pinned)}>
+              <StepSummary header={props.railHeader} lines={sheetSummary} />
+            </div>
+          ) : (
+            props.railHeader && <div className="mb-6">{props.railHeader}</div>
+          ))}
         <StepHeading
           desktop={desktop}
           stepTitle={props.stepTitle}
@@ -773,15 +830,14 @@ function StepDialogContent({
           mark={phoneTitleMark}
           headingRef={headingRef}
         />
-        {/* Desktop insets the scroll box by its negative margins so edge focus rings aren't clipped. */}
-        <div className={desktop ? "-mx-1 -mb-1 mt-5 min-h-0 flex-1 overflow-y-auto p-1" : "mt-6"}>
-          {props.children}
-        </div>
+        <div className={childrenClass(layout)}>{props.children}</div>
         {desktop
           ? !single && (
               <PaneFooter lead={props.lead} position={props.position} onPrev={props.onPrev} onNext={props.onNext} />
             )
-          : props.railFooter && <div className="mt-8">{props.railFooter}</div>}
+          : showsRailFooter && (
+              <div className={layout === "sheet" ? cn(SHEET_RAIL_FOOTER, pinned) : "mt-8"}>{props.railFooter}</div>
+            )}
         {desktop && closeLast && <CloseButton size="icon-sm" className="absolute right-4 top-4" />}
       </div>
       {!desktop && !single && (
@@ -793,7 +849,7 @@ function StepDialogContent({
 
 // ─── Shell ───────────────────────────────────────────────────────────
 
-/** The shared stepped modal: a two-pane dialog at ≥900px, a full-screen step view below. */
+/** The shared stepped modal: a two-pane dialog at ≥900px, a full-screen step view or a sheet below. */
 export function StepDialog(props: StepDialogProps) {
   const desktop = unwrapOr(useMediaQuery(MODAL_DESKTOP_QUERY), false);
   return (

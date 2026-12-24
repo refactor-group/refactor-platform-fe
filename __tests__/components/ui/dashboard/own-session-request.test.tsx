@@ -140,7 +140,7 @@ const cards = () => screen.queryAllByRole("button", { name: /session request, wa
 const day = (name: string) => screen.getByRole("group", { name });
 const thursday = () => day("Thursday, January 8");
 const popover = () => screen.queryByRole("dialog", { name: "Your session request" });
-const requestDialog = () => screen.queryByRole("dialog", { name: "Request a session" });
+const requestDialog = () => screen.queryByRole("dialog", { name: "Schedule a session" });
 const panel = () => screen.getByRole("region", { name: "This week" });
 
 const saying = (text: string) => toasts().find((t) => t.textContent!.replaceAll("\u00a0", " ").includes(text));

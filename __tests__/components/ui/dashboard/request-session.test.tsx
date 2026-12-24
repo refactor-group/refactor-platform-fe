@@ -153,7 +153,7 @@ const tree = () => (
 const liveUpdate = () => act(() => refetchLists());
 const scheduleButton = () => screen.queryByRole("button", { name: "Schedule session" });
 const emptyDayButtons = () => screen.queryAllByRole("button", { name: /^Schedule on/ });
-const dialog = () => screen.queryByRole("dialog", { name: "Request a session" });
+const dialog = () => screen.queryByRole("dialog", { name: "Schedule a session" });
 const REPLACES = /^This replaces your request for Thu, Jan 8 at 3:00\sPM\.$/;
 
 async function openDialog() {

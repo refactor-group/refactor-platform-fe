@@ -113,6 +113,7 @@ function NewSessionDialogView({
       railHeader={model.fixedPerson.some ? <FixedPersonHeader {...model.fixedPerson.val} /> : undefined}
       rail={flatRail(model.rail)}
       railFooter={railFooter(model)}
+      sheetSummary={model.sheetSummary}
       stepTitle={content.title}
       stepSubline={content.subline}
       lead={model.lead}

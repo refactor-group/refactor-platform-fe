@@ -32,7 +32,7 @@ Open the dashboard as each person.
 
 **Pass:**
 - C, E and M each have one button, `Schedule session`, looking the same.
-- It opens `Request a session` for E and `New session` for C. For M it opens `New session` with their coaches listed (Case 1.8).
+- It opens `Schedule a session` for E and `New session` for C. For M it opens `New session` with their coaches listed (Case 1.8).
 - Someone with only colleagues gets `New session`, with no coaches listed.
 - As E, switch to an organization where nobody coaches them: the button goes. It never flashes while the organization loads.
 
@@ -40,7 +40,7 @@ Open the dashboard as each person.
 As E, choose `Schedule session`. Pick a free day and time, type a note, and choose `Send request`.
 
 **Pass:**
-- The dialog is titled `Request a session` and reads `45 minutes with <C's full name>`. There's no Coach choice.
+- The dialog is titled `Schedule a session` and reads `45 minutes with <C's full name>`. There's no Coach choice.
 - Until a day and time are picked, `Choose a date and time.` shows instead of the button.
 - A toast reads `Request sent`, and focus returns to the button.
 - **E's grid:** a dashed card on that day, in E's zone, with the time and length, C's name, `Session request` and `Waiting for <C's first name>`.
@@ -50,7 +50,7 @@ As E, choose `Schedule session`. Pick a free day and time, type a note, and choo
 ### Case 1.3: from an empty day
 As E, hover an empty day after the notice period, then click it. Then hover an empty day that's wholly inside it, and a past one.
 
-**Pass:** `+ Schedule` appears on the first only, and `Request a session` opens with that day picked. As M, every day that isn't over offers it.
+**Pass:** `+ Schedule` appears on the first only, and `Schedule a session` opens with that day picked. As M, every day that isn't over offers it.
 
 ### Case 1.4: too soon
 As E, pick a time 23 hours from now. Then set C's `Minimum notice` to `None`, reload as E and pick a time an hour from now. Put it back afterwards.
@@ -85,7 +85,7 @@ As M, open `Schedule session` from the header, then from an empty day.
 
 **Pass:**
 - The first step lists C and D under `Your coaches`, with `You send a request, and they accept it.`, then `People you schedule`. Someone M coaches who also coaches M is in both.
-- Choose C: `Request a session` takes the dialog's place without a flicker. It names C, has no `Coach` choice, and keeps the empty day picked.
+- Choose C: `Schedule a session` takes the dialog's place without a flicker. It names C, has no `Coach` choice, and keeps the empty day picked.
 - `Choose someone else` goes back to the first step, on the same day.
 - Send the request: C gets it, and M's focus returns to what opened the dialog. The same after Escape from either dialog.
 - Choose someone M coaches instead: the usual steps, and the session is scheduled at once.
@@ -230,6 +230,7 @@ Then, with the network slowed, follow a link to one request and open another's R
 Repeat 1.2, 2.1, 3.1, 3.2 and 3.4 at 360×740, in Light and in Dark.
 
 **Pass:**
+- `Schedule a session` is a sheet with the dashboard visible above it. Under its title, `45 minutes with <C's full name>` and the chosen time stay in place while it scrolls.
 - No sideways scrolling, at 320 wide too. Every button in the week's row is round.
 - The day strip has a dot on a day with only a request. Its card is in that day's list.
 - Review's buttons are full width, with `Schedule …` on top. A message never covers a dialog's buttons.

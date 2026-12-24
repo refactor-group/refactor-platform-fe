@@ -12,6 +12,7 @@ import { MODAL_DESKTOP_QUERY } from "@/lib/breakpoints";
 import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { type RequestDialogInput, useRequestDialog } from "@/lib/hooks/use-request-dialog";
 import { REQUEST_NOTE_LIMIT } from "@/lib/request-sending";
+import { pickedTimeSummary } from "@/lib/sheet-summary";
 import type { Availability } from "@/lib/schedule-draft";
 import type { BusySession } from "@/lib/scheduling";
 import { formatWeekdayDate } from "@/lib/utils/date";
@@ -50,6 +51,7 @@ export function RequestDialog(props: RequestDialogProps) {
       variant={StepDialogVariant.Single}
       railHeader={<p className="text-sm tabular-nums text-muted-foreground">{summary}</p>}
       rail={flatRail([])}
+      sheetSummary={pickedTimeSummary({ day: model.day, start: model.picked })}
       stepTitle="When"
       lead={{ kind: "none" }}
       position={{ index: 1, total: 1 }}

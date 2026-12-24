@@ -602,14 +602,34 @@ describe("NewSessionDialog opened for a person", () => {
 });
 
 describe("NewSessionDialog below 900px", () => {
-  it("steps with the Next pill and keeps the summary in the body", () => {
+  const summary = () => within(screen.getByRole("group", { name: "Summary" }));
+  const pill = () => fireEvent.click(screen.getByRole("button", { name: "Next" }));
+
+  it("sums up who and when on every step, and what will be created on the last", () => {
+    viewport(false);
+    renderDialog();
+    expect(summary().getByRole("button", { name: "Who: Choose a person to schedule a session with" })).toBeInTheDocument();
+    fireEvent.click(person("Sara Lin"));
+    pill();
+    expect(screen.getByRole("heading", { name: "When" })).toBeInTheDocument();
+    expect(day("Thursday, August 20")).toHaveAttribute("aria-pressed", "true");
+    typeTime("10:00");
+    expect(summary().getByRole("button", { name: "Who: Sara Lin" })).toBeInTheDocument();
+    expect(summary().getByRole("button", { name: "When: Thu, Aug 20 at 10:00 AM" })).toHaveAttribute("aria-current", "step");
+    expect(screen.queryByText("1 session with Sara")).not.toBeInTheDocument();
+    pill();
+    expect(screen.getByText("1 session with Sara")).toBeInTheDocument();
+    expect(screen.getByText(/^Thu, Aug 20 at 10:00 AM · \d+ min · Doesn't repeat$/)).toBeInTheDocument();
+  });
+
+  it("goes back to a step from the summary, keeping what's chosen", () => {
     viewport(false);
     renderDialog();
     fireEvent.click(person("Sara Lin"));
-    expect(screen.getByText("1 session with Sara")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Next" }));
-    expect(screen.getByRole("heading", { name: "When" })).toBeInTheDocument();
-    expect(day("Thursday, August 20")).toHaveAttribute("aria-pressed", "true");
+    pill();
+    fireEvent.click(summary().getByRole("button", { name: "Who: Sara Lin" }));
+    expect(screen.getByRole("heading", { name: "Who this session is with" })).toBeInTheDocument();
+    expect(summary().getByRole("button", { name: /^When: Thu, Aug 20/ })).toBeInTheDocument();
   });
 });
 

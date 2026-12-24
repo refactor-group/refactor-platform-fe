@@ -731,6 +731,8 @@ over `bg-scrim`. Two columns:
   - `mobileFooter`: see [Full-screen step view](#full-screen-step-view).
   - `notice?: string` on a rail step: a 6px `bg-brand` dot at the row's end, read as ", {notice}".
 
+  - `sheetSummary`: below 900px, a [step sheet](#step-sheet) instead of the full-screen view.
+
 Below 900px it becomes the [full-screen step view](#full-screen-step-view).
 `StepDialogVariant.Single` drops position, arrows, footer and step list. The base `Dialog`,
 `AlertDialog` and `Sheet` are still shadcn (`bg-black/80` overlay, `bg-background`,
@@ -741,7 +743,7 @@ Below 900px it becomes the [full-screen step view](#full-screen-step-view).
 ## Phones
 
 Also cited as Mobile. Below `lg` the week becomes a day strip plus one day's agenda; below
-900px (`modal`) the stepped modal goes full screen. Phone behavior rules: style guide §3
+900px (`modal`) the stepped modal goes full screen, or becomes a sheet for scheduling. Phone behavior rules: style guide §3
 "Phones".
 
 ### Day strip
@@ -772,6 +774,19 @@ pill, padded for the safe area. That is `MobileFooterLayout.Next`, the default: 
 shows only on the last step. `mobileFooter: MobileFooterLayout.Stepper` lays the footer out
 as the back arrow, the confirm (or hint) at full width, then a next arrow, so every step can
 be confirmed.
+
+### Step sheet
+
+`src/components/ui/step-dialog.tsx`, `step-summary.tsx`.
+
+`StepDialog` with a `sheetSummary`: New session, Reschedule, and a coachee's Schedule a session
+and Request a new time. A `bg-well rounded-t-card` sheet, 92dvh tall on every step and at most
+640px wide, with the bottom sheet's handle, then the full-screen view's top bar and footer.
+Under the top bar a `bg-card` summary shows what's chosen so far; its parts are `text-sm
+font-medium`, 44px tall when they lead to a step, `bg-rail-current` for the current step and
+`text-muted-foreground` until chosen. The rail footer shows on the last step only, right above
+the footer. Both stay pinned while the step scrolls, except on screens under 600px tall or
+while the keyboard is up.
 
 ### Bottom sheet
 

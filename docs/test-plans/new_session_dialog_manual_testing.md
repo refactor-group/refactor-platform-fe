@@ -57,7 +57,20 @@ Press Tab repeatedly, then Shift+Tab.
 
 Resize to 899px wide, then 375px.
 
-**Pass:** a full-screen step view replaces the modal, never a shrunken modal. A 56px top bar reads "New session · 1 of 3" with a close button, every control is at least 44px tall, and the footer stays pinned. The round back button always shows and is disabled on the first step; a Next pill shows until the last step, where the confirm takes its place. Nothing scrolls sideways on any step. At 320px the calendar days are round, not ovals.
+**Pass:** a sheet rises from the bottom in place of the modal, with the page still visible above it, at most 640px wide and centered. Its height doesn't change between steps. A top bar reads "New session · 1 of 3" with a close button, every control is at least 44px tall, and the footer stays pinned. The round back button always shows and is disabled on the first step; a Next pill shows until the last step, where the confirm takes its place. Nothing scrolls sideways on any step. At 320px the calendar days are round, not ovals.
+
+### Case A6b: the phone summary
+
+At 360×740, schedule a weekly session for B from start to finish, watching the lines under the top bar.
+
+**Pass:**
+- They start as "Choose a person to schedule a session with", then "Choose a date and time · Doesn't repeat", in gray.
+- They fill in as you choose, such as "B's name · 45 min" and "Tue, Jan 12 at 10:00 AM · Weekly". They stay in place while the step scrolls, and the current step's part is shaded.
+- Tapping any part goes to its step, the length to When, and nothing chosen is lost.
+- On the last step only, "8 sessions with B", the first time, the length, how often and the meeting link sit right above the button.
+- With the keyboard up, or on a screen shorter than 600px, the summary scrolls away with the step instead of covering it.
+
+Rotate to landscape, and resize across 900px, with a time typed. **Pass:** the time stays.
 
 ### Case A7: screen reader
 
@@ -531,7 +544,7 @@ Look at past sessions, and log in as the coachee.
 
 At 375px, reschedule a series session through each step: When, Applies to, Repeat, Resolve overlap.
 
-**Pass:** the person and "Currently …" show at the top of the body; the Applies to cards fill the width with readable text; nothing scrolls sideways; the footer stays pinned.
+**Pass:** the summary shows the person and "Currently …", then "No new time yet" until the time or length changes, then the new time, what it applies to and how often; the Applies to cards fill the width with readable text; nothing scrolls sideways; the footer stays pinned.
 
 ## 9. Part H: copy and theme sweep (PR 5, PR 6, PR 7)
 

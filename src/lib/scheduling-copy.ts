@@ -140,6 +140,11 @@ function endPhrase(end: RecurrenceEnd): string {
   }
 }
 
+/** How often, without when it ends: "Weekly". */
+export function rhythmLabel(choice: RepeatChoice): string {
+  return choice.kind === "repeat" ? cadenceLabel(choice) : repeatLabel(choice);
+}
+
 export function repeatLabel(choice: RepeatChoice): string {
   switch (choice.kind) {
     case "none":

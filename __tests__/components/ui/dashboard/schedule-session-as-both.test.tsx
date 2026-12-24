@@ -84,7 +84,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 const newSession = () => screen.queryByRole("dialog", { name: "New session" });
-const request = () => screen.queryByRole("dialog", { name: "Request a session" });
+const request = () => screen.queryByRole("dialog", { name: "Schedule a session" });
 const coaches = (name = "Your coach") => within(screen.getByRole("region", { name }));
 const scheduled = async () => {
   await showEveryone();
