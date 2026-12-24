@@ -326,7 +326,7 @@ export function useNewSessionDialog(
     moves,
     who: {
       organization: organizationChoice,
-      coaches: coachChoice(request, organizationId, onClose),
+      coaches: coachChoice(request, organizationId, data.coaches, onClose),
       state: whoState(data),
       selectedId: personId,
       onSelect: selectPerson,

@@ -3,7 +3,7 @@ import { act, render, screen, fireEvent } from "@testing-library/react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { DashboardContainer } from "@/components/ui/dashboard/dashboard-container";
 import { DateTime } from "ts-luxon";
-import { None } from "@/types/option";
+import { None, Some } from "@/types/option";
 import { YourTasksStateKind } from "@/lib/hooks/use-your-tasks";
 import { createMockEnrichedSession } from "../../../test-utils";
 
@@ -135,7 +135,7 @@ describe("DashboardContainer auto-refresh wiring", () => {
   it("schedules from the week panel in the New session dialog", () => {
     render(<DashboardContainer />);
     weekPanelProps.onSchedule?.(None);
-    expect(openSchedule).toHaveBeenCalledWith(None, None);
+    expect(openSchedule).toHaveBeenCalledWith(None, None, Some(expect.objectContaining({ organizationId: "org-1" })));
   });
 
   it("refreshes the Next session card after the week panel changes a series", () => {
@@ -150,7 +150,7 @@ describe("DashboardContainer auto-refresh wiring", () => {
     fireEvent.click(screen.getByTestId("card-create-stub"));
 
     expect(openSchedule).toHaveBeenCalledTimes(1);
-    expect(openSchedule).toHaveBeenCalledWith(None, None);
+    expect(openSchedule).toHaveBeenCalledWith(None, None, Some(expect.objectContaining({ organizationId: "org-1" })));
   });
 
   it("does not fire refreshes on initial mount", () => {

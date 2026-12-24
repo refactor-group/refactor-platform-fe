@@ -37,7 +37,7 @@ export function useScheduleSession(input: ScheduleSessionInput): ScheduleSession
 
   const schedule = (day: Option<DateTime>) => {
     if (onlyAsks) return open(day);
-    if (coaches.length === 0 || organizationId.none) return openSchedule(day, None);
+    if (organizationId.none) return openSchedule(day, None);
     const returnFocus = focusBack(fallbackFocus);
     const pickPerson = (resumed: boolean) =>
       openSchedule(
@@ -45,7 +45,6 @@ export function useScheduleSession(input: ScheduleSessionInput): ScheduleSession
         None,
         Some({
           organizationId: organizationId.val,
-          coaches,
           resumed,
           returnFocus,
           onAsk: (relationshipId) => openPicked({ relationshipId, day, returnFocus, onBack: () => pickPerson(true) }),

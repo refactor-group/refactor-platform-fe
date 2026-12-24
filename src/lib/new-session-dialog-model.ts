@@ -198,10 +198,15 @@ export function organizationOptions(organizations: readonly Organization[]): Org
     .sort((a, b) => a.name.localeCompare(b.name));
 }
 
-/** Coaches belong to the organization the dialog was opened in. */
-export function coachChoice(request: NewSessionRequest, organizationId: Id, onClose: () => void): Option<CoachChoice> {
-  if (request.kind !== "schedule" || request.ask.none) return None;
-  const { coaches, onAsk, organizationId: askedIn } = request.ask.val;
+/** `coaches` are the shown organization's. */
+export function coachChoice(
+  request: NewSessionRequest,
+  organizationId: Id,
+  coaches: RequestableCoach[],
+  onClose: () => void
+): Option<CoachChoice> {
+  if (request.kind !== "schedule" || request.ask.none || coaches.length === 0) return None;
+  const { onAsk, organizationId: askedIn } = request.ask.val;
   if (askedIn !== organizationId) return None;
   return Some({
     coaches,

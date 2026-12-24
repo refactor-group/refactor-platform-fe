@@ -12,7 +12,7 @@ import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relatio
 import { None, Some } from "@/types/option";
 import { COACH_VIEWER, createMockRelationship } from "../../../test-utils";
 import { clickSend, FreshCache, NAMES, pickTime } from "../../../test-utils/move-requests";
-import { ANN_BELL, BASE, NOW, relationshipWire, requestableRelationship } from "../../../test-utils/session-requests";
+import { ANN_BELL, BASE, held, NOW, relationshipWire, requestableRelationship } from "../../../test-utils/session-requests";
 
 // Schedule session as user-2, who is coached and also coaches, with both dialogs and their real store.
 
@@ -56,6 +56,7 @@ const JIM_COACHED = createMockRelationship(
 );
 
 let relationships: CoachingRelationshipWithUserNames[];
+let loading: Promise<unknown>;
 let posts: { path: string; body: unknown }[];
 
 beforeEach(() => {
@@ -63,10 +64,12 @@ beforeEach(() => {
   vi.setSystemTime(NOW.toJSDate());
   relationships = [JIM, PRIYA];
   posts = [];
+  loading = Promise.resolve();
   server.use(
-    http.get(`${BASE}/organizations/:id/coaching_relationships`, () =>
-      HttpResponse.json({ data: relationships.map(relationshipWire) })
-    ),
+    http.get(`${BASE}/organizations/:id/coaching_relationships`, async () => {
+      await loading;
+      return HttpResponse.json({ data: relationships.map(relationshipWire) });
+    }),
     http.get(`${BASE}/users/:id/busy_times`, ({ request }) => {
       const query = new URL(request.url).searchParams;
       return HttpResponse.json({ data: { from: query.get("from"), to: query.get("to"), busy: [] } });
@@ -102,8 +105,6 @@ async function open(opener: () => Promise<HTMLElement>) {
     </FreshCache>
   );
   const button = await opener();
-  // The coaches come with the relationships.
-  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Schedule on/ }).length).toBeGreaterThan(0));
   await user.click(button);
   await waitFor(() => expect(newSession()).toBeInTheDocument());
   return { user, button };
@@ -115,6 +116,7 @@ const fromHeader = () => screen.findByRole("button", { name: "Schedule session" 
 describe("Schedule session for someone who is coached and coaches", () => {
   it("is the one button, and lists the coach apart from the people to schedule", async () => {
     await open(fromHeader);
+    await screen.findByRole("region", { name: "Your coach" });
     expect(coaches().getAllByRole("button").map((b) => b.textContent)).toEqual([expect.stringContaining("Jim Hodapp")]);
     const people = await scheduled();
     expect(people.getByRole("button", { name: /Priya Raman/ })).toBeInTheDocument();
@@ -168,6 +170,17 @@ describe("Schedule session for someone who is coached and coaches", () => {
     await open(fromHeader);
     expect(coaches().getByRole("button", { name: /Jim Hodapp/ })).toBeInTheDocument();
     expect((await scheduled()).getByRole("button", { name: /Jim Hodapp/ })).toBeInTheDocument();
+  });
+
+  it("lists the coach once loaded, when opened before that", async () => {
+    const { landing, land } = held();
+    loading = landing;
+    const { user } = await open(fromHeader);
+    expect(screen.queryByRole("region", { name: "Your coach" })).not.toBeInTheDocument();
+    land();
+    await screen.findByRole("region", { name: "Your coach" });
+    await user.click(coaches().getByRole("button", { name: /Jim Hodapp/ }));
+    expect(request()).toBeInTheDocument();
   });
 
   it("shows no coaches to someone who only schedules", async () => {

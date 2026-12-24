@@ -1,7 +1,6 @@
 import type { DateTime } from "ts-luxon";
 import { create } from "zustand";
 import { devtools } from "zustand/middleware";
-import type { RequestableCoach } from "@/lib/coaching-session-request";
 import { MoveScope } from "@/lib/scheduling";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
 import type { CoachingSessionRequest } from "@/types/coaching-session-request";
@@ -17,10 +16,10 @@ interface AskedSession {
   returnFocus: () => void;
 }
 
-/** The coaches someone who also schedules can ask instead. */
-interface CoachesToAsk {
+/** How someone who also schedules can ask one of their own coaches instead. */
+interface AskCoach {
+  /** The only one whose coaches can be asked here. */
   organizationId: Id;
-  coaches: RequestableCoach[];
   /** Opens the request that takes this dialog's place. */
   onAsk: (relationshipId: Id) => void;
   /** Back from that request. */
@@ -30,7 +29,7 @@ interface CoachesToAsk {
 }
 
 export type NewSessionRequest =
-  | { kind: "schedule"; date: Option<DateTime>; person: Option<Id>; ask: Option<CoachesToAsk> }
+  | { kind: "schedule"; date: Option<DateTime>; person: Option<Id>; ask: Option<AskCoach> }
   | { kind: "move"; session: EnrichedCoachingSession; scope: MoveScope; target: Option<DateTime> }
   | ({ kind: "answer" } & AskedSession);
 
@@ -41,7 +40,7 @@ interface NewSessionDialogState {
 
 interface NewSessionDialogActions {
   /** `person` opens with that person picked. */
-  openSchedule: (date: Option<DateTime>, person: Option<Id>, ask?: Option<CoachesToAsk>) => void;
+  openSchedule: (date: Option<DateTime>, person: Option<Id>, ask?: Option<AskCoach>) => void;
   /** `target` is a dropped start, which opens straight on resolving its overlap. */
   openMoveSession: (session: EnrichedCoachingSession, scope?: MoveScope, target?: Option<DateTime>) => void;
   openForSessionRequest: (asked: AskedSession) => void;
