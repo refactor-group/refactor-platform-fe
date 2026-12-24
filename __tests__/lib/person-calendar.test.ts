@@ -68,11 +68,16 @@ describe("withoutSessions", () => {
   const session = (start: string, end: string) => ({ id: "s", personName: Some("Jim"), start: at(start), end: at(end) });
 
   it.each([
-    ["the block exactly", "2026-08-18T14:30", "2026-08-18T15:20", 1],
-    ["more than the block", "2026-08-18T14:00", "2026-08-18T16:00", 1],
-    ["only part of the block", "2026-08-18T14:30", "2026-08-18T15:00", 2],
+    ["the block exactly", "2026-08-18T14:30", "2026-08-18T15:20", []],
+    ["more than the block", "2026-08-18T14:00", "2026-08-18T16:00", []],
+    ["its start", "2026-08-18T14:30", "2026-08-18T15:00", ["15:00-15:20"]],
+    ["its end", "2026-08-18T15:00", "2026-08-18T15:20", ["14:30-15:00"]],
+    ["its middle", "2026-08-18T14:45", "2026-08-18T15:00", ["14:30-14:45", "15:00-15:20"]],
+    ["none of it", "2026-08-18T15:20", "2026-08-18T16:00", ["14:30-15:20"]],
   ])("for a session that covers %s", (_, start, end, left) => {
-    expect(withoutSessions(calendar("known"), [session(start, end)]).busy).toHaveLength(left);
+    const { busy } = withoutSessions(calendar("known"), [session(start, end)]);
+    // The late block is never touched.
+    expect(busy.map((b) => `${b.start.toFormat("HH:mm")}-${b.end.toFormat("HH:mm")}`)).toEqual([...left, "23:30-00:30"]);
   });
 });
 

@@ -79,7 +79,8 @@ export function useRequestDialog(input: RequestDialogInput) {
   const [month, setMonth] = useState((requested.some ? requested.val : input.initialMonth).startOf("month"));
   const [note, setNote] = useState(existing.some && existing.val.note.some ? existing.val.note.val : "");
 
-  const own = useMonthSessions(month, day);
+  // By the picked day once there is one, so paging the month never forgets what's known about it.
+  const own = useMonthSessions(day.some ? day.val : month, day);
   const ownBusy = own.busy.filter(({ id }) => exceptSessionId.none || id !== exceptSessionId.val);
   // A session can run past midnight into a day that isn't known, which then shows nothing.
   const busyOn = (date: DateTime) =>

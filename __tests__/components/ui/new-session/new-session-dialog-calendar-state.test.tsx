@@ -302,15 +302,19 @@ describe("NewSessionDialog: the other person's calendar", () => {
     expect(line()).toHaveTextContent("Sara is busy then.");
   });
 
-  it("doesn't repeat an overlap with their own shared session, unless they're busy past it", async () => {
+  it("doesn't repeat an overlap with their shared session, only what they have after it", async () => {
     busyTimes.ehab = [["2026-08-18T14:30", "2026-08-18T15:20"]];
     toTuesday("Ehab Badawi");
     typeTime("14:30");
     expect(await screen.findByRole("button", { name: /instead$/ })).toBeInTheDocument();
     expect(line()).toBeEmptyDOMElement();
+    // Another session right after it, which the backend joins to it.
     busyTimes.ehab = [["2026-08-18T14:30", "2026-08-18T16:00"]];
     await refetch();
-    await waitFor(() => expect(line()).toHaveTextContent("Ehab is busy then."));
+    typeTime("15:00");
+    await waitFor(() => expect(line()).toHaveTextContent("This will overlap with a time Ehab is not available."));
+    typeTime("14:30");
+    expect(line()).toBeEmptyDOMElement();
   });
 
   it("sees past midnight at the end of a month", async () => {
@@ -566,7 +570,7 @@ describe("NewSessionDialog: moving the overlapped session", () => {
   it("lets two sessions with the same person swap times", async () => {
     const other = { ...E_18, id: "e-20", date: toSessionDate(at("2026-08-20T14:30")) };
     serveOwn([E_18, other]);
-    busyTimes.ehab = [["2026-08-18T14:30", "2026-08-18T15:20"], ["2026-08-18T09:00", "2026-08-18T10:00"]];
+    busyTimes.ehab = [["2026-08-18T14:30", "2026-08-18T16:30"], ["2026-08-18T09:00", "2026-08-18T10:00"]];
     open({ kind: "move", session: { ...E_18, coaching_session_series_id: None }, scope: MoveScope.This, target: Some(at("2026-08-20T14:30")) });
     fireEvent.click(await screen.findByRole("button", { name: /^Tue\s*18$|Tuesday, August 18/ }));
     expect(await screen.findByRole("button", { name: "2:30 PM" })).toBeInTheDocument();

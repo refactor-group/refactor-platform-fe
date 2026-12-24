@@ -49,10 +49,19 @@ export function unnamedBusy(personId: Id, intervals: BusyInterval[], timezone: s
   }));
 }
 
-/** Without the busy times that `sessions`, which the person is in, account for. */
+/** What's left of `block` before and after `session`. */
+function outside(block: BusySession, session: BusySession): BusySession[] {
+  if (session.end <= block.start || session.start >= block.end) return [block];
+  return [
+    ...(block.start < session.start ? [{ ...block, id: `${block.id}:before`, end: session.start }] : []),
+    ...(session.end < block.end ? [{ ...block, id: `${block.id}:after`, start: session.end }] : []),
+  ];
+}
+
+/** Without the time of `sessions`, which the person is in. The backend joins sessions that touch, so only part of a block may go. */
 export function withoutSessions(calendar: PersonCalendar, sessions: BusySession[]): PersonCalendar {
-  const accounted = (block: BusySession) => sessions.some((s) => s.start <= block.start && s.end >= block.end);
-  return { ...calendar, busy: calendar.busy.filter((block) => !accounted(block)) };
+  const busy = sessions.reduce((blocks, session) => blocks.flatMap((block) => outside(block, session)), calendar.busy);
+  return { ...calendar, busy };
 }
 
 /** The person's times to suggest around on `day`; None while they're still being read. */

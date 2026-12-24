@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
 import { MoveRequestDialog } from "@/components/ui/coaching-sessions/move-request-dialog";
-import type { MonthSessions } from "@/lib/hooks/use-month-sessions";
+import type { MonthSessions, useMonthSessions } from "@/lib/hooks/use-month-sessions";
 import { dayCovered } from "@/lib/move-request";
 import { type PersonCalendar, unnamedBusy } from "@/lib/person-calendar";
 import type { BusyInterval } from "@/types/busy-times";
@@ -11,8 +11,13 @@ import { None, Some } from "@/types/option";
 import { clickSend, noteField, pickDay, pickTime, sendButton, typeNote } from "../../../test-utils/move-requests";
 
 const ZONE = "America/Chicago";
-const h = vi.hoisted(() => ({ desktop: true, own: {} as MonthSessions }));
-vi.mock("@/lib/hooks/use-month-sessions", () => ({ useMonthSessions: () => h.own }));
+const h = vi.hoisted(() => ({ desktop: true, own: {} as MonthSessions, readOwn: vi.fn() }));
+vi.mock("@/lib/hooks/use-month-sessions", () => ({
+  useMonthSessions: (...args: Parameters<typeof useMonthSessions>) => {
+    h.readOwn(...args);
+    return h.own;
+  },
+}));
 vi.mock("@/lib/hooks/use-user-timezone", () => ({
   useUserTimezone: () => ZONE,
   useProfileTimezone: () => ZONE,
@@ -154,6 +159,14 @@ describe("MoveRequestDialog", () => {
     expect(screen.queryByRole("button", { name: "2:00 PM" })).not.toBeInTheDocument();
     pickTime("09:00");
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+
+  it("keeps reading the viewer's sessions around the picked day while they page the month", () => {
+    renderDialog();
+    pickDay("Friday, August 21");
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(screen.getByRole("button", { name: "Tuesday, September 15" })).toBeInTheDocument();
+    expect(h.readOwn.mock.lastCall?.[0].toISODate()).toBe("2026-08-21");
   });
 
   it("suggests by the coach's calendar, and says so, when the viewer's own sessions can't be read", () => {
