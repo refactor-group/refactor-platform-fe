@@ -65,7 +65,7 @@ describe("MoveRequestDialog", () => {
   it.each([true, false])("sends the picked start and the trimmed note (desktop: %s)", (desktop) => {
     h.desktop = desktop;
     const { onSend } = renderDialog();
-    expect(screen.getByText("Pick a date and time.")).toBeInTheDocument();
+    expect(screen.getByText("Choose a date and time.")).toBeInTheDocument();
     pickDay("Friday, August 21");
     expect(sendButton()).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "10:00 AM" }));
@@ -92,7 +92,7 @@ describe("MoveRequestDialog", () => {
     expect(screen.queryByText("Jim is busy then.")).not.toBeInTheDocument();
     pickTime("14:30");
     expect(screen.getByText("Jim is busy then.")).toBeInTheDocument();
-    expect(screen.getByText("Pick another time.")).toBeInTheDocument();
+    expect(screen.getByText("Choose another time.")).toBeInTheDocument();
     expect(sendButton()).not.toBeInTheDocument();
     pickTime("15:20");
     expect(sendButton()).toBeEnabled();
@@ -102,11 +102,11 @@ describe("MoveRequestDialog", () => {
     renderDialog();
     pickDay("Thursday, August 20");
     pickTime("14:00");
-    expect(screen.getByText("That's the current time. Pick a new one.")).toBeInTheDocument();
+    expect(screen.getByText("That's the current time. Choose a new one.")).toBeInTheDocument();
     expect(sendButton()).not.toBeInTheDocument();
     pickDay("Monday, August 17");
     pickTime("09:00");
-    expect(screen.getByText("That time has passed. Pick a later one.")).toBeInTheDocument();
+    expect(screen.getByText("That time has passed. Choose a later one.")).toBeInTheDocument();
     expect(sendButton()).not.toBeInTheDocument();
   });
 
@@ -176,7 +176,7 @@ describe("MoveRequestDialog", () => {
   it("says nothing about the coach's calendar for a requested day that has passed", () => {
     renderDialog({ existing: Some({ start: at("2026-08-14T10:00"), note: None }) });
     expect(screen.queryByText(/busy times|Nothing booked/)).not.toBeInTheDocument();
-    expect(screen.getByText("That time has passed. Pick a later one.")).toBeInTheDocument();
+    expect(screen.getByText("That time has passed. Choose a later one.")).toBeInTheDocument();
   });
 
   const closings: [string, () => void][] = [

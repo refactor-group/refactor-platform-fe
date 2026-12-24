@@ -408,7 +408,7 @@ describe("NewSessionDialog: Resolve overlap", () => {
       screen.getByText("Ehab's session on Tue 18 at 2:30 PM overlaps the new one. Move it to:")
     ).toBeInTheDocument();
     expect(screen.getByText("4 of 4")).toBeInTheDocument();
-    expect(screen.getByText("Pick a new time for Ehab, or keep both.")).toBeInTheDocument();
+    expect(screen.getByText("Choose a new time for Ehab, or keep both.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Schedule session" })).not.toBeInTheDocument();
     expect(day("Tuesday, August 18")).toHaveAttribute("aria-pressed", "true");
     expect(screen.queryByRole("button", { name: "2:30 PM" })).not.toBeInTheDocument();
@@ -444,7 +444,7 @@ describe("NewSessionDialog: Resolve overlap", () => {
     expect(railRow("Resolve overlap")).toHaveTextContent("Choose a new time for Ehab");
     next();
     next();
-    expect(screen.getByText("Pick a new time for Ehab, or keep both.")).toBeInTheDocument();
+    expect(screen.getByText("Choose a new time for Ehab, or keep both.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Schedule session" })).not.toBeInTheDocument();
   });
 

@@ -131,7 +131,7 @@ Create a weekly series on Thursdays at 7:00 PM. In UTC that is early Friday morn
 
 Start creating a monthly series whose first session is on the 30th of a month.
 
-**Pass:** the form shows "Monthly sessions can't start on the 29th, 30th or 31st. Pick the 28th or earlier." and the submit button stays disabled. Changing the date to the 28th clears the message. No request is sent.
+**Pass:** the form shows "Monthly sessions can't start on the 29th, 30th or 31st. Choose the 28th or earlier." and the submit button stays disabled. Changing the date to the 28th clears the message. No request is sent.
 
 **Afterwards:** restore the coach's original profile timezone.
 

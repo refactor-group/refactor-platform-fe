@@ -4,10 +4,10 @@ import { InfoButton, InfoButtonSize } from "@/components/ui/info-button";
 
 describe("InfoButton", () => {
   it("is named for what it explains and shows the title and text on click", () => {
-    render(<InfoButton title="Time zone" info="Yours unless you pick another." size={InfoButtonSize.Label} />);
-    expect(screen.queryByText("Yours unless you pick another.")).not.toBeInTheDocument();
+    render(<InfoButton title="Time zone" info="Yours unless you choose another." size={InfoButtonSize.Label} />);
+    expect(screen.queryByText("Yours unless you choose another.")).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "About Time zone" }));
-    expect(screen.getByText("Yours unless you pick another.")).toBeInTheDocument();
+    expect(screen.getByText("Yours unless you choose another.")).toBeInTheDocument();
     expect(screen.getAllByText("Time zone")[0]).toHaveClass("font-medium");
   });
 

@@ -72,7 +72,7 @@ function NewPersonForm({ fields, onFieldChange }: Pick<AddMemberDialogModel, "fi
           <Label htmlFor="timezone">Time zone</Label>
           <InfoButton
             title="Time zone"
-            info="Yours unless you pick another. They can change it later."
+            info="Yours unless you choose another. They can change it later."
             size={InfoButtonSize.Label}
           />
         </div>

@@ -73,10 +73,10 @@ const confirm = (overrides: Partial<Extract<StepDialogLead, { kind: "confirm" }>
 describe("StepDialog on desktop", () => {
   it("is a dialog named by its title, with the step title, subline and body", () => {
     viewport(true);
-    renderDialog({ stepSubline: "Pick a day and time." });
+    renderDialog({ stepSubline: "Choose a day and time." });
     expect(screen.getByRole("dialog", { name: "New session" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "When" })).toBeInTheDocument();
-    expect(screen.getByText("Pick a day and time.")).toBeInTheDocument();
+    expect(screen.getByText("Choose a day and time.")).toBeInTheDocument();
     expect(screen.getByText("Step body")).toBeInTheDocument();
   });
 
@@ -197,8 +197,8 @@ describe("StepDialog on desktop", () => {
 
   it("shows a hint instead of a confirm", () => {
     viewport(true);
-    renderDialog({ lead: { kind: "hint", text: "Pick a new time for Ehab, or keep both." } });
-    expect(screen.getByText("Pick a new time for Ehab, or keep both.")).toBeInTheDocument();
+    renderDialog({ lead: { kind: "hint", text: "Choose a new time for Ehab, or keep both." } });
+    expect(screen.getByText("Choose a new time for Ehab, or keep both.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Schedule session" })).not.toBeInTheDocument();
   });
 

@@ -174,7 +174,7 @@ describe("NewSessionDialog: move", () => {
 
   it("asks for a change before it can confirm", () => {
     renderMove();
-    expect(screen.getByText("Pick a new date or time.")).toBeInTheDocument();
+    expect(screen.getByText("Choose a new date or time.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reschedule session" })).not.toBeInTheDocument();
   });
 

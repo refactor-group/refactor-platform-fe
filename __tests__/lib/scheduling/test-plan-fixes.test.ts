@@ -77,7 +77,7 @@ describe("validateRecurrence: copy", () => {
   it("names no window when the end date is too far out", () => {
     const tooFar = start.plus({ days: MAX_SPAN_DAYS }).toFormat("yyyy-MM-dd");
     expect(validateRecurrence({ ...input, end: { kind: "until", until: tooFar } })).toBe(
-      "That end date is too far out. Pick an earlier one."
+      "That end date is too far out. Choose an earlier one."
     );
   });
 });

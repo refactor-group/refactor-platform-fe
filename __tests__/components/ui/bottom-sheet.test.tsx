@@ -8,7 +8,7 @@ describe("BottomSheet", () => {
   it("leaves nothing in the DOM when closed", () => {
     render(
       <BottomSheet open={false} onClose={vi.fn()} trigger={None}>
-        <SheetTitle>Pick one</SheetTitle>
+        <SheetTitle>Choose one</SheetTitle>
         <p>Sheet body</p>
       </BottomSheet>
     );

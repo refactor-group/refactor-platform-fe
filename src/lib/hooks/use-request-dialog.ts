@@ -79,7 +79,7 @@ export function useRequestDialog(input: RequestDialogInput) {
   const picked = startAt(day, time);
   const coachBusy = checked && picked.some && clashFor({ start: picked.val, minutes }, busy, hours).some;
   const unfit = hintFor(picked);
-  const hint = unfit.none && coachBusy ? Some("Pick another time.") : unfit;
+  const hint = unfit.none && coachBusy ? Some("Choose another time.") : unfit;
   // An error doesn't stop a request, since the times may never load.
   const checking = picked.some && availability.kind === "loading";
 

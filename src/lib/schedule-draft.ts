@@ -517,7 +517,7 @@ function resolutionValue(input: StepRailInput): string {
   const first = firstNameOf(busyPersonName(clash.val));
   switch (resolution.kind) {
     case "unresolved":
-      return keepOnly ? `Keep ${kept} or pick another time` : `Choose a new time for ${first}`;
+      return keepOnly ? `Keep ${kept} or choose another time` : `Choose a new time for ${first}`;
     case "move":
       return `Move ${first} to ${shortDay(resolution.start)}, ${timeOfDay(resolution.start)}`;
     case "keep":
@@ -571,8 +571,8 @@ export function resolveHint({ clash, keepOnly, several, resolution }: ClashState
   if (clash.none || resolution.kind !== "unresolved") return None;
   return Some(
     keepOnly
-      ? `Keep ${keptWord(several)}, or go back and pick another time.`
-      : `Pick a new time for ${firstNameOf(busyPersonName(clash.val))}, or keep both.`
+      ? `Keep ${keptWord(several)}, or go back and choose another time.`
+      : `Choose a new time for ${firstNameOf(busyPersonName(clash.val))}, or keep both.`
   );
 }
 

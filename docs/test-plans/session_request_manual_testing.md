@@ -41,7 +41,7 @@ As E, choose `Schedule session`. Pick a free day and time, type a note, and choo
 
 **Pass:**
 - The dialog is titled `Request a session` and reads `45 minutes with <C's full name>`. There's no Coach choice.
-- Until a day and time are picked, `Pick a date and time.` shows instead of the button.
+- Until a day and time are picked, `Choose a date and time.` shows instead of the button.
 - A toast reads `Request sent`, and focus returns to the button.
 - **E's grid:** a dashed card on that day, in E's zone, with the time and length, C's name, `Session request` and `Waiting for <C's first name>`.
 - **C's grid:** the same card in C's zone, with E's name and `Review`, and a message that stays: `<E's first name> asked for a session on <day> at <time>.` with `Review`.
@@ -55,17 +55,17 @@ As E, hover an empty day after the notice period, then click it. Then hover an e
 ### Case 1.4: too soon
 As E, pick a time 23 hours from now. Then set C's `Minimum notice` to `None`, reload as E and pick a time an hour from now. Put it back afterwards.
 
-**Pass:** at first, `Pick a time at least 24 hours from now.` shows instead of the button. With `None`, the request can be sent.
+**Pass:** at first, `Choose a time at least 24 hours from now.` shows instead of the button. With `None`, the request can be sent.
 
 ### Case 1.5: the notice changes while the dialog is open
 As E, pick a time 30 hours ahead. As C, set `Minimum notice` to `2 days`. As E, choose `Send request`.
 
-**Pass:** a toast reads `That time is too soon. Pick a later one.` The dialog stays open with what was picked, and the hint soon says 2 days. Put it back afterwards.
+**Pass:** a toast reads `That time is too soon. Choose a later one.` The dialog stays open with what was picked, and the hint soon says 2 days. Put it back afterwards.
 
 ### Case 1.5b: the coach gets busy while the dialog is open
 As E, pick a free time. As C, schedule a session with someone else at that time. As E, choose `Send request`.
 
-**Pass:** a toast reads `Your coach is busy then. Pick another time.` The dialog stays open with what was typed, and soon shows C busy then. `Request a new time…` on a session's page does the same.
+**Pass:** a toast reads `Your coach is busy then. Choose another time.` The dialog stays open with what was typed, and soon shows C busy then. `Request a new time…` on a session's page does the same.
 
 ### Case 1.6: more than one coach
 Have D coach E too, for this case only. As E, open the dialog, and change `Coach` between C and D.
@@ -76,7 +76,7 @@ Have D coach E too, for this case only. As E, open the dialog, and change `Coach
 As E, pick B1's day, then B1's time, then a free day, then a day more than 90 days ahead.
 
 **Pass:**
-- B1's day has a dot and lists the time with no name or title. At that time: `<C's first name> is busy then.`, and `Pick another time.` takes the place of `Send request`.
+- B1's day has a dot and lists the time with no name or title. At that time: `<C's first name> is busy then.`, and `Choose another time.` takes the place of `Send request`.
 - The free day reads `Nothing booked for <C's first name> on <day>.`
 - The far day reads `<C's first name>'s busy times aren't known this far ahead.`
 
@@ -124,7 +124,7 @@ For each case, start with a new request from E, and leave E on the dashboard.
 As C, choose `Review` in the message.
 
 **Pass:**
-- The title is `<E's first name> asked for a session`, over one Requested card with the time range at 45 minutes, `You have no other session booked at this time.` and the note. The buttons are `Decline…`, `Pick another time…` and `Schedule <weekday> <time>`.
+- The title is `<E's first name> asked for a session`, over one Requested card with the time range at 45 minutes, `You have no other session booked at this time.` and the note. The buttons are `Decline…`, `Choose another time…` and `Schedule <weekday> <time>`.
 - The message goes. Escape changes nothing, and focus is on the card, which opens Review again.
 - Reload: the card is there and the message doesn't return. In a new tab it does.
 - Request B1's time: a warning names the person in B1 and its time, and `Schedule …` still works.
@@ -149,7 +149,7 @@ Choose `Decline…`, type a message, choose `Back`, then `Decline…` again. Sto
 - **E:** the card goes, and a message that stays reads `<C's first name> declined your request for a session on <day> at <time>.`, with C's message below it. E can ask again.
 
 ### Case 3.4: pick another time
-Choose `Pick another time…`.
+Choose `Choose another time…`.
 
 **Pass:**
 - New session opens with E's name and `Requested <day>, <time>`, the requested day and 45 minutes picked, and **no time chosen**. There's no Who step.
@@ -161,7 +161,7 @@ Choose `Pick another time…`.
 - Do it again at B1's time, moving B1 to another time: both are saved.
 
 ### Case 3.5: the request changes under C
-With Review open as C, have E change the request. Then with Review open again, have E withdraw it. Then with New session open from `Pick another time…`, have E withdraw it, and schedule as C.
+With Review open as C, have E change the request. Then with Review open again, have E withdraw it. Then with New session open from `Choose another time…`, have E withdraw it, and schedule as C.
 
 **Pass:**
 - `<E's first name> changed this request.`, then a message with the new time.

@@ -315,7 +315,7 @@ describe("answering", () => {
 
   it("sends one answer for two quick clicks, even with another button pressed after", async () => {
     await openReview();
-    const [move, another] = [moveButton(), button("Pick another time…")];
+    const [move, another] = [moveButton(), button("Choose another time…")];
     act(() => {
       move.click();
       move.click();
@@ -488,10 +488,10 @@ describe("a request that changes while Review is open", () => {
 
 });
 
-describe("Pick another time…", () => {
+describe("Choose another time…", () => {
   it("opens the move dialog for this session from ⋯, leaving the request open", async () => {
     await openReview();
-    click("Pick another time…");
+    click("Choose another time…");
     await closed();
     expect(await screen.findByRole("button", { name: "Moving session-1" })).toBeInTheDocument();
     expect(posts).toEqual([]);

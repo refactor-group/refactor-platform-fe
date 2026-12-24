@@ -34,7 +34,7 @@ export interface SessionStateInput {
 export const MOVE_REQUEST_TITLE = "Request a new time";
 const SESSION_STARTED = "This session has already started.";
 export const NO_LONGER_OPEN = "This request is no longer open.";
-export const COACH_BUSY = "Your coach is busy then. Pick another time.";
+export const COACH_BUSY = "Your coach is busy then. Choose another time.";
 export const TIME_PASSED = "That time has already passed.";
 
 const MINUTES_PER_HOUR = 60;
@@ -74,7 +74,7 @@ const REFUSED: Partial<Record<MoveRequestFailure, string>> = {
   [MoveRequestFailure.CoachBusy]: COACH_BUSY,
   [MoveRequestFailure.NotPending]: NO_LONGER_OPEN,
   [MoveRequestFailure.SessionStarted]: SESSION_STARTED,
-  [MoveRequestFailure.RequestedStartInPast]: "Pick a time in the future.",
+  [MoveRequestFailure.RequestedStartInPast]: "Choose a time in the future.",
   [MoveRequestFailure.RequestedStartUnchanged]: "That's the session's current time.",
   [MoveRequestFailure.RequestedTimePassed]: TIME_PASSED,
 };
@@ -110,9 +110,9 @@ export function dayCovered(day: DateTime, coveredTo: Option<DateTime>): boolean 
 
 /** Why the picked time can't be asked for. */
 export function moveRequestHint(picked: Option<DateTime>, current: DateTime, now: DateTime): Option<string> {
-  if (picked.none) return Some("Pick a date and time.");
-  if (picked.val.toMillis() === current.toMillis()) return Some("That's the current time. Pick a new one.");
-  if (picked.val <= now) return Some("That time has passed. Pick a later one.");
+  if (picked.none) return Some("Choose a date and time.");
+  if (picked.val.toMillis() === current.toMillis()) return Some("That's the current time. Choose a new one.");
+  if (picked.val <= now) return Some("That time has passed. Choose a later one.");
   return None;
 }
 

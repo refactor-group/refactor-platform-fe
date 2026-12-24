@@ -326,10 +326,10 @@ describe("the dialog", () => {
     expect(screen.getByText("60 minutes with Jim Hodapp")).toBeInTheDocument();
     expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
     expect(within(dialog()!).queryByRole("button", { pressed: true })).not.toBeInTheDocument();
-    expect(screen.getByText("Pick a date and time.")).toBeInTheDocument();
+    expect(screen.getByText("Choose a date and time.")).toBeInTheDocument();
     pickDay("Tuesday, January 6");
     pickTime("17:00");
-    expect(screen.getByText("Pick a time at least 24 hours from now.")).toBeInTheDocument();
+    expect(screen.getByText("Choose a time at least 24 hours from now.")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await waitFor(() => expect(scheduleButton()).toHaveFocus());
   });
@@ -364,7 +364,7 @@ describe("the dialog", () => {
 
     await chooseCoach(user, "Ann Bell");
     expect(screen.getByText("30 minutes with Ann Bell")).toBeInTheDocument();
-    expect(screen.getByText("Pick a time at least 3 days from now.")).toBeInTheDocument();
+    expect(screen.getByText("Choose a time at least 3 days from now.")).toBeInTheDocument();
     expect(screen.getByText(REPLACES)).toBeInTheDocument();
     expect(await screen.findByText("Nothing booked for Ann on Thursday, January 8.")).toBeInTheDocument();
     expect(screen.queryByText(/is busy then/)).not.toBeInTheDocument();
@@ -531,7 +531,7 @@ describe("sending", () => {
 
   it("stays open and refetches the notice when the time is inside it", async () => {
     await sendRefused(409, "inside_notice_period");
-    expect(h.toastError).toHaveBeenCalledWith("That time is too soon. Pick a later one.");
+    expect(h.toastError).toHaveBeenCalledWith("That time is too soon. Choose a later one.");
     expect(dialog()).toBeInTheDocument();
     expect(noteField()).toHaveValue("Private");
     expect(relationshipReads).toHaveLength(2);
@@ -546,7 +546,7 @@ describe("sending", () => {
     server.events.on("request:start", countBusyReads);
     await sendRefused(409, "coach_busy");
     server.events.removeListener("request:start", countBusyReads);
-    expect(h.toastError).toHaveBeenCalledWith("Your coach is busy then. Pick another time.");
+    expect(h.toastError).toHaveBeenCalledWith("Your coach is busy then. Choose another time.");
     expect(dialog()).toBeInTheDocument();
     expect(noteField()).toHaveValue("Private");
     expect(reads).toBe(2);

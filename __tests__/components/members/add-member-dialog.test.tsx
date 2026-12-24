@@ -214,7 +214,7 @@ describe("AddMemberDialog – creating a member", () => {
     const zone = screen.getByRole("combobox", { name: "Time zone" });
     expect(zone).toHaveTextContent("New York");
     await user.click(screen.getByRole("button", { name: "About Time zone" }));
-    expect(await screen.findByText("Yours unless you pick another. They can change it later.")).toBeInTheDocument();
+    expect(await screen.findByText("Yours unless you choose another. They can change it later.")).toBeInTheDocument();
     await user.keyboard("{Escape}");
     await fillNewPerson(user);
     await user.click(zone);

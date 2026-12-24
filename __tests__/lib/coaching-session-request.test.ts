@@ -57,17 +57,17 @@ describe("requestableCoaches", () => {
 });
 
 describe("sessionRequestHint", () => {
-  const PASSED = Some("That time has passed. Pick a later one.");
+  const PASSED = Some("That time has passed. Choose a later one.");
 
   it.each<[string, Option<DateTime>, number, Option<string>]>([
-    ["nothing picked", None, 24, Some("Pick a date and time.")],
+    ["nothing picked", None, 24, Some("Choose a date and time.")],
     ["a past time", Some(NOW.minus({ minutes: 1 })), 24, PASSED],
     ["now, with no notice", Some(NOW), 0, PASSED],
     ["a minute from now, with no notice", Some(NOW.plus({ minutes: 1 })), 0, None],
-    ["a minute inside the notice", Some(NOW.plus({ hours: 23, minutes: 59 })), 24, Some("Pick a time at least 24 hours from now.")],
+    ["a minute inside the notice", Some(NOW.plus({ hours: 23, minutes: 59 })), 24, Some("Choose a time at least 24 hours from now.")],
     ["exactly the notice", Some(NOW.plus({ hours: 24 })), 24, None],
     ["past the notice", Some(NOW.plus({ hours: 24, minutes: 1 })), 24, None],
-    ["inside two days", Some(NOW.plus({ hours: 47 })), 48, Some("Pick a time at least 2 days from now.")],
+    ["inside two days", Some(NOW.plus({ hours: 47 })), 48, Some("Choose a time at least 2 days from now.")],
   ])("for %s", (_, picked, noticeHours, hint) => {
     expect(sessionRequestHint(picked, noticeHours, NOW)).toEqual(hint);
   });
@@ -147,9 +147,9 @@ describe("coachingSessionRequestFailedMessage", () => {
   const Failure = CoachingSessionRequestFailure;
 
   it.each([
-    [Failure.InsideNoticePeriod, "That time is too soon. Pick a later one."],
+    [Failure.InsideNoticePeriod, "That time is too soon. Choose a later one."],
     [Failure.NotPending, "This request is no longer open."],
-    [Failure.RequestedStartInPast, "Pick a time in the future."],
+    [Failure.RequestedStartInPast, "Choose a time in the future."],
     [Failure.RequestedTimePassed, "That time has already passed."],
   ])("explains %s whatever was sent", (reason, message) => {
     for (const action of [Create, Withdraw, Accept, Decline]) {

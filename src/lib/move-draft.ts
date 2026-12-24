@@ -20,7 +20,7 @@ import { type Option, None, Some } from "@/types/option";
 import type { Participant } from "@/types/participant";
 import { Frequency, type RecurrenceEnd, type RescheduleSeriesRequest, type Weekday } from "@/types/recurrence";
 
-const UNCHANGED_HINT = "Pick a new date or time.";
+const UNCHANGED_HINT = "Choose a new date or time.";
 const SERIES_LOADING_HINT = "Loading the series…";
 
 /** The other person in a relationship: their roster entry, else as `other` has them. */

@@ -90,7 +90,7 @@ Each of these has produced a false result before:
 |---|---|---|---|---|
 | NEW-01 | Who list | COACH | COACHEE only. REMOVED (R3) is not offered: scheduling with someone who left the org is refused (MEM-10) | REL-01, SES-09 |
 | NEW-02 | Dialog entry points | COACHEE | None: Schedule session and Schedule on {day} are both hidden (DASH-03, DASH-08) | SES-10 |
-| NEW-03 | Clash step: one overlapping session the viewer coaches | COACH | Prompt "Pick a new time for {name}, or keep both.", day circles and time chips to move the other session, and the button "Or keep both at {time}" | SES-15 |
+| NEW-03 | Clash step: one overlapping session the viewer coaches | COACH | Prompt "Choose a new time for {name}, or keep both.", day circles and time chips to move the other session, and the button "Or keep both at {time}" | SES-15 |
 | NEW-04 | Submit | COACH | `POST /coaching_sessions` (or `/coaching_session_series` when repeating) returns 200, and the session appears on the grid | SES-09, SER-01 |
 
 ### 3.3 Session page header (`HDR`)

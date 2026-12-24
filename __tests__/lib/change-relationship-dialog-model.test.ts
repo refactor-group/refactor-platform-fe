@@ -49,7 +49,7 @@ describe("relationshipChoices", () => {
     expect(ben.selectable).toBe(false);
   });
 
-  it("can't pick a pair who coach each other", () => {
+  it("can't choose a pair who coach each other", () => {
     const choices = relationshipChoices(CARA, [PAT_COACHES_CARA, CARA_COACHES_PAT]);
     expect(choices).toHaveLength(1);
     expect(choices[0].subline).toEqual(Some("Cara's coach and coachee"));
