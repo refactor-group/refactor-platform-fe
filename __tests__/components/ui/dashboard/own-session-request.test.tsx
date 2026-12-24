@@ -660,8 +660,38 @@ describe("the answer", () => {
     await settle();
     sessionStorage.clear();
     await liveUpdate();
-    expect(requestReads).toBe(2);
+    // The first, one after OK, and the live update's.
+    expect(requestReads).toBe(3);
     expect(said()).toEqual([]);
+  });
+
+  it("doesn't lose another answer that comes in while OK is being saved", async () => {
+    const answer = request({ status: Declined });
+    const another = request({ id: "sr-2", status: Declined, requested_start: "2026-01-09T21:00:00" });
+    const saving = held();
+    const reading = held();
+    requests = [answer];
+    mockBackend(async () => {
+      await saving.landing;
+      requests = [another];
+      return ok();
+    });
+    const { user } = await visit();
+    await user.click(okIn(DECLINED));
+    server.use(
+      http.get(
+        `${BASE}/users/user-2/coaching_session_requests`,
+        () => reading.landing.then(() => HttpResponse.json({ data: [answer, another].map(requestWire) })),
+        { once: true }
+      )
+    );
+    const update = liveUpdate();
+    await settle();
+    saving.land();
+    await settle();
+    reading.land();
+    await update;
+    await waitFor(() => expect(said()).toEqual(["Jim declined your request for a session on Fri, Jan 9 at 3:00 PM."]));
   });
 
   it("isn't marked seen by closing it", async () => {
