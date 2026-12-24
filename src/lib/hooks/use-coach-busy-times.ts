@@ -1,9 +1,8 @@
 import { DateTime } from "ts-luxon";
-import { type BusyTimesState, useBusyTimes } from "@/lib/api/move-requests";
+import { type BusyTimesState, type BusyTimesSubject, useBusyTimes } from "@/lib/api/busy-times";
 import { busyTimesWindow } from "@/lib/move-request";
 import type { Availability } from "@/lib/schedule-draft";
 import type { BusyInterval, BusyTimes } from "@/types/busy-times";
-import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
 /** The months the request dialog needs: the one showing, and the picked day's. */
@@ -32,13 +31,13 @@ function unique(busy: BusyInterval[]): BusyInterval[] {
 
 /** `months` is None while the dialog is closed, when nothing is read. */
 export function useCoachBusyTimes(
-  sessionId: Id,
+  subject: BusyTimesSubject,
   months: Option<CalendarMonths>,
   now: DateTime
 ): CoachBusyTimes {
   const pickedWindow = months.some ? busyTimesWindow(months.val.picked, now) : None;
-  const shown = useBusyTimes(sessionId, months.some ? busyTimesWindow(months.val.shown, now) : None);
-  const picked = useBusyTimes(sessionId, pickedWindow);
+  const shown = useBusyTimes({ ...subject, window: months.some ? busyTimesWindow(months.val.shown, now) : None });
+  const picked = useBusyTimes({ ...subject, window: pickedWindow });
   const known = [...loadedTimes(shown), ...loadedTimes(picked)];
   const latest = DateTime.max(...known.map(({ to }) => to));
   return {

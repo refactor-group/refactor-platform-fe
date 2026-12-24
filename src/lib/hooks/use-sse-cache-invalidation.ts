@@ -140,6 +140,7 @@ const SSE_BACKED_ENDPOINTS = [
   '/coaching_sessions',
   '/coaching_session_series',
   '/coaching_relationships',
+  '/busy_times',
   '/transcriptions',
 ] as const;
 
@@ -351,6 +352,7 @@ export function useSSECacheInvalidation(eventSource: EventSource | null, reconne
   useSSEEventHandler(eventSource, 'coaching_sessions_changed', () => {
     invalidateEndpoint('/coaching_sessions', 'coaching_sessions_changed');
     invalidateEndpoint('/coaching_session_series', 'coaching_sessions_changed');
+    invalidateEndpoint('/busy_times', 'coaching_sessions_changed');
     void revalidateGoalProgressCaches(mutate, baseUrl);
   });
 
