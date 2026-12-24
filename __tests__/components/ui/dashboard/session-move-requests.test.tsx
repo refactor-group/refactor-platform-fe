@@ -188,13 +188,16 @@ describe("a request to move a session, on the dashboard", () => {
     expect(said()).toEqual([]);
   });
 
-  it("says the session was canceled when an answer finds it so", async () => {
-    server.use(http.post(`${BASE}/coaching_sessions/*`, refuse(410, "cancelled")));
+  it.each([
+    ["cancelled", "This session was canceled."],
+    ["rescheduled_away", "This session was removed when its series was rescheduled."],
+  ])("says why when an answer finds the session %s", async (reason, text) => {
+    server.use(http.post(`${BASE}/coaching_sessions/*`, refuse(410, reason)));
     const user = await visit();
     await openReview(user);
     await user.click(screen.getByRole("button", { name: /^Move to/ }));
     await waitFor(() => expect(review()).not.toBeInTheDocument());
-    await waitFor(() => expect(said()).toContain("This session was canceled."));
+    await waitFor(() => expect(said()).toContain(text));
   });
 
   it("waits while another dialog is open", async () => {

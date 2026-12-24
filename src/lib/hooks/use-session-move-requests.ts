@@ -3,6 +3,7 @@
 import type { DateTime } from "ts-luxon";
 import { useEnrichedCoachingSessionsForUser } from "@/lib/api/coaching-sessions";
 import { KEEP_WHILE_LOADING } from "@/lib/api/swr-options";
+import { cancelledSessionMessage } from "@/lib/coaching-session-page-state";
 import type { OpenReview } from "@/lib/hooks/use-request-review";
 import { useReviewMoveRequest } from "@/lib/hooks/use-review-move-request";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
@@ -69,7 +70,7 @@ export function useSessionMoveRequests(input: SessionMoveRequestsInput): Session
     },
     focusForMove: returnFocus,
     returnFocus,
-    onCancelled: () => toast("This session was canceled."),
+    onCancelled: (reason) => toast(cancelledSessionMessage(reason)),
   });
   return {
     requests,

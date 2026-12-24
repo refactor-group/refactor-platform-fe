@@ -101,7 +101,7 @@ export interface CoachingSessionPanelSharedProps {
   lockedAddSections?: readonly PanelSection[];
   /** Resolved for this viewer: the add-new-topic affordance is locked. */
   newTopicLocked?: boolean;
-  /** Every write is off, e.g. the session was cancelled. */
+  /** Every write is off, e.g. the session was canceled. */
   readOnly?: boolean;
   // Panel section state
   activeSection: PanelSection;

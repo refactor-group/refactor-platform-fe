@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import type { ResultAsync } from "neverthrow";
-import { cancelReasonOf } from "@/lib/api/coaching-session-errors";
+import { type CancelReason, cancelReasonOf } from "@/lib/api/coaching-session-errors";
 import { AddBackPurpose } from "@/lib/api/membership-errors";
 import { useNotAMemberToast } from "@/lib/hooks/use-not-a-member-toast";
 import { RequestAction } from "@/lib/request-sending";
@@ -29,7 +29,7 @@ export interface SendRequestInput<Failure> {
   onClose?: () => void;
   onRefused?: (reason: Failure) => void;
   /** The session was cancelled; the session page's own banner says so. */
-  onCancelled?: () => void;
+  onCancelled?: (reason: CancelReason) => void;
 }
 
 interface SendRequest {
@@ -53,9 +53,10 @@ export function useSendRequest<Failure>(
       showNotAMember(notAMember.val, AddBackPurpose.ScheduleSessions, nameOf);
       return onClose();
     }
-    if (cancelReasonOf(error).some) {
+    const cancelled = cancelReasonOf(error);
+    if (cancelled.some) {
       onClose();
-      onCancelled();
+      onCancelled(cancelled.val);
       return refresh();
     }
     const reason = failureOf(error);

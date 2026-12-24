@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { ResultAsync } from "neverthrow";
+import type { CancelReason } from "@/lib/api/coaching-session-errors";
 import { type SendRequestRules, useSendRequest } from "@/lib/hooks/use-send-request";
 import { useRefreshCoachingSessions } from "@/lib/hooks/use-sse-cache-invalidation";
 import { RequestAction } from "@/lib/request-sending";
@@ -22,7 +23,7 @@ interface RequestReviewInput<Reviewed, Failure> {
   /** Why Review closed itself; None when something else explains it. */
   interruptionMessage: (reviewed: Reviewed) => Option<string>;
   /** An answer found the session cancelled. */
-  onCancelled?: () => void;
+  onCancelled?: (reason: CancelReason) => void;
   accept: (reviewed: Reviewed) => Call;
   onAccepted: (reviewed: Reviewed) => void;
   decline: (reviewed: Reviewed, note: Option<string>) => Call;

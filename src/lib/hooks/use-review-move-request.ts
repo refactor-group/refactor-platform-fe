@@ -1,6 +1,7 @@
 "use client";
 
 import { movedMessage } from "@/components/ui/dashboard/session-change-message";
+import type { CancelReason } from "@/lib/api/coaching-session-errors";
 import { MoveRequestApi } from "@/lib/api/move-requests";
 import { type RequestReview, useRequestReview } from "@/lib/hooks/use-request-review";
 import { MOVE_REQUEST_RULES } from "@/lib/hooks/use-send-move-request";
@@ -25,7 +26,7 @@ interface ReviewMoveRequestInput {
   /** Focuses what the move dialog should return to. */
   focusForMove: () => void;
   returnFocus: () => void;
-  onCancelled?: () => void;
+  onCancelled?: (reason: CancelReason) => void;
 }
 
 /** The scheduler's review of a request to move a session. */
