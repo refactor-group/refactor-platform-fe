@@ -22,7 +22,9 @@ export function overLine(target: Option<DropTarget>): Option<string> {
       return Some(`${dayTime(start)}${unknownLine.some ? "" : ", free"}.${unknown}`);
     case "taken":
       return Some(`${dayTime(start)}, taken by ${state.holder}.${unknown}`);
+    // Reached only when a held time turns out to be busy; otherwise it's never a target.
     case "busy":
+      return Some(`${dayTime(start)}, busy.`);
     case "current":
     case "past":
       return Some(`${start.toFormat("cccc")}.`);

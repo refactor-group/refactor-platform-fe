@@ -20,7 +20,7 @@ describe("drag announcements", () => {
   it("reads free and taken slots, and days", () => {
     expect(overLine(Some(slot({ kind: "free" })))).toEqual(Some("Friday 10:00 AM, free."));
     expect(overLine(Some(slot({ kind: "taken", holder: "Priya" })))).toEqual(Some("Friday 10:00 AM, taken by Priya."));
-    expect(overLine(Some(slot({ kind: "busy" })))).toEqual(Some("Friday."));
+    expect(overLine(Some(slot({ kind: "busy" })))).toEqual(Some("Friday 10:00 AM, busy."));
     expect(overLine(Some(day))).toEqual(Some("Friday."));
     expect(overLine(None)).toEqual(None);
   });
@@ -41,6 +41,9 @@ describe("drag announcements", () => {
     const failed = Some("Couldn't check Ehab's calendar.");
     expect(changedLine(Some(held(checking)), now(failed))).toEqual(Some("Friday 10:00 AM. Couldn't check Ehab's calendar."));
     expect(changedLine(Some(held(checking)), now(None))).toEqual(Some("Friday 10:00 AM, free."));
+    expect(changedLine(Some(held(checking)), Some({ start: FRIDAY_10, state: { kind: "busy" }, unknownLine: None }))).toEqual(
+      Some("Friday 10:00 AM, busy.")
+    );
     expect(changedLine(Some(held(failed)), now(failed))).toEqual(None);
     expect(changedLine(Some(held(None)), now(None))).toEqual(None);
     expect(changedLine(Some(day), None)).toEqual(None);
