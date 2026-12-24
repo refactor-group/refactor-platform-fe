@@ -101,6 +101,7 @@ Needs a backend with `GET /users/{user_id}/coaching_session_cancellations`. COAC
 - COACH gets no such message for their own cancellations.
 - `OK` closes only its own message, and it stays gone after a reload and in a new tab.
 - Closing it another way, such as with Escape, keeps it away in this tab only. A new tab shows it again.
+- If COACHEE has a scheduling or Review dialog open, the message waits until it closes.
 - With COACHEE's dashboard on another organization, the message waits until they switch back.
 - In a colleague relationship, whoever didn't cancel gets the message.
 - At 360px wide, the page's last buttons can still be scrolled clear of it.

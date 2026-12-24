@@ -131,7 +131,11 @@ export function DashboardContainer() {
       {shown.filter(isAnswer).map((answer) => (
         <SessionRequestAnswer key={answer.request.id} shown={answer} />
       ))}
-      <SessionCancellations organizationId={organizationId} relationships={relationships} />
+      <SessionCancellations
+        organizationId={organizationId}
+        relationships={relationships}
+        held={scheduling || openReview.some || moveRequests.reviewing}
+      />
     </>
   );
 }

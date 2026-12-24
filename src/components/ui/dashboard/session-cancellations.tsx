@@ -21,10 +21,12 @@ interface SessionCancellationsProps {
   organizationId: Option<Id>;
   /** The organization's, which the messages wait for. */
   relationships: CoachingRelationshipWithUserNames[];
+  /** A dialog is open, so the messages wait. */
+  held: boolean;
 }
 
 /** The dashboard's messages about sessions someone else canceled, each until the viewer says OK. */
-export function SessionCancellations({ organizationId, relationships }: SessionCancellationsProps) {
+export function SessionCancellations({ organizationId, relationships, held }: SessionCancellationsProps) {
   const { cancellations } = useCoachingSessionCancellationList(useAuthStore((s) => s.userId), organizationId);
   const { mutate } = useSWRConfig();
 
@@ -47,6 +49,7 @@ export function SessionCancellations({ organizationId, relationships }: SessionC
       key={cancellation.id}
       cancellation={cancellation}
       canceler={cancelerOf(cancellation)}
+      held={held}
       onSeen={() => markSeen(cancellation.id)}
     />
   ));
@@ -55,14 +58,16 @@ export function SessionCancellations({ organizationId, relationships }: SessionC
 interface CancellationMessageProps {
   cancellation: CoachingSessionCancellation;
   canceler: Option<string>;
+  held: boolean;
   onSeen: () => void;
 }
 
-function CancellationMessage({ cancellation, canceler, onSeen }: CancellationMessageProps) {
+function CancellationMessage({ cancellation, canceler, held, onSeen }: CancellationMessageProps) {
   useRequestMessage({
     message: Some(cancellationMessage(cancellation, canceler, useUserTimezone())),
     icon: CalendarX2,
     action: { label: "OK", onClick: onSeen },
+    held,
   });
   return null;
 }

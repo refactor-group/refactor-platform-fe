@@ -46,11 +46,11 @@ function mockBackend(cancellations: CoachingSessionCancellation[]) {
   );
 }
 
-const tree = (organizationId: Option<string> = Some("org-1"), shown = true, relationships = [requestableRelationship()]) => (
+const tree = (organizationId: Option<string> = Some("org-1"), shown = true, relationships = [requestableRelationship()], waits = false) => (
   <>
     <Toaster theme="light" />
     <FreshCache>
-      {shown && <SessionCancellations organizationId={organizationId} relationships={relationships} />}
+      {shown && <SessionCancellations organizationId={organizationId} relationships={relationships} held={waits} />}
     </FreshCache>
   </>
 );
@@ -180,6 +180,15 @@ describe("SessionCancellations", () => {
   it("waits for the relationships, so it never shows without the name", async () => {
     mockBackend([canceled()]);
     const { rerender } = render(tree(Some("org-1"), true, []));
+    await settle();
+    expect(said()).toEqual([]);
+    rerender(tree());
+    await waitFor(() => expect(said()).toEqual([ONE]));
+  });
+
+  it("waits for an open dialog to close", async () => {
+    mockBackend([canceled()]);
+    const { rerender } = render(tree(Some("org-1"), true, [requestableRelationship()], true));
     await settle();
     expect(said()).toEqual([]);
     rerender(tree());
