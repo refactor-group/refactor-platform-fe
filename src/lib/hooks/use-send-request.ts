@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import type { ResultAsync } from "neverthrow";
 import { type CancelReason, cancelReasonOf } from "@/lib/api/coaching-session-errors";
 import { AddBackPurpose } from "@/lib/api/membership-errors";
+import { organizationArchivedMessage } from "@/lib/api/organization-errors";
 import { useNotAMemberToast } from "@/lib/hooks/use-not-a-member-toast";
 import { RequestAction } from "@/lib/request-sending";
 import { toast } from "@/lib/toast";
@@ -52,6 +53,12 @@ export function useSendRequest<Failure>(
     if (notAMember.some) {
       showNotAMember(notAMember.val, AddBackPurpose.ScheduleSessions, nameOf);
       return onClose();
+    }
+    const archived = organizationArchivedMessage(error);
+    if (archived !== null) {
+      toast.error(archived);
+      onClose();
+      return refresh();
     }
     const cancelled = cancelReasonOf(error);
     if (cancelled.some) {
