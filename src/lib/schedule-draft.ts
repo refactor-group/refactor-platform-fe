@@ -234,18 +234,15 @@ function prefillDay(requested: Option<DateTime>, usual: Option<UsualSlot>, now: 
 interface PrefillInput {
   requested: Option<DateTime>;
   usual: Option<UsualSlot>;
-  busy: BusySession[];
-  minutes: number;
   now: DateTime;
 }
 
-export function prefillWhen(input: PrefillInput): { day: Option<DateTime>; time: Option<string> } {
-  const { usual, busy, minutes, now } = input;
-  const day = prefillDay(input.requested, usual, now);
-  if (day.none || usual.none) return { day, time: None };
+/** The day to open on, and the usual start that day, still to be checked against both calendars. */
+export function prefillWhen({ requested, usual, now }: PrefillInput): { day: Option<DateTime>; start: Option<DateTime> } {
+  const day = prefillDay(requested, usual, now);
+  if (day.none || usual.none) return { day, start: None };
   const start = atMinute(day.val, usual.val.minute);
-  const free = start >= now && overlapping({ start, minutes }, busy).length === 0;
-  return { day, time: free ? Some(start.toFormat("HH:mm")) : None };
+  return { day, start: start >= now ? Some(start) : None };
 }
 
 /** The busy read's range: the shown month's whole weeks, stretched to the selected day's week. */
@@ -259,10 +256,17 @@ export function busyWindow(month: DateTime, selected: Option<DateTime>): { from:
   };
 }
 
-export function clashFor(slot: Slot, busy: BusySession[], hours: WorkingHours): Option<BusyClash> {
+/** The overlap is with the viewer's own `busy`; `theirs` only steers `instead`, None while it's being read. */
+export function clashFor(
+  slot: Slot,
+  busy: BusySession[],
+  theirs: Option<BusySession[]>,
+  hours: WorkingHours
+): Option<BusyClash> {
   const [first, ...others] = overlapping(slot, busy);
   if (!first) return None;
-  return Some({ session: first, others, instead: nextFreeStart(slot, busy, hours) });
+  const instead = theirs.some ? nextFreeStart(slot, [...busy, ...theirs.val], hours) : None;
+  return Some({ session: first, others, instead });
 }
 
 // ─── Resolve overlap ─────────────────────────────────────────────────

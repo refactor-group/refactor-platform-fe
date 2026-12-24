@@ -1,4 +1,6 @@
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import "../../../../test-utils/backend-url";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DateTime } from "ts-luxon";
 import type { Week } from "@/lib/week-grid/week";
@@ -12,6 +14,9 @@ import { PersonGroup, type FilterPerson } from "@/lib/week-grid/filter";
 import { None, Some, type Option } from "@/types/option";
 import type { TimezoneDisplayContextValue } from "@/lib/providers/timezone-display-provider";
 import { createMockEnrichedSession, createMockMoveRequest } from "../../../../test-utils";
+import { server } from "@/test-utils/msw-server";
+import { FreshCache } from "../../../../test-utils/move-requests";
+import { settle } from "../../../../test-utils/session-requests";
 import { mockTimezoneDisplay } from "../../../../test-utils/timezone-display";
 
 const TZ = "America/Chicago";
@@ -765,6 +770,36 @@ describe("WeekPanel Move sheet below 1024px", () => {
     fireEvent.change(within(moveSheet()).getByLabelText("Start time"), { target: { value: "12:15" } });
     fireEvent.click(within(moveSheet()).getByRole("button", { name: "Move session" }));
     expect(moveSession.mock.calls[0][0].session).toBe(asked);
+  });
+
+  it("reads the other person's busy times only while it's open, and suggests around them", async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get("*/users/:id/busy_times", ({ request, params }) => {
+        const query = new URL(request.url).searchParams;
+        asked.push(`${params.id} ${query.get("from")} ${query.get("except_session_id")}`);
+        // 2:00 to 3:00 PM on Thursday.
+        const busy = [{ start: "2026-08-20T19:00:00", end: "2026-08-20T20:00:00" }];
+        return HttpResponse.json({ data: { from: query.get("from"), to: query.get("to"), busy } });
+      })
+    );
+    render(panelTree(), { wrapper: FreshCache });
+    fireEvent.click(pill("Thursday, August 20"));
+    await settle();
+    expect(asked).toEqual([]);
+    fireEvent.click(within(screen.getByTestId("session-card-thursday")).getByRole("button", { name: "Move" }));
+    expect(within(moveSheet()).getByRole("status")).toHaveTextContent("Checking Alex's calendar…");
+    await waitFor(() => expect(within(moveSheet()).getByRole("status")).toBeEmptyDOMElement());
+    const other = THURSDAY.participants.some && THURSDAY.participants.val.find((p) => p.id !== "coach-1")!.id;
+    expect(asked).toEqual([`${other} 2026-08-01T05:00:00 thursday`]);
+    const time = within(moveSheet()).getByLabelText("Start time");
+    fireEvent.change(time, { target: { value: "14:15" } });
+    expect(within(moveSheet()).getByRole("status")).toHaveTextContent("Alex is busy then.");
+    fireEvent.change(time, { target: { value: "13:30" } });
+    expect(within(moveSheet()).getByRole("status")).toHaveTextContent(
+      "This will overlap with a time Alex is not available."
+    );
+    expect(within(moveSheet()).getByRole("button", { name: "Move session" })).toBeEnabled();
   });
 
   it("won't move into next week before next week's sessions have loaded", () => {

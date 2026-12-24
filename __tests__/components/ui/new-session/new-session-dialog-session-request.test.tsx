@@ -91,6 +91,10 @@ beforeEach(() => {
       reads.push("sessions");
       return HttpResponse.json({ data: sessions });
     }),
+    http.get(`${BASE}/users/:id/busy_times`, ({ request }) => {
+      const query = new URL(request.url).searchParams;
+      return HttpResponse.json({ data: { from: query.get("from"), to: query.get("to"), busy: [] } });
+    }),
     http.get(`${BASE}/*`, () => HttpResponse.json({ data: [] })),
     http.post(`${BASE}/coaching_sessions`, write),
     http.post(`${BASE}/coaching_session_series`, write),
@@ -253,7 +257,7 @@ describe("an overlap settled by moving the other session", () => {
     await waitFor(() => expect(rail()).toHaveLength(3));
     next();
     next();
-    fireEvent.click(button("9:00 AM"));
+    fireEvent.click(await screen.findByRole("button", { name: "9:00 AM" }));
     await scheduleOne();
     return onClose;
   }

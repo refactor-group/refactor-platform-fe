@@ -343,6 +343,19 @@ export async function mockCommonApiRoutes(
     })
   })
 
+  // Nobody is busy; the catch-all's empty list would read as a failed calendar.
+  await page.route(
+    (url) => url.pathname.endsWith('/busy_times'),
+    async (route) => {
+      const query = new URL(route.request().url()).searchParams
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ data: { from: query.get('from'), to: query.get('to'), busy: [] } }),
+      })
+    }
+  )
+
   await page.route('**/coaching_relationships**', async (route) => {
     await route.fulfill({
       status: 200,

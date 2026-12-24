@@ -123,51 +123,28 @@ describe("prefillWhen", () => {
   const thursday9 = Some({ weekday: 4, minute: 9 * 60 });
 
   it("uses the next date on the usual weekday, at the usual time", () => {
-    const when = prefillWhen({ requested: None, usual: thursday9, busy: [], minutes: 50, now: NOW });
+    const when = prefillWhen({ requested: None, usual: thursday9, now: NOW });
     expect(when.day.some && when.day.val.toISODate()).toBe("2026-08-20");
-    expect(when.time).toEqual(Some("09:00"));
+    expect(iso(when.start)).toBe(at("2026-08-20T09:00").toISO());
   });
 
   it("skips today when the usual time has passed, keeps it when it hasn't", () => {
-    const monday = (minute: number) =>
-      prefillWhen({ requested: None, usual: Some({ weekday: 1, minute }), busy: [], minutes: 50, now: NOW });
-    const passed = monday(9 * 60);
-    expect(passed.day.some && passed.day.val.toISODate()).toBe("2026-08-24");
-    const ahead = monday(11 * 60);
-    expect(ahead.day.some && ahead.day.val.toISODate()).toBe("2026-08-17");
-    expect(ahead.time).toEqual(Some("11:00"));
+    const monday = (minute: number) => prefillWhen({ requested: None, usual: Some({ weekday: 1, minute }), now: NOW });
+    expect(iso(monday(9 * 60).start)).toBe(at("2026-08-24T09:00").toISO());
+    expect(iso(monday(11 * 60).start)).toBe(at("2026-08-17T11:00").toISO());
   });
 
-  it("leaves the time empty when the usual slot is taken", () => {
-    const busy = busySessions([P_18], ME, ZONE);
-    const when = prefillWhen({
-      requested: None,
-      usual: Some({ weekday: 2, minute: 16 * 60 + 30 }),
-      busy,
-      minutes: 50,
-      now: NOW,
-    });
-    expect(when.day.some && when.day.val.toISODate()).toBe("2026-08-18");
-    expect(when.time).toEqual(None);
-  });
-
-  it("keeps a requested date and still offers the usual time when free", () => {
-    const when = prefillWhen({
-      requested: Some(at("2026-08-19T00:00")),
-      usual: Some({ weekday: 2, minute: 14 * 60 + 30 }),
-      busy: busySessions(ALL, ME, ZONE),
-      minutes: 50,
-      now: NOW,
-    });
-    expect(when.day.some && when.day.val.toISODate()).toBe("2026-08-19");
-    expect(when.time).toEqual(Some("14:30"));
+  it("keeps a requested date and still offers the usual time, unless it has passed", () => {
+    const on = (date: string) =>
+      prefillWhen({ requested: Some(at(date)), usual: Some({ weekday: 2, minute: 9 * 60 }), now: NOW });
+    expect(iso(on("2026-08-19").start)).toBe(at("2026-08-19T09:00").toISO());
+    const today = on("2026-08-17");
+    expect(today.day.some && today.day.val.toISODate()).toBe("2026-08-17");
+    expect(today.start).toEqual(None);
   });
 
   it("prefills nothing without a request or a usual slot", () => {
-    expect(prefillWhen({ requested: None, usual: None, busy: [], minutes: 50, now: NOW })).toEqual({
-      day: None,
-      time: None,
-    });
+    expect(prefillWhen({ requested: None, usual: None, now: NOW })).toEqual({ day: None, start: None });
   });
 });
 
@@ -175,17 +152,32 @@ describe("clashFor", () => {
   const busy = [EHAB, PRIYA];
 
   it("returns the first overlapping session and the next free start", () => {
-    const clash = clashFor({ start: fixtureAt("2026-08-18T14:30"), minutes: 50 }, busy, NINE_TO_FIVE);
+    const clash = clashFor({ start: fixtureAt("2026-08-18T14:30"), minutes: 50 }, busy, Some([]), NINE_TO_FIVE);
     expect(clash.some && clash.val.session.id).toBe("s-ehab");
     expect(clash.some && iso(clash.val.instead)).toBe(fixtureAt("2026-08-18T15:30").toISO());
   });
 
   it("is None for a free slot", () => {
-    expect(clashFor({ start: fixtureAt("2026-08-18T15:30"), minutes: 50 }, busy, NINE_TO_FIVE)).toEqual(None);
+    expect(clashFor({ start: fixtureAt("2026-08-18T15:30"), minutes: 50 }, busy, Some([]), NINE_TO_FIVE)).toEqual(None);
+  });
+
+  it("skips the other person's times for the instead, but never names them as the overlap", () => {
+    const slot = { start: fixtureAt("2026-08-18T14:30"), minutes: 50 };
+    const theirs = [{ ...PRIYA, start: fixtureAt("2026-08-18T14:00"), end: fixtureAt("2026-08-18T15:45") }];
+    const clash = clashFor(slot, [EHAB], Some(theirs), NINE_TO_FIVE);
+    expect(clash.some && [clash.val.session.id, clash.val.others]).toEqual(["s-ehab", []]);
+    expect(clash.some && iso(clash.val.instead)).toBe(fixtureAt("2026-08-18T16:00").toISO());
+    expect(clashFor(slot, [], Some(theirs), NINE_TO_FIVE)).toEqual(None);
+  });
+
+  it("offers no instead while the other person's times are being read", () => {
+    const clash = clashFor({ start: fixtureAt("2026-08-18T14:30"), minutes: 50 }, busy, None, NINE_TO_FIVE);
+    expect(clash.some && clash.val.session.id).toBe("s-ehab");
+    expect(clash.some && clash.val.instead).toEqual(None);
   });
 
   it("offers no instead when nothing is free before the day ends", () => {
-    const clash = clashFor({ start: fixtureAt("2026-08-18T16:00"), minutes: 60 }, busy, NINE_TO_FIVE);
+    const clash = clashFor({ start: fixtureAt("2026-08-18T16:00"), minutes: 60 }, busy, Some([]), NINE_TO_FIVE);
     expect(clash.some && clash.val.session.id).toBe("s-priya");
     expect(clash.some && clash.val.instead).toEqual(None);
   });

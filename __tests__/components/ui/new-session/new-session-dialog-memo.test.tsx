@@ -1,3 +1,4 @@
+import "../../../test-utils/backend-url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { Settings } from "ts-luxon";

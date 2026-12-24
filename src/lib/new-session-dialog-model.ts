@@ -6,6 +6,7 @@ import type { RequestableCoach } from "@/lib/coaching-session-request";
 import type { ScheduleData } from "@/lib/hooks/use-schedule-data";
 import { movePerson, moveStart, relationshipPerson } from "@/lib/move-draft";
 import type { PersonEntry } from "@/lib/people";
+import { type PersonCalendar, busyToAvoid } from "@/lib/person-calendar";
 import {
   type OccurrenceInput,
   type Resolution,
@@ -28,7 +29,10 @@ import {
   type WorkingHours,
 } from "@/lib/scheduling";
 import {
+  busyPersonName,
+  calendarLine,
   currentlyLine,
+  firstNameOf,
   overlapsNewLine,
   overlapsNewLines,
   requestedLine,
@@ -84,6 +88,8 @@ export interface WhenModel {
   time: Option<string>;
   /** The picked start on the other person's clock, when it reads differently. */
   theirTime: Option<string>;
+  /** What their calendar says about the day or time. */
+  personLine: Option<string>;
   minutes: number;
   tooltips: boolean;
   onSelectDay: (day: DateTime) => void;
@@ -131,6 +137,8 @@ export interface ResolveModel {
   newStart: DateTime;
   days: { day: DateTime; past: boolean }[];
   selectedDay: DateTime;
+  /** Why the other person's calendar isn't reflected in `slots`. */
+  calendarLine: Option<string>;
   slots: DateTime[];
   resolution: Resolution;
   onSelectDay: (day: DateTime) => void;
@@ -356,13 +364,16 @@ interface ResolveInput {
   movable: boolean;
   draft: ResolveDraft;
   busy: BusySession[];
+  /** The overlapped session's other person. */
+  calendar: PersonCalendar;
   hours: WorkingHours;
   now: DateTime;
   onChange: (draft: ResolveDraft) => void;
 }
 
 export function resolveModel(input: ResolveInput): ResolveModel {
-  const { clash, start, minutes, movable, draft, busy, hours, now, onChange } = input;
+  const { clash, start, minutes, movable, draft, busy, calendar, hours, now, onChange } = input;
+  const theirs = busyToAvoid(calendar, draft.day);
   const several = clash.others.length > 0;
   return {
     subline: several
@@ -375,12 +386,13 @@ export function resolveModel(input: ResolveInput): ResolveModel {
     newStart: start,
     days: resolveDays(clash.session.start, now),
     selectedDay: draft.day,
-    slots: movable
+    calendarLine: calendarLine(calendar.calendarOn(draft.day), firstNameOf(busyPersonName(clash.session))),
+    slots: movable && theirs.some
       ? resolveSlots({
           day: draft.day,
           clash: clash.session,
           newSlot: { start, minutes },
-          busy,
+          busy: [...busy, ...theirs.val],
           hours,
           now,
         })

@@ -14,9 +14,10 @@ import { type RequestableCoach, requestableCoaches } from "@/lib/coaching-sessio
 import { useOAuthConnections } from "@/lib/api/oauth-connection";
 import { useUser } from "@/lib/api/users";
 import { type PersonEntry, schedulablePeople } from "@/lib/people";
+import { useMonthSessions } from "@/lib/hooks/use-month-sessions";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
-import { type Availability, availabilityOf, busySessions, busyWindow, knownSessions, pickerPeople } from "@/lib/schedule-draft";
+import { type Availability, knownSessions, pickerPeople } from "@/lib/schedule-draft";
 import type { BusySession, MeetingLink } from "@/lib/scheduling";
 import { sessionEndIn, sessionStartIn, utcInstant } from "@/lib/session-window";
 import type { EnrichedCoachingSession } from "@/types/coaching-session";
@@ -124,19 +125,7 @@ export function useScheduleData(range: BusyRange, organizationId: Id): ScheduleD
   const month = (range.month.some ? range.month.val : range.selected.some ? range.selected.val : now).startOf(
     "month"
   );
-  const window = busyWindow(month, range.selected);
-  const busyRead = useEnrichedCoachingSessionsForUser(
-    userId,
-    window.from,
-    window.to,
-    [CoachingSessionInclude.Relationship],
-    undefined,
-    undefined,
-    undefined,
-    timezone
-  );
-  const busySource = busyRead.enrichedSessions;
-  const availability = availabilityOf(busyRead);
+  const { sessions: busySource, busy, availability } = useMonthSessions(month, range.selected);
 
   const { connections } = useOAuthConnections({ fresh: true });
   const { user } = useUser(userId);
@@ -147,7 +136,6 @@ export function useScheduleData(range: BusyRange, organizationId: Id): ScheduleD
     [entries, nearest, history, openedAt, timezone]
   );
   const known = useMemo(() => knownSessions(nearest, history), [nearest, history]);
-  const busy = useMemo(() => busySessions(busySource, userId, timezone), [busySource, userId, timezone]);
   const coachStarts = useMemo(() => coachStartsFrom(history, openedAt, timezone), [history, openedAt, timezone]);
 
   const people: PeopleState = relationships.isError

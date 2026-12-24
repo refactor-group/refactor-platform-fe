@@ -1,3 +1,4 @@
+import "../../../test-utils/backend-url";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Settings } from "ts-luxon";
@@ -22,6 +23,7 @@ import { EntityApiError } from "@/types/entity-api-error";
 import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relationship";
 import { None, Some } from "@/types/option";
 import { createMockSession } from "../../../test-utils";
+import { FreshCache } from "../../../test-utils/move-requests";
 import { ALL, coachedBySomeoneElse, NEAREST, NOW, RELATIONSHIPS, ZONE, at } from "../../../lib/scheduling/roster";
 
 vi.mock("@/lib/providers/auth-store-provider", () => ({
@@ -132,7 +134,7 @@ afterEach(() => {
 
 function renderDialog(date = None as Parameters<typeof NewSessionDialog>[0]["request"]["date"]) {
   const onClose = vi.fn();
-  render(<NewSessionDialog request={{ kind: "schedule", date, person: None, ask: None }} onClose={onClose} />);
+  render(<NewSessionDialog request={{ kind: "schedule", date, person: None, ask: None }} onClose={onClose} />, { wrapper: FreshCache });
   return onClose;
 }
 
@@ -143,6 +145,9 @@ const next = () => fireEvent.click(screen.getByRole("button", { name: "Next step
 const person = (name: string) => screen.getByRole("button", { name: new RegExp(name) });
 const day = (label: string) => screen.getByRole("button", { name: new RegExp(`^${label}(,|$)`) });
 const typeTime = (value: string) => fireEvent.change(screen.getByLabelText("Start time"), { target: { value } });
+
+/** Sara's usual time fills in once her calendar is read. */
+const usualTime = () => screen.findByText("Thursday, August 20, 9:00 AM");
 
 /** Priya at Tuesday 2:30 PM, which overlaps Ehab's series session. */
 function toOverlap() {
@@ -173,10 +178,11 @@ describe("NewSessionDialog: Who", () => {
     expect(person("Dana Fox")).toHaveTextContent("Last session Jun 1");
   });
 
-  it("marks every rail row: a check when done, an empty circle otherwise", () => {
+  it("marks every rail row: a check when done, an empty circle otherwise", async () => {
     viewport(true);
     renderDialog();
     fireEvent.click(person("Sara Lin"));
+    await usualTime();
     const rows = within(screen.getByRole("list", { name: "Steps" })).getAllByRole("listitem");
     const marks = rows.map((row) => [...row.querySelectorAll("[data-step-mark]")].map((m) => m.getAttribute("data-step-mark")));
     expect(rows.map((row) => row.textContent)).toEqual([
@@ -299,14 +305,14 @@ describe("NewSessionDialog: organization", () => {
 });
 
 describe("NewSessionDialog: When", () => {
-  it("prefills the person's usual day and time, the default duration and free suggestions", () => {
+  it("prefills the person's usual day and time, the default duration and free suggestions", async () => {
     renderDialog();
     fireEvent.click(person("Sara Lin"));
     next();
     expect(screen.getByRole("heading", { name: "When" })).toBeInTheDocument();
     expect(screen.getByText("2 of 3")).toBeInTheDocument();
     expect(day("Thursday, August 20")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByLabelText("Start time")).toHaveValue("09:00");
+    await waitFor(() => expect(screen.getByLabelText("Start time")).toHaveValue("09:00"));
     expect(screen.getByRole("button", { name: "9:00 AM" })).toHaveAttribute("aria-pressed", "true");
     for (const time of ["10:00 AM", "11:00 AM", "12:00 PM", "2:30 PM"]) {
       expect(screen.getByRole("button", { name: time })).toBeInTheDocument();
@@ -316,12 +322,12 @@ describe("NewSessionDialog: When", () => {
     expect(railRow("When")).toHaveTextContent("Thursday, August 20, 9:00 AM");
   });
 
-  it("starts on a requested date", () => {
+  it("starts on a requested date", async () => {
     renderDialog(Some(at("2026-08-19T00:00")));
     fireEvent.click(person("Ehab Badawi"));
     next();
     expect(day("Wednesday, August 19")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByLabelText("Start time")).toHaveValue("14:30");
+    await waitFor(() => expect(screen.getByLabelText("Start time")).toHaveValue("14:30"));
   });
 
   it("marks busy days and lists a picked day's sessions", () => {
@@ -335,13 +341,13 @@ describe("NewSessionDialog: When", () => {
     expect(screen.getByText("Already on Tuesday, August 18")).toBeInTheDocument();
   });
 
-  it("flags an overlap, adds Resolve overlap, and offers the next free time", () => {
+  it("flags an overlap, adds Resolve overlap, and offers the next free time", async () => {
     renderDialog();
     toOverlap();
     expect(screen.getByText(/Overlaps with Ehab, 2:30–3:20 PM/)).toBeInTheDocument();
     expect(screen.getByText("2 of 4")).toBeInTheDocument();
     expect(railRow("Resolve overlap")).toHaveTextContent("Choose a new time for Ehab");
-    fireEvent.click(screen.getByRole("button", { name: "Use 3:30 PM instead" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Use 3:30 PM instead" }));
     expect(screen.getByLabelText("Start time")).toHaveValue("15:30");
     expect(screen.getByText("2 of 3")).toBeInTheDocument();
     expect(railRow("Resolve overlap")).toBeUndefined();
@@ -349,15 +355,16 @@ describe("NewSessionDialog: When", () => {
 });
 
 describe("NewSessionDialog: Repeat", () => {
-  function toRepeat() {
+  async function toRepeat() {
     renderDialog();
     fireEvent.click(person("Sara Lin"));
+    await usualTime();
     next();
     next();
   }
 
-  it("doesn't repeat by default, and confirms one session on the last step", () => {
-    toRepeat();
+  it("doesn't repeat by default, and confirms one session on the last step", async () => {
+    await toRepeat();
     expect(screen.getByRole("heading", { name: "Repeat" })).toBeInTheDocument();
     expect(screen.getByText("3 of 3")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Doesn't repeat" })).toHaveAttribute("aria-pressed", "true");
@@ -365,8 +372,8 @@ describe("NewSessionDialog: Repeat", () => {
     expect(screen.getByRole("button", { name: "Schedule session" })).toBeEnabled();
   });
 
-  it("repeats weekly on the start weekday, for 8 sessions", () => {
-    toRepeat();
+  it("repeats weekly on the start weekday, for 8 sessions", async () => {
+    await toRepeat();
     fireEvent.click(screen.getByRole("button", { name: "Weekly" }));
     expect(screen.getByRole("button", { name: "Thursday" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByRole("spinbutton", { name: "Number of sessions" })).toHaveValue(8);
@@ -375,16 +382,16 @@ describe("NewSessionDialog: Repeat", () => {
     expect(screen.getByRole("button", { name: "Schedule 8 sessions" })).toBeEnabled();
   });
 
-  it("names the last session beside the count, and follows it", () => {
-    toRepeat();
+  it("names the last session beside the count, and follows it", async () => {
+    await toRepeat();
     fireEvent.click(screen.getByRole("button", { name: "Weekly" }));
     expect(screen.getByText("sessions, the last on Thu, Oct 8")).toBeInTheDocument();
     fireEvent.change(screen.getByRole("spinbutton", { name: "Number of sessions" }), { target: { value: "2" } });
     expect(screen.getByText("sessions, the last on Thu, Aug 27")).toBeInTheDocument();
   });
 
-  it("blocks an invalid end with one inline message", () => {
-    toRepeat();
+  it("blocks an invalid end with one inline message", async () => {
+    await toRepeat();
     fireEvent.click(screen.getByRole("button", { name: "Weekly" }));
     fireEvent.change(screen.getByRole("spinbutton", { name: "Number of sessions" }), { target: { value: "0" } });
     expect(screen.getByText("Enter at least 1 session.")).toBeInTheDocument();
@@ -416,7 +423,7 @@ describe("NewSessionDialog: Resolve overlap", () => {
 
   it("creates the session, then moves the other one", async () => {
     const onClose = toResolve();
-    fireEvent.click(screen.getByRole("button", { name: "3:30 PM" }));
+    fireEvent.click(await screen.findByRole("button", { name: "3:30 PM" }));
     expect(railRow("Resolve overlap")).toHaveTextContent("Move Ehab to Tue 18, 3:30 PM");
     fireEvent.click(screen.getByRole("button", { name: "Schedule session" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -435,9 +442,9 @@ describe("NewSessionDialog: Resolve overlap", () => {
     );
   });
 
-  it("asks again when the new time changes but still overlaps the same session", () => {
+  it("asks again when the new time changes but still overlaps the same session", async () => {
     toResolve();
-    fireEvent.click(screen.getByRole("button", { name: "3:30 PM" }));
+    fireEvent.click(await screen.findByRole("button", { name: "3:30 PM" }));
     fireEvent.click(screen.getByRole("button", { name: "Previous step" }));
     fireEvent.click(screen.getByRole("button", { name: "Previous step" }));
     typeTime("14:45");
@@ -448,9 +455,9 @@ describe("NewSessionDialog: Resolve overlap", () => {
     expect(screen.queryByRole("button", { name: "Schedule session" })).not.toBeInTheDocument();
   });
 
-  it("asks again when the duration changes", () => {
+  it("asks again when the duration changes", async () => {
     toResolve();
-    fireEvent.click(screen.getByRole("button", { name: "3:30 PM" }));
+    fireEvent.click(await screen.findByRole("button", { name: "3:30 PM" }));
     fireEvent.click(screen.getByRole("button", { name: "Previous step" }));
     fireEvent.click(screen.getByRole("button", { name: "Previous step" }));
     fireEvent.click(screen.getByRole("button", { name: "60 min" }));
@@ -470,7 +477,7 @@ describe("NewSessionDialog: Resolve overlap", () => {
   it("keeps the new session when the move fails", async () => {
     move.mockRejectedValue(apiError(500));
     const onClose = toResolve();
-    fireEvent.click(screen.getByRole("button", { name: "3:30 PM" }));
+    fireEvent.click(await screen.findByRole("button", { name: "3:30 PM" }));
     fireEvent.click(screen.getByRole("button", { name: "Schedule session" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(toast.success).toHaveBeenCalledWith("Scheduled · Priya Raman · Tuesday, August 18 · 2:30 PM · 50 min");
@@ -493,16 +500,17 @@ describe("NewSessionDialog: Resolve overlap", () => {
 });
 
 describe("NewSessionDialog: submit", () => {
-  function readyToSchedule() {
+  async function readyToSchedule() {
     const onClose = renderDialog();
     fireEvent.click(person("Sara Lin"));
+    await usualTime();
     next();
     next();
     return onClose;
   }
 
   it("schedules one session and confirms it", async () => {
-    const onClose = readyToSchedule();
+    const onClose = await readyToSchedule();
     fireEvent.click(screen.getByRole("button", { name: "Schedule session" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(create).toHaveBeenCalledTimes(1);
@@ -518,7 +526,7 @@ describe("NewSessionDialog: submit", () => {
   });
 
   it("schedules a weekly series", async () => {
-    const onClose = readyToSchedule();
+    const onClose = await readyToSchedule();
     fireEvent.click(screen.getByRole("button", { name: "Weekly" }));
     fireEvent.click(screen.getByRole("button", { name: "Schedule 8 sessions" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -538,7 +546,7 @@ describe("NewSessionDialog: submit", () => {
   });
 
   it("creates once on a double click", async () => {
-    const onClose = readyToSchedule();
+    const onClose = await readyToSchedule();
     const confirm = screen.getByRole("button", { name: "Schedule session" });
     fireEvent.click(confirm);
     fireEvent.click(confirm);
@@ -548,7 +556,7 @@ describe("NewSessionDialog: submit", () => {
 
   it("stays open with its choices on a retryable error", async () => {
     create.mockRejectedValue(apiError());
-    const onClose = readyToSchedule();
+    const onClose = await readyToSchedule();
     fireEvent.click(screen.getByRole("button", { name: "Schedule session" }));
     await waitFor(() =>
       expect(toast.error).toHaveBeenCalledWith("Couldn't create the session · Check your connection and try again")
@@ -561,7 +569,7 @@ describe("NewSessionDialog: submit", () => {
 
   it("sends a revoked Google connection to Settings", async () => {
     create.mockRejectedValue(apiError(409, { error: "oauth_token_revoked", provider: "google" }));
-    const onClose = readyToSchedule();
+    const onClose = await readyToSchedule();
     fireEvent.click(screen.getByRole("button", { name: "Schedule session" }));
     await waitFor(() => expect(push).toHaveBeenCalledWith("/settings/integrations"));
     expect(toast.error).toHaveBeenCalledWith("Google Meet is disconnected · Reconnect it in Settings");
@@ -571,28 +579,29 @@ describe("NewSessionDialog: submit", () => {
 
 describe("NewSessionDialog opened for a person", () => {
   it("starts with that person picked", () => {
-    render(<NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara"), ask: None }} onClose={vi.fn()} />);
+    render(<NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara"), ask: None }} onClose={vi.fn()} />, { wrapper: FreshCache });
     expect(person("Sara Lin")).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByText("1 session with Sara")).toBeInTheDocument();
   });
 
-  it("prefills that person's usual day and time on When", () => {
-    render(<NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara"), ask: None }} onClose={vi.fn()} />);
+  it("prefills that person's usual day and time on When", async () => {
+    render(<NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara"), ask: None }} onClose={vi.fn()} />, { wrapper: FreshCache });
     next();
     expect(day("Thursday, August 20")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByLabelText("Start time")).toHaveValue("09:00");
+    await waitFor(() => expect(screen.getByLabelText("Start time")).toHaveValue("09:00"));
   });
 
-  it("prefills once the sessions it reads have loaded", () => {
+  it("prefills once the sessions it reads have loaded", async () => {
     vi.mocked(useNearestEachCoachingSessions).mockReturnValue({ sessions: [], isLoading: true, isError: undefined });
     const { rerender } = render(
-      <NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara"), ask: None }} onClose={vi.fn()} />
+      <NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara"), ask: None }} onClose={vi.fn()} />,
+      { wrapper: FreshCache }
     );
     vi.mocked(useNearestEachCoachingSessions).mockReturnValue({ sessions: NEAREST, isLoading: false, isError: undefined });
     rerender(<NewSessionDialog request={{ kind: "schedule", date: None, person: Some("sara"), ask: None }} onClose={vi.fn()} />);
     next();
     expect(day("Thursday, August 20")).toHaveAttribute("aria-pressed", "true");
-    expect(screen.getByLabelText("Start time")).toHaveValue("09:00");
+    await waitFor(() => expect(screen.getByLabelText("Start time")).toHaveValue("09:00"));
   });
 
   it("starts with nobody picked when no person is given", () => {

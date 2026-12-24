@@ -104,8 +104,8 @@ export function busyTimesWindow(month: DateTime, now: DateTime): Option<DateWind
 }
 
 /** False when the busy read stops before the day ends, so its free time isn't known. */
-export function dayCovered(day: DateTime, coveredTo: Option<DateTime>): boolean {
-  return coveredTo.some && dayEnd(day) <= coveredTo.val;
+export function dayCovered(day: DateTime, coveredTo: DateTime): boolean {
+  return dayEnd(day) <= coveredTo;
 }
 
 /** Why the picked time can't be asked for. */

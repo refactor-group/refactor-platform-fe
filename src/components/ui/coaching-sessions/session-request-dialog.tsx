@@ -6,7 +6,7 @@ import { DateTime } from "ts-luxon";
 import { Button } from "@/components/ui/button";
 import { LabeledSelect } from "@/components/ui/labeled-select";
 import { earliestRequestStart, type RequestableCoach, sessionRequestHint } from "@/lib/coaching-session-request";
-import { type CalendarMonths, useCoachBusyTimes } from "@/lib/hooks/use-coach-busy-times";
+import { type CalendarMonths, usePersonBusyTimes } from "@/lib/hooks/use-person-busy-times";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { useWorkingHours } from "@/lib/hooks/use-working-hours";
 import { requestTimeText } from "@/lib/move-request";
@@ -42,11 +42,12 @@ export function SessionRequestDialog(props: SessionRequestDialogProps) {
     const month = start.startOf("month");
     return { shown: month, picked: month };
   });
-  const calendar = useCoachBusyTimes({ userId: coach.id, exceptSessionId: None }, Some(months), now);
+  const calendar = usePersonBusyTimes(Some({ userId: coach.id, exceptSessionId: None }), Some(months), now);
   return (
     <RequestDialog
       {...rest}
-      {...calendar}
+      calendar={calendar}
+      exceptSessionId={None}
       title="Schedule a session"
       swappedIn={onBack.some}
       summary={`${countOf(minutes, "minute")} with ${participantName(coach)}`}

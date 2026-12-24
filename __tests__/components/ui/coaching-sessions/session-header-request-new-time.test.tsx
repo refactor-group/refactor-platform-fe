@@ -82,6 +82,8 @@ const RELATIONSHIP = createMockRelationship({ viewer: COACHEE_VIEWER, reschedule
 
 /** Every window asked for, as [from, to]. */
 let windows: (string | null)[][];
+/** The session left out of each. */
+let excepted: (string | null)[];
 let sent: unknown[];
 let sessionReads: number;
 /** Where the backend stops covering, 90 days ahead. */
@@ -103,9 +105,13 @@ function mockBackend(create: () => Response | Promise<Response> = () => HttpResp
       const params = new URL(request.url).searchParams;
       const [from, to] = [params.get("from")!, params.get("to")!];
       windows.push([from, to]);
+      excepted.push(params.get("except_session_id"));
       const busy = BUSY.filter((b) => b.end > from && b.start < to);
       return HttpResponse.json({ data: { from, to: to > HORIZON ? HORIZON : to, busy } });
     }),
+    http.get("http://localhost:4000/users/user-2/coaching_sessions", () =>
+      HttpResponse.json({ data: [createMockSession({ date: "2026-08-20T19:00:00" })] })
+    ),
     http.post(`${SESSION_URL}/move_requests`, async ({ request }) => {
       sent.push(await request.json());
       return create();
@@ -164,6 +170,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.spyOn(console, "error").mockImplementation(() => {});
   windows = [];
+  excepted = [];
   sent = [];
   sessionReads = 0;
 });
@@ -181,6 +188,18 @@ describe("sending a request", () => {
     expect(h.toastSuccess).toHaveBeenCalledWith("Request sent");
     expect(h.refreshSession).toHaveBeenCalledTimes(1);
     await waitFor(() => expect(more()).toHaveFocus());
+  });
+
+  it("never counts the session itself, for the coach or the viewer", async () => {
+    mockBackend();
+    await openDialog();
+    pickDay("Thursday, August 20");
+    expect(await screen.findByRole("button", { name: "9:00 AM" })).toBeInTheDocument();
+    expect(excepted).toEqual(["session-1"]);
+    // Half an hour into its current time.
+    pickTime("14:30");
+    expect(screen.queryByText("You have another session then.")).not.toBeInTheDocument();
+    expect(sendButton()).toBeEnabled();
   });
 
   it("returns focus to ⋯ when it's closed unsent", async () => {

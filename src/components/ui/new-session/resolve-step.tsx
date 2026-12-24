@@ -49,6 +49,11 @@ export function ResolveStep(model: ResolveModel) {
               />
             ))}
           </div>
+          {model.calendarLine.some && (
+            <p role="status" className="text-[13px] text-muted-foreground">
+              {model.calendarLine.val}
+            </p>
+          )}
           {model.slots.length > 0 && (
             <div className="flex flex-wrap gap-x-1.5 gap-y-2.5">
               {model.slots.map((start) => (

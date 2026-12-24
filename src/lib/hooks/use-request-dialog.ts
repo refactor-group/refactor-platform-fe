@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { DateTime } from "ts-luxon";
+import { useMonthSessions } from "@/lib/hooks/use-month-sessions";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
-import { dayCovered } from "@/lib/move-request";
 import { startAt } from "@/lib/new-session-dialog-model";
+import { type CalendarState, type PersonCalendar, type PersonClash, personClash } from "@/lib/person-calendar";
 import { typedNote } from "@/lib/request-sending";
-import { type Availability, clashFor } from "@/lib/schedule-draft";
 import { type BusySession, type UsualSlot, type WorkingHours, busyDuring, suggestTimes } from "@/lib/scheduling";
+import { personClashLine } from "@/lib/scheduling-copy";
 import { sessionStartIn } from "@/lib/session-window";
-import type { BusyInterval } from "@/types/busy-times";
+import type { Id } from "@/types/general";
 import { type Option, None, Some } from "@/types/option";
 
 /** What the dialog asks for, before it's sent. */
@@ -24,6 +25,7 @@ export function draftOf(request: { requested_start: string; note: Option<string>
 }
 
 export interface RequestDialogInput {
+  coachFirstName: string;
   /** The month shown first, unless a request is being changed. */
   initialMonth: DateTime;
   /** The day already picked, unless a request is being changed. */
@@ -35,11 +37,10 @@ export interface RequestDialogInput {
   /** Why the picked time can't be asked for. */
   hintFor: (picked: Option<DateTime>) => Option<string>;
   minutes: number;
-  busy: BusyInterval[];
-  /** Whether the busy times around the picked day have been read. */
-  availability: Availability;
-  /** Where the known busy times end; days past it aren't known. */
-  coveredTo: Option<DateTime>;
+  /** The coach's. */
+  calendar: PersonCalendar;
+  /** The viewer's own session that doesn't count as busy, the one being moved. */
+  exceptSessionId: Option<Id>;
   /** The viewer's working hours, which the suggested times stay within. */
   hours: WorkingHours;
   /** The open request being changed. */
@@ -51,17 +52,17 @@ export interface RequestDialogInput {
   onSend: (request: RequestDraft) => void;
 }
 
-function unnamedBusy(intervals: BusyInterval[], timezone: string): BusySession[] {
-  return intervals.map(({ start, end }, index) => ({
-    id: String(index),
-    personName: None,
-    start: start.setZone(timezone),
-    end: end.setZone(timezone),
-  }));
+const UNREAD: CalendarState = { kind: "notRead" };
+
+/** The coach's line first; the viewer's own overlap only informs. */
+function requestLine(coachClash: PersonClash, ownClash: boolean, coachFirstName: string): Option<string> {
+  const coachLine = personClashLine(coachClash, coachFirstName);
+  if (coachLine.some) return coachLine;
+  return ownClash ? Some("You have another session then.") : None;
 }
 
 export function useRequestDialog(input: RequestDialogInput) {
-  const { minutes, usual, earliest, hintFor, availability, coveredTo, hours, existing } = input;
+  const { minutes, usual, earliest, hintFor, calendar, coachFirstName, exceptSessionId, hours, existing } = input;
   const { onMonthChange, onDayChange, onSend } = input;
   const timezone = useUserTimezone();
   const now = DateTime.now().setZone(timezone);
@@ -71,17 +72,20 @@ export function useRequestDialog(input: RequestDialogInput) {
   const [month, setMonth] = useState((requested.some ? requested.val : input.initialMonth).startOf("month"));
   const [note, setNote] = useState(existing.some && existing.val.note.some ? existing.val.note.val : "");
 
-  const busy = unnamedBusy(input.busy, timezone);
+  const own = useMonthSessions(month, day);
+  const ownBusy = own.busy.filter(({ id }) => exceptSessionId.none || id !== exceptSessionId.val);
   // A session can run past midnight into a day that isn't known, which then shows nothing.
-  const busyOn = (date: DateTime) => (dayCovered(date, coveredTo) ? busyDuring(busy, date) : []);
-  const dayKnown = day.some && dayCovered(day.val, coveredTo);
-  const checked = availability.kind === "loaded" && dayKnown;
+  const busyOn = (date: DateTime) =>
+    calendar.calendarOn(date).kind === "known" ? busyDuring(calendar.busy, date) : [];
+  const coachDay = day.some ? calendar.calendarOn(day.val) : UNREAD;
   const picked = startAt(day, time);
-  const coachBusy = checked && picked.some && clashFor({ start: picked.val, minutes }, busy, hours).some;
+  const clashIn = (busy: BusySession[]): PersonClash =>
+    picked.some ? personClash({ start: picked.val, minutes }, busy) : "none";
+  const coachClash = coachDay.kind === "known" ? clashIn(calendar.busy) : "none";
   const unfit = hintFor(picked);
-  const hint = unfit.none && coachBusy ? Some("Choose another time.") : unfit;
+  const hint = unfit.none && coachClash !== "none" ? Some("Choose another time.") : unfit;
   // An error doesn't stop a request, since the times may never load.
-  const checking = picked.some && availability.kind === "loading";
+  const checking = picked.some && coachDay.kind === "checking";
 
   return {
     month,
@@ -90,18 +94,24 @@ export function useRequestDialog(input: RequestDialogInput) {
     busyOn,
     /** The picked day, unless it's already over. */
     upcomingDay: day.some && day.val >= now.startOf("day") ? day : None,
-    dayKnown,
+    coachDay,
     dayBusy: day.some ? busyOn(day.val) : [],
-    // Until the coach's calendar is known, a taken time would be offered as free.
+    // Until both calendars are known, a taken time would be offered as free.
     suggestions:
-      day.some && checked
-        ? suggestTimes({ day: day.val, minutes, usual, coachStarts: [], busy, hours, now: earliest }).filter(
-            (start) => hintFor(Some(start)).none
-          )
+      day.some && coachDay.kind === "known" && own.availability.kind === "loaded"
+        ? suggestTimes({
+            day: day.val,
+            minutes,
+            usual,
+            coachStarts: [],
+            busy: [...ownBusy, ...calendar.busy],
+            hours,
+            now: earliest,
+          }).filter((start) => hintFor(Some(start)).none)
         : [],
     time,
     picked,
-    coachBusy,
+    line: requestLine(coachClash, clashIn(ownBusy) !== "none", coachFirstName),
     checking,
     note,
     hint,

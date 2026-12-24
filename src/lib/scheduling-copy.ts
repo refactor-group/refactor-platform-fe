@@ -1,5 +1,6 @@
 import { DateTime, Info } from "ts-luxon";
 import { type BusySession, type Cadence, MoveScope, type RepeatChoice, type UsualSlot } from "@/lib/scheduling";
+import { type CalendarState, type PersonCalendar, type PersonClash, personClash } from "@/lib/person-calendar";
 import { shortDate, timeOfDay } from "@/lib/session-window";
 import { formatWeekdayDate } from "@/lib/utils/date";
 import { type Option, None, Some, unwrapOr } from "@/types/option";
@@ -119,6 +120,56 @@ export function overlapLine(clash: BusySession): string {
 
 export function insteadLabel(start: DateTime): string {
   return `Use ${timeOfDay(start)} instead`;
+}
+
+/** What stops someone's calendar being checked; None once it's known, or when there's nobody to check. */
+export function calendarLine({ kind }: CalendarState, firstName: string): Option<string> {
+  switch (kind) {
+    case "checking":
+      return Some(`Checking ${firstName}'s calendar…`);
+    case "failed":
+      return Some(`Couldn't check ${firstName}'s calendar.`);
+    case "unknown":
+      return Some(`${firstName}'s busy times aren't known this far ahead.`);
+    case "notRead":
+    case "known":
+      return None;
+    default: {
+      const _exhaustive: never = kind;
+      throw new Error(`Unhandled calendar state: ${_exhaustive}`);
+    }
+  }
+}
+
+export function personClashLine(clash: PersonClash, firstName: string): Option<string> {
+  switch (clash) {
+    case "atStart":
+      return Some(`${firstName} is busy then.`);
+    case "runsInto":
+      return Some(`This will overlap with a time ${firstName} is not available.`);
+    case "none":
+      return None;
+    default: {
+      const _exhaustive: never = clash;
+      throw new Error(`Unhandled clash: ${_exhaustive}`);
+    }
+  }
+}
+
+export interface PersonLineInput {
+  calendar: PersonCalendar;
+  firstName: string;
+  day: DateTime;
+  /** The picked time on `day`. */
+  start: Option<DateTime>;
+  minutes: number;
+}
+
+/** What a scheduler is told about the other person's calendar. Never that they're free. */
+export function personLine({ calendar, firstName, day, start, minutes }: PersonLineInput): Option<string> {
+  const state = calendar.calendarOn(day);
+  if (state.kind !== "known" || start.none) return calendarLine(state, firstName);
+  return personClashLine(personClash({ start: start.val, minutes }, calendar.busy), firstName);
 }
 
 /** "Weekly", "Every 2 weeks", "Every 3 months". */

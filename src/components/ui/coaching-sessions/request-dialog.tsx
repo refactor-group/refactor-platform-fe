@@ -5,6 +5,7 @@ import type { DateTime } from "ts-luxon";
 import { Button } from "@/components/ui/button";
 import { BusyList } from "@/components/ui/new-session/busy-note";
 import { MonthGrid } from "@/components/ui/new-session/month-grid";
+import { PersonCalendarLine } from "@/components/ui/new-session/person-calendar-line";
 import { TimeField } from "@/components/ui/new-session/time-field";
 import { Spinner } from "@/components/ui/spinner";
 import { flatRail, StepDialog, StepDialogHeight, StepDialogVariant } from "@/components/ui/step-dialog";
@@ -13,10 +14,11 @@ import { useMediaQuery } from "@/lib/hooks/use-media-query";
 import { type RequestDialogInput, useRequestDialog } from "@/lib/hooks/use-request-dialog";
 import { REQUEST_NOTE_LIMIT } from "@/lib/request-sending";
 import { pickedTimeSummary } from "@/lib/sheet-summary";
-import type { Availability } from "@/lib/schedule-draft";
+import type { CalendarState } from "@/lib/person-calendar";
 import type { BusySession } from "@/lib/scheduling";
+import { calendarLine } from "@/lib/scheduling-copy";
 import { formatWeekdayDate } from "@/lib/utils/date";
-import { None, type Option, unwrapOr } from "@/types/option";
+import { None, type Option, Some, unwrapOr } from "@/types/option";
 import { RequestNoteField } from "./request-note-field";
 
 export interface RequestDialogProps extends RequestDialogInput {
@@ -26,7 +28,6 @@ export interface RequestDialogProps extends RequestDialogInput {
   aboveCalendar?: ReactNode;
   /** It takes another dialog's place. */
   swappedIn?: boolean;
-  coachFirstName: string;
   submitting: boolean;
   onClose: () => void;
   /** Focus returns to whatever had it, unless this handles it. */
@@ -35,7 +36,7 @@ export interface RequestDialogProps extends RequestDialogInput {
 
 /** Asks the coach for a day and time. The caller sends it. */
 export function RequestDialog(props: RequestDialogProps) {
-  const { title, summary, aboveCalendar, swappedIn, coachFirstName, submitting, onClose, onCloseAutoFocus, ...input } = props;
+  const { title, summary, aboveCalendar, swappedIn, submitting, onClose, onCloseAutoFocus, ...input } = props;
   const model = useRequestDialog(input);
   const desktop = unwrapOr(useMediaQuery(MODAL_DESKTOP_QUERY), false);
   return (
@@ -74,19 +75,16 @@ export function RequestDialog(props: RequestDialogProps) {
             {model.upcomingDay.some && (
               <CoachDay
                 day={model.upcomingDay.val}
-                known={model.dayKnown}
+                calendar={model.coachDay}
                 busy={model.dayBusy}
-                availability={input.availability}
-                coachFirstName={coachFirstName}
+                coachFirstName={input.coachFirstName}
               />
             )}
           </div>
           <div className="flex flex-col gap-6">
             <div className="flex flex-col gap-2">
               <TimeField suggestions={model.suggestions} value={model.time} onChange={model.onTimeChange} />
-              <p role="status" className="min-h-4 text-xs text-muted-foreground">
-                {model.coachBusy && `${coachFirstName} is busy then.`}
-              </p>
+              <PersonCalendarLine line={model.line} />
             </div>
             <RequestNoteField
               label="Note (optional)"
@@ -110,39 +108,25 @@ export function RequestDialog(props: RequestDialogProps) {
 
 interface CoachDayProps {
   day: DateTime;
-  known: boolean;
+  calendar: CalendarState;
   busy: BusySession[];
-  availability: Availability;
   coachFirstName: string;
 }
 
-function CoachDay({ day, known, busy, availability, coachFirstName }: CoachDayProps) {
-  if (availability.kind === "loaded" && known && busy.length > 0) {
+function CoachDay({ day, calendar, busy, coachFirstName }: CoachDayProps) {
+  if (busy.length > 0) {
     return (
       <div className="text-xs">
         <BusyList heading={`${coachFirstName}'s busy times on ${formatWeekdayDate(day)}`} sessions={busy} />
       </div>
     );
   }
-  return <p className="text-xs text-muted-foreground">{coachDayLine({ day, known, availability, coachFirstName })}</p>;
-}
-
-function coachDayLine({ day, known, availability, coachFirstName }: Omit<CoachDayProps, "busy">): string {
-  switch (availability.kind) {
-    case "loading":
-      return `Checking ${coachFirstName}'s calendar…`;
-    case "error":
-      return `Couldn't check ${coachFirstName}'s calendar.`;
-    case "loaded":
-      // Never "free": only sessions booked in this app are known.
-      return known
-        ? `Nothing booked for ${coachFirstName} on ${formatWeekdayDate(day)}.`
-        : `${coachFirstName}'s busy times aren't known this far ahead.`;
-    default: {
-      const _exhaustive: never = availability;
-      throw new Error(`Unhandled availability: ${JSON.stringify(_exhaustive)}`);
-    }
-  }
+  // Never "free": only sessions booked in this app are known.
+  const line =
+    calendar.kind === "known"
+      ? Some(`Nothing booked for ${coachFirstName} on ${formatWeekdayDate(day)}.`)
+      : calendarLine(calendar, coachFirstName);
+  return line.some && <p className="text-xs text-muted-foreground">{line.val}</p>;
 }
 
 interface SendFooterProps {
