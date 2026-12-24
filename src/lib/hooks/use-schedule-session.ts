@@ -22,10 +22,9 @@ interface ScheduleSession {
 
 function focusBack(fallback: () => void): () => void {
   const opener = document.activeElement;
-  return () => {
-    if (opener instanceof HTMLElement && opener !== document.body && opener.isConnected) opener.focus();
-    else fallback();
-  };
+  // Safari doesn't focus a clicked button, and moving focus then would scroll the page.
+  if (!(opener instanceof HTMLElement) || opener === document.body) return () => {};
+  return () => (opener.isConnected ? opener.focus() : fallback());
 }
 
 /** What Schedule session opens: a request for someone who can only ask, New session for everyone else. */

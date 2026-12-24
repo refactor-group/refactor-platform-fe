@@ -12,7 +12,7 @@ import type { CoachingRelationshipWithUserNames } from "@/types/coaching-relatio
 import { None, Some } from "@/types/option";
 import { COACH_VIEWER, createMockRelationship } from "../../../test-utils";
 import { clickSend, FreshCache, NAMES, pickTime } from "../../../test-utils/move-requests";
-import { ANN_BELL, BASE, held, NOW, relationshipWire, requestableRelationship } from "../../../test-utils/session-requests";
+import { ANN_BELL, BASE, held, NOW, relationshipWire, requestableRelationship, settle } from "../../../test-utils/session-requests";
 
 // Schedule session as user-2, who is coached and also coaches, with both dialogs and their real store.
 
@@ -92,7 +92,7 @@ const scheduled = async () => {
 };
 const dayButton = () => screen.findByRole("button", { name: "Schedule on Friday, January 9" });
 
-async function open(opener: () => Promise<HTMLElement>) {
+async function open(opener: () => Promise<HTMLElement>, press?: (button: HTMLElement) => void) {
   const user = userEvent.setup();
   render(
     <FreshCache>
@@ -105,7 +105,8 @@ async function open(opener: () => Promise<HTMLElement>) {
     </FreshCache>
   );
   const button = await opener();
-  await user.click(button);
+  if (press) press(button);
+  else await user.click(button);
   await waitFor(() => expect(newSession()).toBeInTheDocument());
   return { user, button };
 }
@@ -181,6 +182,14 @@ describe("Schedule session for someone who is coached and coaches", () => {
     await screen.findByRole("region", { name: "Your coach" });
     await user.click(coaches().getByRole("button", { name: /Jim Hodapp/ }));
     expect(request()).toBeInTheDocument();
+  });
+
+  it("leaves focus alone when the button never had it, as in Safari", async () => {
+    const { user, button } = await open(fromHeader, (b) => fireEvent.click(b));
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(newSession()).not.toBeInTheDocument());
+    await settle();
+    expect(button).not.toHaveFocus();
   });
 
   it("shows no coaches to someone who only schedules", async () => {
