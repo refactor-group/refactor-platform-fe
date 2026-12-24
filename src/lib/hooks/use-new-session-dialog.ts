@@ -48,7 +48,7 @@ import {
   whoState,
 } from "@/lib/new-session-dialog-model";
 import { busySessions, clashFor, prefillWhen, ruleZoneError, scheduleHint, scheduleRail } from "@/lib/schedule-draft";
-import { seriesSlotStart } from "@/lib/session-window";
+import { seriesSlotStart, sessionStartIn } from "@/lib/session-window";
 import { suggestedTimes } from "@/lib/suggested-times";
 import {
   MoveScope,
@@ -155,11 +155,14 @@ export function useNewSessionDialog(
   const start = startAt(day, time);
   const entry = personEntry(request, personId, data);
   const personName = entry.some ? Some(entry.val.person.fullName) : None;
+  // Resolve shows no month, and may offer the time the session is leaving.
+  const shownMonth =
+    step === StepKind.Resolve && moving.some ? sessionStartIn(moving.val.date, timezone) : data.month;
   const calendar = usePersonBusyTimes(
     entry.some
       ? Some({ userId: entry.val.person.userId, exceptSessionId: moving.some ? Some(moving.val.id) : None })
       : None,
-    Some({ shown: data.month, picked: unwrapOr(day, data.month) }),
+    Some({ shown: shownMonth, picked: unwrapOr(day, data.month) }),
     now
   );
   const sharedWith = (userId: Id) => {

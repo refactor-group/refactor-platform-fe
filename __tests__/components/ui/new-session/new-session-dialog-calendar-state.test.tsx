@@ -592,6 +592,17 @@ describe("NewSessionDialog: moving the overlapped session", () => {
     expect(chip("2:30 PM") !== null).toBe(offered);
   });
 
+  it("offers the old time of a session moved into the next month", async () => {
+    const [moved, onto] = [["2026-08-31T14:30", "2026-08-31T15:20"], ["2026-09-01T14:30", "2026-09-01T15:20"]] as [string, string][];
+    const moving = { ...E_18, date: toSessionDate(at(moved[0])) };
+    serveOwn([moving, { ...E_18, id: "e-next", date: toSessionDate(at(onto[0])) }]);
+    busyTimes["ehab except e-18"] = [onto];
+    busyTimes["ehab except e-next"] = [moved];
+    open({ ...reschedule(moving), target: Some(at(onto[0])) } as NewSessionRequest);
+    fireEvent.click(await screen.findByRole("button", { name: "Monday, August 31" }));
+    expect(await screen.findByRole("button", { name: "2:30 PM" })).toBeInTheDocument();
+  });
+
   it("reads both months of a week that spans two", async () => {
     // Monday, August 31 to Sunday, September 6.
     serveOwn([{ ...E_18, date: toSessionDate(at("2026-09-01T14:30")) }]);
