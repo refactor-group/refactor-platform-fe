@@ -156,8 +156,19 @@ describe("MoveRequestDialog", () => {
     expect(screen.getByRole("status")).toBeEmptyDOMElement();
   });
 
-  it.each(["loading", "error"] as const)("suggests nothing while the viewer's own sessions are %s", (kind) => {
-    h.own.availability = { kind };
+  it("suggests by the coach's calendar, and says so, when the viewer's own sessions can't be read", () => {
+    h.own.availability = { kind: "error" };
+    renderDialog();
+    pickDay("Friday, August 21");
+    expect(screen.getByRole("button", { name: "9:00 AM" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "2:00 PM" })).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Couldn't check your calendar.");
+    pickTime("09:00");
+    expect(sendButton()).toBeEnabled();
+  });
+
+  it("suggests nothing while the viewer's own sessions are loading", () => {
+    h.own.availability = { kind: "loading" };
     renderDialog();
     pickDay("Friday, August 21");
     expect(screen.queryByRole("button", { name: "9:00 AM" })).not.toBeInTheDocument();

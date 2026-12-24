@@ -21,9 +21,9 @@ import {
   startMoved,
   storedEndOf,
 } from "@/lib/move-draft";
-import { otherParticipantInSession } from "@/lib/participants";
+import { isWith, otherParticipantInSession } from "@/lib/participants";
 import type { PersonEntry } from "@/lib/people";
-import { busyToAvoid } from "@/lib/person-calendar";
+import { busyToAvoid, withoutSessions } from "@/lib/person-calendar";
 import {
   type NewSessionDialogModel,
   type ResolveDraft,
@@ -47,7 +47,7 @@ import {
   usualOf,
   whoState,
 } from "@/lib/new-session-dialog-model";
-import { clashFor, prefillWhen, ruleZoneError, scheduleHint, scheduleRail } from "@/lib/schedule-draft";
+import { busySessions, clashFor, prefillWhen, ruleZoneError, scheduleHint, scheduleRail } from "@/lib/schedule-draft";
 import { seriesSlotStart } from "@/lib/session-window";
 import {
   MoveScope,
@@ -162,6 +162,10 @@ export function useNewSessionDialog(
     Some({ shown: data.month, picked: unwrapOr(day, data.month) }),
     now
   );
+  const sharedWith = (userId: Id) => {
+    const ids = new Set(data.busySource.filter((s) => isWith(s, data.userId, userId)).map((s) => s.id));
+    return busy.filter((b) => ids.has(b.id));
+  };
   const theirs = day.some ? busyToAvoid(calendar, day.val) : None;
   const startWeekday = day.some ? weekdayFromLuxon(day.val.weekday) : null;
   const prefill = repeatPrefill(moving, series, zone);
@@ -218,13 +222,18 @@ export function useNewSessionDialog(
   const current = currentStep(order, step);
   const overlapped =
     other && movable && current === StepKind.Resolve ? otherParticipantInSession(other, data.userId) : None;
-  const overlappedCalendar = usePersonBusyTimes(
+  const overlappedTimes = usePersonBusyTimes(
     other && overlapped.some ? Some({ userId: overlapped.val.id, exceptSessionId: Some(other.id) }) : None,
     clash.some
       ? Some({ shown: clash.val.session.start.startOf("week"), picked: clash.val.session.start.endOf("week") })
       : None,
     now
   );
+  // Moving one session onto another with the same person frees the first one's time for them too.
+  const swapping = moving.some && overlapped.some && isWith(moving.val, data.userId, overlapped.val.id);
+  const overlappedCalendar = swapping
+    ? withoutSessions(overlappedTimes, busySessions([moving.val], data.userId, timezone))
+    : overlappedTimes;
   const next = nextStep(order, current);
   const prev = prevStep(order, current);
 
@@ -426,10 +435,9 @@ export function useNewSessionDialog(
         : [],
       time,
       theirTime: theirTimeFor(entry, start),
-      // A session they share is in both calendars; the viewer's own overlap already says it.
       personLine:
-        entry.some && day.some && clash.none
-          ? personLine({ calendar, firstName: entry.val.person.firstName, day: day.val, start, minutes })
+        entry.some && day.some
+          ? personLine({ calendar, firstName: entry.val.person.firstName, day: day.val, start, minutes, shared: sharedWith(entry.val.person.userId) })
           : None,
       minutes,
       tooltips: desktop,

@@ -100,8 +100,7 @@ function MoveSheetBody({ model, onConfirm, onResolve }: MoveSheetBodyProps) {
             value={time}
             onChange={(t) => setTime(Some(t))}
           />
-          {/* A session they share is in both calendars; the overlap above already says it. */}
-          <PersonCalendarLine line={clash.some ? None : personLineAt(day, start)} />
+          <PersonCalendarLine line={personLineAt(day, start)} />
         </div>
       </div>
       <div className="shrink-0 border-t px-5 py-4">

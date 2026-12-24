@@ -244,7 +244,7 @@ describe("sending a request", () => {
     expect(screen.getByRole("button", { name: "Tuesday, September 8" })).toHaveAttribute("aria-pressed", "true");
     expect(screen.getByLabelText("Start time")).toHaveValue("15:00");
     expect(noteField()).toHaveValue("Later is better");
-    await waitFor(() => expect(windows).toEqual([["2026-09-01T05:00:00", "2026-10-01T05:00:00"]]));
+    await waitFor(() => expect(windows).toEqual([["2026-09-01T05:00:00", "2026-10-02T05:00:00"]]));
     pickTime("16:00");
     clickSend();
     await waitFor(() => expect(sent).toEqual([{ requested_start: "2026-09-08T21:00:00", note: "Later is better" }]));
@@ -366,9 +366,9 @@ describe("the coach's busy times", () => {
   it("loads the session's month on open, and each month as it's shown", async () => {
     mockBackend();
     await openDialog();
-    await waitFor(() => expect(windows).toEqual([["2026-08-01T05:00:00", "2026-09-01T05:00:00"]]));
+    await waitFor(() => expect(windows).toEqual([["2026-08-01T05:00:00", "2026-09-02T05:00:00"]]));
     nextMonth();
-    await waitFor(() => expect(windows).toContainEqual(["2026-09-01T05:00:00", "2026-10-01T05:00:00"]));
+    await waitFor(() => expect(windows).toContainEqual(["2026-09-01T05:00:00", "2026-10-02T05:00:00"]));
     expect(await screen.findByRole("button", { name: "Wednesday, September 9, 1 busy time" })).toBeInTheDocument();
     expect(windows).toHaveLength(2);
   });

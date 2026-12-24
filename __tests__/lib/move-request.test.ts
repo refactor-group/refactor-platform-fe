@@ -108,11 +108,11 @@ describe("moveToLabel", () => {
 describe("busyTimesWindow", () => {
   const NOW = at("2026-08-17T10:00");
 
-  it("covers the whole month in its own zone", () => {
+  it("covers the whole month in its own zone, and the day after", () => {
     const window = busyTimesWindow(at("2026-09-14"), NOW);
     if (window.none) throw new Error("expected a window");
     expect(window.val.from.toISO()).toBe("2026-09-01T00:00:00.000-05:00");
-    expect(window.val.to.toISO()).toBe("2026-10-01T00:00:00.000-05:00");
+    expect(window.val.to.toISO()).toBe("2026-10-02T00:00:00.000-05:00");
   });
 
   it.each([

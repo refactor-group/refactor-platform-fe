@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
-import { type CalendarState, busyToAvoid, personClash, unnamedBusy } from "@/lib/person-calendar";
+import { type CalendarState, busyToAvoid, personClash, unnamedBusy, withoutSessions } from "@/lib/person-calendar";
 import { personLine } from "@/lib/scheduling-copy";
 import { type Option, None, Some } from "@/types/option";
 
@@ -41,6 +41,13 @@ describe("unnamedBusy", () => {
     const jim = unnamedBusy("jim", [same, same], ZONE);
     expect(jim).toHaveLength(1);
     expect(jim[0].start.zoneName).toBe(ZONE);
+    // A month's read stops just after it, and the next one starts partway through.
+    const cut = unnamedBusy(
+      "jim",
+      [block("2026-09-01T00:00", "2026-09-01T00:30"), block("2026-08-31T23:30", "2026-09-01T00:30")],
+      ZONE
+    );
+    expect(cut.map((b) => [b.start.toFormat("d HH:mm"), b.end.toFormat("d HH:mm")])).toEqual([["31 23:30", "1 00:30"]]);
     expect(jim[0].id).not.toBe(unnamedBusy("ann", [same], ZONE)[0].id);
   });
 });
@@ -57,9 +64,21 @@ it.each<[CalendarState["kind"], Option<unknown>]>([
   expect(busyToAvoid(calendar(kind), DAY)).toEqual(avoided);
 });
 
+describe("withoutSessions", () => {
+  const session = (start: string, end: string) => ({ id: "s", personName: Some("Jim"), start: at(start), end: at(end) });
+
+  it.each([
+    ["the block exactly", "2026-08-18T14:30", "2026-08-18T15:20", 1],
+    ["more than the block", "2026-08-18T14:00", "2026-08-18T16:00", 1],
+    ["only part of the block", "2026-08-18T14:30", "2026-08-18T15:00", 2],
+  ])("for a session that covers %s", (_, start, end, left) => {
+    expect(withoutSessions(calendar("known"), [session(start, end)]).busy).toHaveLength(left);
+  });
+});
+
 describe("personLine", () => {
   const line = (kind: CalendarState["kind"], start: Option<DateTime>) =>
-    personLine({ calendar: calendar(kind), firstName: "Jim", day: DAY, start, minutes: 60 });
+    personLine({ calendar: calendar(kind), firstName: "Jim", day: DAY, start, minutes: 60, shared: [] });
 
   it.each<[CalendarState["kind"], Option<string>]>([
     ["checking", Some("Checking Jim's calendar…")],

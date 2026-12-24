@@ -6,7 +6,7 @@ import type { RequestableCoach } from "@/lib/coaching-session-request";
 import type { ScheduleData } from "@/lib/hooks/use-schedule-data";
 import { movePerson, moveStart, relationshipPerson } from "@/lib/move-draft";
 import type { PersonEntry } from "@/lib/people";
-import { type PersonCalendar, busyToAvoid } from "@/lib/person-calendar";
+import { type PersonCalendar, busyToAvoid, personClash } from "@/lib/person-calendar";
 import {
   type OccurrenceInput,
   type Resolution,
@@ -35,6 +35,7 @@ import {
   firstNameOf,
   overlapsNewLine,
   overlapsNewLines,
+  personClashLine,
   requestedLine,
   resolveSubline,
   theirTimeLine,
@@ -371,6 +372,15 @@ interface ResolveInput {
   onChange: (draft: ResolveDraft) => void;
 }
 
+/** The shown day's calendar, else a chosen time that has since been taken. */
+function resolveCalendarLine(calendar: PersonCalendar, draft: ResolveDraft, overlapped: BusySession): Option<string> {
+  const firstName = firstNameOf(busyPersonName(overlapped));
+  const line = calendarLine(calendar.calendarOn(draft.day), firstName);
+  if (line.some || draft.resolution.kind !== "move") return line;
+  const minutes = overlapped.end.diff(overlapped.start, "minutes").minutes;
+  return personClashLine(personClash({ start: draft.resolution.start, minutes }, calendar.busy), firstName);
+}
+
 export function resolveModel(input: ResolveInput): ResolveModel {
   const { clash, start, minutes, movable, draft, busy, calendar, hours, now, onChange } = input;
   const theirs = busyToAvoid(calendar, draft.day);
@@ -386,7 +396,7 @@ export function resolveModel(input: ResolveInput): ResolveModel {
     newStart: start,
     days: resolveDays(clash.session.start, now),
     selectedDay: draft.day,
-    calendarLine: calendarLine(calendar.calendarOn(draft.day), firstNameOf(busyPersonName(clash.session))),
+    calendarLine: resolveCalendarLine(calendar, draft, clash.session),
     slots: movable && theirs.some
       ? resolveSlots({
           day: draft.day,

@@ -287,7 +287,7 @@ describe("NewSessionDialog: the other person's calendar", () => {
     expect(line()).toBeEmptyDOMElement();
   });
 
-  it("offers an instead free for both, once it's known, with only the viewer's overlap named", async () => {
+  it("offers an instead free for both, once it's known, and says they're busy beside the viewer's overlap", async () => {
     serveOwn([E_18]);
     busyTimes.sara = [["2026-08-18T14:00", "2026-08-18T15:45"]];
     const { landing, land } = held();
@@ -296,10 +296,30 @@ describe("NewSessionDialog: the other person's calendar", () => {
     typeTime("14:30");
     expect(screen.getByText(/Overlaps with Ehab/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /instead$/ })).not.toBeInTheDocument();
-    expect(line()).toBeEmptyDOMElement();
+    expect(line()).toHaveTextContent("Checking Sara's calendar…");
     land();
     expect(await screen.findByRole("button", { name: "Use 4:00 PM instead" })).toBeInTheDocument();
+    expect(line()).toHaveTextContent("Sara is busy then.");
+  });
+
+  it("doesn't repeat an overlap with their own shared session, unless they're busy past it", async () => {
+    busyTimes.ehab = [["2026-08-18T14:30", "2026-08-18T15:20"]];
+    toTuesday("Ehab Badawi");
+    typeTime("14:30");
+    expect(await screen.findByRole("button", { name: /instead$/ })).toBeInTheDocument();
     expect(line()).toBeEmptyDOMElement();
+    busyTimes.ehab = [["2026-08-18T14:30", "2026-08-18T16:00"]];
+    await refetch();
+    await waitFor(() => expect(line()).toHaveTextContent("Ehab is busy then."));
+  });
+
+  it("sees past midnight at the end of a month", async () => {
+    busyTimes.sara = [["2026-09-01T00:00", "2026-09-01T01:00"]];
+    toTuesday("Sara Lin");
+    fireEvent.click(day("Monday, August 31"));
+    typeTime("23:30");
+    await waitFor(() => expect(line()).toHaveTextContent("This will overlap with a time Sara is not available."));
+    expect(asked).toEqual(["sara 2026-08"]);
   });
 
   it("says when a time meets theirs, and still schedules it", async () => {
@@ -532,6 +552,25 @@ describe("NewSessionDialog: moving the overlapped session", () => {
     expect(await screen.findByText("Couldn't check Ehab's calendar.")).toBeInTheDocument();
     expect(button("9:00 AM")).toBeInTheDocument();
     expect(chip("4:30 PM")).not.toBeInTheDocument();
+  });
+
+  it("says when a chosen time has since been taken", async () => {
+    await toResolve();
+    fireEvent.click(await screen.findByRole("button", { name: "10:00 AM" }));
+    busyTimes.ehab = [["2026-08-18T10:00", "2026-08-18T11:00"]];
+    await refetch();
+    expect(await screen.findByText("Ehab is busy then.")).toBeInTheDocument();
+    expect(chip("10:00 AM")).not.toBeInTheDocument();
+  });
+
+  it("lets two sessions with the same person swap times", async () => {
+    const other = { ...E_18, id: "e-20", date: toSessionDate(at("2026-08-20T14:30")) };
+    serveOwn([E_18, other]);
+    busyTimes.ehab = [["2026-08-18T14:30", "2026-08-18T15:20"], ["2026-08-18T09:00", "2026-08-18T10:00"]];
+    open({ kind: "move", session: { ...E_18, coaching_session_series_id: None }, scope: MoveScope.This, target: Some(at("2026-08-20T14:30")) });
+    fireEvent.click(await screen.findByRole("button", { name: /^Tue\s*18$|Tuesday, August 18/ }));
+    expect(await screen.findByRole("button", { name: "2:30 PM" })).toBeInTheDocument();
+    expect(chip("9:00 AM")).not.toBeInTheDocument();
   });
 
   it("reads both months of a week that spans two", async () => {

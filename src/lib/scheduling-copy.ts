@@ -1,6 +1,6 @@
 import { DateTime, Info } from "ts-luxon";
 import { type BusySession, type Cadence, MoveScope, type RepeatChoice, type UsualSlot } from "@/lib/scheduling";
-import { type CalendarState, type PersonCalendar, type PersonClash, personClash } from "@/lib/person-calendar";
+import { type CalendarState, type PersonCalendar, type PersonClash, personClash, withoutSessions } from "@/lib/person-calendar";
 import { shortDate, timeOfDay } from "@/lib/session-window";
 import { formatWeekdayDate } from "@/lib/utils/date";
 import { type Option, None, Some, unwrapOr } from "@/types/option";
@@ -163,13 +163,15 @@ export interface PersonLineInput {
   /** The picked time on `day`. */
   start: Option<DateTime>;
   minutes: number;
+  /** The viewer's sessions with them, whose overlap is already said. */
+  shared: BusySession[];
 }
 
 /** What a scheduler is told about the other person's calendar. Never that they're free. */
-export function personLine({ calendar, firstName, day, start, minutes }: PersonLineInput): Option<string> {
+export function personLine({ calendar, firstName, day, start, minutes, shared }: PersonLineInput): Option<string> {
   const state = calendar.calendarOn(day);
   if (state.kind !== "known" || start.none) return calendarLine(state, firstName);
-  return personClashLine(personClash({ start: start.val, minutes }, calendar.busy), firstName);
+  return personClashLine(personClash({ start: start.val, minutes }, withoutSessions(calendar, shared).busy), firstName);
 }
 
 /** "Weekly", "Every 2 weeks", "Every 3 months". */

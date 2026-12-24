@@ -7,6 +7,7 @@ import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
 import { startAt } from "@/lib/new-session-dialog-model";
 import { type CalendarState, type PersonCalendar, type PersonClash, personClash } from "@/lib/person-calendar";
 import { typedNote } from "@/lib/request-sending";
+import type { Availability } from "@/lib/schedule-draft";
 import { type BusySession, type UsualSlot, type WorkingHours, busyDuring, suggestTimes } from "@/lib/scheduling";
 import { personClashLine } from "@/lib/scheduling-copy";
 import { sessionStartIn } from "@/lib/session-window";
@@ -54,10 +55,16 @@ export interface RequestDialogInput {
 
 const UNREAD: CalendarState = { kind: "notRead" };
 
-/** The coach's line first; the viewer's own overlap only informs. */
-function requestLine(coachClash: PersonClash, ownClash: boolean, coachFirstName: string): Option<string> {
+/** The coach's line first; the viewer's own calendar only informs. */
+function requestLine(
+  coachClash: PersonClash,
+  ownClash: boolean,
+  own: Availability,
+  coachFirstName: string
+): Option<string> {
   const coachLine = personClashLine(coachClash, coachFirstName);
   if (coachLine.some) return coachLine;
+  if (own.kind === "error") return Some("Couldn't check your calendar.");
   return ownClash ? Some("You have another session then.") : None;
 }
 
@@ -98,7 +105,7 @@ export function useRequestDialog(input: RequestDialogInput) {
     dayBusy: day.some ? busyOn(day.val) : [],
     // Until both calendars are known, a taken time would be offered as free.
     suggestions:
-      day.some && coachDay.kind === "known" && own.availability.kind === "loaded"
+      day.some && coachDay.kind === "known" && own.availability.kind !== "loading"
         ? suggestTimes({
             day: day.val,
             minutes,
@@ -111,7 +118,7 @@ export function useRequestDialog(input: RequestDialogInput) {
         : [],
     time,
     picked,
-    line: requestLine(coachClash, clashIn(ownBusy) !== "none", coachFirstName),
+    line: requestLine(coachClash, clashIn(ownBusy) !== "none", own.availability, coachFirstName),
     checking,
     note,
     hint,

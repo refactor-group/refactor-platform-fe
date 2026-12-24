@@ -258,6 +258,7 @@ The person needs sessions you're not in: give B a session with another coach, ca
 - No chip overlaps X or your session with C.
 - 10:15 AM: `<B's first name> is busy then.` 9:30 AM: `This will overlap with a time <B's first name> is not available.` 11 AM: no such line.
 - Noon: only the pill about C, whose "Use {time} instead" is free for both of you.
+- Add a session with C that overlaps X, and pick that time: the pill about C and `<B's first name> is busy then.` both show. At one of your own sessions with B, only the pill shows.
 - Nothing about X shows but these lines: no dot, name or time. The arrows and the confirm work throughout.
 
 ### Case C17: when their calendar isn't known

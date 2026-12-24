@@ -88,3 +88,9 @@ export function otherParticipantInSession(
   if (!relationship || participants.none) return None;
   return Some(otherParticipantOf({ ...relationship, participants: participants.val }, userId));
 }
+
+/** Whether `userId`'s session is with `personId`. */
+export function isWith(session: Parameters<typeof otherParticipantInSession>[0], userId: Id, personId: Id): boolean {
+  const other = otherParticipantInSession(session, userId);
+  return other.some && other.val.id === personId;
+}

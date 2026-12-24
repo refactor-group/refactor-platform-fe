@@ -153,14 +153,15 @@ describe("MoveSheet", () => {
     expect(onResolve.mock.calls[0][0].toISO()).toBe(at("2026-08-20T09:15").toISO());
   });
 
-  it("shows the other person's line under the time, and hides it for the viewer's own overlap", () => {
+  it("shows the other person's line under the time, beside the viewer's own overlap too", () => {
     renderSheet();
     fireEvent.click(chip("4:00 PM"));
     expect(within(sheet()).getByRole("status")).toHaveTextContent("Ehab is busy then.");
     expect(confirm()).toBeEnabled();
     fireEvent.click(dayButton("Thursday, August 20"));
     fireEvent.change(timeInput(), { target: { value: "09:15" } });
-    expect(within(sheet()).getByRole("status")).toBeEmptyDOMElement();
+    expect(within(sheet()).getByText(/^Overlaps with/)).toBeInTheDocument();
+    expect(within(sheet()).getByRole("status")).toHaveTextContent("Ehab is busy then.");
   });
 
   it("won't resolve an overlap in the past either", () => {

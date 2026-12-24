@@ -1,4 +1,4 @@
-import type { DateTime } from "ts-luxon";
+import { DateTime } from "ts-luxon";
 import { type BusySession, type Slot, overlapping } from "@/lib/scheduling";
 import type { BusyInterval } from "@/types/busy-times";
 import type { Id } from "@/types/general";
@@ -29,15 +29,30 @@ export function personClash(slot: Slot, busy: BusySession[]): PersonClash {
   return first.start <= slot.start ? "atStart" : "runsInto";
 }
 
-/** Once each: two reads can hold the same stretch. */
+/** Two reads can hold the same stretch, or cut one short where a month ends. */
+function joined(intervals: BusyInterval[]): BusyInterval[] {
+  const result: BusyInterval[] = [];
+  for (const next of [...intervals].sort((a, b) => a.start.toMillis() - b.start.toMillis())) {
+    const last = result.at(-1);
+    if (last && next.start <= last.end) result[result.length - 1] = { ...last, end: DateTime.max(last.end, next.end) };
+    else result.push(next);
+  }
+  return result;
+}
+
 export function unnamedBusy(personId: Id, intervals: BusyInterval[], timezone: string): BusySession[] {
-  const byId = new Map(
-    intervals.map(({ start, end }): [Id, BusySession] => {
-      const id = `${personId}:${start.toMillis()}-${end.toMillis()}`;
-      return [id, { id, personName: None, start: start.setZone(timezone), end: end.setZone(timezone) }];
-    })
-  );
-  return [...byId.values()];
+  return joined(intervals).map(({ start, end }) => ({
+    id: `${personId}:${start.toMillis()}-${end.toMillis()}`,
+    personName: None,
+    start: start.setZone(timezone),
+    end: end.setZone(timezone),
+  }));
+}
+
+/** Without the busy times that `sessions`, which the person is in, account for. */
+export function withoutSessions(calendar: PersonCalendar, sessions: BusySession[]): PersonCalendar {
+  const accounted = (block: BusySession) => sessions.some((s) => s.start <= block.start && s.end >= block.end);
+  return { ...calendar, busy: calendar.busy.filter((block) => !accounted(block)) };
 }
 
 /** The person's times to suggest around on `day`; None while they're still being read. */

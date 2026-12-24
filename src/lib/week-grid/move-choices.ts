@@ -1,5 +1,5 @@
 import type { DateTime } from "ts-luxon";
-import { otherParticipantInSession } from "@/lib/participants";
+import { isWith, otherParticipantInSession } from "@/lib/participants";
 import { type PersonCalendar, busyToAvoid } from "@/lib/person-calendar";
 import { busyOn, suggestTimes, type BusyClash, type BusySession } from "@/lib/scheduling";
 import { busySessions, clashFor } from "@/lib/schedule-draft";
@@ -32,6 +32,8 @@ export function moveChoices(session: EnrichedCoachingSession, context: MoveChoic
   const minutes = moving.end.diff(moving.start, "minutes").minutes;
   const usual = Some({ weekday: moving.start.weekday, minute: moving.start.hour * 60 + moving.start.minute });
   const other = otherParticipantInSession(session, viewerId);
+  const sharedIds = new Set(sessions.filter((s) => other.some && isWith(s, viewerId, other.val.id)).map((s) => s.id));
+  const shared = others.filter((b) => sharedIds.has(b.id));
   const isCurrent = (start: DateTime) => start.toMillis() === moving.start.toMillis();
   return {
     suggestionsFor: (day) => {
@@ -43,7 +45,7 @@ export function moveChoices(session: EnrichedCoachingSession, context: MoveChoic
     busyOn: (day) => busyOn(others, day, None),
     clashAt: (start) => clashFor({ start, minutes }, others, busyToAvoid(calendar, start), hours),
     personLineAt: (day, start) =>
-      other.some ? personLine({ calendar, firstName: other.val.first_name, day, start, minutes }) : None,
+      other.some ? personLine({ calendar, firstName: other.val.first_name, day, start, minutes, shared }) : None,
     covers: (start) => start >= known.from && start.plus({ minutes }) <= known.to,
   };
 }
