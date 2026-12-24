@@ -9,9 +9,9 @@ import { CancelReason } from "@/lib/api/coaching-session-errors";
 import { toast } from "@/lib/toast";
 import { server } from "@/test-utils/msw-server";
 import type { CoachingSessionCancellation } from "@/types/coaching-session-cancellation";
-import { None, Some } from "@/types/option";
+import { type Option, None, Some } from "@/types/option";
 import { FreshCache, refuse } from "../../../test-utils/move-requests";
-import { BASE, requestableRelationship, said, settle, toasts } from "../../../test-utils/session-requests";
+import { BASE, held, requestableRelationship, said, settle, toasts } from "../../../test-utils/session-requests";
 
 vi.mock("@/lib/providers/auth-store-provider", () => ({
   useAuthStore: (select: (s: unknown) => unknown) => select({ userId: "user-2" }),
@@ -32,24 +32,25 @@ const SERIES = "Jim canceled your recurring sessions, starting with Mon, Jan 12 
 let reads: string[];
 let posts: string[];
 
-function mockBackend(cancellations: CoachingSessionCancellation[], seen = () => new HttpResponse(null, { status: 204 })) {
+/** Sends what hasn't been marked seen. */
+function mockBackend(cancellations: CoachingSessionCancellation[]) {
   server.use(
     http.get(`${BASE}/users/user-2/coaching_session_cancellations`, ({ request }) => {
       reads.push(new URL(request.url).search);
-      return HttpResponse.json({ data: cancellations });
+      return HttpResponse.json({ data: cancellations.filter((c) => !posts.some((path) => path.includes(c.id))) });
     }),
     http.post(`${BASE}/*`, ({ request }) => {
       posts.push(new URL(request.url).pathname);
-      return seen();
+      return new HttpResponse(null, { status: 204 });
     })
   );
 }
 
-const tree = (organizationId = Some("org-1"), shown = true) => (
+const tree = (organizationId: Option<string> = Some("org-1"), shown = true, relationships = [requestableRelationship()]) => (
   <>
     <Toaster theme="light" />
     <FreshCache>
-      {shown && <SessionCancellations organizationId={organizationId} relationships={[requestableRelationship()]} />}
+      {shown && <SessionCancellations organizationId={organizationId} relationships={relationships} />}
     </FreshCache>
   </>
 );
@@ -110,6 +111,79 @@ describe("SessionCancellations", () => {
     await settle();
     expect(said()).toEqual([]);
     expect(read).toHaveBeenCalledTimes(1);
+  });
+
+  /** Holds the reads that `isHeld` picks; each `land` answers one with what's canceled then. */
+  const answering = (listFor: (query: string) => CoachingSessionCancellation[], isHeld: (query: string) => boolean) => {
+    const landings: (() => void)[] = [];
+    server.use(
+      http.get(`${BASE}/users/user-2/coaching_session_cancellations`, async ({ request }) => {
+        const query = new URL(request.url).search;
+        const list = listFor(query);
+        if (isHeld(query)) await new Promise<void>((land) => landings.push(land));
+        return HttpResponse.json({ data: list });
+      })
+    );
+    return landings;
+  };
+
+  it("still shows one canceled while another is being marked seen", async () => {
+    const SECOND = "Jim canceled your session on Fri, Jan 9 at 3:00 PM.";
+    let list = [canceled()];
+    let hold = false;
+    const { landing, land } = held();
+    mockBackend([]);
+    server.use(
+      http.post(`${BASE}/*`, async () => {
+        await landing;
+        list = list.filter((c) => c.id !== "c-1");
+        return new HttpResponse(null, { status: 204 });
+      })
+    );
+    const landings = answering(() => list, () => hold);
+    render(tree());
+    await waitFor(() => expect(said()).toEqual([ONE]));
+    await userEvent.setup().click(okIn(ONE));
+    list = [canceled(), canceled({ id: "c-2", session_start: "2026-01-09T21:00:00" })];
+    hold = true;
+    fireEvent.focus(window);
+    fireEvent(document, new Event("visibilitychange"));
+    await settle();
+    hold = false;
+    land();
+    await settle();
+    landings.forEach((answer) => answer());
+    await waitFor(() => expect(said()).toEqual([SECOND]));
+  });
+
+  it("still shows another organization's when the viewer switches before OK is saved", async () => {
+    const { landing, land } = held();
+    mockBackend([]);
+    server.use(http.post(`${BASE}/*`, () => landing.then(() => new HttpResponse(null, { status: 204 }))));
+    let hold = true;
+    const landings = answering(
+      (query) => (query.includes("org-2") ? [canceled({ id: "c-9", session_start: "2026-01-09T21:00:00" })] : [canceled()]),
+      (query) => hold && query.includes("org-2")
+    );
+    const { rerender } = render(tree());
+    await waitFor(() => expect(said()).toEqual([ONE]));
+    await userEvent.setup().click(okIn(ONE));
+    rerender(tree(Some("org-2")));
+    await settle();
+    hold = false;
+    land();
+    await settle();
+    landings.forEach((answer) => answer());
+    await waitFor(() => expect(said()).toEqual(["Jim canceled your session on Fri, Jan 9 at 3:00 PM."]));
+  });
+
+  it("waits for the relationships, so it never shows without the name", async () => {
+    mockBackend([canceled()]);
+    const { rerender } = render(tree(Some("org-1"), true, []));
+    await settle();
+    expect(said()).toEqual([]);
+    rerender(tree());
+    await waitFor(() => expect(said()).toEqual([ONE]));
   });
 
   it("reads nothing without an organization", async () => {

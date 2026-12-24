@@ -1,7 +1,12 @@
 "use client";
 
 import { CalendarX2 } from "lucide-react";
-import { CoachingSessionCancellationApi, useCoachingSessionCancellationList } from "@/lib/api/coaching-session-cancellations";
+import { useSWRConfig } from "swr";
+import {
+  CoachingSessionCancellationApi,
+  isCancellationListKey,
+  useCoachingSessionCancellationList,
+} from "@/lib/api/coaching-session-cancellations";
 import { cancellationMessage } from "@/lib/coaching-session-cancellation";
 import { useRequestMessage } from "@/lib/hooks/use-request-message";
 import { useUserTimezone } from "@/lib/hooks/use-user-timezone";
@@ -14,18 +19,19 @@ import { type Option, None, Some } from "@/types/option";
 
 interface SessionCancellationsProps {
   organizationId: Option<Id>;
-  /** The organization's, once loaded. */
+  /** The organization's, which the messages wait for. */
   relationships: CoachingRelationshipWithUserNames[];
 }
 
 /** The dashboard's messages about sessions someone else canceled, each until the viewer says OK. */
 export function SessionCancellations({ organizationId, relationships }: SessionCancellationsProps) {
-  const { cancellations, refresh } = useCoachingSessionCancellationList(useAuthStore((s) => s.userId), organizationId);
+  const { cancellations } = useCoachingSessionCancellationList(useAuthStore((s) => s.userId), organizationId);
+  const { mutate } = useSWRConfig();
 
   const markSeen = (id: Id) =>
     void CoachingSessionCancellationApi.markSeen(id).match(
-      // No live event follows, so it's dropped from the cached list here.
-      () => void refresh((list) => list?.filter((c) => c.id !== id), { revalidate: false }),
+      // Writing a list discards a read already on its way, so it's read again too.
+      () => void mutate<CoachingSessionCancellation[]>(isCancellationListKey, (list) => list?.filter((c) => c.id !== id)),
       (error) => console.error("Failed to mark a cancellation seen:", error)
     );
   const cancelerOf = ({ coaching_relationship_id, cancelled_by_user_id }: CoachingSessionCancellation) => {
@@ -34,6 +40,8 @@ export function SessionCancellations({ organizationId, relationships }: SessionC
     return person.some ? Some(person.val.first_name) : None;
   };
 
+  // Not isLoading, which comes and goes while a failing read is retried.
+  if (relationships.length === 0) return null;
   return cancellations.map((cancellation) => (
     <CancellationMessage
       key={cancellation.id}
