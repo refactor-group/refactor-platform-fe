@@ -1,6 +1,6 @@
 import type { DateTime } from "ts-luxon";
 import { isWith, otherParticipantInSession } from "@/lib/participants";
-import { type PersonCalendar, busyToAvoid } from "@/lib/person-calendar";
+import { type PersonCalendar, busyToAvoid, personClash, withoutSessions } from "@/lib/person-calendar";
 import { busyOn, type BusyClash, type BusySession } from "@/lib/scheduling";
 import { busySessions, clashFor } from "@/lib/schedule-draft";
 import { personLine } from "@/lib/scheduling-copy";
@@ -15,6 +15,8 @@ export interface MoveChoices {
   clashAt: (start: DateTime) => Option<BusyClash>;
   /** What the other person's calendar says about the day, or the time picked on it. */
   personLineAt: (day: DateTime, start: Option<DateTime>) => Option<string>;
+  /** Whether the session at `start` would meet the other person's busy times, as far as they're known. */
+  personBusyAt: (start: DateTime) => boolean;
   /** Whether the whole session at `start` falls where sessions are loaded, so its overlaps are known. */
   covers: (start: DateTime) => boolean;
 }
@@ -43,6 +45,7 @@ export function moveChoices(session: EnrichedCoachingSession, context: MoveChoic
     clashAt: (start) => clashFor({ start, minutes }, others, busyToAvoid(calendar, start), hours),
     personLineAt: (day, start) =>
       other.some ? personLine({ calendar, firstName: other.val.first_name, day, start, minutes, shared }) : None,
+    personBusyAt: (start) => personClash({ start, minutes }, withoutSessions(calendar, shared).busy) !== "none",
     covers: (start) => start >= known.from && start.plus({ minutes }) <= known.to,
   };
 }

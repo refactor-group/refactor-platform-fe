@@ -15,12 +15,13 @@ export function pickedUpLine(view: Pick<CardView, "name" | "start">): string {
 export function overLine(target: Option<DropTarget>): Option<string> {
   if (target.none) return None;
   if (target.val.kind === "day") return Some(`${target.val.day.toFormat("cccc")}.`);
-  const { start, state } = target.val.slot;
+  const { start, state, person } = target.val.slot;
+  const aboutPerson = person.line.some ? ` ${person.line.val}` : "";
   switch (state.kind) {
     case "free":
-      return Some(`${dayTime(start)}, free.`);
+      return Some(`${dayTime(start)}${person.line.some ? "" : ", free"}.${aboutPerson}`);
     case "taken":
-      return Some(`${dayTime(start)}, taken by ${state.holder}.`);
+      return Some(`${dayTime(start)}, taken by ${state.holder}.${aboutPerson}`);
     case "current":
     case "past":
       return Some(`${start.toFormat("cccc")}.`);

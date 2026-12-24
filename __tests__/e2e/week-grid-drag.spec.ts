@@ -36,7 +36,7 @@ const json = (data: unknown) => ({ status: 200, contentType: 'application/json',
 
 let writes: { id: string; date: string }[]
 
-async function dragTo(page: Page, from: Locator, overDay: Locator, to: () => Locator) {
+async function dragTo(page: Page, from: Locator, overDay: Locator, to: () => Locator, beforeDrop = async () => {}) {
   const a = await from.boundingBox()
   if (!a) throw new Error('no source box')
   await page.mouse.move(a.x + a.width / 2, a.y + 20)
@@ -52,6 +52,7 @@ async function dragTo(page: Page, from: Locator, overDay: Locator, to: () => Loc
   await page.mouse.move(t.x + t.width / 2, t.y + t.height / 2, { steps: 10 })
   // On a busy runner the release can outrun the hover's render and drop on the slot passed on the way.
   await expect(target).toHaveAttribute('data-hovered', 'true')
+  await beforeDrop()
   await page.mouse.up()
 }
 
@@ -129,6 +130,33 @@ test.describe('Week grid drag to move', { tag: '@cross-browser' }, () => {
     await expect(slot(page, '2026-10-23', '17:00')).toHaveCount(0)
     await expect(slot(page, '2026-10-23', '09:00')).toContainText('Jane')
     await page.mouse.up()
+  })
+
+  test("says when the other person is busy, and still moves", async ({ page }) => {
+    const asked: string[] = []
+    await page.route(
+      (url) => /\/busy_times$/.test(url.pathname),
+      (route) => {
+        const query = new URL(route.request().url()).searchParams
+        asked.push(query.get('except_session_id') ?? '')
+        // Friday 11:00 AM to noon in Chicago.
+        const busy = [{ start: '2026-10-23T16:00:00', end: '2026-10-23T17:00:00' }]
+        return route.fulfill(json({ from: query.get('from'), to: query.get('to'), busy }))
+      }
+    )
+    await dragTo(
+      page,
+      page.getByTestId('session-card-thursday'),
+      day(page, 'Friday, October 23'),
+      () => slot(page, '2026-10-23', '10:30'),
+      async () => {
+        await expect(slot(page, '2026-10-23', '11:00')).toContainText('Busy')
+        await expect(slot(page, '2026-10-23', '12:00')).not.toContainText('Busy')
+        await expect(page.getByTestId('drag-line')).toHaveText('This will overlap with a time Jane is not available.')
+      }
+    )
+    await expect(page.getByText('Moved Jane to Fri, 10:30 AM · this session only')).toBeVisible()
+    expect(new Set(asked)).toEqual(new Set(['thursday']))
   })
 
   test('dropping on a taken slot opens the reschedule dialog at that time, without moving', async ({ page }) => {

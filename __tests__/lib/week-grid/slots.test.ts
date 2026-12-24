@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { DateTime } from "ts-luxon";
 import type { BusySession } from "@/lib/scheduling";
 import { daySlots, dropOutcome } from "@/lib/week-grid/slots";
-import { Some } from "@/types/option";
+import { None, Some } from "@/types/option";
 
 const TZ = "America/Chicago";
 const at = (iso: string) => DateTime.fromISO(iso, { zone: TZ });
@@ -20,8 +20,11 @@ const busy = (id: string, personName: string, start: string, minutes = 50): Busy
 const MOVING = busy("moving", "Ehab Bandar", "2026-08-18T14:30");
 const PRIYA = busy("priya", "Priya Raman", "2026-08-18T09:00");
 
+/** Nothing known against the other person's time. */
+const NOBODY = { busy: false, line: None };
+
 const slots = (input: Partial<Parameters<typeof daySlots>[0]> = {}) =>
-  daySlots({ day: TUESDAY, moving: MOVING, busy: [MOVING, PRIYA], hours: HOURS, now: NOW, ...input });
+  daySlots({ day: TUESDAY, moving: MOVING, busy: [MOVING, PRIYA], hours: HOURS, now: NOW, personAt: () => NOBODY, ...input });
 const label = (s: { start: DateTime }) => s.start.toFormat("HH:mm");
 
 describe("daySlots", () => {
@@ -51,6 +54,15 @@ describe("daySlots", () => {
     expect(byTime.get("09:00")).toEqual({ kind: "taken", holder: "Priya" });
     expect(byTime.get("09:30")).toEqual({ kind: "taken", holder: "Priya" });
     expect(byTime.get("10:00")).toEqual({ kind: "free" });
+  });
+
+  it("carries what each start means for the other person, leaving its own state alone", () => {
+    const busyAtTen = (start: DateTime) =>
+      start.hour === 10 ? { busy: true, line: Some("Ehab is busy then.") } : NOBODY;
+    const byTime = new Map(slots({ personAt: busyAtTen }).map((s) => [label(s), s]));
+    expect(byTime.get("10:00")).toMatchObject({ state: { kind: "free" }, person: { busy: true } });
+    expect(byTime.get("11:00")).toMatchObject({ state: { kind: "free" }, person: NOBODY });
+    expect(dropOutcome(byTime.get("10:00")!).kind).toBe("move");
   });
 
   it("marks the moving session's own start as current, never as taken by itself", () => {
@@ -90,15 +102,15 @@ describe("dropOutcome", () => {
   const start = at("2026-08-20T10:00");
 
   it("moves straight away onto a free slot", () => {
-    expect(dropOutcome({ start, state: { kind: "free" } })).toEqual({ kind: "move", start });
+    expect(dropOutcome({ start, state: { kind: "free" }, person: NOBODY })).toEqual({ kind: "move", start });
   });
 
   it("sends a taken slot to the reschedule dialog to resolve", () => {
-    expect(dropOutcome({ start, state: { kind: "taken", holder: "Priya" } })).toEqual({ kind: "resolve", start });
+    expect(dropOutcome({ start, state: { kind: "taken", holder: "Priya" }, person: NOBODY })).toEqual({ kind: "resolve", start });
   });
 
   it("ignores the session's own slot and past slots", () => {
-    expect(dropOutcome({ start, state: { kind: "current" } })).toEqual({ kind: "ignore" });
-    expect(dropOutcome({ start, state: { kind: "past" } })).toEqual({ kind: "ignore" });
+    expect(dropOutcome({ start, state: { kind: "current" }, person: NOBODY })).toEqual({ kind: "ignore" });
+    expect(dropOutcome({ start, state: { kind: "past" }, person: NOBODY })).toEqual({ kind: "ignore" });
   });
 });

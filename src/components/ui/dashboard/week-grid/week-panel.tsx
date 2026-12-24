@@ -182,10 +182,12 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, requestNo
   const slotsContext = { sessions, viewerId, timezone, hours, now };
   // A failed read leaves availability untrusted, so an open sheet closes.
   const moving = readOnly ? None : moveTarget;
-  const movingPerson = moving.some ? otherParticipantInSession(moving.val.session, viewerId) : None;
+  const [dragging, setDragging] = useState<Option<EnrichedCoachingSession>>(None);
+  const movingSession = moving.some ? Some(moving.val.session) : dragging;
+  const movingPerson = movingSession.some ? otherParticipantInSession(movingSession.val, viewerId) : None;
   const calendar = usePersonBusyTimes(
-    moving.some && movingPerson.some
-      ? Some({ userId: movingPerson.val.id, exceptSessionId: Some(moving.val.session.id) })
+    movingSession.some && movingPerson.some
+      ? Some({ userId: movingPerson.val.id, exceptSessionId: Some(movingSession.val.id) })
       : None,
     Some({ shown: week.days[0], picked: week.days[6] }),
     now
@@ -209,7 +211,9 @@ export function WeekPanel({ onReschedule, onSeriesMutated, onSchedule, requestNo
   );
   const moveSession = useMoveSession();
   const drag: GridDrag = {
-    slotsFor: (session) => slotsForMove(session, slotsContext),
+    onDragging: setDragging,
+    slotsFor: (session) =>
+      slotsForMove(session, slotsContext, moveChoices(session, { ...slotsContext, known: adjacent.known, calendar })),
     onMove: ({ session, name }, to) => moveSession({ session, name, to }),
     onResolve: ({ session }, to) => onReschedule(session, MoveScope.This, Some(to)),
   };

@@ -118,5 +118,7 @@ describe("moveChoices around the other person", () => {
     expect(line("14:45")).toEqual(Some("Alex is busy then."));
     expect(line("14:00")).toEqual(Some("This will overlap with a time Alex is not available."));
     expect(line("15:00")).toEqual(None);
+    const busy = (time: string) => withCalendar(BUSY).personBusyAt(at(`2026-08-20T${time}`));
+    expect([busy("14:45"), busy("14:00"), busy("15:00")]).toEqual([true, true, false]);
   });
 });

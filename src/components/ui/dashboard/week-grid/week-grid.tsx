@@ -36,6 +36,8 @@ import { SessionCardHint } from "./session-card";
 import type { WeekItemHandlers } from "./week-item-card";
 
 export interface GridDrag {
+  /** The session being dragged, whose person's calendar the slots go by; None once it's let go. */
+  onDragging: (session: Option<EnrichedCoachingSession>) => void;
   slotsFor: (session: EnrichedCoachingSession) => (day: DateTime) => DaySlot[];
   onMove: (view: CardView, to: DateTime) => void;
   onResolve: (view: CardView, to: DateTime) => void;
@@ -82,12 +84,14 @@ export function WeekGrid({ days, handlers, emptyDay, drag, now, isLoading, isUnl
     const card = cardWith(days, active.id);
     speech.pickUp(card);
     setDragged(card);
+    drag.onDragging(card.some ? Some(card.val.session) : None);
     justDragged.current = true;
   };
   const onDragMove = ({ delta }: DragMoveEvent) => speech.move(delta);
   const onDragOver = (event: DragOverEvent) => setOver(dropTargetOf(event.over));
   const endDrag = () => {
     setDragged(None);
+    drag.onDragging(None);
     setOver(None);
     // Outlives the drop's trailing click, then lets the next real click through.
     setTimeout(() => {
@@ -109,6 +113,13 @@ export function WeekGrid({ days, handlers, emptyDay, drag, now, isLoading, isUnl
     const slots = drag.slotsFor(dragged.val.session)(group.day);
     return { kind: "over", slots, hovered, name: firstNameOf(dragged.val.name) };
   };
+
+  // From the slots as they are now: `over` keeps what was known when the pointer arrived.
+  const hoveredNow =
+    dragged.some && hovered.some
+      ? drag.slotsFor(dragged.val.session)(hovered.val.startOf("day")).find((s) => s.start.equals(hovered.val))
+      : undefined;
+  const ghostLine = hoveredNow ? hoveredNow.person.line : None;
 
   return (
     <SessionCardHint active={days.some((d) => d.items.some(isSessionCard))}>
@@ -139,7 +150,7 @@ export function WeekGrid({ days, handlers, emptyDay, drag, now, isLoading, isUnl
           ))}
         </div>
         <DragOverlay dropAnimation={null}>
-          {dragged.some ? <DragGhost view={dragged.val} hovered={hovered} /> : null}
+          {dragged.some ? <DragGhost view={dragged.val} hovered={hovered} line={ghostLine} /> : null}
         </DragOverlay>
       </DndContext>
     </SessionCardHint>

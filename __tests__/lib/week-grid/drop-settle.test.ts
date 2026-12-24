@@ -4,7 +4,7 @@ import { settledOutcome, targetOutcome, type DropTarget } from "@/lib/week-grid/
 import { None, Some } from "@/types/option";
 
 const start = DateTime.fromISO("2026-10-23T10:00", { zone: "America/Chicago" });
-const free: DropTarget = { kind: "slot", slot: { start, state: { kind: "free" } } };
+const free: DropTarget = { kind: "slot", slot: { start, state: { kind: "free" }, person: { busy: false, line: None } } };
 
 describe("targetOutcome", () => {
   it("follows the slot, and ignores a day or nothing", () => {
