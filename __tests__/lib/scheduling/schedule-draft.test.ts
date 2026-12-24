@@ -321,7 +321,7 @@ describe("scheduleRail", () => {
         resolution: { kind: "unresolved" },
       })
     ).toEqual([
-      { id: "who", label: "Who", value: "Choose a person", done: false, current: true },
+      { id: "who", label: "Who", value: "Choose a person to schedule a session with", done: false, current: true },
       { id: "when", label: "When", value: "Set a date and time", done: false, current: false },
       { id: "repeat", label: "Repeats", value: "Doesn't repeat", done: false, current: false },
     ]);

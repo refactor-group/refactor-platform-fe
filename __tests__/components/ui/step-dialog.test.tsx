@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { useState } from "react";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import {
   flatRail,
   MobileFooterLayout,
@@ -12,6 +12,7 @@ import {
   type StepRailGroup,
   type StepRailItem,
 } from "@/components/ui/step-dialog";
+import type { SummaryPart } from "@/components/ui/step-summary";
 import { None, Some } from "@/types/option";
 
 function viewport(desktop: boolean) {
@@ -868,5 +869,64 @@ describe("StepDialog with no steps yet", () => {
     viewport(desktop);
     renderDialog({ position: { index: 0, total: 0 } });
     expect(screen.queryByText(/\bof 0\b/)).not.toBeInTheDocument();
+  });
+});
+
+describe("StepDialog as a phone sheet", () => {
+  const part = (id: string, text: string): SummaryPart => ({
+    id,
+    label: id,
+    text,
+    chosen: true,
+    current: false,
+    onEdit: Some(vi.fn()),
+  });
+  const sheetSummary = [[part("Who", "Sara Lin")]];
+
+  /** A phone whose height can cross 600px. */
+  function phone(roomy: boolean) {
+    const listeners = new Set<() => void>();
+    const state = { roomy };
+    vi.stubGlobal("matchMedia", (query: string) => ({
+      get matches() {
+        return query === "(min-height: 600px)" && state.roomy;
+      },
+      addEventListener: (_: string, listener: () => void) => listeners.add(listener),
+      removeEventListener: (_: string, listener: () => void) => listeners.delete(listener),
+    }));
+    return (next: boolean) => {
+      state.roomy = next;
+      act(() => listeners.forEach((listener) => listener()));
+    };
+  }
+
+  it("keeps focus on the summary when a rotation changes what scrolls", () => {
+    const rotate = phone(true);
+    renderDialog({ sheetSummary });
+    const who = screen.getByRole("button", { name: "Who: Sara Lin" });
+    who.focus();
+    for (const roomy of [false, true]) {
+      rotate(roomy);
+      expect(who).toHaveFocus();
+    }
+  });
+
+  it("opens the next step at its top, not where the last one was scrolled", () => {
+    phone(true);
+    const { view, ...props } = renderDialog({ sheetSummary, children: <p>First step</p> });
+    const body = screen.getByText("First step").parentElement!.parentElement!;
+    body.scrollTop = 120;
+    fireEvent.scroll(body);
+    view.rerender(<StepDialog {...props} stepTitle="Another step" />);
+    expect(body.scrollTop).toBe(0);
+  });
+
+  it("says what confirming will do on the last step only", () => {
+    phone(true);
+    const railFooter = <p>Scheduling will create</p>;
+    const { view, ...props } = renderDialog({ sheetSummary, railFooter });
+    expect(screen.queryByText("Scheduling will create")).not.toBeInTheDocument();
+    view.rerender(<StepDialog {...props} onNext={None} />);
+    expect(screen.getByText("Scheduling will create")).toBeInTheDocument();
   });
 });

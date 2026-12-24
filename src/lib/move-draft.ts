@@ -1,6 +1,5 @@
 import { otherParticipantInSession } from "@/lib/participants";
 import type { DateTime } from "ts-luxon";
-import type { StepRailItem } from "@/components/ui/step-dialog";
 import { type PersonEntry, menuPerson } from "@/lib/people";
 import {
   type Availability,
@@ -10,6 +9,7 @@ import {
   resolveHint,
   rulePayload,
   stepRail,
+  type ScheduleRailItem,
 } from "@/lib/schedule-draft";
 import type { MoveScope, RepeatChoice, StepKind } from "@/lib/scheduling";
 import { seriesSlotStart, sessionStartIn, toSessionDate } from "@/lib/session-window";
@@ -118,7 +118,7 @@ export function moveRail(
     scope: MoveScope;
     repeat: RepeatChoice;
   }
-): StepRailItem[] {
+): ScheduleRailItem[] {
   const { changed, ...rest } = input;
   return stepRail({ ...rest, personName: None, whenDone: changed });
 }

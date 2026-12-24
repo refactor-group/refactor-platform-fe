@@ -8,14 +8,15 @@ import type { SummaryModel } from "@/lib/new-session-dialog-model";
 import type { MeetingLink } from "@/lib/scheduling";
 import { createsLine, meetingLine, noMeetingLead } from "@/lib/scheduling-copy";
 
-export function ScheduleSummary({ userId, initials, firstName, count, meeting }: SummaryModel) {
+export function ScheduleSummary({ userId, initials, firstName, count, detail, meeting }: SummaryModel) {
   return (
     <div>
-      <p className="text-xs font-medium text-muted-foreground">Scheduling will create</p>
-      <div className="mt-2.5 flex items-center gap-3">
+      <p className="sr-only text-xs font-medium text-muted-foreground modal:not-sr-only">Scheduling will create</p>
+      <div className="flex modal:mt-2.5 items-center gap-3">
         <PersonAvatar userId={userId} initials={initials} size={36} />
         <div className="min-w-0">
           <p className="line-clamp-2 break-words text-item font-medium tabular-nums">{createsLine(count, firstName)}</p>
+          {detail.some && <p className="text-xs tabular-nums text-muted-foreground modal:hidden">{detail.val}</p>}
           <MeetingNote meeting={meeting} />
         </div>
       </div>

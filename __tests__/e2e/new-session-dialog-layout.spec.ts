@@ -191,7 +191,7 @@ for (const viewport of VIEWPORTS) {
         await expect(button(page, 'Schedule session')).toBeVisible()
       })
       await inState(page, viewport, 'Repeat › Weekly', async () => {
-        await button(page, 'Weekly').click()
+        await button(page, /^Weekly$/).click()
         await expect(dialog(page).getByText('Repeats on')).toBeVisible()
         await expect(dialog(page).getByText('Ends', { exact: true })).toBeVisible()
       })
@@ -276,8 +276,8 @@ for (const viewport of VIEWPORTS) {
       await next(page)
       await inState(page, viewport, 'Series › Repeat (this and following)', async () => {
         await expect(stepTitle(page, 'Repeat')).toBeVisible()
-        await expect(button(page, 'Weekly')).toBeVisible()
-        await expect(button(page, "Doesn't repeat")).toHaveCount(0)
+        await expect(button(page, /^Weekly$/)).toBeVisible()
+        await expect(button(page, /^Doesn't repeat$/)).toHaveCount(0)
       })
     })
 

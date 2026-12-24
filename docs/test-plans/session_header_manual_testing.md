@@ -474,7 +474,7 @@ Keep C and E both on the dashboard. As E, open R1 in another window, ask for a n
 ### Case 14.14: phone and Dark
 Repeat 14.1, 14.6, 14.7, 14.12 and 14.13 at 360×740, in Light and in Dark.
 
-**Pass:** no horizontal scroll; the mark is its icon alone in a circle, and the session's time isn't cut off; the popover stays inside the screen, also with a 200-character message; Review's buttons are full width and 44px tall, `Move to …` on top; the whole message shows, with its button on a row of its own below, lined up with the text. While the ⋯ sheet or a dialog is open the message is hidden, so every row and button can be tapped, and it returns after.
+**Pass:** no horizontal scroll; the mark is its icon alone in a circle, and the session's time isn't cut off; the popover stays inside the screen, also with a 200-character message; `Request a new time` is a sheet that keeps the current and chosen times in view; Review's buttons are full width and 44px tall, `Move to …` on top; the whole message shows, with its button on a row of its own below, lined up with the text. While the ⋯ sheet or a dialog is open the message is hidden, so every row and button can be tapped, and it returns after.
 
 ### Case 14.15: come back to a session
 Do each of these without reloading. To leave, go to the dashboard.

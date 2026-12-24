@@ -533,7 +533,7 @@ function railRow(kind: StepKind, input: StepRailInput, current: StepKind): Omit<
   const { order, personName, start, repeat, resolution } = input;
   switch (kind) {
     case StepKind.Who:
-      return { label: "Who", value: personName.some ? personName.val : "Choose a person", done: personName.some };
+      return { label: "Who", value: personName.some ? personName.val : "Choose a person to schedule a session with", done: personName.some };
     case StepKind.When:
       return { label: "When", value: start.some ? startLine(start.val) : "Set a date and time", done: input.whenDone };
     case StepKind.Repeat:
@@ -557,12 +557,14 @@ function railRow(kind: StepKind, input: StepRailInput, current: StepKind): Omit<
   }
 }
 
-export function stepRail(input: StepRailInput): StepRailItem[] {
+export type ScheduleRailItem = Omit<StepRailItem, "id"> & { id: StepKind };
+
+export function stepRail(input: StepRailInput): ScheduleRailItem[] {
   const current = currentStep(input.order, input.step);
   return input.order.map((kind) => ({ id: kind, ...railRow(kind, input, current), current: kind === current }));
 }
 
-export function scheduleRail(input: ScheduleRailInput): StepRailItem[] {
+export function scheduleRail(input: ScheduleRailInput): ScheduleRailItem[] {
   return stepRail({ ...input, whenDone: input.start.some, scope: MoveScope.This });
 }
 

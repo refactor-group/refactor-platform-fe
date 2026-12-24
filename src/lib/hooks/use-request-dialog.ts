@@ -100,6 +100,7 @@ export function useRequestDialog(input: RequestDialogInput) {
           )
         : [],
     time,
+    picked,
     coachBusy,
     checking,
     note,

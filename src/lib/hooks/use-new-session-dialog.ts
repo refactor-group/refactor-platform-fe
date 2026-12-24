@@ -59,7 +59,17 @@ import {
   stepPosition,
   suggestTimes,
 } from "@/lib/scheduling";
-import { busyPersonName, followingMoveLine, moveSubmitLabel, moveTitle, scheduleSubmitLabel, seriesRuleLine } from "@/lib/scheduling-copy";
+import {
+  busyPersonName,
+  durationText,
+  followingMoveLine,
+  moveSubmitLabel,
+  moveTitle,
+  rhythmLabel,
+  scheduleSubmitLabel,
+  seriesRuleLine,
+} from "@/lib/scheduling-copy";
+import { pickedTimeText, sheetSummary } from "@/lib/sheet-summary";
 import { useAuthStore } from "@/lib/providers/auth-store-provider";
 import type { NewSessionRequest } from "@/lib/stores/new-session-dialog-store";
 import { canScheduleNowIn } from "@/types/coaching-relationship";
@@ -293,13 +303,16 @@ export function useNewSessionDialog(
     prefillFor(personId.val);
   }
 
+  const rail = moving.some
+    ? moveRail({ order, step, start, changed, scope: effectiveScope, repeat, ...overlap })
+    : scheduleRail({ order, step, personName, start, repeat, ...overlap });
+
   return {
     title: moving.some ? moveTitle(following) : "New session",
     fixedPerson: fixedPersonOf(request, entry, data),
     step: current,
-    rail: moving.some
-      ? moveRail({ order, step, start, changed, scope: effectiveScope, repeat, ...overlap })
-      : scheduleRail({ order, step, personName, start, repeat, ...overlap }),
+    rail,
+    sheetSummary: sheetSummary({ steps: rail, day, start, minutes, repeat, unmoved: moving.some && !changed, onEdit: setStep }),
     position: stepPosition(order, step),
     onPrev: prev.some ? Some(() => setStep(prev.val)) : None,
     onNext: next.some ? Some(() => setStep(next.val)) : None,
@@ -321,7 +334,15 @@ export function useNewSessionDialog(
     }),
     summary:
       entry.some && moving.none
-        ? Some(summaryOf(entry.val, createsCount(repeat, ruleStart, ruleWeekdays, timezone), data.meeting))
+        ? Some(
+            summaryOf(entry.val, {
+              count: createsCount(repeat, ruleStart, ruleWeekdays, timezone),
+              detail: start.some
+                ? Some([pickedTimeText({ day, start }), durationText(minutes), rhythmLabel(repeat)].join(" · "))
+                : None,
+              meeting: data.meeting,
+            })
+          )
         : None,
     moves,
     who: {

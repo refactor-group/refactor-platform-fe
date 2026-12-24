@@ -47,7 +47,7 @@ export function SessionRequestDialog(props: SessionRequestDialogProps) {
     <RequestDialog
       {...rest}
       {...calendar}
-      title="Request a session"
+      title="Schedule a session"
       swappedIn={onBack.some}
       summary={`${countOf(minutes, "minute")} with ${participantName(coach)}`}
       aboveCalendar={
