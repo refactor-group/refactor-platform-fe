@@ -96,7 +96,7 @@ Choose Cancel session… on C's card.
 **Pass:**
 - The dialog reads "Cancel this coaching session?", with the buttons **Cancel session** and **Keep session**.
 - **Keep session** closes the dialog and changes nothing.
-- **Cancel session** removes the card, and the toast reads "Cancelled …".
+- **Cancel session** removes the card, and the toast reads "Canceled …".
 
 ### Case 1.9: Remove a past session
 
