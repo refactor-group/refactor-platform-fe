@@ -77,7 +77,7 @@ async function createSession(request: APIRequestContext, startMs: number): Promi
 // The bot id lands once the backend has dispatched the bot (to the mock).
 async function startRecording(request: APIRequestContext, sessionId: string): Promise<string> {
   const url = `${BACKEND}/coaching_sessions/${sessionId}/meeting_recording`
-  await apiData(await request.post(url, { headers: API_HEADERS, data: { meeting_url: MEETING_URL } }))
+  await apiData(await request.post(url, { headers: API_HEADERS, data: {} }))
   let botId = ''
   await expect
     .poll(async () => {

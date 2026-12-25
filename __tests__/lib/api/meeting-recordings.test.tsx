@@ -19,7 +19,6 @@ vi.mock("@/site.config", () => ({
 }));
 
 const RECORDING_URL = "http://localhost:4000/coaching_sessions/s-1/meeting_recording";
-const MEETING = "https://meet.google.com/abc-defg-hij";
 
 const recording = (overrides: Record<string, unknown> = {}) => ({
   id: "r-1",
@@ -98,14 +97,19 @@ describe("meetingEndedAt", () => {
 });
 
 describe("useMeetingRecording: startRecording", () => {
-  it("returns the recording it started", async () => {
+  it("returns the recording it started, leaving the meeting link to the backend", async () => {
+    const sent: unknown[] = [];
     server.use(
       http.get(RECORDING_URL, () => ok(null)),
-      http.post(RECORDING_URL, () => ok(recording(), 201))
+      http.post(RECORDING_URL, async ({ request }) => {
+        sent.push(await request.json());
+        return ok(recording(), 201);
+      })
     );
     const { result } = render();
-    const started = await result.current.startRecording(MEETING);
+    const started = await result.current.startRecording();
     expect(started.isOk() && started.value.kind).toBe("started");
+    expect(sent).toEqual([{}]);
   });
 
   it("treats the other participant's running recording as success, and reads it", async () => {
@@ -125,7 +129,7 @@ describe("useMeetingRecording: startRecording", () => {
     const { result } = render();
     await waitFor(() => expect(reads).toBe(1));
 
-    const started = await result.current.startRecording(MEETING);
+    const started = await result.current.startRecording();
     expect(started.isOk() && started.value).toEqual({ kind: "already_active" });
     await waitFor(() => expect(result.current.recording?.status).toBe(MeetingRecordingStatus.Pending));
   });
@@ -138,7 +142,7 @@ describe("useMeetingRecording: startRecording", () => {
       )
     );
     const { result } = render();
-    const started = await result.current.startRecording(MEETING);
+    const started = await result.current.startRecording();
     expect(started.isErr() && started.error.status).toBe(409);
   });
 });
