@@ -24,12 +24,11 @@ const MeetingRecordingApi = {
     return raw === null ? null : parseMeetingRecording(raw);
   },
 
-  start: (sessionId: Id, meetingUrl: string): ResultAsync<MeetingRecording, EntityApiError> => {
+  /** The bot joins the session's stored meeting link. */
+  start: (sessionId: Id): ResultAsync<MeetingRecording, EntityApiError> => {
     const url = `${COACHING_SESSIONS_BASEURL}/${sessionId}/meeting_recording`;
     return ResultAsync.fromPromise(
-      EntityApi.createFn<{ meeting_url: string }, unknown>(url, { meeting_url: meetingUrl }).then(
-        parseMeetingRecording
-      ),
+      EntityApi.createFn<Record<string, never>, unknown>(url, {}).then(parseMeetingRecording),
       (e) => EntityApiError.from("POST", url, e)
     );
   },
@@ -53,7 +52,7 @@ export interface UseMeetingRecording {
   isError: Error | undefined;
   refresh: KeyedMutator<MeetingRecording | null>;
   /** A recording already active counts as success, as `already_active`. */
-  startRecording: (meetingUrl: string) => ResultAsync<RecordingStart, EntityApiError>;
+  startRecording: () => ResultAsync<RecordingStart, EntityApiError>;
   stopRecording: () => Promise<MeetingRecording>;
 }
 
@@ -68,8 +67,8 @@ export function useMeetingRecording(sessionId: Id | null): UseMeetingRecording {
     { revalidateOnFocus: true }
   );
 
-  const startRecording = (meetingUrl: string): ResultAsync<RecordingStart, EntityApiError> =>
-    MeetingRecordingApi.start(sessionId!, meetingUrl)
+  const startRecording = (): ResultAsync<RecordingStart, EntityApiError> =>
+    MeetingRecordingApi.start(sessionId!)
       .map((recording): RecordingStart => {
         void mutate(recording, { revalidate: false });
         return { kind: "started", recording };

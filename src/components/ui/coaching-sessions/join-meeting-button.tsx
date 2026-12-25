@@ -101,7 +101,7 @@ export function JoinMeetingButton({ session, controlsRecording, viewerRole }: Jo
   const openAndRecord = () => {
     openMeeting();
     setStartInFlight(true);
-    void startRecording(meetingUrl)
+    void startRecording()
       .mapErr((err) => {
         console.error("Failed to start recording:", err);
         toast.error("Couldn't start transcription");

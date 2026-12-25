@@ -22,7 +22,7 @@ const transcriptionHookState: {
   isError: unknown;
 } = { transcription: null, isLoading: false, isError: undefined };
 
-const startRecording = vi.fn((_meetingUrl: string): ResultAsync<unknown, unknown> =>
+const startRecording = vi.fn((): ResultAsync<unknown, unknown> =>
   okAsync({ kind: "started", recording: {} })
 );
 
@@ -161,7 +161,6 @@ describe("JoinMeetingButton clicks", () => {
 
     expect(openSpy).toHaveBeenCalledWith(MEETING_URL, "_blank", "noopener,noreferrer");
     expect(startRecording).toHaveBeenCalledTimes(1);
-    expect(startRecording).toHaveBeenCalledWith(MEETING_URL);
     expect(openSpy.mock.invocationCallOrder[0]).toBeLessThan(startRecording.mock.invocationCallOrder[0]);
   });
 
