@@ -159,7 +159,7 @@ describe("Google OAuth Flow Integration", () => {
 
       await waitFor(() => {
         expect(mockToastError).toHaveBeenCalledWith(
-          "Google connection cancelled",
+          "Google connection canceled",
           { id: "google-error" }
         );
       });
@@ -223,7 +223,7 @@ describe("Google OAuth Flow Integration", () => {
 
       await waitFor(() => {
         expect(mockToastError).toHaveBeenCalledWith(
-          "Zoom connection cancelled",
+          "Zoom connection canceled",
           { id: "zoom-error" }
         );
       });

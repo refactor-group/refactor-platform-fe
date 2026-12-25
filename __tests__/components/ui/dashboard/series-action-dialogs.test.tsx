@@ -48,7 +48,7 @@ describe("SeriesActionDialogs loading a series that's gone", () => {
       details: { reason: "cancelled", cancelled_at: "2026-12-01T00:00:00Z", coaching_session_series_id: "ser-1" },
     });
     const onClose = renderView();
-    expect(h.info).toHaveBeenCalledWith("This series was cancelled");
+    expect(h.info).toHaveBeenCalledWith("This series was canceled");
     expect(h.error).not.toHaveBeenCalled();
     expect(onClose).toHaveBeenCalled();
   });

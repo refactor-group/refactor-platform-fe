@@ -62,6 +62,6 @@ describe("drag announcements", () => {
     expect(droppedLine({ kind: "move", start: FRIDAY_10 })).toBe("Moved to Friday 10:00 AM.");
     expect(droppedLine({ kind: "resolve", start: FRIDAY_10 })).toBe("That time is taken. Opening reschedule.");
     expect(droppedLine({ kind: "ignore" })).toBe("Not moved.");
-    expect(CANCELLED_LINE).toBe("Move cancelled.");
+    expect(CANCELLED_LINE).toBe("Move canceled.");
   });
 });

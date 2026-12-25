@@ -71,7 +71,7 @@ export function DeleteSeriesDialog({
             disabled={isDeleting}
             className={cn(buttonVariants({ variant: "destructive" }))}
           >
-            {isDeleting ? "Cancelling…" : "Cancel series"}
+            {isDeleting ? "Canceling…" : "Cancel series"}
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>

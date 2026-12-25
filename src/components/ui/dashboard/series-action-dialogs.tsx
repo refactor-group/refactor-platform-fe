@@ -96,7 +96,7 @@ function SeriesActionDialogsInner({
   // returns a default series with an empty id on error).
   useEffect(() => {
     if (!isError) return;
-    if (cancelReasonOf(isError).some) toast.info("This series was cancelled");
+    if (cancelReasonOf(isError).some) toast.info("This series was canceled");
     else toast.error("Couldn't load the series · Try again");
     onClose();
   }, [isError, onClose]);
@@ -117,7 +117,7 @@ function SeriesActionDialogsInner({
     setIsDeleting(true);
     try {
       await deleteSeries(seriesId);
-      toast.success("Series cancelled · Past sessions were kept");
+      toast.success("Series canceled · Past sessions were kept");
       // Unmount this dialog's series hook before the host revalidates.
       onClose();
       onMutated();

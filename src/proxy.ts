@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createLoginUrlWithCallback } from "@/lib/utils/redirect";
+import { createLoginUrlWithCallback, sanitizeCallbackUrl } from "@/lib/utils/redirect";
 
 // 1. Specify protected and public routes
 const protectedRoutes = [
@@ -34,13 +34,14 @@ export async function proxy(req: NextRequest) {
     return NextResponse.redirect(new URL(loginUrl, req.nextUrl));
   }
 
-  // 5. Redirect to /dashboard if the user is authenticated
+  // 5. Redirect to the callback URL, or /dashboard, if the user is authenticated
   if (
     isPublicRoute &&
     isValidSession &&
     !req.nextUrl.pathname.startsWith("/dashboard")
   ) {
-    return NextResponse.redirect(new URL("/dashboard", req.nextUrl));
+    const callbackUrl = sanitizeCallbackUrl(req.nextUrl.searchParams.get("callbackUrl"), req.nextUrl.origin);
+    return NextResponse.redirect(new URL(callbackUrl ?? "/dashboard", req.nextUrl));
   }
 
   return NextResponse.next();
