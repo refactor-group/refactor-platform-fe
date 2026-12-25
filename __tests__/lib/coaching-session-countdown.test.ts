@@ -207,7 +207,7 @@ describe("header copy", () => {
       ["running", RUNNING],
       ["held", HELD],
     ])("says Cancelled for a cancelled session, %s", (_, state) => {
-      expect(label(state, NOON, true)).toEqual(quiet("Cancelled"));
+      expect(label(state, NOON, true)).toEqual(quiet("Canceled"));
     });
 
     it("is None while idle before the end", () => {

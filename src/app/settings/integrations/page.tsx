@@ -9,7 +9,7 @@ import { MeetingIntegrationSection } from "@/components/ui/settings/meeting-inte
 
 function getErrorMessage(provider: string, errorCode: string): string {
   const messages: Record<string, string> = {
-    access_denied: `${provider} connection cancelled`,
+    access_denied: `${provider} connection canceled`,
     exchange_failed: `Couldn't connect your ${provider} account · Try again`,
     invalid_state: `The connection took too long · Try again`,
   };

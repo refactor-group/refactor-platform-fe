@@ -171,7 +171,7 @@ describe("returning to a session page", () => {
   it("turns to the cancelled state in place when it was cancelled meanwhile", async () => {
     const release = await revisit(() => HttpResponse.json({ details: { reason: "cancelled" } }, { status: 410 }));
     await release();
-    expect(await screen.findByText("Cancelled")).toBeInTheDocument();
+    expect(await screen.findByText("Canceled")).toBeInTheDocument();
     expect(screen.getByText(TITLE)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit title" })).not.toBeInTheDocument();
     expect(h.editorMounts).toBe(1);

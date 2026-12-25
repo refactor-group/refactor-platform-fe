@@ -41,7 +41,7 @@ function theSession(
 function removedVerb(removal: SessionRemoval): string {
   switch (removal) {
     case SessionRemoval.Cancel:
-      return "Cancelled";
+      return "Canceled";
     case SessionRemoval.Remove:
       return "Removed";
     default: {
@@ -51,7 +51,7 @@ function removedVerb(removal: SessionRemoval): string {
   }
 }
 
-/** e.g. "Cancelled the Nov 4 @ 11 AM session with James Hodapp". */
+/** e.g. "Canceled the Nov 4 @ 11 AM session with James Hodapp". */
 export function sessionRemovedMessage(
   session: SessionRef,
   relationships: CoachingRelationshipWithUserNames[],

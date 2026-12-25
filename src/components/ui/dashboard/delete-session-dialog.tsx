@@ -26,7 +26,7 @@ export interface DeleteSessionDialogProps {
   participantName: string;
   userTimezone: string;
   /** While true, both buttons are disabled and the confirm button reads
-   *  "Cancelling…" or "Removing…". The dialog cannot be dismissed via overlay/escape during
+   *  "Canceling…" or "Removing…". The dialog cannot be dismissed via overlay/escape during
    *  this window — closing mid-flight would orphan the API call's UI
    *  effects. */
   isDeleting: boolean;
@@ -50,7 +50,7 @@ function removalCopy(removal: SessionRemoval): RemovalCopy {
         title: "Cancel this coaching session?",
         verb: "cancels",
         confirm: "Cancel session",
-        busy: "Cancelling…",
+        busy: "Canceling…",
       };
     case SessionRemoval.Remove:
       return {

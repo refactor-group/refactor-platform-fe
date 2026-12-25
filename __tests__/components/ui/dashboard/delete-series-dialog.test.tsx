@@ -70,7 +70,7 @@ describe("DeleteSeriesDialog", () => {
     rerender(
       <DeleteSeriesDialog series={Some(makeSeries())} participantName={Some("Caleb Bourg")} isDeleting onCancel={vi.fn()} onConfirm={onConfirm} />
     );
-    expect(screen.getByRole("button", { name: "Cancelling…" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Canceling…" })).toBeDisabled();
     expect(screen.getByRole("button", { name: "Keep series" })).toBeDisabled();
   });
 });

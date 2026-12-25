@@ -124,7 +124,7 @@ function runningMinutes({ elapsed, minutesIn, minutesLeft }: Extract<CountdownSt
 
 /** The header's state pill; None while nothing is worth saying. */
 export function headerStateLabel({ session, state, now, cancelled }: HeaderStateInput): Option<HeaderStateLabel> {
-  if (cancelled) return quietLabel("Cancelled");
+  if (cancelled) return quietLabel("Canceled");
   switch (state.kind) {
     case "idle":
       return sessionHasEnded(session, now) ? quietLabel("Ended") : None;

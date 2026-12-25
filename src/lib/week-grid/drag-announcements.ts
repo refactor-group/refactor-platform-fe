@@ -4,7 +4,7 @@ import type { CardView } from "@/lib/week-grid/card";
 import type { DaySlot, DropOutcome, DropTarget } from "@/lib/week-grid/slots";
 import { type Option, None, Some } from "@/types/option";
 
-export const CANCELLED_LINE = "Move cancelled.";
+export const CANCELLED_LINE = "Move canceled.";
 
 const dayTime = (start: DateTime) => `${start.toFormat("cccc")} ${timeOfDay(start)}`;
 

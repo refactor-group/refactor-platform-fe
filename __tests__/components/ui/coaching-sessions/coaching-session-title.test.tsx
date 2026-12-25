@@ -365,7 +365,7 @@ describe("CoachingSessionTitle — state and time", () => {
   it("says Cancelled for a cancelled session", () => {
     cancelled = true;
     show(IDLE, DAY_BEFORE);
-    expect(screen.getByRole("timer")).toHaveTextContent("Cancelled");
+    expect(screen.getByRole("timer")).toHaveTextContent("Canceled");
     expect(screen.getByText("Tomorrow at 2:30 PM")).toBeInTheDocument();
   });
 

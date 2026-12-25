@@ -28,7 +28,7 @@ describe("session change messages", () => {
 
   it("says Cancelled for an upcoming session", () => {
     expect(sessionRemovedMessage(session, relationships, "user-1", "America/Chicago", SessionRemoval.Cancel)).toBe(
-      "Cancelled the Nov 4 @ 9 PM session with James Hodapp"
+      "Canceled the Nov 4 @ 9 PM session with James Hodapp"
     );
   });
 

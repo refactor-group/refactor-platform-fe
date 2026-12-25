@@ -62,7 +62,7 @@ describe("DeleteSessionDialog", () => {
   });
 
   it.each([
-    [SessionRemoval.Cancel, "Cancelling…"],
+    [SessionRemoval.Cancel, "Canceling…"],
     [SessionRemoval.Remove, "Removing…"],
   ])("disables both buttons while in flight (%s)", (removal, busy) => {
     renderDialog({ removal, isDeleting: true });
